@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.AllowanceBadge do
       code: "String.t()"
     }
   end
+
 end

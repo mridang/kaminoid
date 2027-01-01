@@ -13,12 +13,16 @@ import '../object_serializer.dart';
 class DossierTag {
   final String? text;
 
-  const DossierTag({this.text});
+  const DossierTag({
+    this.text,
+  });
 
   /// Creates a [DossierTag] from a JSON map.
   factory DossierTag.fromJson(Map<String, dynamic> json) {
     try {
-      return DossierTag(text: decodeAt('text', () => json['text'] as String?));
+    return DossierTag(
+      text: decodeAt('text', () => json['text'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierTag', e);
     }
@@ -38,8 +42,12 @@ class DossierTag {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  DossierTag copyWith({Object? text = copyUnset}) {
-    return DossierTag(text: copyField<String>(text, this.text));
+  DossierTag copyWith({
+    Object? text = copyUnset,
+  }) {
+    return DossierTag(
+      text: copyField<String>(text, this.text),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -49,7 +57,8 @@ class DossierTag {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is DossierTag && text == other.text;
+    return other is DossierTag &&
+        text == other.text;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

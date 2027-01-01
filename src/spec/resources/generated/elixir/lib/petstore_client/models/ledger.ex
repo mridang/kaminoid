@@ -101,4 +101,5 @@ defmodule PetstoreClient.Models.Ledger do
       entry_ids: "[integer()]"
     }
   end
+
 end

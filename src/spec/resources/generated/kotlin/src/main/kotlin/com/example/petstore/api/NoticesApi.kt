@@ -12,24 +12,25 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiClient
+import com.example.petstore.errors.ApiException
 import com.example.petstore.ApiResult
-import com.example.petstore.BodySource
 import com.example.petstore.BuiltRequest
+import com.example.petstore.BodySource
 import com.example.petstore.ByteStream
 import com.example.petstore.Configuration
-import com.example.petstore.api.options.AcknowledgeNoticeOptions
-import com.example.petstore.api.options.AttachNoticeImageOptions
+import com.example.petstore.ObjectSerializer
+import com.example.petstore.ValueSerializer
 import com.example.petstore.auth.Authenticator
 import com.example.petstore.auth.NoAuth
-import com.example.petstore.errors.ApiException
 import com.example.petstore.models.NoticeAcknowledgement
+import com.example.petstore.api.options.AcknowledgeNoticeOptions
+import com.example.petstore.api.options.AttachNoticeImageOptions
 
 /**
  * NoticesApi provides methods for the Notices API group.
  */
-class NoticesApi :
-    BaseApi,
-    NoticesApiInterface {
+class NoticesApi : BaseApi, NoticesApiInterface {
+
     constructor() : super()
 
     constructor(apiClient: ApiClient, config: Configuration) : super(apiClient, config)
@@ -64,8 +65,8 @@ class NoticesApi :
         security = [],
         extensions = [],
     )
-    override suspend fun acknowledgeNotice(options: AcknowledgeNoticeOptions?): NoticeAcknowledgement =
-        acknowledgeNoticeWithHttpInfo(
+    override suspend fun acknowledgeNotice(options: AcknowledgeNoticeOptions?): NoticeAcknowledgement {
+        return acknowledgeNoticeWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -75,6 +76,7 @@ class NoticesApi :
                 result.rawBody,
             )
         }
+    }
 
     /**
      * Acknowledge a notice, with its status code, headers and body.
@@ -91,10 +93,11 @@ class NoticesApi :
         security = [],
         extensions = [],
     )
-    override suspend fun acknowledgeNoticeWithHttpInfo(options: AcknowledgeNoticeOptions?): ApiResult<NoticeAcknowledgement> =
-        invokeForResult<NoticeAcknowledgement>(
-            acknowledgeNoticeDescribed(options),
+    override suspend fun acknowledgeNoticeWithHttpInfo(options: AcknowledgeNoticeOptions?): ApiResult<NoticeAcknowledgement> {
+        return invokeForResult<NoticeAcknowledgement>(
+                acknowledgeNoticeDescribed(options),
         )
+    }
 
     /**
      * Builds the request of [acknowledgeNotice] without sending it: the method, the URL, the headers with the credential and the body.
@@ -111,37 +114,38 @@ class NoticesApi :
         security = [],
         extensions = [],
     )
-    override suspend fun acknowledgeNoticeAsRequest(options: AcknowledgeNoticeOptions?): BuiltRequest = buildRequest(acknowledgeNoticeDescribed(options))
+    override suspend fun acknowledgeNoticeAsRequest(options: AcknowledgeNoticeOptions?): BuiltRequest =
+        buildRequest(acknowledgeNoticeDescribed(options))
 
-    // Checks the arguments of acknowledgeNotice and describes its call, for every method that sends or builds it.
+    /* Checks the arguments of acknowledgeNotice and describes its call, for every method that sends or builds it. */
     private fun acknowledgeNoticeDescribed(options: AcknowledgeNoticeOptions?): DescribedCall {
         var path = "/notices/acknowledgement"
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val formBody = mutableMapOf<String, Any?>()
         if (options?.reference != null) {
-            formBody["reference"] = options!!.reference
+        formBody["reference"] = options!!.reference
         }
 
         return DescribedCall(
-            "POST",
-            path,
-            queryParams,
-            headerParams,
-            formBody,
-            listOf("application/json"),
-            "application/x-www-form-urlencoded",
-            NoAuth,
-            timeout = options?.timeout,
-            maxRetries = options?.maxRetries,
-            headers = options?.headers,
-            rawQuery = options?.rawQuery,
-            rawBody = options?.rawBody,
-            omitHeaders = options?.omitHeaders,
-            requestUrl = options?.requestUrl,
-            shouldRetry = options?.shouldRetry,
-            operation = "NoticesApi.acknowledgeNotice",
-            metadata = ACKNOWLEDGE_NOTICE_METADATA,
+                "POST",
+                path,
+                queryParams,
+                headerParams,
+                formBody,
+                listOf("application/json"),
+                "application/x-www-form-urlencoded",
+                NoAuth,
+                timeout = options?.timeout,
+                maxRetries = options?.maxRetries,
+                headers = options?.headers,
+                rawQuery = options?.rawQuery,
+                rawBody = options?.rawBody,
+                omitHeaders = options?.omitHeaders,
+                requestUrl = options?.requestUrl,
+                shouldRetry = options?.shouldRetry,
+                operation = "NoticesApi.acknowledgeNotice",
+                metadata = ACKNOWLEDGE_NOTICE_METADATA,
         )
     }
 
@@ -160,7 +164,8 @@ class NoticesApi :
         security = [],
         extensions = [],
     )
-    override suspend fun acknowledgeNoticeWithStreamingResponse(options: AcknowledgeNoticeOptions?): ByteStream = openStream(acknowledgeNoticeDescribed(options))
+    override suspend fun acknowledgeNoticeWithStreamingResponse(options: AcknowledgeNoticeOptions?): ByteStream =
+        openStream(acknowledgeNoticeDescribed(options))
 
     /**
      * Attach an image to the notice board
@@ -180,11 +185,7 @@ class NoticesApi :
         security = [],
         extensions = [],
     )
-    override suspend fun attachNoticeImage(
-        body: BodySource,
-        options: AttachNoticeImageOptions?,
-        requestContentType: String?,
-    ) {
+    override suspend fun attachNoticeImage(body: BodySource, options: AttachNoticeImageOptions?, requestContentType: String?): Unit {
         attachNoticeImageWithHttpInfo(
             body,
             options,
@@ -207,14 +208,11 @@ class NoticesApi :
         security = [],
         extensions = [],
     )
-    override suspend fun attachNoticeImageWithHttpInfo(
-        body: BodySource,
-        options: AttachNoticeImageOptions?,
-        requestContentType: String?,
-    ): ApiResult<Unit> =
-        invokeForResult<Unit>(
-            attachNoticeImageDescribed(body, options, requestContentType),
+    override suspend fun attachNoticeImageWithHttpInfo(body: BodySource, options: AttachNoticeImageOptions?, requestContentType: String?): ApiResult<Unit> {
+        return invokeForResult<Unit>(
+                attachNoticeImageDescribed(body, options, requestContentType),
         )
+    }
 
     /**
      * Builds the request of [attachNoticeImage] without sending it: the method, the URL, the headers with the credential and the body.
@@ -231,18 +229,11 @@ class NoticesApi :
         security = [],
         extensions = [],
     )
-    override suspend fun attachNoticeImageAsRequest(
-        body: BodySource,
-        options: AttachNoticeImageOptions?,
-        requestContentType: String?,
-    ): BuiltRequest = buildRequest(attachNoticeImageDescribed(body, options, requestContentType))
+    override suspend fun attachNoticeImageAsRequest(body: BodySource, options: AttachNoticeImageOptions?, requestContentType: String?): BuiltRequest =
+        buildRequest(attachNoticeImageDescribed(body, options, requestContentType))
 
-    // Checks the arguments of attachNoticeImage and describes its call, for every method that sends or builds it.
-    private fun attachNoticeImageDescribed(
-        body: BodySource,
-        options: AttachNoticeImageOptions?,
-        requestContentType: String?,
-    ): DescribedCall {
+    /* Checks the arguments of attachNoticeImage and describes its call, for every method that sends or builds it. */
+    private fun attachNoticeImageDescribed(body: BodySource, options: AttachNoticeImageOptions?, requestContentType: String?): DescribedCall {
         requireNotNull(body) {
             "Missing the required parameter 'body' when calling NoticesApi.attachNoticeImage"
         }
@@ -253,45 +244,37 @@ class NoticesApi :
         // rides the wire as an undeclared Content-Type (matching java/elixir and
         // the other SDKs); null defaults to the first declared type.
         val declaredConsumes = listOf("image/*")
-        val effectiveRequestContentType =
-            when {
-                requestContentType == null -> "application/octet-stream"
+        val effectiveRequestContentType = when {
+            requestContentType == null -> "application/octet-stream"
             /* D216: a concrete type inside a declared media range is accepted;
              * a range itself is never sent as a Content-Type. */
-                '*' !in requestContentType &&
-                    (
-                        requestContentType in declaredConsumes ||
-                            requestContentType.substringBefore(';').trim().lowercase().let { essence ->
-                                essence.count { it == '/' } == 1 &&
-                                    !essence.startsWith('/') &&
-                                    !essence.endsWith('/') &&
-                                    ' ' !in essence &&
-                                    listOf("image/").any { essence.startsWith(it) }
-                            }
-                    ) -> requestContentType
-                else -> throw IllegalArgumentException(
-                    "Unsupported request content-type '$requestContentType' for attachNoticeImage; declared types are $declaredConsumes",
-                )
-            }
+            '*' !in requestContentType && (requestContentType in declaredConsumes ||
+                requestContentType.substringBefore(';').trim().lowercase().let { essence ->
+                    essence.count { it == '/' } == 1 && !essence.startsWith('/') && !essence.endsWith('/') &&
+                        ' ' !in essence && listOf("image/").any { essence.startsWith(it) }
+                }) -> requestContentType
+            else -> throw IllegalArgumentException(
+                "Unsupported request content-type '$requestContentType' for attachNoticeImage; declared types are $declaredConsumes")
+        }
         return DescribedCall(
-            "PUT",
-            path,
-            queryParams,
-            headerParams,
-            body,
-            listOf(),
-            effectiveRequestContentType,
-            NoAuth,
-            timeout = options?.timeout,
-            maxRetries = options?.maxRetries,
-            headers = options?.headers,
-            rawQuery = options?.rawQuery,
-            rawBody = options?.rawBody,
-            omitHeaders = options?.omitHeaders,
-            requestUrl = options?.requestUrl,
-            shouldRetry = options?.shouldRetry,
-            operation = "NoticesApi.attachNoticeImage",
-            metadata = ATTACH_NOTICE_IMAGE_METADATA,
+                "PUT",
+                path,
+                queryParams,
+                headerParams,
+                body,
+                listOf(),
+                effectiveRequestContentType,
+                NoAuth,
+                timeout = options?.timeout,
+                maxRetries = options?.maxRetries,
+                headers = options?.headers,
+                rawQuery = options?.rawQuery,
+                rawBody = options?.rawBody,
+                omitHeaders = options?.omitHeaders,
+                requestUrl = options?.requestUrl,
+                shouldRetry = options?.shouldRetry,
+                operation = "NoticesApi.attachNoticeImage",
+                metadata = ATTACH_NOTICE_IMAGE_METADATA,
         )
     }
 

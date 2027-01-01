@@ -27,74 +27,65 @@ package com.example.petstore
  * ```
  */
 object Servers {
+
     /**
      * Server 0: `/api/v3`
      *
      * Relative URL (no variables)
      */
-    val SERVER_0: ServerConfiguration =
-        ServerConfiguration(
-            "/api/v3",
-            "Relative URL (no variables)",
-            emptyMap(),
-            null,
-        )
+    val SERVER_0: ServerConfiguration = ServerConfiguration(
+        "/api/v3",
+        "Relative URL (no variables)",
+        emptyMap(),
+        null
+    )
 
     /**
      * Server 1: `https://{environment}.example.com/api/{version}`
      *
      * Main API server with variables
-     * # A line that starts with a hash mark, which a comment reads as a marker.
-     * A line that closes * / early, and one that holds """ triple quotes.
+ * # A line that starts with a hash mark, which a comment reads as a marker.
+ * A line that closes * / early, and one that holds """ triple quotes.
      */
-    val SERVER_1: ServerConfiguration =
-        ServerConfiguration(
-            "https://{environment}.example.com/api/{version}",
-            "Main API server with variables\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
-            mapOf(
-                "environment" to
-                    ServerVariable(
-                        "api",
-                        "API environment\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
-                        listOf("api", "staging", "sandbox"),
-                    ),
-                "version" to
-                    ServerVariable(
-                        "v3",
-                        "API version",
-                        listOf("v2", "v3"),
-                    ),
-            ),
-            null,
-        )
+    val SERVER_1: ServerConfiguration = ServerConfiguration(
+        "https://{environment}.example.com/api/{version}",
+        "Main API server with variables\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
+        mapOf(
+            "environment" to ServerVariable(
+                "api",
+                "API environment\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
+                listOf("api", "staging", "sandbox")),
+            "version" to ServerVariable(
+                "v3",
+                "API version",
+                listOf("v2", "v3"))
+        ),
+        null
+    )
 
     /**
      * Server 2: `https://{tenant}.example.com/api`
      *
      * Bob's "sandbox" & co: $5 #{x} a* /b
      */
-    val SERVER_2: ServerConfiguration =
-        ServerConfiguration(
-            "https://{tenant}.example.com/api",
-            "Bob's \"sandbox\" & co: \$5 #{x} a*/b",
-            mapOf(
-                "tenant" to
-                    ServerVariable(
-                        "o'neil",
-                        "Tenant's \"id\"",
-                        listOf("o'neil", "a&b"),
-                    ),
-            ),
-            null,
-        )
+    val SERVER_2: ServerConfiguration = ServerConfiguration(
+        "https://{tenant}.example.com/api",
+        "Bob's \"sandbox\" & co: \$5 #{x} a*/b",
+        mapOf(
+            "tenant" to ServerVariable(
+                "o'neil",
+                "Tenant's \"id\"",
+                listOf("o'neil", "a&b"))
+        ),
+        null
+    )
 
     /** All server configurations in declaration order. */
-    val ALL: List<ServerConfiguration> =
-        listOf(
-            SERVER_0,
-            SERVER_1,
-            SERVER_2,
-        )
+    val ALL: List<ServerConfiguration> = listOf(
+        SERVER_0,
+        SERVER_1,
+        SERVER_2
+    )
 
     /**
      * The server the specification gives the name [name] (OpenAPI 3.2 `name`).

@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class ModelDefault {
   final String? kind;
 
-  const ModelDefault({this.kind});
+  const ModelDefault({
+    this.kind,
+  });
 
   /// Creates a [ModelDefault] from a JSON map.
   factory ModelDefault.fromJson(Map<String, dynamic> json) {
     try {
-      return ModelDefault(
-        kind: decodeAt('kind', () => json['kind'] as String?),
-      );
+    return ModelDefault(
+      kind: decodeAt('kind', () => json['kind'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ModelDefault', e);
     }
@@ -40,8 +42,12 @@ class ModelDefault {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  ModelDefault copyWith({Object? kind = copyUnset}) {
-    return ModelDefault(kind: copyField<String>(kind, this.kind));
+  ModelDefault copyWith({
+    Object? kind = copyUnset,
+  }) {
+    return ModelDefault(
+      kind: copyField<String>(kind, this.kind),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -51,7 +57,8 @@ class ModelDefault {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ModelDefault && kind == other.kind;
+    return other is ModelDefault &&
+        kind == other.kind;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

@@ -10,8 +10,8 @@
 
 pub mod api;
 pub mod api_client;
-pub mod auth;
 pub mod client;
+pub mod auth;
 /* The body of a raw binary request, sent as it is read. */
 pub mod body_source;
 /* The carrier of a binary response, read as it arrives. */
@@ -27,21 +27,21 @@ pub mod json_lines_stream;
 pub(crate) mod link_header;
 pub mod paginator;
 /* The settings of one `request` call on the client. */
-pub mod api_http_response;
-pub mod api_result;
 pub mod request_options;
 pub mod server_sent_event;
 pub mod sse_stream;
 pub mod stream_options;
+pub mod api_http_response;
+pub mod api_result;
 /* The request of an operation that was built and not sent. */
-pub mod api_stream_response;
 pub mod built_request;
+pub mod api_stream_response;
 /* The call hook that runs around every operation call. It names no
  * OpenTelemetry type: the adapter is its own module. */
 pub mod call_hook;
+pub mod operation_metadata;
 pub mod configuration;
 pub mod credentials;
-pub mod operation_metadata;
 /* SDK-owned `format: date-time` newtype. Owns its `Serialize`/`Deserialize`, so the
  * canonical wire form (`+00:00` offset, fixed three-digit millisecond fraction) is
  * produced in every position a date-time appears. */
@@ -102,6 +102,8 @@ pub mod utils;
 pub(crate) mod value_serializer;
 
 pub use api_client::ApiClient;
+pub use client::Client;
+pub use client::ClientTrait;
 pub use api_http_response::{ApiHttpResponse, ResponseHeaders};
 pub use api_result::ApiResult;
 pub use api_stream_response::{ApiStreamResponse, BodyStream};
@@ -109,23 +111,19 @@ pub use auth::Authenticator;
 pub use body_source::BodySource;
 pub use built_request::BuiltRequest;
 pub use byte_stream::ByteStream;
-pub use call_hook::{
-    CallCancelled, CallHook, CallInfo, CallObserver, CallOutcome, RetryInfo, ShouldRetry,
-};
-pub use client::Client;
-pub use client::ClientTrait;
+pub use secret_string::SecretString;
+pub use json_lines_stream::JsonLinesStream;
+pub use paginator::{Page, Paginator};
+pub use request_options::RequestOptions;
+pub use server_sent_event::ServerSentEvent;
+pub use sse_stream::SseStream;
+pub use stream_options::StreamOptions;
+pub use call_hook::{CallCancelled, CallHook, CallInfo, CallObserver, CallOutcome, RetryInfo, ShouldRetry};
+pub use operation_metadata::SecurityRequirement;
 pub use clock::{Clock, SystemClock};
 pub use configuration::{Configuration, ConfigurationBuilder};
 pub use credentials::Credentials;
 pub use default_api_client::DefaultApiClient;
-pub use json_lines_stream::JsonLinesStream;
-pub use operation_metadata::SecurityRequirement;
-pub use paginator::{Page, Paginator};
-pub use request_options::RequestOptions;
-pub use secret_string::SecretString;
-pub use server_sent_event::ServerSentEvent;
-pub use sse_stream::SseStream;
-pub use stream_options::StreamOptions;
 /// The cancellation token taken by `TransportOptionsBuilder::cancellation_token` and
 /// `RequestOptions::cancellation_token`, re-exported so no direct dependency is needed.
 pub use tokio_util::sync::CancellationToken;

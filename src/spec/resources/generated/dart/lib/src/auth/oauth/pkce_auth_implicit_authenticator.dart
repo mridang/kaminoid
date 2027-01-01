@@ -14,18 +14,8 @@ import 'oauth2_implicit_authenticator.dart';
 class PkceAuthImplicitAuthenticator extends OAuth2ImplicitAuthenticator {
   /// Creates an authenticator for the `pkceAuth` security scheme.
   PkceAuthImplicitAuthenticator({
-    required String host,
-    String? clientId,
-    Map<String, String>? environment,
+    required String host, String? clientId, Map<String, String>? environment,
   }) : super(
-         host,
-         requireCredential(
-           clientId,
-           'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID',
-           'clientId',
-           environment,
-         ),
-         'https://auth.example.com/authorize',
-         ['pets:read'],
+         host, requireCredential(clientId, 'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID', 'clientId', environment), 'https://auth.example.com/authorize', ['pets:read'],
        );
 }

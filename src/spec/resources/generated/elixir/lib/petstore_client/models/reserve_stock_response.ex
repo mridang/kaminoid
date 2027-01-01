@@ -19,8 +19,8 @@ defmodule PetstoreClient.Models.ReserveStockResponse do
   @spec openapi_one_of() :: [atom(), ...]
   def openapi_one_of do
     [
-      :Reservation,
-      :ReservationReceipt
+      :"Reservation",
+      :"ReservationReceipt"
     ]
   end
 
@@ -28,8 +28,7 @@ defmodule PetstoreClient.Models.ReserveStockResponse do
   Wraps a `Reservation` as a `ReserveStockResponse`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_reservation(PetstoreClient.Models.Reservation.t()) ::
-          PetstoreClient.Models.Reservation.t()
+  @spec from_reservation(PetstoreClient.Models.Reservation.t()) :: PetstoreClient.Models.Reservation.t()
   def from_reservation(%{__struct__: PetstoreClient.Models.Reservation} = value), do: value
 
   def from_reservation(value) do
@@ -54,10 +53,8 @@ defmodule PetstoreClient.Models.ReserveStockResponse do
   Wraps a `ReservationReceipt` as a `ReserveStockResponse`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_reservation_receipt(PetstoreClient.Models.ReservationReceipt.t()) ::
-          PetstoreClient.Models.ReservationReceipt.t()
-  def from_reservation_receipt(%{__struct__: PetstoreClient.Models.ReservationReceipt} = value),
-    do: value
+  @spec from_reservation_receipt(PetstoreClient.Models.ReservationReceipt.t()) :: PetstoreClient.Models.ReservationReceipt.t()
+  def from_reservation_receipt(%{__struct__: PetstoreClient.Models.ReservationReceipt} = value), do: value
 
   def from_reservation_receipt(value) do
     raise ArgumentError,
@@ -95,16 +92,12 @@ defmodule PetstoreClient.Models.ReserveStockResponse do
       end)
 
     cond do
-      not is_nil(result) ->
-        result
-
-      :AnyType in openapi_one_of() ->
-        data
-
+      not is_nil(result) -> result
+      :AnyType in openapi_one_of() -> data
       true ->
         # Raise on union no-match (see comment above).
         raise PetstoreClient.Errors.SerializationException,
-          message: "JSON did not match any schema in the ReserveStockResponse oneOf union"
+              message: "JSON did not match any schema in the ReserveStockResponse oneOf union"
     end
   end
 
@@ -147,4 +140,5 @@ defmodule PetstoreClient.Models.ReserveStockResponse do
 
   defp encode_byte_variant(value),
     do: PetstoreClient.ObjectSerializer.sanitize_for_serialization(value)
+
 end

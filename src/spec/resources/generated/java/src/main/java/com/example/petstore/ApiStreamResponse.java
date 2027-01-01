@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,69 +15,68 @@ import java.util.Base64;
 
 /**
  * An HTTP response whose body has not been read yet: the status code, the headers and the open
- * body. It is what {@link ApiClient#sendStreaming} returns. The caller owns the body and must close
- * it; closing aborts the connection instead of draining it.
+ * body. It is what {@link ApiClient#sendStreaming} returns. The caller owns the body and must
+ * close it; closing aborts the connection instead of draining it.
  *
- * <p>A non-2xx response is returned like any other, with its body open; a caller that does not want
- * it reads a bounded part with {@link #readBounded(int)} or closes it.
+ * <p>A non-2xx response is returned like any other, with its body open; a caller that does not
+ * want it reads a bounded part with {@link #readBounded(int)} or closes it.
  *
  * @param statusCode the HTTP status code
- * @param headers the response headers, every repeated line kept (see {@link
- *     ApiHttpResponse.ResponseHeaders})
+ * @param headers the response headers, every repeated line kept (see {@link ApiHttpResponse.ResponseHeaders})
  * @param body the open response body, decoded when the server compressed it
  */
-public record ApiStreamResponse(
-    int statusCode, ApiHttpResponse.ResponseHeaders headers, InputStream body)
-    implements AutoCloseable {
+public record ApiStreamResponse(int statusCode, ApiHttpResponse.ResponseHeaders headers, InputStream body)
+        implements AutoCloseable {
 
-  /** Creates a response. */
-  public ApiStreamResponse(
-      int statusCode, ApiHttpResponse.ResponseHeaders headers, InputStream body) {
-    this.statusCode = statusCode;
-    this.headers = headers;
-    this.body = body;
-  }
-
-  /**
-   * Reads at most {@code maxBytes} of the body, closes it and returns the result as a buffered
-   * response, so the same typed error as a buffered call can be raised from it. The body text is
-   * decoded for a text content type and is Base64 text otherwise, as a buffered response is.
-   *
-   * @param maxBytes the most bytes to read
-   * @return the buffered response
-   */
-  public ApiHttpResponse readBounded(int maxBytes) {
-    try (InputStream in = body) {
-      byte[] bytes = AbstractApiClient.readUpTo(in, maxBytes);
-      String declaredType = headers.firstValue("content-type").orElse(null);
-      String contentType = declaredType == null ? "" : declaredType;
-      String text =
-          AbstractApiClient.isTextContentType(contentType)
-              ? new String(bytes, AbstractApiClient.parseCharset(contentType))
-              : Base64.getEncoder().encodeToString(bytes);
-      return new ApiHttpResponse(statusCode, text, headers);
-    } catch (IOException failure) {
-      return new ApiHttpResponse(statusCode, "", headers);
+    /**
+     * Creates a response.
+     */
+    public ApiStreamResponse(int statusCode, ApiHttpResponse.ResponseHeaders headers, InputStream body) {
+        this.statusCode = statusCode;
+        this.headers = headers;
+        this.body = body;
     }
-  }
 
-  /** Closes the body, which aborts the connection. */
-  @Override
-  public void close() {
-    try {
-      body.close();
-    } catch (IOException ignored) {
-      /* the connection is being dropped either way */
+    /**
+     * Reads at most {@code maxBytes} of the body, closes it and returns the result as a buffered
+     * response, so the same typed error as a buffered call can be raised from it. The body text is
+     * decoded for a text content type and is Base64 text otherwise, as a buffered response is.
+     *
+     * @param maxBytes the most bytes to read
+     * @return the buffered response
+     */
+    public ApiHttpResponse readBounded(int maxBytes) {
+        try (InputStream in = body) {
+            byte[] bytes = AbstractApiClient.readUpTo(in, maxBytes);
+            String declaredType = headers.firstValue("content-type").orElse(null);
+            String contentType = declaredType == null ? "" : declaredType;
+            String text =
+                    AbstractApiClient.isTextContentType(contentType)
+                            ? new String(bytes, AbstractApiClient.parseCharset(contentType))
+                            : Base64.getEncoder().encodeToString(bytes);
+            return new ApiHttpResponse(statusCode, text, headers);
+        } catch (IOException failure) {
+            return new ApiHttpResponse(statusCode, "", headers);
+        }
     }
-  }
 
-  /**
-   * Describes the response by its status only; the headers and the body are never shown.
-   *
-   * @return the status
-   */
-  @Override
-  public String toString() {
-    return "ApiStreamResponse{statusCode=" + statusCode + "}";
-  }
+    /** Closes the body, which aborts the connection. */
+    @Override
+    public void close() {
+        try {
+            body.close();
+        } catch (IOException ignored) {
+            /* the connection is being dropped either way */
+        }
+    }
+
+    /**
+     * Describes the response by its status only; the headers and the body are never shown.
+     *
+     * @return the status
+     */
+    @Override
+    public String toString() {
+        return "ApiStreamResponse{statusCode=" + statusCode + "}";
+    }
 }

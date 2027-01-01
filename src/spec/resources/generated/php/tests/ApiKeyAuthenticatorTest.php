@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -91,7 +89,6 @@ test('a CR or LF in a cookie API key is refused at construction', function (): v
 
 test('rejects a CR in a header API key value at construction', function (): void {
     // RFC 7230 §3.2.6 — header field-value is HTAB / SP / VCHAR.
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-Api-Key', "abc\r\nInjected: yes", ApiKeyLocation::HEADER))
         ->toThrow(\InvalidArgumentException::class);
 })->group('authapikey018');
@@ -122,7 +119,7 @@ test('the redacted repr shows the non secret fields and masks the key', function
 
 test('generated scheme wrappers emit their key at their spec location', function (): void {
     $wrappers = 0;
-    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, ApiKeyAuthenticator::class)) {
             continue;
@@ -150,7 +147,7 @@ test('generated scheme wrappers emit their key at their spec location', function
 
 test('wrappers reject an empty key at construction', function (): void {
     $wrappers = 0;
-    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, ApiKeyAuthenticator::class)) {
             continue;
@@ -166,7 +163,7 @@ test('wrappers reject an empty key at construction', function (): void {
 
 test('every API key wrapper validates eagerly and redacts the key', function (): void {
     $wrappers = 0;
-    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, ApiKeyAuthenticator::class)) {
             continue;
@@ -187,7 +184,6 @@ test('every API key wrapper validates eagerly and redacts the key', function ():
 })->group('authapikey020');
 
 /**
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * Runs $body with the API key environment variable of ApiKeyHeaderAuthenticator set to $value (null unsets it), then restores it.
  */
 function withApiKeyEnvironment(?string $value, callable $body): void
@@ -251,7 +247,6 @@ test('reads the environment once when the authenticator is built', function (): 
     }
 })->group('lifecycle025');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an empty API key scheme environment variable counts as unset and fails naming it', function (?string $value): void {
     withApiKeyEnvironment($value, function (): void {
         expect(fn () => new ApiKeyHeaderAuthenticator('https://api.example.com'))
@@ -416,7 +411,7 @@ function apiKeysSentBy(ApiKeyAuthenticator $auth): array
 function assertApiKeyWrappersRefuseEmptyVariable(string $where): void
 {
     $matched = 0;
-    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, ApiKeyAuthenticator::class)) {
             continue;
@@ -442,7 +437,7 @@ function assertApiKeyWrappersRefuseEmptyVariable(string $where): void
 
 test('an API key is read from the environment when none is passed and a passed key wins', function (): void {
     $wrappers = 0;
-    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, ApiKeyAuthenticator::class)) {
             continue;
@@ -479,7 +474,7 @@ test('a cookie key accepts a non ASCII value', function (): void {
 
 test('generated API key scheme wrappers mask the key in their debug output', function (): void {
     $wrappers = 0;
-    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, ApiKeyAuthenticator::class)) {
             continue;
@@ -514,7 +509,7 @@ test('an API key in a header is sent under the header name the spec declares', f
 test('an authenticator with no credential source is refused at construction', function (): void {
     expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', null, ApiKeyLocation::HEADER))
         ->toThrow(\InvalidArgumentException::class);
-    expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', null, ApiKeyLocation::HEADER))
+    expect(fn () => new ApiKeyAuthenticator('https://api.example.com', 'X-API-Key', null, ApiKeyLocation::HEADER, null))
         ->toThrow(\InvalidArgumentException::class);
 })->group('auth004');
 
@@ -601,7 +596,6 @@ test('the API key query wrapper sends its key as the api key query parameter on 
 })->group('misc189');
 
 test('a secret key is accepted like the plain key and sent as its value', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $auth = new ApiKeyAuthenticator('https://api.example.com', 'api_key', new \PetstoreClient\SecretString('abc123'), ApiKeyLocation::QUERY);
     expect($auth->getQueryParams())->toBe(['api_key' => 'abc123']);
     expect(print_r($auth, true))->not->toContain('abc123');

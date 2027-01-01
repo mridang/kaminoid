@@ -9,40 +9,38 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional, Set, Union
-
-from pydantic import ConfigDict, Field, SerializationInfo, StrictStr, model_serializer
-
-from petstore_client._types import ApiModel, CanonicalUuid, hash_model
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import CanonicalUuid
+from pydantic import StrictStr
+from typing import Dict
+from typing import List
+from typing import Optional
+from typing import Set
+from decimal import Decimal
+from enum import Enum
 
 class AliasContainers(ApiModel):
     """
     AliasContainers
     """
 
-    ids: Optional[List[StrictStr]] = Field(default=None, alias="ids")
-    unique_ids: Optional[Set[StrictStr]] = Field(default=None, alias="uniqueIds")
-    ids_by_name: Optional[Dict[str, StrictStr]] = Field(default=None, alias="idsByName")
-    sessions: Optional[List[CanonicalUuid]] = Field(default=None, alias="sessions")
-    bags: Optional[List[Dict[str, object]]] = Field(default=None, alias="bags")
-    bags_by_name: Optional[Dict[str, Dict[str, object]]] = Field(
-        default=None, alias="bagsByName"
-    )
-    described_bag: Optional[object] = Field(
-        default=None,
-        alias="describedBag",
-        description="A described alias of a free-form object.",
-    )
-    described_bags: Optional[List[Dict[str, object]]] = Field(
-        default=None, alias="describedBags"
-    )
-    wrapped_notes: Optional[List[Note]] = Field(default=None, alias="wrappedNotes")
-    bags_or_none: Optional[List[Dict[str, object]]] = Field(
-        default_factory=lambda: [], alias="bagsOrNone"
-    )
+    ids: Optional[List[StrictStr]] = Field(default=None, alias='ids')
+    unique_ids: Optional[Set[StrictStr]] = Field(default=None, alias='uniqueIds')
+    ids_by_name: Optional[Dict[str, StrictStr]] = Field(default=None, alias='idsByName')
+    sessions: Optional[List[CanonicalUuid]] = Field(default=None, alias='sessions')
+    bags: Optional[List[Dict[str, object]]] = Field(default=None, alias='bags')
+    bags_by_name: Optional[Dict[str, Dict[str, object]]] = Field(default=None, alias='bagsByName')
+    described_bag: Optional[object] = Field(default=None, alias='describedBag', description="A described alias of a free-form object.")
+    described_bags: Optional[List[Dict[str, object]]] = Field(default=None, alias='describedBags')
+    wrapped_notes: Optional[List[Note]] = Field(default=None, alias='wrappedNotes')
+    bags_or_none: Optional[List[Dict[str, object]]] = Field(default_factory=lambda: [], alias='bagsOrNone')
 
-    @model_serializer(mode="wrap")
+    @model_serializer(mode='wrap')
     def _write_required_nullable(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -53,7 +51,7 @@ class AliasContainers(ApiModel):
         (D222), must stay on the wire as an explicit null.
         """
         data = handler(self)
-        data.setdefault("bagsOrNone" if info.by_alias else "bags_or_none", None)
+        data.setdefault('bagsOrNone' if info.by_alias else 'bags_or_none', None)
         return data
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
@@ -69,39 +67,36 @@ class AliasContainers(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.note import NoteDict
 
 _AliasContainersDictRequired = typing.TypedDict(
-    "_AliasContainersDictRequired",
+    '_AliasContainersDictRequired',
     {
-        "bagsOrNone": "Optional[List[Dict[str, object]]]",
+        'bagsOrNone': 'Optional[List[Dict[str, object]]]',
     },
 )
 
 _AliasContainersDictOptional = typing.TypedDict(
-    "_AliasContainersDictOptional",
+    '_AliasContainersDictOptional',
     {
-        "ids": "Optional[List[StrictStr]]",
-        "uniqueIds": "Optional[Union[Set[StrictStr], List[StrictStr]]]",
-        "idsByName": "Optional[Dict[str, StrictStr]]",
-        "sessions": "Optional[List[CanonicalUuid]]",
-        "bags": "Optional[List[Dict[str, object]]]",
-        "bagsByName": "Optional[Dict[str, Dict[str, object]]]",
-        "describedBag": "Optional[object]",
-        "describedBags": "Optional[List[Dict[str, object]]]",
-        "wrappedNotes": "Optional[typing.Sequence[Union[Note, NoteDict]]]",
+        'ids': 'Optional[List[StrictStr]]',
+        'uniqueIds': 'Optional[Union[Set[StrictStr], List[StrictStr]]]',
+        'idsByName': 'Optional[Dict[str, StrictStr]]',
+        'sessions': 'Optional[List[CanonicalUuid]]',
+        'bags': 'Optional[List[Dict[str, object]]]',
+        'bagsByName': 'Optional[Dict[str, Dict[str, object]]]',
+        'describedBag': 'Optional[object]',
+        'describedBags': 'Optional[List[Dict[str, object]]]',
+        'wrappedNotes': 'Optional[typing.Sequence[Union[Note, NoteDict]]]',
     },
     total=False,
 )
 
-
 class AliasContainersDict(_AliasContainersDictRequired, _AliasContainersDictOptional):
     """The dict form of :class:`AliasContainers`."""
-
 
 from petstore_client.models.note import Note
 

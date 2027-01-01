@@ -19,7 +19,9 @@ pub struct File {
 impl File {
     /// Creates a new File instance with required parameters.
     pub fn new() -> Self {
-        Self { size: None }
+        Self {
+            size: None,
+        }
     }
 
     /// Returns this value with `size` replaced, every other field kept.

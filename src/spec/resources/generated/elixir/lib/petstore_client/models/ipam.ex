@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.IPAM do
       driver: "String.t()"
     }
   end
+
 end

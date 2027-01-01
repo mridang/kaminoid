@@ -105,10 +105,7 @@ defmodule PetstoreClient.JsonLinesStream do
       decoder: decoder,
       max_bytes: max_bytes,
       record_separated:
-        frames_records?(
-          PetstoreClient.ResponseHeaders.get(source.headers, "content-type"),
-          record_separated
-        ),
+        frames_records?(PetstoreClient.ResponseHeaders.get(source.headers, "content-type"), record_separated),
       counters: :atomics.new(1, signed: false)
     }
   end
@@ -116,8 +113,7 @@ defmodule PetstoreClient.JsonLinesStream do
   # Whether a body is framed in records: what its content type says, or what the operation
   # declares when the media type names no framing.
   defp frames_records?(content_type, declared) do
-    media_type =
-      (content_type || "") |> String.split(";") |> hd() |> String.trim() |> String.downcase()
+    media_type = (content_type || "") |> String.split(";") |> hd() |> String.trim() |> String.downcase()
 
     case media_type |> String.split(["/", "+"]) |> List.last() do
       "json-seq" -> true
@@ -137,14 +133,10 @@ defmodule PetstoreClient.JsonLinesStream do
   end
 
   defp start(stream) do
-    boundary =
-      multipart_boundary(PetstoreClient.ResponseHeaders.get(stream.headers, "content-type"))
+    boundary = multipart_boundary(PetstoreClient.ResponseHeaders.get(stream.headers, "content-type"))
 
     %{
-      cont:
-        &Enumerable.reduce(ByteStream.chunks(stream.source), &1, fn chunk, _acc ->
-          {:suspend, chunk}
-        end),
+      cont: &Enumerable.reduce(ByteStream.chunks(stream.source), &1, fn chunk, _acc -> {:suspend, chunk} end),
       lines: EventStream.new_lines(stream.max_bytes),
       line_no: 0,
       queue: [],
@@ -164,10 +156,7 @@ defmodule PetstoreClient.JsonLinesStream do
 
   # A multipart response with no boundary can not be read: the first read raises.
   defp reject_missing_boundary(%{boundary: ""} = state) do
-    error = %SerializationException{
-      message: "The multipart response has no boundary in its Content-Type"
-    }
-
+    error = %SerializationException{message: "The multipart response has no boundary in its Content-Type"}
     %{state | queue: [{1, {:error, error}}], eof: true, closed: true}
   end
 
@@ -186,11 +175,8 @@ defmodule PetstoreClient.JsonLinesStream do
 
   defp boundary_parameter(parameter) do
     case String.split(parameter, "=", parts: 2) do
-      [name, value] ->
-        if String.downcase(String.trim(name)) == "boundary", do: strip_quotes(String.trim(value))
-
-      _other ->
-        nil
+      [name, value] -> if String.downcase(String.trim(name)) == "boundary", do: strip_quotes(String.trim(value))
+      _other -> nil
     end
   end
 
@@ -228,8 +214,7 @@ defmodule PetstoreClient.JsonLinesStream do
     end
   end
 
-  defp enqueue(%{record_separated: true} = state, lines),
-    do: Enum.reduce(lines, state, &fold_record/2)
+  defp enqueue(%{record_separated: true} = state, lines), do: Enum.reduce(lines, state, &fold_record/2)
 
   defp enqueue(%{boundary: boundary} = state, lines) when is_binary(boundary),
     do: Enum.reduce(lines, state, &fold_part/2)
@@ -253,13 +238,7 @@ defmodule PetstoreClient.JsonLinesStream do
   # the open record with a newline in front of it. Each finished record is queued as {number, text}.
   defp fold_record({:error, _exception} = error, state) do
     number = max(state.record_no, 1)
-
-    %{
-      state
-      | queue:
-          state.queue ++
-            [{number, too_long(error, "Record #{number} of the JSON sequence response")}]
-    }
+    %{state | queue: state.queue ++ [{number, too_long(error, "Record #{number} of the JSON sequence response")}]}
   end
 
   defp fold_record(<<@rs, rest::binary>>, state) do
@@ -272,8 +251,7 @@ defmodule PetstoreClient.JsonLinesStream do
     if String.trim(line) == "", do: state, else: missing_separator(state)
   end
 
-  defp fold_record(line, %{record: {number, text}} = state),
-    do: %{state | record: {number, text <> "\n" <> line}}
+  defp fold_record(line, %{record: {number, text}} = state), do: %{state | record: {number, text <> "\n" <> line}}
 
   defp close_record(%{record: nil} = state), do: state
 
@@ -321,17 +299,10 @@ defmodule PetstoreClient.JsonLinesStream do
 
     if bytes > state.max do
       error = %SerializationException{
-        message:
-          "Part #{number} of the multipart response is too long: A part is longer than #{state.max} bytes"
+        message: "Part #{number} of the multipart response is too long: A part is longer than #{state.max} bytes"
       }
 
-      %{
-        state
-        | part: nil,
-          closed: true,
-          eof: true,
-          queue: state.queue ++ [{number, {:error, error}}]
-      }
+      %{state | part: nil, closed: true, eof: true, queue: state.queue ++ [{number, {:error, error}}]}
     else
       %{state | part: {number, :body, [line | lines], bytes}}
     end
@@ -340,18 +311,11 @@ defmodule PetstoreClient.JsonLinesStream do
   defp close_part(%{part: nil} = state), do: state
 
   defp close_part(%{part: {number, _phase, lines, _bytes}} = state) do
-    %{
-      state
-      | part: nil,
-        queue: state.queue ++ [{number, lines |> Enum.reverse() |> Enum.join("\n")}]
-    }
+    %{state | part: nil, queue: state.queue ++ [{number, lines |> Enum.reverse() |> Enum.join("\n")}]}
   end
 
   defp unit(%{record_separated: true}), do: {"Record", "the JSON sequence response"}
-
-  defp unit(%{boundary: boundary}) when is_binary(boundary),
-    do: {"Part", "the multipart response"}
-
+  defp unit(%{boundary: boundary}) when is_binary(boundary), do: {"Part", "the multipart response"}
   defp unit(_state), do: {"Line", "the JSON Lines response"}
 
   # At the end of the body the open record is finished, and a body that had no RS byte is an error.
@@ -363,8 +327,7 @@ defmodule PetstoreClient.JsonLinesStream do
   defp missing_separator(state) do
     error =
       %SerializationException{
-        message:
-          "Record 1 of the JSON sequence response does not start with the record separator (RS, 0x1E)"
+        message: "Record 1 of the JSON sequence response does not start with the record separator (RS, 0x1E)"
       }
 
     %{state | queue: state.queue ++ [{1, {:error, error}}], saw_rs: true}
@@ -384,16 +347,11 @@ defmodule PetstoreClient.JsonLinesStream do
     value
   rescue
     error in [SerializationException] ->
-      reraise %{
-                error
-                | message: "#{unit} #{number} of #{scope} does not decode: #{error.message}"
-              },
-              __STACKTRACE__
+      reraise %{error | message: "#{unit} #{number} of #{scope} does not decode: #{error.message}"}, __STACKTRACE__
   end
 
   defimpl Enumerable do
-    def reduce(stream, acc, fun),
-      do: Enumerable.reduce(PetstoreClient.JsonLinesStream.items(stream), acc, fun)
+    def reduce(stream, acc, fun), do: Enumerable.reduce(PetstoreClient.JsonLinesStream.items(stream), acc, fun)
 
     def count(_stream), do: {:error, __MODULE__}
 

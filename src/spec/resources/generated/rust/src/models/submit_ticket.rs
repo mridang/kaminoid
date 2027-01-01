@@ -39,9 +39,7 @@ impl<'de> serde::Deserialize<'de> for SubmitTicketReplyChannelsEnum {
         match value.as_str() {
             "text" => Ok(SubmitTicketReplyChannelsEnum::Text),
             "audio" => Ok(SubmitTicketReplyChannelsEnum::Audio),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum SubmitTicketReplyChannelsEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum SubmitTicketReplyChannelsEnum"))),
         }
     }
 }
@@ -61,17 +59,13 @@ pub struct SubmitTicket {
     /// Example: `Broken latch`
     #[serde(rename = "subject")]
     pub subject: String,
-    #[serde(
-        rename = "reply_channels",
-        default = "default_reply_channels",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "reply_channels", default = "default_reply_channels", skip_serializing_if = "Option::is_none")]
     pub reply_channels: Option<Vec<SubmitTicketReplyChannelsEnum>>,
 }
 
 impl SubmitTicket {
     /// Creates a new SubmitTicket instance with required parameters.
-    pub fn new(subject: String) -> Self {
+    pub fn new(subject: String, ) -> Self {
         Self {
             subject,
             reply_channels: Some(vec![SubmitTicketReplyChannelsEnum::Audio]),
@@ -89,10 +83,7 @@ impl SubmitTicket {
     /// Returns this value with `reply_channels` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_reply_channels(
-        mut self,
-        reply_channels: Vec<SubmitTicketReplyChannelsEnum>,
-    ) -> Self {
+    pub fn with_reply_channels(mut self, reply_channels: Vec<SubmitTicketReplyChannelsEnum>) -> Self {
         self.reply_channels = Some(reply_channels);
         self
     }

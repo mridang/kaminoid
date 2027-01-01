@@ -98,4 +98,5 @@ defmodule PetstoreClient.Models.RejectedRequest do
       message: "String.t()"
     }
   end
+
 end

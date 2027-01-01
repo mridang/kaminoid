@@ -15,8 +15,8 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use super::{Authenticator, ChallengeCallback, ChallengeResponder};
-use crate::errors::configuration_exception::ConfigurationException;
 use crate::secret_string::SecretString;
+use crate::errors::configuration_exception::ConfigurationException;
 
 /// A callback that returns the current bearer token. It is called for every
 /// request, so a token that is renewed elsewhere is picked up without
@@ -49,18 +49,12 @@ fn validate_token(token: &str) -> Result<(), ConfigurationException> {
     /* Reject empty / whitespace-only tokens: emitting a bare
      * `Authorization: Bearer ` header would send the request
      * unauthenticated. Fail closed. */
-    if token
-        .chars()
-        .all(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c'))
-    {
+    if token.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c')) {
         return Err(ConfigurationException::InvalidArgument(
             "Bearer token must not be empty".to_string(),
         ));
     }
-    if token
-        .chars()
-        .any(|c| c != '\t' && ((c as u32) < 0x20 || (c as u32) >= 0x7F))
-    {
+    if token.chars().any(|c| c != '\t' && ((c as u32) < 0x20 || (c as u32) >= 0x7F)) {
         return Err(ConfigurationException::InvalidArgument(
             "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
                 .to_string(),
@@ -74,8 +68,7 @@ fn authorization_value(token: &str) -> String {
     /* Dedupe "Bearer " prefix (case-insensitive ASCII): tokens read
      * from env files are commonly stored already-prefixed; emitting
      * "Bearer Bearer xyz" would otherwise silently break auth. */
-    let value: &str = if token.len() >= 7 && token.as_bytes()[..7].eq_ignore_ascii_case(b"Bearer ")
-    {
+    let value: &str = if token.len() >= 7 && token.as_bytes()[..7].eq_ignore_ascii_case(b"Bearer ") {
         &token[7..]
     } else {
         token
@@ -174,12 +167,8 @@ impl Authenticator for BearerAuthenticator {
         &'a self,
     ) -> Pin<
         Box<
-            dyn Future<
-                    Output = Result<
-                        HashMap<String, String>,
-                        Box<dyn std::error::Error + Send + Sync>,
-                    >,
-                > + Send
+            dyn Future<Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
                 + 'a,
         >,
     > {

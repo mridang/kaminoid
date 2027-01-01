@@ -19,7 +19,9 @@ pub struct DossierSigner {
 impl DossierSigner {
     /// Creates a new DossierSigner instance with required parameters.
     pub fn new() -> Self {
-        Self { initials: None }
+        Self {
+            initials: None,
+        }
     }
 
     /// Returns this value with `initials` replaced, every other field kept.

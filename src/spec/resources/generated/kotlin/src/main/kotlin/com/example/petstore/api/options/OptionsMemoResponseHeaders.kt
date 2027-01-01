@@ -13,6 +13,7 @@ class OptionsMemoResponseHeaders(
     val allow: String? = null,
 ) {
     companion object {
+
         /**
          * Reads the declared headers from the response headers of a call, matching each name in
          * any letter case. A header the response does not carry stays null; a `Set-Cookie` row

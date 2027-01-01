@@ -13,9 +13,9 @@ package models
 
 // PetMatchPage is a model class generated from the OpenAPI schema.
 type PetMatchPage struct {
-	Pets       *[]Pet    `json:"pets,omitempty"`
-	Owners     *[]string `json:"owners,omitempty"`
-	NextCursor *string   `json:"next_cursor,omitempty"`
+	Pets *[]Pet `json:"pets,omitempty"`
+	Owners *[]string `json:"owners,omitempty"`
+	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
 // Equal reports whether this PetMatchPage is value-equal to other.
@@ -75,7 +75,8 @@ func (o PetMatchPage) WithoutNextCursor() PetMatchPage {
 
 // NewPetMatchPage creates a new PetMatchPage instance.
 func NewPetMatchPage() *PetMatchPage {
-	return &PetMatchPage{}
+	return &PetMatchPage{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -54,10 +54,7 @@ defmodule PetstoreClient.PaginatorTest do
           |> Enum.concat(headers)
           |> Enum.map_join("", &(&1 <> "\r\n"))
 
-        :gen_tcp.send(
-          socket,
-          "HTTP/1.1 #{status} Test\r\n" <> lines <> "Connection: close\r\n\r\n" <> body
-        )
+        :gen_tcp.send(socket, "HTTP/1.1 #{status} Test\r\n" <> lines <> "Connection: close\r\n\r\n" <> body)
       end
     end)
   end
@@ -99,18 +96,8 @@ defmodule PetstoreClient.PaginatorTest do
     end)
   end
 
-  defp pet_api(
-         server,
-         transport \\ [max_retries: 0],
-         default_headers \\ %{},
-         authenticator \\ nil
-       ) do
-    config =
-      PetstoreClient.Configuration.new(
-        base_url: RawServer.url(server, ""),
-        default_headers: default_headers
-      )
-
+  defp pet_api(server, transport \\ [max_retries: 0], default_headers \\ %{}, authenticator \\ nil) do
+    config = PetstoreClient.Configuration.new(base_url: RawServer.url(server, ""), default_headers: default_headers)
     client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(transport))
     PetstoreClient.Api.PetApi.new(client, config, authenticator)
   end
@@ -137,8 +124,7 @@ defmodule PetstoreClient.PaginatorTest do
 
   # Five pets in total, p0 to p4. The offset and page servers answer pages of two; the page server
   # sets has_more on every page, so only an empty page ends it.
-  defp pet_range(from, to),
-    do: Enum.map_join(from..(to - 1)//1, ",", fn index -> pet_json("p#{index}") end)
+  defp pet_range(from, to), do: Enum.map_join(from..(to - 1)//1, ",", fn index -> pet_json("p#{index}") end)
 
   defp offset_server do
     paged_server(fn request, _hit ->
@@ -172,24 +158,15 @@ defmodule PetstoreClient.PaginatorTest do
     paged_server(fn request, _hit ->
       index = String.to_integer(request.query["p"] || "0")
       host = request.headers["host"]
-
-      next =
-        if index + 1 < pages,
-          do: ~s(,"next_url":"http://#{host}/pet/next?p=#{index + 1}"),
-          else: ""
-
+      next = if index + 1 < pages, do: ~s(,"next_url":"http://#{host}/pet/next?p=#{index + 1}"), else: ""
       ok(~s({"items":[#{pet_json("f#{index}")}]#{next}}))
     end)
   end
 
   defp wait_until(condition, tries \\ 250) do
     cond do
-      condition.() ->
-        :ok
-
-      tries == 0 ->
-        flunk("the condition was not met in time")
-
+      condition.() -> :ok
+      tries == 0 -> flunk("the condition was not met in time")
       true ->
         Process.sleep(20)
         wait_until(condition, tries - 1)
@@ -216,9 +193,7 @@ defmodule PetstoreClient.PaginatorTest do
   test "a token cursor operation yields every item of every page in order sending each next cursor" do
     server = catalog_server(3, 2)
 
-    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()) ==
-             ["p0-0", "p0-1", "p1-0", "p1-1", "p2-0", "p2-1"]
-
+    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()) == ["p0-0", "p0-1", "p1-0", "p1-1", "p2-0", "p2-1"]
     assert seen_param(server, "cursor") == [nil, "c1", "c2"]
   end
 
@@ -227,28 +202,16 @@ defmodule PetstoreClient.PaginatorTest do
     server = catalog_server(3, 2)
     paginator = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
 
-    delivered =
-      paginator
-      |> PetstoreClient.Paginator.items()
-      |> Enum.map(fn pet -> {pet.name, RawServer.hits(server)} end)
+    delivered = paginator |> PetstoreClient.Paginator.items() |> Enum.map(fn pet -> {pet.name, RawServer.hits(server)} end)
 
-    assert delivered == [
-             {"p0-0", 1},
-             {"p0-1", 1},
-             {"p1-0", 2},
-             {"p1-1", 2},
-             {"p2-0", 3},
-             {"p2-1", 3}
-           ]
+    assert delivered == [{"p0-0", 1}, {"p0-1", 1}, {"p1-0", 2}, {"p1-1", 2}, {"p2-0", 3}, {"p2-1", 3}]
   end
 
   @tag bhv: "pagination004"
   test "an offset and limit operation advances the offset by the items received and ends on an empty page" do
     server = offset_server()
 
-    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_offsets_pages()) ==
-             ["p0", "p1", "p2", "p3", "p4"]
-
+    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_offsets_pages()) == ["p0", "p1", "p2", "p3", "p4"]
     assert seen_param(server, "offset") == [nil, "2", "4", "5"]
   end
 
@@ -256,12 +219,7 @@ defmodule PetstoreClient.PaginatorTest do
   test "a page number operation starts at the supplied page and increments it" do
     server = page_number_server()
 
-    assert names_of(
-             server
-             |> pet_api()
-             |> PetstoreClient.Api.PetApi.list_pet_page_numbers_pages()
-           ) == ["p0", "p1", "p2", "p3", "p4"]
-
+    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_page_numbers_pages()) == ["p0", "p1", "p2", "p3", "p4"]
     assert seen_param(server, "page") == [nil, "2", "3", "4"]
   end
 
@@ -269,14 +227,7 @@ defmodule PetstoreClient.PaginatorTest do
   test "an id cursor operation ends when has more is false" do
     server = after_server()
 
-    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pets_after_pages()) == [
-             "p0",
-             "p1",
-             "p2",
-             "p3",
-             "p4"
-           ]
-
+    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pets_after_pages()) == ["p0", "p1", "p2", "p3", "p4"]
     assert seen_param(server, "starting_after") == [nil, "p1", "p3"]
     assert RawServer.hits(server) == 3
   end
@@ -285,12 +236,7 @@ defmodule PetstoreClient.PaginatorTest do
   test "a Link header operation follows rel next and ends when it is absent" do
     server = feed_server(3)
 
-    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_feed_pages()) == [
-             "f0",
-             "f1",
-             "f2"
-           ]
-
+    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_feed_pages()) == ["f0", "f1", "f2"]
     assert seen_param(server, "page") == [nil, "1", "2"]
     assert server |> seen() |> Enum.at(2) |> Map.get(:path) == "/pet/feed"
   end
@@ -301,9 +247,7 @@ defmodule PetstoreClient.PaginatorTest do
 
     origin =
       paged_server(fn _request, _hit ->
-        ok("[" <> pet_json("f0") <> "]", [
-          "Link: <#{RawServer.url(elsewhere, "/pet/feed?page=1")}>; rel=\"next\""
-        ])
+        ok("[" <> pet_json("f0") <> "]", ["Link: <#{RawServer.url(elsewhere, "/pet/feed?page=1")}>; rel=\"next\""])
       end)
 
     api = pet_api(origin, [max_retries: 0], %{"Authorization" => "Bearer secret"})
@@ -327,10 +271,7 @@ defmodule PetstoreClient.PaginatorTest do
             else: ok(~s({"items":[#{pet_json("only")}]#{ending}}))
         end)
 
-      assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()) ==
-               ["only"],
-             ending
-
+      assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()) == ["only"], ending
       assert RawServer.hits(server) == 2, "the empty page continued and the end ended: #{ending}"
     end
   end
@@ -343,12 +284,7 @@ defmodule PetstoreClient.PaginatorTest do
         ok(catalog_body(page, 2, 2), ["X-Page: #{page}"])
       end)
 
-    [first, second] =
-      server
-      |> pet_api()
-      |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
-      |> PetstoreClient.Paginator.pages()
-      |> Enum.to_list()
+    [first, second] = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> PetstoreClient.Paginator.pages() |> Enum.to_list()
 
     assert Enum.map(first.items, & &1.name) == ["p0-0", "p0-1"]
     assert first.result.status_code == 200
@@ -362,13 +298,7 @@ defmodule PetstoreClient.PaginatorTest do
   @tag bhv: "pagination011"
   test "the cursor passed to the paged method is the starting position and the first request sends it" do
     server = catalog_server(3, 1)
-
-    paginator =
-      server
-      |> pet_api()
-      |> PetstoreClient.Api.PetApi.list_pet_catalog_pages(
-        %PetstoreClient.Api.Options.ListPetCatalogOptions{cursor: "c1"}
-      )
+    paginator = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages(%PetstoreClient.Api.Options.ListPetCatalogOptions{cursor: "c1"})
 
     assert names_of(paginator) == ["p1-0", "p2-0"]
     assert hd(seen_param(server, "cursor")) == "c1"
@@ -378,10 +308,7 @@ defmodule PetstoreClient.PaginatorTest do
   test "a request url on a pages function is the first page only and the next page is requested as the document says" do
     server = catalog_server(3, 1)
     first = [request_url: RawServer.url(server, "/saved/list?cursor=c1")]
-
-    documented = %PetstoreClient.Api.Options.ListPetCatalogOptions{
-      request_url: first[:request_url]
-    }
+    documented = %PetstoreClient.Api.Options.ListPetCatalogOptions{request_url: first[:request_url]}
 
     for paginator <- [
           PetstoreClient.Api.PetApi.list_pet_catalog_pages(pet_api(server), nil, first),
@@ -392,18 +319,10 @@ defmodule PetstoreClient.PaginatorTest do
     end
 
     assert seen_param(server, "cursor") == List.flatten(List.duplicate(["c1", "c2"], 4))
-
-    assert server |> seen() |> Enum.map(&(&1.path == "/saved/list")) ==
-             List.flatten(List.duplicate([true, false], 4))
+    assert server |> seen() |> Enum.map(&(&1.path == "/saved/list")) == List.flatten(List.duplicate([true, false], 4))
 
     links = next_url_server(3)
-
-    pages =
-      PetstoreClient.Api.PetApi.list_pet_next_url_pages(pet_api(links), nil,
-        request_url: RawServer.url(links, "/saved/feed?p=1"),
-        raw_query: "x=1"
-      )
-
+    pages = PetstoreClient.Api.PetApi.list_pet_next_url_pages(pet_api(links), nil, request_url: RawServer.url(links, "/saved/feed?p=1"), raw_query: "x=1")
     assert names_of(pages) == ["f1", "f2"]
     assert Enum.map(seen(links), & &1.path) == ["/saved/feed", "/pet/next"]
     assert seen_param(links, "x") == ["1", nil]
@@ -412,21 +331,10 @@ defmodule PetstoreClient.PaginatorTest do
     base = "https://user:pass@api.example.com/v1"
     bearer = PetstoreClient.Auth.BearerAuthenticator.new(base, "t0")
     client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new([]))
+    api = PetstoreClient.Api.PetApi.new(client, PetstoreClient.Configuration.new(base_url: base), bearer)
 
-    api =
-      PetstoreClient.Api.PetApi.new(
-        client,
-        PetstoreClient.Configuration.new(base_url: base),
-        bearer
-      )
-
-    for {url, sent} <- [
-          {base <> "/pet/feed?page=1", "Bearer t0"},
-          {"https://user:other@api.example.com/v1", nil}
-        ] do
-      assert {:ok, built} =
-               PetstoreClient.Api.PetApi.list_pet_feed_as_request(api, nil, request_url: url)
-
+    for {url, sent} <- [{base <> "/pet/feed?page=1", "Bearer t0"}, {"https://user:other@api.example.com/v1", nil}] do
+      assert {:ok, built} = PetstoreClient.Api.PetApi.list_pet_feed_as_request(api, nil, request_url: url)
       assert built.headers["Authorization"] == sent
     end
   end
@@ -436,30 +344,16 @@ defmodule PetstoreClient.PaginatorTest do
     server = catalog_server(3, 1)
     api = pet_api(server)
 
-    [first | _rest] =
-      api
-      |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
-      |> PetstoreClient.Paginator.pages()
-      |> Enum.take(1)
-
+    [first | _rest] = api |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> PetstoreClient.Paginator.pages() |> Enum.take(1)
     assert first.next_cursor == "c1"
 
-    assert names_of(
-             PetstoreClient.Api.PetApi.list_pet_catalog_pages(
-               api,
-               %PetstoreClient.Api.Options.ListPetCatalogOptions{cursor: first.next_cursor}
-             )
-           ) == ["p1-0", "p2-0"]
+    assert names_of(PetstoreClient.Api.PetApi.list_pet_catalog_pages(api, %PetstoreClient.Api.Options.ListPetCatalogOptions{cursor: first.next_cursor})) == ["p1-0", "p2-0"]
   end
 
   @tag bhv: "pagination013"
   test "every other parameter including the page size is repeated unchanged on each page request" do
     server = catalog_server(3, 1)
-
-    options = %PetstoreClient.Api.Options.ListPetCatalogOptions{
-      limit: 1,
-      headers: %{"X-Keep" => "yes"}
-    }
+    options = %PetstoreClient.Api.Options.ListPetCatalogOptions{limit: 1, headers: %{"X-Keep" => "yes"}}
 
     names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages(options))
 
@@ -477,12 +371,9 @@ defmodule PetstoreClient.PaginatorTest do
   @tag bhv: "pagination014"
   test "a repeated cursor or an offset that does not advance raises a pagination error not a loop" do
     server =
-      paged_server(fn _request, hit ->
-        ok(~s({"items":[#{pet_json("p#{hit}")}],"next_cursor":"c1"}))
-      end)
+      paged_server(fn _request, hit -> ok(~s({"items":[#{pet_json("p#{hit}")}],"next_cursor":"c1"})) end)
 
-    {names, error} =
-      server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> read_names()
+    {names, error} = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> read_names()
 
     assert names == ["p1", "p2"], "the page that repeated the cursor is still delivered"
     assert %PetstoreClient.Errors.PaginationException{request_path: "/pet/catalog"} = error
@@ -496,8 +387,7 @@ defmodule PetstoreClient.PaginatorTest do
         if request.query["cursor"] == nil, do: ok(catalog_body(0, 2, 3)), else: reply(404, "{}")
       end)
 
-    {names, error} =
-      server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> read_names()
+    {names, error} = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> read_names()
 
     assert names == ["p0-0", "p0-1"]
     assert %PetstoreClient.Errors.NotFoundException{status_code: 404} = error
@@ -508,17 +398,10 @@ defmodule PetstoreClient.PaginatorTest do
   test "a 503 on the second page is retried under the retry rules and iteration continues" do
     server =
       paged_server(fn request, hit ->
-        if hit == 2,
-          do: reply(503, "{}", ["Retry-After: 0"]),
-          else: ok(catalog_body(catalog_page(request), 1, 2))
+        if hit == 2, do: reply(503, "{}", ["Retry-After: 0"]), else: ok(catalog_body(catalog_page(request), 1, 2))
       end)
 
-    assert names_of(
-             server
-             |> pet_api(max_retries: 2)
-             |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
-           ) == ["p0-0", "p1-0"]
-
+    assert names_of(server |> pet_api([max_retries: 2]) |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()) == ["p0-0", "p1-0"]
     assert seen_param(server, "cursor") == [nil, "c1", "c1"]
   end
 
@@ -526,16 +409,10 @@ defmodule PetstoreClient.PaginatorTest do
   test "the per call timeout headers and retry count apply to each page request" do
     server =
       paged_server(fn request, hit ->
-        if rem(hit, 2) == 1,
-          do: reply(503, "{}", ["Retry-After: 0"]),
-          else: ok(catalog_body(catalog_page(request), 1, 2))
+        if rem(hit, 2) == 1, do: reply(503, "{}", ["Retry-After: 0"]), else: ok(catalog_body(catalog_page(request), 1, 2))
       end)
 
-    options = %PetstoreClient.Api.Options.ListPetCatalogOptions{
-      max_retries: 1,
-      headers: %{"X-Trace" => "t1"}
-    }
-
+    options = %PetstoreClient.Api.Options.ListPetCatalogOptions{max_retries: 1, headers: %{"X-Trace" => "t1"}}
     names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages(options))
 
     requests = seen(server)
@@ -544,18 +421,10 @@ defmodule PetstoreClient.PaginatorTest do
 
     slow =
       paged_server(fn request, _hit ->
-        if request.query["cursor"] == nil,
-          do: ok(catalog_body(0, 1, 2)),
-          else: reply(200, catalog_body(1, 1, 2), [], 1500)
+        if request.query["cursor"] == nil, do: ok(catalog_body(0, 1, 2)), else: reply(200, catalog_body(1, 1, 2), [], 1500)
       end)
 
-    {names, error} =
-      slow
-      |> pet_api()
-      |> PetstoreClient.Api.PetApi.list_pet_catalog_pages(
-        %PetstoreClient.Api.Options.ListPetCatalogOptions{timeout: 300}
-      )
-      |> read_names()
+    {names, error} = slow |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages(%PetstoreClient.Api.Options.ListPetCatalogOptions{timeout: 300}) |> read_names()
 
     assert names == ["p0-0"], "the first page answers within its own budget"
     assert %PetstoreClient.Errors.NetworkTimeoutException{} = error
@@ -566,14 +435,10 @@ defmodule PetstoreClient.PaginatorTest do
     server = catalog_server(3, 2)
     api = pet_api(server)
 
-    assert [%{name: "p0-0"}] =
-             api |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> Enum.take(1)
-
+    assert [%{name: "p0-0"}] = api |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> Enum.take(1)
     assert RawServer.hits(server) == 1
 
-    assert [_one, _two] =
-             api |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> Enum.take(2)
-
+    assert [_one, _two] = api |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> Enum.take(2)
     assert RawServer.hits(server) == 2, "taking two items read exactly one more page"
 
     refute function_exported?(PetstoreClient.Paginator, :close, 1)
@@ -583,23 +448,14 @@ defmodule PetstoreClient.PaginatorTest do
   test "cancelling mid iteration aborts the in flight page request and is not a timeout" do
     server =
       paged_server(fn request, _hit ->
-        if request.query["cursor"] == nil,
-          do: ok(catalog_body(0, 1, 2)),
-          else: reply(200, catalog_body(1, 1, 2), [], 8000)
+        if request.query["cursor"] == nil, do: ok(catalog_body(0, 1, 2)), else: reply(200, catalog_body(1, 1, 2), [], 8000)
       end)
 
     api = pet_api(server, max_retries: 0, timeout: 20_000)
-
-    task =
-      Task.async(fn ->
-        api |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> Enum.to_list()
-      end)
+    task = Task.async(fn -> api |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> Enum.to_list() end)
 
     wait_until(fn -> RawServer.hits(server) == 2 end)
-
-    assert Task.shutdown(task, :brutal_kill) == nil,
-           "the cancelled iteration stopped without a result or an error"
-
+    assert Task.shutdown(task, :brutal_kill) == nil, "the cancelled iteration stopped without a result or an error"
     assert_receive :client_gone, 5_000
   end
 
@@ -625,8 +481,7 @@ defmodule PetstoreClient.PaginatorTest do
           else: ok(~s({"items":[{"id":"not a number","name":"x","photoUrls":[]}]}))
       end)
 
-    {names, error} =
-      server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> read_names()
+    {names, error} = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages() |> read_names()
 
     assert names == ["p0-0"]
     assert %PetstoreClient.Errors.SerializationException{} = error
@@ -638,11 +493,7 @@ defmodule PetstoreClient.PaginatorTest do
     {:ok, counter} = Agent.start_link(fn -> 0 end)
     authenticator = %CountingAuthenticator{counter: counter}
 
-    names_of(
-      server
-      |> pet_api([max_retries: 0], %{}, authenticator)
-      |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
-    )
+    names_of(server |> pet_api([max_retries: 0], %{}, authenticator) |> PetstoreClient.Api.PetApi.list_pet_catalog_pages())
 
     attempts = server |> seen() |> Enum.map(fn request -> request.headers["x-attempt"] end)
     assert length(attempts) == 3
@@ -656,12 +507,10 @@ defmodule PetstoreClient.PaginatorTest do
       paged_server(fn request, _hit ->
         if request.query["page"] != nil,
           do: reply(500, "{}"),
-          else:
-            ok("[" <> pet_json("f0") <> "]", ["Link: </pet/feed?page=1&secret=s3>; rel=\"next\""])
+          else: ok("[" <> pet_json("f0") <> "]", ["Link: </pet/feed?page=1&secret=s3>; rel=\"next\""])
       end)
 
-    {names, error} =
-      server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_feed_pages() |> read_names()
+    {names, error} = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_feed_pages() |> read_names()
 
     assert names == ["f0"]
     assert %PetstoreClient.Errors.InternalServerErrorException{status_code: 500} = error
@@ -672,13 +521,7 @@ defmodule PetstoreClient.PaginatorTest do
   defp pages_functions(module) do
     {:module, ^module} = Code.ensure_loaded(module)
     functions = module.__info__(:functions)
-
-    {functions,
-     functions
-     |> Enum.map(&elem(&1, 0))
-     |> Enum.uniq()
-     |> Enum.filter(&String.ends_with?(Atom.to_string(&1), "_pages"))
-     |> Enum.sort()}
+    {functions, functions |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.filter(&String.ends_with?(Atom.to_string(&1), "_pages")) |> Enum.sort()}
   end
 
   @tag bhv: "pagination024"
@@ -696,9 +539,7 @@ defmodule PetstoreClient.PaginatorTest do
              :list_pets_after_pages,
              :search_pets_by_owner_pages
            ]
-
-    assert Keyword.has_key?(functions, :list_pet_matches),
-           "the ambiguous operation keeps its plain function"
+    assert Keyword.has_key?(functions, :list_pet_matches), "the ambiguous operation keeps its plain function"
   end
 
   @tag bhv: "pagination025"
@@ -711,9 +552,7 @@ defmodule PetstoreClient.PaginatorTest do
     end
 
     server = catalog_server(1, 1)
-
-    assert {:ok, %PetstoreClient.Models.PetCatalogPage{}} =
-             server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog()
+    assert {:ok, %PetstoreClient.Models.PetCatalogPage{}} = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog()
   end
 
   @tag bhv: "pagination026"
@@ -728,11 +567,7 @@ defmodule PetstoreClient.PaginatorTest do
   @tag bhv: "pagination027"
   test "headers and options given to the paged method are sent on every page request" do
     server = feed_server(3)
-
-    options = %PetstoreClient.Api.Options.ListPetFeedOptions{
-      limit: 1,
-      headers: %{"X-Keep" => "yes"}
-    }
+    options = %PetstoreClient.Api.Options.ListPetFeedOptions{limit: 1, headers: %{"X-Keep" => "yes"}}
 
     names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_feed_pages(options))
 
@@ -751,12 +586,7 @@ defmodule PetstoreClient.PaginatorTest do
           else: ok(catalog_body(if(request.query["cursor"] == nil, do: 0, else: 1), 1, 2))
       end)
 
-    assert names_of(
-             server
-             |> pet_api(max_retries: 2)
-             |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
-           ) == ["p0-0", "p1-0"]
-
+    assert names_of(server |> pet_api([max_retries: 2]) |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()) == ["p0-0", "p1-0"]
     assert seen_param(server, "cursor") == [nil, nil, "c1"]
   end
 
@@ -764,25 +594,19 @@ defmodule PetstoreClient.PaginatorTest do
   test "a next URL in the body is followed and a next URL on another origin is refused" do
     server = next_url_server(3)
 
-    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_next_url_pages()) ==
-             ["f0", "f1", "f2"]
-
+    assert names_of(server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_next_url_pages()) == ["f0", "f1", "f2"]
     assert seen_param(server, "p") == [nil, "1", "2"]
 
     elsewhere = paged_server(fn _request, _hit -> ok(~s({"items":[#{pet_json("stolen")}]})) end)
 
     origin =
       paged_server(fn _request, _hit ->
-        ok(
-          ~s({"items":[#{pet_json("f0")}],"next_url":"#{RawServer.url(elsewhere, "/pet/next?p=1")}"})
-        )
+        ok(~s({"items":[#{pet_json("f0")}],"next_url":"#{RawServer.url(elsewhere, "/pet/next?p=1")}"}))
       end)
 
     api = pet_api(origin, [max_retries: 0], %{"Authorization" => "Bearer secret"})
 
-    assert {["f0"], error} =
-             api |> PetstoreClient.Api.PetApi.list_pet_next_url_pages() |> read_names()
-
+    assert {["f0"], error} = api |> PetstoreClient.Api.PetApi.list_pet_next_url_pages() |> read_names()
     assert %PetstoreClient.Errors.PaginationException{} = error
     refute Exception.message(error) =~ "p=1", "the message holds no query"
     assert RawServer.hits(elsewhere) == 0, "nothing was sent to the other origin"
@@ -792,21 +616,14 @@ defmodule PetstoreClient.PaginatorTest do
   test "a vendor extension on an operation is read as a hint and the override option wins over it" do
     {_functions, paged} = pages_functions(PetstoreClient.Api.PetApi)
 
-    assert :list_pet_notes_pages in paged,
-           "the operation whose names are no known cursor is paged by its hint"
+    assert :list_pet_notes_pages in paged, "the operation whose names are no known cursor is paged by its hint"
   end
 
   @tag bhv: "pagination031"
   test "a repeated cursor failure is a pagination error and is not a network error or an API error" do
     server = paged_server(fn _request, _hit -> ok(~s({"items":[],"next_cursor":"c1"})) end)
 
-    {[], error} =
-      server
-      |> pet_api()
-      |> PetstoreClient.Api.PetApi.list_pet_catalog_pages(
-        %PetstoreClient.Api.Options.ListPetCatalogOptions{cursor: "c1"}
-      )
-      |> read_names()
+    {[], error} = server |> pet_api() |> PetstoreClient.Api.PetApi.list_pet_catalog_pages(%PetstoreClient.Api.Options.ListPetCatalogOptions{cursor: "c1"}) |> read_names()
 
     assert %PetstoreClient.Errors.PaginationException{} = error
     refute PetstoreClient.Errors.NetworkException.network_error?(error)

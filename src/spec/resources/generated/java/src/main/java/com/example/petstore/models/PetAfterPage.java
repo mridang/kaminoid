@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,20 +14,27 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** PetAfterPage. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PetAfterPage.Builder.class)
 public class PetAfterPage {
 
-  /** The {@code data} property. */
+  /**
+   * The {@code data} property.
+   */
   @JsonProperty("data")
   @Nullable
   public final List<Pet> data;
 
-  /** Whether a further page follows */
+  /**
+   * Whether a further page follows
+   */
   @JsonProperty("has_more")
   @Nullable
   public final Boolean hasMore;
 
-  /** The id of the last pet on this page */
+  /**
+   * The id of the last pet on this page
+   */
   @JsonProperty("last_id")
   @Nullable
   public final String lastId;
@@ -44,11 +50,11 @@ public class PetAfterPage {
   private PetAfterPage(Builder builder) {
     builder.requireNullableProperties();
     this.data =
-        builder.data == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.data));
-    this.hasMore = builder.hasMore;
-    this.lastId = builder.lastId;
+        builder.data == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.data));
+    this.hasMore =
+        builder.hasMore;
+    this.lastId =
+        builder.lastId;
   }
 
   /**
@@ -61,8 +67,8 @@ public class PetAfterPage {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -97,10 +103,7 @@ public class PetAfterPage {
      */
     @JsonProperty("data")
     public Builder data(@Nullable List<Pet> data) {
-      this.data =
-          data == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(data));
+      this.data = data == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(data));
       return this;
     }
 
@@ -129,7 +132,8 @@ public class PetAfterPage {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -156,15 +160,12 @@ public class PetAfterPage {
     if (!(o instanceof PetAfterPage other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.data, other.data)
-        && java.util.Objects.equals(this.hasMore, other.hasMore)
-        && java.util.Objects.equals(this.lastId, other.lastId);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.data, other.data) && java.util.Objects.equals(this.hasMore, other.hasMore) && java.util.Objects.equals(this.lastId, other.lastId);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        com.example.petstore.ObjectSerializer.structuralHashCode(data), hasMore, lastId);
+    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(data), hasMore, lastId);
   }
 
   @Override

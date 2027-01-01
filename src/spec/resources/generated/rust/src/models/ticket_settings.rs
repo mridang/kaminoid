@@ -31,11 +31,7 @@ pub struct TicketSettings {
     pub options: Option<SubmitTicketOptionsModel>,
     #[serde(rename = "server", skip_serializing_if = "Option::is_none")]
     pub server: Option<GetStagingPetInfoServerModel>,
-    #[serde(
-        rename = "pace",
-        default = "default_pace",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "pace", default = "default_pace", skip_serializing_if = "Option::is_none")]
     pub pace: Option<TicketSettingsPace>,
     #[serde(rename = "proof", skip_serializing_if = "Option::is_none")]
     pub proof: Option<TicketProof>,

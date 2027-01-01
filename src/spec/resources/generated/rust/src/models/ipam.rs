@@ -19,7 +19,9 @@ pub struct IPAM {
 impl IPAM {
     /// Creates a new IPAM instance with required parameters.
     pub fn new() -> Self {
-        Self { driver: None }
+        Self {
+            driver: None,
+        }
     }
 
     /// Returns this value with `driver` replaced, every other field kept.

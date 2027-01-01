@@ -33,2208 +33,899 @@ defmodule PetstoreClient.Api.StoreApiBehaviour do
   hand-written fake module in your own tests.
   """
 
-  @callback audit_shelves(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.AuditShelvesResponse.t()} | {:error, Exception.t()}
-
-  @callback audit_shelves!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.AuditShelvesResponse.t()
-
-  @callback audit_shelves_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback audit_shelves_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback audit_shelves_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback audit_shelves_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback audit_shelves_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback auditr153(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.Auditr153Options.t() | nil,
-              keyword()
-            ) ::
-              {:ok, nil} | {:error, Exception.t()}
-
-  @callback auditr153!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.Auditr153Options.t() | nil,
-              keyword()
-            ) ::
-              nil
-
-  @callback auditr153_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.Auditr153Options.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback auditr153_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.Auditr153Options.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback auditr153_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.Auditr153Options.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback count_shelves(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.CountShelvesResponse.t()} | {:error, Exception.t()}
-
-  @callback count_shelves!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.CountShelvesResponse.t()
-
-  @callback count_shelves_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback count_shelves_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback count_shelves_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback count_shelves_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback count_shelves_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback create_account(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Account.t(),
-              PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Account.t()} | {:error, Exception.t()}
-
-  @callback create_account!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Account.t(),
-              PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Account.t()
-
-  @callback create_account_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Account.t(),
-              PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback create_account_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Account.t(),
-              PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback create_account_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Account.t(),
-              PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback create_account_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Account.t(),
-              PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback create_account_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Account.t(),
-              PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback delete_order(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, nil} | {:error, Exception.t()}
-
-  @callback delete_order!(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              nil
-
-  @callback delete_order_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback delete_order_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback delete_order_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback export_order_lines_stream(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
-
-  @callback export_order_lines_stream!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.JsonLinesStream.t()
-
-  @callback export_order_lines_stream_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback export_order_lines_stream_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback export_order_parts_stream(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
-
-  @callback export_order_parts_stream!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.JsonLinesStream.t()
-
-  @callback export_order_parts_stream_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback export_order_parts_stream_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback export_orders_stream(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
-
-  @callback export_orders_stream!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.JsonLinesStream.t()
-
-  @callback export_orders_stream_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback export_orders_stream_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback export_orders_sequence_stream(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
-
-  @callback export_orders_sequence_stream!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.JsonLinesStream.t()
-
-  @callback export_orders_sequence_stream_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback export_orders_sequence_stream_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback export_shelves(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.ExportShelvesResponse.t()} | {:error, Exception.t()}
-
-  @callback export_shelves!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.ExportShelvesResponse.t()
-
-  @callback export_shelves_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback export_shelves_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback export_shelves_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback export_shelves_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback export_shelves_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback follow_orders(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
-
-  @callback follow_orders!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Order.t()
-
-  @callback follow_orders_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback follow_orders_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback follow_orders_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback follow_orders_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback follow_orders_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback follow_orders_stream(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
-
-  @callback follow_orders_stream!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.SseStream.t()
-
-  @callback follow_orders_stream_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback follow_orders_stream_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_audit_trail(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.ApiResponse.t()} | {:error, Exception.t()}
-
-  @callback get_audit_trail!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.ApiResponse.t()
-
-  @callback get_audit_trail_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_audit_trail_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_audit_trail_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_audit_trail_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_audit_trail_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_by_swatch(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Swatch.t(),
-              PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Category.t()} | {:error, Exception.t()}
-
-  @callback get_by_swatch!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Swatch.t(),
-              PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Category.t()
-
-  @callback get_by_swatch_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Swatch.t(),
-              PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_by_swatch_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Swatch.t(),
-              PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_by_swatch_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Swatch.t(),
-              PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_by_swatch_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Swatch.t(),
-              PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_by_swatch_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Swatch.t(),
-              PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_defaults(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Defaults.t()} | {:error, Exception.t()}
-
-  @callback get_defaults!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Defaults.t()
-
-  @callback get_defaults_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_defaults_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_defaults_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_defaults_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_defaults_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_department(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Department.t()} | {:error, Exception.t()}
-
-  @callback get_department!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Department.t()
-
-  @callback get_department_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_department_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_department_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_department_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_department_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_grouped_categories(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, [%{String.t() => PetstoreClient.Models.Category.t()}]}
-              | {:error, Exception.t()}
-
-  @callback get_grouped_categories!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-              keyword()
-            ) ::
-              [%{String.t() => PetstoreClient.Models.Category.t()}]
-
-  @callback get_grouped_categories_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_grouped_categories_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_grouped_categories_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_grouped_categories_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_grouped_categories_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_inventory(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, %{String.t() => integer()}} | {:error, Exception.t()}
-
-  @callback get_inventory!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-              keyword()
-            ) ::
-              %{String.t() => integer()}
-
-  @callback get_inventory_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_inventory_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_inventory_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_inventory_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_inventory_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_ledger_entry(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.ApiResponse.t()} | {:error, Exception.t()}
-
-  @callback get_ledger_entry!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.ApiResponse.t()
-
-  @callback get_ledger_entry_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_ledger_entry_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_ledger_entry_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_ledger_entry_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_ledger_entry_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_matrix(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, [[integer()]]} | {:error, Exception.t()}
-
-  @callback get_matrix!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-              keyword()
-            ) ::
-              [[integer()]]
-
-  @callback get_matrix_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_matrix_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_matrix_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_matrix_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_matrix_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_memo(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Memo.t()} | {:error, Exception.t()}
-
-  @callback get_memo!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Memo.t()
-
-  @callback get_memo_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_memo_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_memo_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_memo_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_memo_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_native_amount(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, Decimal.t()} | {:error, Exception.t()}
-
-  @callback get_native_amount!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-              keyword()
-            ) ::
-              Decimal.t()
-
-  @callback get_native_amount_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_native_amount_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_native_amount_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_native_amount_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_native_amount_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_native_values(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.NativeValues.t()} | {:error, Exception.t()}
-
-  @callback get_native_values!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.NativeValues.t()
-
-  @callback get_native_values_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_native_values_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_native_values_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_native_values_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_native_values_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_order_by_id(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
-
-  @callback get_order_by_id!(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Order.t()
-
-  @callback get_order_by_id_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_order_by_id_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_order_by_id_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_order_by_id_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_order_by_id_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              integer(),
-              PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_order_by_tracking_id(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
-
-  @callback get_order_by_tracking_id!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.Models.Order.t()
-
-  @callback get_order_by_tracking_id_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_order_by_tracking_id_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_order_by_tracking_id_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_order_by_tracking_id_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_order_by_tracking_id_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_stock_item(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.StockItem.t()} | {:error, Exception.t()}
-
-  @callback get_stock_item!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.StockItem.t()
-
-  @callback get_stock_item_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_stock_item_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_stock_item_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_stock_item_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_stock_item_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_swatch(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Swatch.t()} | {:error, Exception.t()}
-
-  @callback get_swatch!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Swatch.t()
-
-  @callback get_swatch_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_swatch_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_swatch_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_swatch_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_swatch_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_swatch_groups(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, [%{String.t() => PetstoreClient.Models.Swatch.t()}]} | {:error, Exception.t()}
-
-  @callback get_swatch_groups!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              [%{String.t() => PetstoreClient.Models.Swatch.t()}]
-
-  @callback get_swatch_groups_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_swatch_groups_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_swatch_groups_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_swatch_groups_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_swatch_groups_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_timestamp_groups(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, [%{String.t() => DateTime.t()}]} | {:error, Exception.t()}
-
-  @callback get_timestamp_groups!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              [%{String.t() => DateTime.t()}]
-
-  @callback get_timestamp_groups_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_timestamp_groups_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_timestamp_groups_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_timestamp_groups_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_timestamp_groups_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_tree(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.TreeNode.t()} | {:error, Exception.t()}
-
-  @callback get_tree!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.TreeNode.t()
-
-  @callback get_tree_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_tree_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_tree_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_tree_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_tree_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback get_workspace(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Workspace.t()} | {:error, Exception.t()}
-
-  @callback get_workspace!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.Models.Workspace.t()
-
-  @callback get_workspace_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback get_workspace_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback get_workspace_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback get_workspace_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback get_workspace_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback head_memo(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, nil} | {:error, Exception.t()}
-
-  @callback head_memo!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              nil
-
-  @callback head_memo_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback head_memo_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback head_memo_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback list_native_amounts(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, [Decimal.t()]} | {:error, Exception.t()}
-
-  @callback list_native_amounts!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-              keyword()
-            ) ::
-              [Decimal.t()]
-
-  @callback list_native_amounts_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback list_native_amounts_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback list_native_amounts_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback list_native_amounts_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback list_native_amounts_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback lookup_account(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.LookupAccountOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Account.t()} | {:error, Exception.t()}
-
-  @callback lookup_account!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.LookupAccountOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.Models.Account.t()
-
-  @callback lookup_account_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.LookupAccountOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback lookup_account_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.LookupAccountOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback lookup_account_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.LookupAccountOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback lookup_account_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.LookupAccountOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback lookup_account_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.LookupAccountOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback options_memo(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, nil} | {:error, Exception.t()}
-
-  @callback options_memo!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              nil
-
-  @callback options_memo_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback options_memo_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback options_memo_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback patch_memo(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Models.Memo.t(),
-              PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Memo.t()} | {:error, Exception.t()}
-
-  @callback patch_memo!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Models.Memo.t(),
-              PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Memo.t()
-
-  @callback patch_memo_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Models.Memo.t(),
-              PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback patch_memo_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Models.Memo.t(),
-              PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback patch_memo_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Models.Memo.t(),
-              PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback patch_memo_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Models.Memo.t(),
-              PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback patch_memo_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Models.Memo.t(),
-              PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback place_order(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Order.t() | nil,
-              PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
-
-  @callback place_order!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Order.t() | nil,
-              PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.Order.t()
-
-  @callback place_order_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Order.t() | nil,
-              PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback place_order_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Order.t() | nil,
-              PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback place_order_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Order.t() | nil,
-              PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback place_order_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Order.t() | nil,
-              PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback place_order_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Order.t() | nil,
-              PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback plan_shelves(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.File2.t()} | {:error, Exception.t()}
-
-  @callback plan_shelves!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.Models.File2.t()
-
-  @callback plan_shelves_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback plan_shelves_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback plan_shelves_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback plan_shelves_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback plan_shelves_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback reserve_stock(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.ReserveStockResponse.t()} | {:error, Exception.t()}
-
-  @callback reserve_stock!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.ReserveStockResponse.t()
-
-  @callback reserve_stock_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback reserve_stock_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback reserve_stock_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback reserve_stock_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback reserve_stock_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback search_store(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, [PetstoreClient.Models.Order.t()]} | {:error, Exception.t()}
-
-  @callback search_store!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-              keyword()
-            ) ::
-              [PetstoreClient.Models.Order.t()]
-
-  @callback search_store_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback search_store_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback search_store_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback search_store_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback search_store_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback submit_allowance(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Allowance.t(),
-              PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, nil} | {:error, Exception.t()}
-
-  @callback submit_allowance!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Allowance.t(),
-              PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-              keyword()
-            ) ::
-              nil
-
-  @callback submit_allowance_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Allowance.t(),
-              PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback submit_allowance_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Allowance.t(),
-              PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback submit_allowance_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.Allowance.t(),
-              PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback submit_ticket(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.SubmitTicket.t(),
-              PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.SubmitTicket.t()} | {:error, Exception.t()}
-
-  @callback submit_ticket!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.SubmitTicket.t(),
-              PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.SubmitTicket.t()
-
-  @callback submit_ticket_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.SubmitTicket.t(),
-              PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback submit_ticket_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.SubmitTicket.t(),
-              PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback submit_ticket_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.SubmitTicket.t(),
-              PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback submit_ticket_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.SubmitTicket.t(),
-              PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback submit_ticket_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Models.SubmitTicket.t(),
-              PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback submit_ticket_0(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil,
-              keyword()
-            ) ::
-              {:ok, nil} | {:error, Exception.t()}
-
-  @callback submit_ticket_0!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil,
-              keyword()
-            ) ::
-              nil
-
-  @callback submit_ticket_0_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback submit_ticket_0_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback submit_ticket_0_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback tickets_settings(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.Models.TicketSettings.t()} | {:error, Exception.t()}
-
-  @callback tickets_settings!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.Models.TicketSettings.t()
-
-  @callback tickets_settings_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback tickets_settings_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback tickets_settings_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback tickets_settings_with_streaming_response(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
-
-  @callback tickets_settings_with_streaming_response!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.ByteStream.t()
-
-  @callback trace_memo(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, nil} | {:error, Exception.t()}
-
-  @callback trace_memo!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              nil
-
-  @callback trace_memo_with_http_info(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
-
-  @callback trace_memo_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback trace_memo_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              String.t(),
-              PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback watch_notices_stream(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
-
-  @callback watch_notices_stream!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.SseStream.t()
-
-  @callback watch_notices_stream_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback watch_notices_stream_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback watch_order_envelopes_stream(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
-
-  @callback watch_order_envelopes_stream!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.SseStream.t()
-
-  @callback watch_order_envelopes_stream_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback watch_order_envelopes_stream_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
-
-  @callback watch_orders_stream(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
-
-  @callback watch_orders_stream!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.SseStream.t()
-
-  @callback watch_orders_stream_as_request(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
-
-  @callback watch_orders_stream_as_request!(
-              PetstoreClient.Api.StoreApi.t(),
-              PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil,
-              keyword()
-            ) ::
-              PetstoreClient.BuiltRequest.t()
+  @callback audit_shelves(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.AuditShelvesResponse.t()} | {:error, Exception.t()}
+
+  @callback audit_shelves!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.AuditShelvesResponse.t()
+
+  @callback audit_shelves_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback audit_shelves_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback audit_shelves_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback audit_shelves_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback audit_shelves_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback auditr153(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.Auditr153Options.t() | nil, keyword()) ::
+          {:ok, nil} | {:error, Exception.t()}
+
+  @callback auditr153!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.Auditr153Options.t() | nil, keyword()) ::
+          nil
+
+  @callback auditr153_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.Auditr153Options.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback auditr153_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.Auditr153Options.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback auditr153_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.Auditr153Options.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback count_shelves(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.CountShelvesResponse.t()} | {:error, Exception.t()}
+
+  @callback count_shelves!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.CountShelvesResponse.t()
+
+  @callback count_shelves_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback count_shelves_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback count_shelves_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback count_shelves_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback count_shelves_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback create_account(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Account.t()} | {:error, Exception.t()}
+
+  @callback create_account!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Account.t()
+
+  @callback create_account_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback create_account_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback create_account_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback create_account_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback create_account_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback delete_order(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) ::
+          {:ok, nil} | {:error, Exception.t()}
+
+  @callback delete_order!(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) ::
+          nil
+
+  @callback delete_order_with_http_info(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback delete_order_as_request(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback delete_order_as_request!(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback export_order_lines_stream(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
+
+  @callback export_order_lines_stream!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil, keyword()) ::
+          PetstoreClient.JsonLinesStream.t()
+
+  @callback export_order_lines_stream_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback export_order_lines_stream_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback export_order_parts_stream(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
+
+  @callback export_order_parts_stream!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil, keyword()) ::
+          PetstoreClient.JsonLinesStream.t()
+
+  @callback export_order_parts_stream_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback export_order_parts_stream_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback export_orders_stream(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
+
+  @callback export_orders_stream!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil, keyword()) ::
+          PetstoreClient.JsonLinesStream.t()
+
+  @callback export_orders_stream_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback export_orders_stream_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback export_orders_sequence_stream(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
+
+  @callback export_orders_sequence_stream!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil, keyword()) ::
+          PetstoreClient.JsonLinesStream.t()
+
+  @callback export_orders_sequence_stream_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback export_orders_sequence_stream_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback export_shelves(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.ExportShelvesResponse.t()} | {:error, Exception.t()}
+
+  @callback export_shelves!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.ExportShelvesResponse.t()
+
+  @callback export_shelves_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback export_shelves_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback export_shelves_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback export_shelves_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback export_shelves_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback follow_orders(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
+
+  @callback follow_orders!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Order.t()
+
+  @callback follow_orders_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback follow_orders_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback follow_orders_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback follow_orders_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback follow_orders_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback follow_orders_stream(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
+
+  @callback follow_orders_stream!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          PetstoreClient.SseStream.t()
+
+  @callback follow_orders_stream_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback follow_orders_stream_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_audit_trail(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.ApiResponse.t()} | {:error, Exception.t()}
+
+  @callback get_audit_trail!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.ApiResponse.t()
+
+  @callback get_audit_trail_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_audit_trail_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_audit_trail_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_audit_trail_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_audit_trail_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_by_swatch(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Category.t()} | {:error, Exception.t()}
+
+  @callback get_by_swatch!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Category.t()
+
+  @callback get_by_swatch_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_by_swatch_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_by_swatch_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_by_swatch_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_by_swatch_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_defaults(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Defaults.t()} | {:error, Exception.t()}
+
+  @callback get_defaults!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Defaults.t()
+
+  @callback get_defaults_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_defaults_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_defaults_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_defaults_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_defaults_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_department(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Department.t()} | {:error, Exception.t()}
+
+  @callback get_department!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Department.t()
+
+  @callback get_department_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_department_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_department_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_department_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_department_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_grouped_categories(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
+          {:ok, [%{String.t() => PetstoreClient.Models.Category.t()}]} | {:error, Exception.t()}
+
+  @callback get_grouped_categories!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
+          [%{String.t() => PetstoreClient.Models.Category.t()}]
+
+  @callback get_grouped_categories_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_grouped_categories_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_grouped_categories_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_grouped_categories_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_grouped_categories_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_inventory(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) ::
+          {:ok, %{String.t() => integer()}} | {:error, Exception.t()}
+
+  @callback get_inventory!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) ::
+          %{String.t() => integer()}
+
+  @callback get_inventory_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_inventory_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_inventory_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_inventory_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_inventory_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_ledger_entry(PetstoreClient.Api.StoreApi.t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.ApiResponse.t()} | {:error, Exception.t()}
+
+  @callback get_ledger_entry!(PetstoreClient.Api.StoreApi.t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.ApiResponse.t()
+
+  @callback get_ledger_entry_with_http_info(PetstoreClient.Api.StoreApi.t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_ledger_entry_as_request(PetstoreClient.Api.StoreApi.t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_ledger_entry_as_request!(PetstoreClient.Api.StoreApi.t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_ledger_entry_with_streaming_response(PetstoreClient.Api.StoreApi.t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_ledger_entry_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_matrix(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) ::
+          {:ok, [[integer()]]} | {:error, Exception.t()}
+
+  @callback get_matrix!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) ::
+          [[integer()]]
+
+  @callback get_matrix_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_matrix_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_matrix_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_matrix_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_matrix_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_memo(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Memo.t()} | {:error, Exception.t()}
+
+  @callback get_memo!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Memo.t()
+
+  @callback get_memo_with_http_info(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_memo_as_request(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_memo_as_request!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_memo_with_streaming_response(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_memo_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_native_amount(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
+          {:ok, Decimal.t()} | {:error, Exception.t()}
+
+  @callback get_native_amount!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
+          Decimal.t()
+
+  @callback get_native_amount_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_native_amount_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_native_amount_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_native_amount_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_native_amount_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_native_values(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.NativeValues.t()} | {:error, Exception.t()}
+
+  @callback get_native_values!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.NativeValues.t()
+
+  @callback get_native_values_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_native_values_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_native_values_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_native_values_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_native_values_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_order_by_id(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
+
+  @callback get_order_by_id!(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Order.t()
+
+  @callback get_order_by_id_with_http_info(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_order_by_id_as_request(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_order_by_id_as_request!(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_order_by_id_with_streaming_response(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_order_by_id_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_order_by_tracking_id(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
+
+  @callback get_order_by_tracking_id!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
+          PetstoreClient.Models.Order.t()
+
+  @callback get_order_by_tracking_id_with_http_info(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_order_by_tracking_id_as_request(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_order_by_tracking_id_as_request!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_order_by_tracking_id_with_streaming_response(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_order_by_tracking_id_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_stock_item(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.StockItem.t()} | {:error, Exception.t()}
+
+  @callback get_stock_item!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.StockItem.t()
+
+  @callback get_stock_item_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_stock_item_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_stock_item_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_stock_item_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_stock_item_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_swatch(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Swatch.t()} | {:error, Exception.t()}
+
+  @callback get_swatch!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Swatch.t()
+
+  @callback get_swatch_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_swatch_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_swatch_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_swatch_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_swatch_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_swatch_groups(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
+          {:ok, [%{String.t() => PetstoreClient.Models.Swatch.t()}]} | {:error, Exception.t()}
+
+  @callback get_swatch_groups!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
+          [%{String.t() => PetstoreClient.Models.Swatch.t()}]
+
+  @callback get_swatch_groups_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_swatch_groups_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_swatch_groups_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_swatch_groups_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_swatch_groups_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_timestamp_groups(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
+          {:ok, [%{String.t() => DateTime.t()}]} | {:error, Exception.t()}
+
+  @callback get_timestamp_groups!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
+          [%{String.t() => DateTime.t()}]
+
+  @callback get_timestamp_groups_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_timestamp_groups_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_timestamp_groups_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_timestamp_groups_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_timestamp_groups_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_tree(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.TreeNode.t()} | {:error, Exception.t()}
+
+  @callback get_tree!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.TreeNode.t()
+
+  @callback get_tree_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_tree_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_tree_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_tree_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_tree_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback get_workspace(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.Models.Workspace.t()} | {:error, Exception.t()}
+
+  @callback get_workspace!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
+          PetstoreClient.Models.Workspace.t()
+
+  @callback get_workspace_with_http_info(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback get_workspace_as_request(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback get_workspace_as_request!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback get_workspace_with_streaming_response(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback get_workspace_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback head_memo(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) ::
+          {:ok, nil} | {:error, Exception.t()}
+
+  @callback head_memo!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) ::
+          nil
+
+  @callback head_memo_with_http_info(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback head_memo_as_request(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback head_memo_as_request!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback list_native_amounts(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
+          {:ok, [Decimal.t()]} | {:error, Exception.t()}
+
+  @callback list_native_amounts!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
+          [Decimal.t()]
+
+  @callback list_native_amounts_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback list_native_amounts_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback list_native_amounts_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback list_native_amounts_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback list_native_amounts_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback lookup_account(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.Models.Account.t()} | {:error, Exception.t()}
+
+  @callback lookup_account!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) ::
+          PetstoreClient.Models.Account.t()
+
+  @callback lookup_account_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback lookup_account_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback lookup_account_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback lookup_account_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback lookup_account_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback options_memo(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) ::
+          {:ok, nil} | {:error, Exception.t()}
+
+  @callback options_memo!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) ::
+          nil
+
+  @callback options_memo_with_http_info(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback options_memo_as_request(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback options_memo_as_request!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback patch_memo(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Memo.t()} | {:error, Exception.t()}
+
+  @callback patch_memo!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Memo.t()
+
+  @callback patch_memo_with_http_info(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback patch_memo_as_request(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback patch_memo_as_request!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback patch_memo_with_streaming_response(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback patch_memo_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback place_order(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
+
+  @callback place_order!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.Order.t()
+
+  @callback place_order_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback place_order_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback place_order_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback place_order_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback place_order_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback plan_shelves(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.Models.File2.t()} | {:error, Exception.t()}
+
+  @callback plan_shelves!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
+          PetstoreClient.Models.File2.t()
+
+  @callback plan_shelves_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback plan_shelves_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback plan_shelves_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback plan_shelves_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback plan_shelves_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback reserve_stock(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.ReserveStockResponse.t()} | {:error, Exception.t()}
+
+  @callback reserve_stock!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.ReserveStockResponse.t()
+
+  @callback reserve_stock_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback reserve_stock_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback reserve_stock_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback reserve_stock_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback reserve_stock_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback search_store(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) ::
+          {:ok, [PetstoreClient.Models.Order.t()]} | {:error, Exception.t()}
+
+  @callback search_store!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) ::
+          [PetstoreClient.Models.Order.t()]
+
+  @callback search_store_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback search_store_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback search_store_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback search_store_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback search_store_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback submit_allowance(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) ::
+          {:ok, nil} | {:error, Exception.t()}
+
+  @callback submit_allowance!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) ::
+          nil
+
+  @callback submit_allowance_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback submit_allowance_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback submit_allowance_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback submit_ticket(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.SubmitTicket.t()} | {:error, Exception.t()}
+
+  @callback submit_ticket!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.SubmitTicket.t()
+
+  @callback submit_ticket_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback submit_ticket_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback submit_ticket_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback submit_ticket_with_streaming_response(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback submit_ticket_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback submit_ticket_0(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) ::
+          {:ok, nil} | {:error, Exception.t()}
+
+  @callback submit_ticket_0!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) ::
+          nil
+
+  @callback submit_ticket_0_with_http_info(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback submit_ticket_0_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback submit_ticket_0_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback tickets_settings(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.Models.TicketSettings.t()} | {:error, Exception.t()}
+
+  @callback tickets_settings!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
+          PetstoreClient.Models.TicketSettings.t()
+
+  @callback tickets_settings_with_http_info(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback tickets_settings_as_request(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback tickets_settings_as_request!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback tickets_settings_with_streaming_response(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+
+  @callback tickets_settings_with_streaming_response!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
+          PetstoreClient.ByteStream.t()
+
+  @callback trace_memo(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) ::
+          {:ok, nil} | {:error, Exception.t()}
+
+  @callback trace_memo!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) ::
+          nil
+
+  @callback trace_memo_with_http_info(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+
+  @callback trace_memo_as_request(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback trace_memo_as_request!(PetstoreClient.Api.StoreApi.t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback watch_notices_stream(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
+
+  @callback watch_notices_stream!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil, keyword()) ::
+          PetstoreClient.SseStream.t()
+
+  @callback watch_notices_stream_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback watch_notices_stream_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback watch_order_envelopes_stream(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
+
+  @callback watch_order_envelopes_stream!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil, keyword()) ::
+          PetstoreClient.SseStream.t()
+
+  @callback watch_order_envelopes_stream_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback watch_order_envelopes_stream_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
+
+  @callback watch_orders_stream(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
+
+  @callback watch_orders_stream!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil, keyword()) ::
+          PetstoreClient.SseStream.t()
+
+  @callback watch_orders_stream_as_request(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil, keyword()) ::
+          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+
+  @callback watch_orders_stream_as_request!(PetstoreClient.Api.StoreApi.t(), PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil, keyword()) ::
+          PetstoreClient.BuiltRequest.t()
 end
 
 defmodule PetstoreClient.Api.StoreApi do
@@ -2274,14 +965,8 @@ defmodule PetstoreClient.Api.StoreApi do
       scheme's name in the spec (optional).
 
   """
-  @spec new(term(), PetstoreClient.Configuration.t(), term(), %{optional(String.t()) => term()}) ::
-          t()
-  def new(
-        api_client \\ nil,
-        config \\ PetstoreClient.Configuration.default(),
-        authenticator \\ nil,
-        scheme_authenticators \\ %{}
-      ) do
+  @spec new(term(), PetstoreClient.Configuration.t(), term(), %{optional(String.t()) => term()}) :: t()
+  def new(api_client \\ nil, config \\ PetstoreClient.Configuration.default(), authenticator \\ nil, scheme_authenticators \\ %{}) do
     %__MODULE__{
       api_client: api_client || PetstoreClient.DefaultApiClient.new(),
       config: config,
@@ -2298,7 +983,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Audit the shelves, answering with the slots or with a task that was accepted",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @audit_shelves_metadata
 
@@ -2308,9 +993,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -2341,9 +1026,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -2367,11 +1050,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec audit_shelves_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec audit_shelves_with_http_info(t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def audit_shelves_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -2386,18 +1065,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -2415,7 +1083,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -2424,8 +1091,7 @@ defmodule PetstoreClient.Api.StoreApi do
       body: request_body,
       accepts: ["application/json"],
       content_type: "application/json",
-      return_type:
-        {"AuditShelvesResponse", [{"200", "[ShelfSlot]"}, {"202", "%{String.t() => any()}"}]},
+      return_type: {"AuditShelvesResponse", [{"200", "[ShelfSlot]"}, {"202", "%{String.t() => any()}"}]},
       auth: auth,
       call:
         call
@@ -2443,11 +1109,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec audit_shelves_as_request(
-          t(),
-          PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec audit_shelves_as_request(t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def audit_shelves_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, audit_shelves_call_params(api, options, opts))
@@ -2458,11 +1120,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec audit_shelves_as_request!(
-          t(),
-          PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec audit_shelves_as_request!(t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def audit_shelves_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case audit_shelves_as_request(api, options, opts) do
@@ -2477,17 +1135,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec audit_shelves_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec audit_shelves_with_streaming_response(t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def audit_shelves_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      audit_shelves_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, audit_shelves_call_params(api, options, opts))
   end
 
   @doc """
@@ -2495,11 +1146,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec audit_shelves_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec audit_shelves_with_streaming_response!(t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def audit_shelves_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case audit_shelves_with_streaming_response(api, options, opts) do
@@ -2516,7 +1163,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Checks the ticket audit log",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @auditr153_metadata
 
@@ -2526,9 +1173,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -2569,11 +1216,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec auditr153_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.Auditr153Options.t() | nil,
-          keyword()
-        ) ::
+  @spec auditr153_with_http_info(t(), PetstoreClient.Api.Options.Auditr153Options.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def auditr153_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -2588,18 +1231,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -2617,7 +1249,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -2644,11 +1275,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec auditr153_as_request(
-          t(),
-          PetstoreClient.Api.Options.Auditr153Options.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec auditr153_as_request(t(), PetstoreClient.Api.Options.Auditr153Options.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def auditr153_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, auditr153_call_params(api, options, opts))
@@ -2659,11 +1286,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec auditr153_as_request!(
-          t(),
-          PetstoreClient.Api.Options.Auditr153Options.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec auditr153_as_request!(t(), PetstoreClient.Api.Options.Auditr153Options.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def auditr153_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case auditr153_as_request(api, options, opts) do
@@ -2680,7 +1303,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Count the shelves, answering with the counts or with a task that was accepted",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @count_shelves_metadata
 
@@ -2690,9 +1313,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -2723,9 +1346,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -2749,11 +1370,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec count_shelves_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec count_shelves_with_http_info(t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def count_shelves_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -2768,18 +1385,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -2797,7 +1403,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -2806,8 +1411,7 @@ defmodule PetstoreClient.Api.StoreApi do
       body: request_body,
       accepts: ["application/json"],
       content_type: "application/json",
-      return_type:
-        {"CountShelvesResponse", [{"200", "ShelfCounts"}, {"203", "%{String.t() => ShelfSlot}"}]},
+      return_type: {"CountShelvesResponse", [{"200", "ShelfCounts"}, {"203", "%{String.t() => ShelfSlot}"}]},
       auth: auth,
       call:
         call
@@ -2825,11 +1429,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec count_shelves_as_request(
-          t(),
-          PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec count_shelves_as_request(t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def count_shelves_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, count_shelves_call_params(api, options, opts))
@@ -2840,11 +1440,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec count_shelves_as_request!(
-          t(),
-          PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec count_shelves_as_request!(t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def count_shelves_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case count_shelves_as_request(api, options, opts) do
@@ -2859,17 +1455,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec count_shelves_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec count_shelves_with_streaming_response(t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def count_shelves_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      count_shelves_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, count_shelves_call_params(api, options, opts))
   end
 
   @doc """
@@ -2877,11 +1466,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec count_shelves_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.CountShelvesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec count_shelves_with_streaming_response!(t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def count_shelves_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case count_shelves_with_streaming_response(api, options, opts) do
@@ -2898,7 +1483,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Create an account",
     deprecated: false,
     security: [],
-    extensions: %{"x-fern-retries" => "{\"disabled\":true}"}
+    extensions: %{ "x-fern-retries" => "{\"disabled\":true}" }
   }
   @operation_metadata @create_account_metadata
 
@@ -2910,9 +1495,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `account` - Account
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -2923,12 +1508,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec create_account(
-          t(),
-          PetstoreClient.Models.Account.t(),
-          PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec create_account(t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Account.t()} | {:error, Exception.t()}
   @impl true
   def create_account(%__MODULE__{} = api, account, options \\ nil, opts \\ []) do
@@ -2948,9 +1528,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -2960,12 +1538,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Extensions: x-fern-retries={"disabled":true}
   """
-  @spec create_account!(
-          t(),
-          PetstoreClient.Models.Account.t(),
-          PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec create_account!(t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.Account.t()
   @impl true
   def create_account!(%__MODULE__{} = api, account, options \\ nil, opts \\ []) do
@@ -2981,19 +1554,11 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Extensions: x-fern-retries={"disabled":true}
   """
-  @spec create_account_with_http_info(
-          t(),
-          PetstoreClient.Models.Account.t(),
-          PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec create_account_with_http_info(t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def create_account_with_http_info(%__MODULE__{} = api, account, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke(
-      api,
-      create_account_call_params(api, account, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke(api, create_account_call_params(api, account, options, opts))
   end
 
   # Checks the arguments of `create_account` and describes its call.
@@ -3004,18 +1569,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -3029,7 +1583,6 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(account) do
       raise ArgumentError,
             "Missing the required parameter 'account' when calling StoreApi.create_account"
@@ -3038,10 +1591,7 @@ defmodule PetstoreClient.Api.StoreApi do
     path = "/store/account"
     query_params = []
     header_params = %{}
-
-    request_body =
-      PetstoreClient.ObjectSerializer.prepare_body(account, PetstoreClient.Models.Account)
-
+    request_body = PetstoreClient.ObjectSerializer.prepare_body(account, PetstoreClient.Models.Account)
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :POST,
       path: path,
@@ -3069,18 +1619,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Extensions: x-fern-retries={"disabled":true}
   """
-  @spec create_account_as_request(
-          t(),
-          PetstoreClient.Models.Account.t(),
-          PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec create_account_as_request(t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def create_account_as_request(%__MODULE__{} = api, account, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      create_account_call_params(api, account, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, create_account_call_params(api, account, options, opts))
   end
 
   @doc """
@@ -3089,12 +1631,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Extensions: x-fern-retries={"disabled":true}
   """
-  @spec create_account_as_request!(
-          t(),
-          PetstoreClient.Models.Account.t(),
-          PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec create_account_as_request!(t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def create_account_as_request!(%__MODULE__{} = api, account, options \\ nil, opts \\ []) do
     case create_account_as_request(api, account, options, opts) do
@@ -3110,23 +1647,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Extensions: x-fern-retries={"disabled":true}
   """
-  @spec create_account_with_streaming_response(
-          t(),
-          PetstoreClient.Models.Account.t(),
-          PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec create_account_with_streaming_response(t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def create_account_with_streaming_response(
-        %__MODULE__{} = api,
-        account,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      create_account_call_params(api, account, options, opts)
-    )
+  def create_account_with_streaming_response(%__MODULE__{} = api, account, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, create_account_call_params(api, account, options, opts))
   end
 
   @doc """
@@ -3135,19 +1659,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Extensions: x-fern-retries={"disabled":true}
   """
-  @spec create_account_with_streaming_response!(
-          t(),
-          PetstoreClient.Models.Account.t(),
-          PetstoreClient.Api.Options.CreateAccountOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec create_account_with_streaming_response!(t(), PetstoreClient.Models.Account.t(), PetstoreClient.Api.Options.CreateAccountOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def create_account_with_streaming_response!(
-        %__MODULE__{} = api,
-        account,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def create_account_with_streaming_response!(%__MODULE__{} = api, account, options \\ nil, opts \\ []) do
     case create_account_with_streaming_response(api, account, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -3161,11 +1675,8 @@ defmodule PetstoreClient.Api.StoreApi do
     tags: ["store"],
     summary: "Delete purchase order by ID",
     deprecated: false,
-    security: [
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}],
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]
-    ],
-    extensions: %{}
+    security: [[%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}], [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]],
+    extensions: %{  }
   }
   @operation_metadata @delete_order_metadata
 
@@ -3177,9 +1688,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `order_id` - integer() - ID of the order to delete (required)
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -3199,12 +1710,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
   """
-  @spec delete_order(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec delete_order(t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) ::
           {:ok, nil} | {:error, Exception.t()}
   @impl true
   def delete_order(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
@@ -3220,12 +1726,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec delete_order!(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec delete_order!(t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) ::
           nil
   @impl true
   def delete_order!(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
@@ -3241,12 +1742,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec delete_order_with_http_info(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec delete_order_with_http_info(t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def delete_order_with_http_info(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
@@ -3261,18 +1757,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -3284,34 +1769,16 @@ defmodule PetstoreClient.Api.StoreApi do
     # leaves the call to the client-level authenticator. There is no per-call
     # credential.
     auth = PetstoreClient.Api.BaseApi.scheme_auth(api, ["petStoreBasic", "petStoreBearer"])
-
     if is_nil(order_id) do
       raise ArgumentError,
             "Missing the required parameter 'orderId' when calling StoreApi.delete_order"
     end
 
     path = "/store/order/{orderId}"
-
-    path =
-      String.replace(
-        path,
-        "{orderId}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "orderId",
-          order_id,
-          :path,
-          "integer",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{orderId}", PetstoreClient.ValueSerializer.serialize_styled("orderId", order_id, :path, "integer", nil, "simple", false) |> to_string())
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :DELETE,
       path: path,
@@ -3327,8 +1794,8 @@ defmodule PetstoreClient.Api.StoreApi do
         |> Keyword.put(:operation, {"deleteOrder", "/store/order/{orderId}"})
         |> Keyword.put(:metadata, @delete_order_metadata),
       errors: %{
-        "400" => {PetstoreClient.Errors.ApiException, "Invalid ID supplied"},
-        "404" => {PetstoreClient.Errors.ApiException, "Order not found"}
+        "400" => { PetstoreClient.Errors.ApiException, "Invalid ID supplied" },
+        "404" => { PetstoreClient.Errors.ApiException, "Order not found" }
       }
     })
   end
@@ -3342,18 +1809,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec delete_order_as_request(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec delete_order_as_request(t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def delete_order_as_request(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      delete_order_call_params(api, order_id, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, delete_order_call_params(api, order_id, options, opts))
   end
 
   @doc """
@@ -3362,12 +1821,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec delete_order_as_request!(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec delete_order_as_request!(t(), integer(), PetstoreClient.Api.Options.DeleteOrderOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def delete_order_as_request!(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
     case delete_order_as_request(api, order_id, options, opts) do
@@ -3384,7 +1838,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Exports every order as JSON Lines, with an item schema beside the array schema",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @export_order_lines_metadata
 
@@ -3396,19 +1850,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -3430,7 +1872,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -3457,9 +1898,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - Optional per-call settings (`timeout`, `headers`, `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url`, `should_retry`).
-
+  
     * `opts` - Keyword list. The per-call settings `:timeout`, `:headers`, `:omit_headers`, `:max_retries`, `:raw_query`, `:raw_body`, `:request_url`, `:cancellation_token` and `:should_retry`, and the stream settings `:idle_timeout`, `:max_event_bytes`.
 
   ## Returns
@@ -3467,36 +1908,15 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, PetstoreClient.JsonLinesStream.t()}` on success.
     * `{:error, exception}` on failure.
   """
-  @spec export_order_lines_stream(
-          t(),
-          PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec export_order_lines_stream(t(), PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
   @impl true
   def export_order_lines_stream(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout,
-        :max_event_bytes
-      ])
+      Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes])
 
     PetstoreClient.JsonLinesStream.open(
-      fn request_opts ->
-        PetstoreClient.Api.BaseApi.invoke(
-          api,
-          export_order_lines_call_params(api, options, request_opts)
-        )
-      end,
+      fn request_opts -> PetstoreClient.Api.BaseApi.invoke(api, export_order_lines_call_params(api, options, request_opts)) end,
       opts,
       decoder: fn line -> PetstoreClient.ObjectSerializer.deserialize(line, "Order") end
     )
@@ -3507,11 +1927,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_order_lines_stream!(
-          t(),
-          PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec export_order_lines_stream!(t(), PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil, keyword()) ::
           PetstoreClient.JsonLinesStream.t()
   @impl true
   def export_order_lines_stream!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -3529,35 +1945,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_order_lines_stream_as_request(
-          t(),
-          PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec export_order_lines_stream_as_request(t(), PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def export_order_lines_stream_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      export_order_lines_call_params(
-        api,
-        options,
-        PetstoreClient.JsonLinesStream.first_request_options(
-          Keyword.validate!(opts, [
-            :timeout,
-            :headers,
-            :omit_headers,
-            :max_retries,
-            :raw_query,
-            :raw_body,
-            :request_url,
-            :cancellation_token,
-            :should_retry,
-            :idle_timeout,
-            :max_event_bytes
-          ])
-        )
-      )
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, export_order_lines_call_params(api, options, PetstoreClient.JsonLinesStream.first_request_options(Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes]))))
   end
 
   @doc """
@@ -3565,11 +1956,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_order_lines_stream_as_request!(
-          t(),
-          PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec export_order_lines_stream_as_request!(t(), PetstoreClient.Api.Options.ExportOrderLinesOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def export_order_lines_stream_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case export_order_lines_stream_as_request(api, options, opts) do
@@ -3586,7 +1973,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Exports every order as a multipart/mixed body, one order per part",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @export_order_parts_metadata
 
@@ -3598,19 +1985,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -3632,7 +2007,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -3659,9 +2033,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - Optional per-call settings (`timeout`, `headers`, `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url`, `should_retry`).
-
+  
     * `opts` - Keyword list. The per-call settings `:timeout`, `:headers`, `:omit_headers`, `:max_retries`, `:raw_query`, `:raw_body`, `:request_url`, `:cancellation_token` and `:should_retry`, and the stream settings `:idle_timeout`, `:max_event_bytes`.
 
   ## Returns
@@ -3669,36 +2043,15 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, PetstoreClient.JsonLinesStream.t()}` on success.
     * `{:error, exception}` on failure.
   """
-  @spec export_order_parts_stream(
-          t(),
-          PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec export_order_parts_stream(t(), PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
   @impl true
   def export_order_parts_stream(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout,
-        :max_event_bytes
-      ])
+      Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes])
 
     PetstoreClient.JsonLinesStream.open(
-      fn request_opts ->
-        PetstoreClient.Api.BaseApi.invoke(
-          api,
-          export_order_parts_call_params(api, options, request_opts)
-        )
-      end,
+      fn request_opts -> PetstoreClient.Api.BaseApi.invoke(api, export_order_parts_call_params(api, options, request_opts)) end,
       opts,
       decoder: fn line -> PetstoreClient.ObjectSerializer.deserialize(line, "Order") end
     )
@@ -3709,11 +2062,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_order_parts_stream!(
-          t(),
-          PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec export_order_parts_stream!(t(), PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil, keyword()) ::
           PetstoreClient.JsonLinesStream.t()
   @impl true
   def export_order_parts_stream!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -3731,35 +2080,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_order_parts_stream_as_request(
-          t(),
-          PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec export_order_parts_stream_as_request(t(), PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def export_order_parts_stream_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      export_order_parts_call_params(
-        api,
-        options,
-        PetstoreClient.JsonLinesStream.first_request_options(
-          Keyword.validate!(opts, [
-            :timeout,
-            :headers,
-            :omit_headers,
-            :max_retries,
-            :raw_query,
-            :raw_body,
-            :request_url,
-            :cancellation_token,
-            :should_retry,
-            :idle_timeout,
-            :max_event_bytes
-          ])
-        )
-      )
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, export_order_parts_call_params(api, options, PetstoreClient.JsonLinesStream.first_request_options(Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes]))))
   end
 
   @doc """
@@ -3767,11 +2091,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_order_parts_stream_as_request!(
-          t(),
-          PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec export_order_parts_stream_as_request!(t(), PetstoreClient.Api.Options.ExportOrderPartsOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def export_order_parts_stream_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case export_order_parts_stream_as_request(api, options, opts) do
@@ -3788,7 +2108,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Exports every order as JSON Lines",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @export_orders_metadata
 
@@ -3800,19 +2120,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -3834,7 +2142,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -3861,9 +2168,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - Optional per-call settings (`timeout`, `headers`, `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url`, `should_retry`).
-
+  
     * `opts` - Keyword list. The per-call settings `:timeout`, `:headers`, `:omit_headers`, `:max_retries`, `:raw_query`, `:raw_body`, `:request_url`, `:cancellation_token` and `:should_retry`, and the stream settings `:idle_timeout`, `:max_event_bytes`.
 
   ## Returns
@@ -3871,36 +2178,15 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, PetstoreClient.JsonLinesStream.t()}` on success.
     * `{:error, exception}` on failure.
   """
-  @spec export_orders_stream(
-          t(),
-          PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec export_orders_stream(t(), PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
   @impl true
   def export_orders_stream(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout,
-        :max_event_bytes
-      ])
+      Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes])
 
     PetstoreClient.JsonLinesStream.open(
-      fn request_opts ->
-        PetstoreClient.Api.BaseApi.invoke(
-          api,
-          export_orders_call_params(api, options, request_opts)
-        )
-      end,
+      fn request_opts -> PetstoreClient.Api.BaseApi.invoke(api, export_orders_call_params(api, options, request_opts)) end,
       opts,
       decoder: fn line -> PetstoreClient.ObjectSerializer.deserialize(line, "Order") end
     )
@@ -3911,11 +2197,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_orders_stream!(
-          t(),
-          PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec export_orders_stream!(t(), PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil, keyword()) ::
           PetstoreClient.JsonLinesStream.t()
   @impl true
   def export_orders_stream!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -3933,35 +2215,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_orders_stream_as_request(
-          t(),
-          PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec export_orders_stream_as_request(t(), PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def export_orders_stream_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      export_orders_call_params(
-        api,
-        options,
-        PetstoreClient.JsonLinesStream.first_request_options(
-          Keyword.validate!(opts, [
-            :timeout,
-            :headers,
-            :omit_headers,
-            :max_retries,
-            :raw_query,
-            :raw_body,
-            :request_url,
-            :cancellation_token,
-            :should_retry,
-            :idle_timeout,
-            :max_event_bytes
-          ])
-        )
-      )
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, export_orders_call_params(api, options, PetstoreClient.JsonLinesStream.first_request_options(Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes]))))
   end
 
   @doc """
@@ -3969,11 +2226,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_orders_stream_as_request!(
-          t(),
-          PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec export_orders_stream_as_request!(t(), PetstoreClient.Api.Options.ExportOrdersOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def export_orders_stream_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case export_orders_stream_as_request(api, options, opts) do
@@ -3990,7 +2243,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Exports every order as a JSON text sequence",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @export_orders_sequence_metadata
 
@@ -4002,19 +2255,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -4036,7 +2277,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -4063,9 +2303,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - Optional per-call settings (`timeout`, `headers`, `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url`, `should_retry`).
-
+  
     * `opts` - Keyword list. The per-call settings `:timeout`, `:headers`, `:omit_headers`, `:max_retries`, `:raw_query`, `:raw_body`, `:request_url`, `:cancellation_token` and `:should_retry`, and the stream settings `:idle_timeout`, `:max_event_bytes`.
 
   ## Returns
@@ -4073,36 +2313,15 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, PetstoreClient.JsonLinesStream.t()}` on success.
     * `{:error, exception}` on failure.
   """
-  @spec export_orders_sequence_stream(
-          t(),
-          PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec export_orders_sequence_stream(t(), PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.JsonLinesStream.t()} | {:error, Exception.t()}
   @impl true
   def export_orders_sequence_stream(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout,
-        :max_event_bytes
-      ])
+      Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes])
 
     PetstoreClient.JsonLinesStream.open(
-      fn request_opts ->
-        PetstoreClient.Api.BaseApi.invoke(
-          api,
-          export_orders_sequence_call_params(api, options, request_opts)
-        )
-      end,
+      fn request_opts -> PetstoreClient.Api.BaseApi.invoke(api, export_orders_sequence_call_params(api, options, request_opts)) end,
       opts,
       decoder: fn line -> PetstoreClient.ObjectSerializer.deserialize(line, "Order") end,
       record_separated: true
@@ -4114,11 +2333,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_orders_sequence_stream!(
-          t(),
-          PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec export_orders_sequence_stream!(t(), PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil, keyword()) ::
           PetstoreClient.JsonLinesStream.t()
   @impl true
   def export_orders_sequence_stream!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -4136,35 +2351,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_orders_sequence_stream_as_request(
-          t(),
-          PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec export_orders_sequence_stream_as_request(t(), PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def export_orders_sequence_stream_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      export_orders_sequence_call_params(
-        api,
-        options,
-        PetstoreClient.JsonLinesStream.first_request_options(
-          Keyword.validate!(opts, [
-            :timeout,
-            :headers,
-            :omit_headers,
-            :max_retries,
-            :raw_query,
-            :raw_body,
-            :request_url,
-            :cancellation_token,
-            :should_retry,
-            :idle_timeout,
-            :max_event_bytes
-          ])
-        )
-      )
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, export_orders_sequence_call_params(api, options, PetstoreClient.JsonLinesStream.first_request_options(Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes]))))
   end
 
   @doc """
@@ -4172,11 +2362,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_orders_sequence_stream_as_request!(
-          t(),
-          PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec export_orders_sequence_stream_as_request!(t(), PetstoreClient.Api.Options.ExportOrdersSequenceOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def export_orders_sequence_stream_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case export_orders_sequence_stream_as_request(api, options, opts) do
@@ -4190,11 +2376,10 @@ defmodule PetstoreClient.Api.StoreApi do
     method: "GET",
     url_template: "/store/shelf-export",
     tags: ["store"],
-    summary:
-      "Export the shelves, answering with the file or with the receipt of an export that was accepted",
+    summary: "Export the shelves, answering with the file or with the receipt of an export that was accepted",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @export_shelves_metadata
 
@@ -4204,9 +2389,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -4237,9 +2422,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -4263,11 +2446,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_shelves_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec export_shelves_with_http_info(t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def export_shelves_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -4282,18 +2461,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -4311,7 +2479,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -4320,8 +2487,7 @@ defmodule PetstoreClient.Api.StoreApi do
       body: request_body,
       accepts: ["application/octet-stream", "application/json"],
       content_type: "application/json",
-      return_type:
-        {"ExportShelvesResponse", [{"200", "binary()"}, {"202", "ReservationReceipt"}]},
+      return_type: {"ExportShelvesResponse", [{"200", "binary()"}, {"202", "ReservationReceipt"}]},
       auth: auth,
       call:
         call
@@ -4339,11 +2505,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_shelves_as_request(
-          t(),
-          PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec export_shelves_as_request(t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def export_shelves_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, export_shelves_call_params(api, options, opts))
@@ -4354,11 +2516,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_shelves_as_request!(
-          t(),
-          PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec export_shelves_as_request!(t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def export_shelves_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case export_shelves_as_request(api, options, opts) do
@@ -4373,17 +2531,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_shelves_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec export_shelves_with_streaming_response(t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def export_shelves_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      export_shelves_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, export_shelves_call_params(api, options, opts))
   end
 
   @doc """
@@ -4391,11 +2542,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec export_shelves_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec export_shelves_with_streaming_response!(t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def export_shelves_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case export_shelves_with_streaming_response(api, options, opts) do
@@ -4412,7 +2559,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns the latest order change, or streams the changes as server-sent events",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @follow_orders_metadata
 
@@ -4422,9 +2569,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -4455,9 +2602,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -4481,11 +2626,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec follow_orders_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec follow_orders_with_http_info(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def follow_orders_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -4500,18 +2641,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -4529,7 +2659,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -4556,11 +2685,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec follow_orders_as_request(
-          t(),
-          PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec follow_orders_as_request(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def follow_orders_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, follow_orders_call_params(api, options, opts))
@@ -4571,11 +2696,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec follow_orders_as_request!(
-          t(),
-          PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec follow_orders_as_request!(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def follow_orders_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case follow_orders_as_request(api, options, opts) do
@@ -4590,17 +2711,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec follow_orders_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec follow_orders_with_streaming_response(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def follow_orders_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      follow_orders_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, follow_orders_call_params(api, options, opts))
   end
 
   @doc """
@@ -4608,11 +2722,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec follow_orders_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec follow_orders_with_streaming_response!(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def follow_orders_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case follow_orders_with_streaming_response(api, options, opts) do
@@ -4629,19 +2739,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -4663,7 +2761,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -4690,9 +2787,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - Optional per-call settings (`timeout`, `headers`, `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url`, `should_retry`).
-
+  
     * `opts` - Keyword list. The per-call settings `:timeout`, `:headers`, `:omit_headers`, `:max_retries`, `:raw_query`, `:raw_body`, `:request_url`, `:cancellation_token` and `:should_retry`, and the stream settings `:idle_timeout`, `:max_reconnects`, `:reconnect_delay`, `:last_event_id`, `:max_event_bytes`.
 
   ## Returns
@@ -4700,39 +2797,15 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, PetstoreClient.SseStream.t()}` on success.
     * `{:error, exception}` on failure.
   """
-  @spec follow_orders_stream(
-          t(),
-          PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec follow_orders_stream(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
   @impl true
   def follow_orders_stream(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout,
-        :max_event_bytes,
-        :max_reconnects,
-        :reconnect_delay,
-        :last_event_id
-      ])
+      Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes, :max_reconnects, :reconnect_delay, :last_event_id])
 
     PetstoreClient.SseStream.open(
-      fn request_opts ->
-        PetstoreClient.Api.BaseApi.invoke(
-          api,
-          follow_orders_stream_call_params(api, options, request_opts)
-        )
-      end,
+      fn request_opts -> PetstoreClient.Api.BaseApi.invoke(api, follow_orders_stream_call_params(api, options, request_opts)) end,
       opts,
       decoder: fn data -> PetstoreClient.ObjectSerializer.deserialize(data, "Order") end,
       terminator: nil,
@@ -4747,11 +2820,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec follow_orders_stream!(
-          t(),
-          PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec follow_orders_stream!(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
           PetstoreClient.SseStream.t()
   @impl true
   def follow_orders_stream!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -4769,38 +2838,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec follow_orders_stream_as_request(
-          t(),
-          PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec follow_orders_stream_as_request(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def follow_orders_stream_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      follow_orders_stream_call_params(
-        api,
-        options,
-        PetstoreClient.SseStream.first_request_options(
-          Keyword.validate!(opts, [
-            :timeout,
-            :headers,
-            :omit_headers,
-            :max_retries,
-            :raw_query,
-            :raw_body,
-            :request_url,
-            :cancellation_token,
-            :should_retry,
-            :idle_timeout,
-            :max_event_bytes,
-            :max_reconnects,
-            :reconnect_delay,
-            :last_event_id
-          ])
-        )
-      )
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, follow_orders_stream_call_params(api, options, PetstoreClient.SseStream.first_request_options(Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes, :max_reconnects, :reconnect_delay, :last_event_id]))))
   end
 
   @doc """
@@ -4808,11 +2849,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec follow_orders_stream_as_request!(
-          t(),
-          PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec follow_orders_stream_as_request!(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def follow_orders_stream_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case follow_orders_stream_as_request(api, options, opts) do
@@ -4828,13 +2865,8 @@ defmodule PetstoreClient.Api.StoreApi do
     tags: ["store"],
     summary: "Read the audit trail, which needs a bearer token and an API key together",
     deprecated: false,
-    security: [
-      [
-        %PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []},
-        %PetstoreClient.SecurityRequirement{scheme: "apiKeyHeader", scopes: []}
-      ]
-    ],
-    extensions: %{}
+    security: [[%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}, %PetstoreClient.SecurityRequirement{scheme: "apiKeyHeader", scopes: []}]],
+    extensions: %{  }
   }
   @operation_metadata @get_audit_trail_metadata
 
@@ -4847,9 +2879,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Security: petStoreBearer and apiKeyHeader
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -4880,9 +2912,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -4892,11 +2922,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBearer and apiKeyHeader
   """
-  @spec get_audit_trail!(
-          t(),
-          PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_audit_trail!(t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.ApiResponse.t()
   @impl true
   def get_audit_trail!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -4912,11 +2938,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBearer and apiKeyHeader
   """
-  @spec get_audit_trail_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_audit_trail_with_http_info(t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_audit_trail_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -4931,18 +2953,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -4958,7 +2969,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -4986,11 +2996,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBearer and apiKeyHeader
   """
-  @spec get_audit_trail_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_audit_trail_as_request(t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_audit_trail_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_audit_trail_call_params(api, options, opts))
@@ -5002,11 +3008,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBearer and apiKeyHeader
   """
-  @spec get_audit_trail_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_audit_trail_as_request!(t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_audit_trail_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_audit_trail_as_request(api, options, opts) do
@@ -5022,17 +3024,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBearer and apiKeyHeader
   """
-  @spec get_audit_trail_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_audit_trail_with_streaming_response(t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_audit_trail_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_audit_trail_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_audit_trail_call_params(api, options, opts))
   end
 
   @doc """
@@ -5041,11 +3036,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBearer and apiKeyHeader
   """
-  @spec get_audit_trail_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_audit_trail_with_streaming_response!(t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_audit_trail_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_audit_trail_with_streaming_response(api, options, opts) do
@@ -5062,7 +3053,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Echoes a swatch supplied via path, query and header parameters.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_by_swatch_metadata
 
@@ -5073,9 +3064,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `path_swatch` - Swatch
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -5086,12 +3077,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec get_by_swatch(
-          t(),
-          PetstoreClient.Models.Swatch.t(),
-          PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_by_swatch(t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Category.t()} | {:error, Exception.t()}
   @impl true
   def get_by_swatch(%__MODULE__{} = api, path_swatch, options \\ nil, opts \\ []) do
@@ -5111,9 +3097,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -5122,12 +3106,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_by_swatch!(
-          t(),
-          PetstoreClient.Models.Swatch.t(),
-          PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_by_swatch!(t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.Category.t()
   @impl true
   def get_by_swatch!(%__MODULE__{} = api, path_swatch, options \\ nil, opts \\ []) do
@@ -5142,19 +3121,11 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_by_swatch_with_http_info(
-          t(),
-          PetstoreClient.Models.Swatch.t(),
-          PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_by_swatch_with_http_info(t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_by_swatch_with_http_info(%__MODULE__{} = api, path_swatch, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke(
-      api,
-      get_by_swatch_call_params(api, path_swatch, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke(api, get_by_swatch_call_params(api, path_swatch, options, opts))
   end
 
   # Checks the arguments of `get_by_swatch` and describes its call.
@@ -5165,18 +3136,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -5190,78 +3150,29 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(path_swatch) do
       raise ArgumentError,
             "Missing the required parameter 'pathSwatch' when calling StoreApi.get_by_swatch"
     end
 
     path = "/store/by-swatch/{pathSwatch}"
-
-    path =
-      String.replace(
-        path,
-        "{pathSwatch}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "pathSwatch",
-          path_swatch,
-          :path,
-          "Swatch",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{pathSwatch}", PetstoreClient.ValueSerializer.serialize_styled("pathSwatch", path_swatch, :path, "Swatch", nil, "simple", false) |> to_string())
     query_params = []
-
     query_params =
       if not is_nil(options) and not is_nil(options.query_swatch) and options.query_swatch != [] do
-        query_params ++
-          [
-            {"querySwatch",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "querySwatch",
-                 options.query_swatch,
-                 :query,
-                 "Swatch",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"querySwatch",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("querySwatch", options.query_swatch, :query, "Swatch", nil, "form", true), false)}]
       else
         query_params
       end
-
     header_params = %{}
-
     header_params =
       if not is_nil(options) and not is_nil(options.preferred_swatch) do
-        Map.put(
-          header_params,
-          "Preferred-Swatch",
-          PetstoreClient.ValueSerializer.serialize_styled(
-            "Preferred-Swatch",
-            options.preferred_swatch,
-            :header,
-            "Swatch",
-            nil,
-            "simple",
-            false
-          )
-          |> to_string()
-        )
+        Map.put(header_params, "Preferred-Swatch", PetstoreClient.ValueSerializer.serialize_styled("Preferred-Swatch", options.preferred_swatch, :header, "Swatch", nil, "simple", false) |> to_string())
       else
         header_params
       end
-
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -5288,18 +3199,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_by_swatch_as_request(
-          t(),
-          PetstoreClient.Models.Swatch.t(),
-          PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_by_swatch_as_request(t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_by_swatch_as_request(%__MODULE__{} = api, path_swatch, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      get_by_swatch_call_params(api, path_swatch, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, get_by_swatch_call_params(api, path_swatch, options, opts))
   end
 
   @doc """
@@ -5307,12 +3210,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_by_swatch_as_request!(
-          t(),
-          PetstoreClient.Models.Swatch.t(),
-          PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_by_swatch_as_request!(t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_by_swatch_as_request!(%__MODULE__{} = api, path_swatch, options \\ nil, opts \\ []) do
     case get_by_swatch_as_request(api, path_swatch, options, opts) do
@@ -5327,23 +3225,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_by_swatch_with_streaming_response(
-          t(),
-          PetstoreClient.Models.Swatch.t(),
-          PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_by_swatch_with_streaming_response(t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def get_by_swatch_with_streaming_response(
-        %__MODULE__{} = api,
-        path_swatch,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_by_swatch_call_params(api, path_swatch, options, opts)
-    )
+  def get_by_swatch_with_streaming_response(%__MODULE__{} = api, path_swatch, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_by_swatch_call_params(api, path_swatch, options, opts))
   end
 
   @doc """
@@ -5351,19 +3236,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_by_swatch_with_streaming_response!(
-          t(),
-          PetstoreClient.Models.Swatch.t(),
-          PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_by_swatch_with_streaming_response!(t(), PetstoreClient.Models.Swatch.t(), PetstoreClient.Api.Options.GetBySwatchOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def get_by_swatch_with_streaming_response!(
-        %__MODULE__{} = api,
-        path_swatch,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def get_by_swatch_with_streaming_response!(%__MODULE__{} = api, path_swatch, options \\ nil, opts \\ []) do
     case get_by_swatch_with_streaming_response(api, path_swatch, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -5378,7 +3253,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns a model exercising schema defaults on deserialize.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_defaults_metadata
 
@@ -5388,9 +3263,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -5421,9 +3296,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -5447,11 +3320,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_defaults_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_defaults_with_http_info(t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_defaults_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -5466,18 +3335,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -5495,7 +3353,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -5522,11 +3379,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_defaults_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_defaults_as_request(t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_defaults_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_defaults_call_params(api, options, opts))
@@ -5537,11 +3390,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_defaults_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_defaults_as_request!(t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_defaults_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_defaults_as_request(api, options, opts) do
@@ -5556,11 +3405,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_defaults_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_defaults_with_streaming_response(t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_defaults_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.invoke_streaming(api, get_defaults_call_params(api, options, opts))
@@ -5571,11 +3416,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_defaults_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_defaults_with_streaming_response!(t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_defaults_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_defaults_with_streaming_response(api, options, opts) do
@@ -5592,7 +3433,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns a department (mutual-recursion codegen fixture).",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_department_metadata
 
@@ -5602,9 +3443,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -5635,9 +3476,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -5661,11 +3500,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_department_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_department_with_http_info(t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_department_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -5680,18 +3515,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -5709,7 +3533,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -5736,11 +3559,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_department_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_department_as_request(t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_department_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_department_call_params(api, options, opts))
@@ -5751,11 +3570,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_department_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_department_as_request!(t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_department_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_department_as_request(api, options, opts) do
@@ -5770,17 +3585,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_department_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_department_with_streaming_response(t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_department_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_department_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_department_call_params(api, options, opts))
   end
 
   @doc """
@@ -5788,11 +3596,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_department_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_department_with_streaming_response!(t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_department_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_department_with_streaming_response(api, options, opts) do
@@ -5809,7 +3613,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns categories grouped into an array of string-keyed maps.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_grouped_categories_metadata
 
@@ -5819,9 +3623,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -5832,11 +3636,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec get_grouped_categories(
-          t(),
-          PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_grouped_categories(t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
           {:ok, [%{String.t() => PetstoreClient.Models.Category.t()}]} | {:error, Exception.t()}
   @impl true
   def get_grouped_categories(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -5856,9 +3656,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -5867,11 +3665,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_grouped_categories!(
-          t(),
-          PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_grouped_categories!(t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
           [%{String.t() => PetstoreClient.Models.Category.t()}]
   @impl true
   def get_grouped_categories!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -5886,11 +3680,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_grouped_categories_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_grouped_categories_with_http_info(t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_grouped_categories_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -5905,18 +3695,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -5934,7 +3713,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -5961,17 +3739,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_grouped_categories_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_grouped_categories_as_request(t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_grouped_categories_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      get_grouped_categories_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, get_grouped_categories_call_params(api, options, opts))
   end
 
   @doc """
@@ -5979,11 +3750,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_grouped_categories_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_grouped_categories_as_request!(t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_grouped_categories_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_grouped_categories_as_request(api, options, opts) do
@@ -5998,21 +3765,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_grouped_categories_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_grouped_categories_with_streaming_response(t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def get_grouped_categories_with_streaming_response(
-        %__MODULE__{} = api,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_grouped_categories_call_params(api, options, opts)
-    )
+  def get_grouped_categories_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_grouped_categories_call_params(api, options, opts))
   end
 
   @doc """
@@ -6020,17 +3776,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_grouped_categories_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_grouped_categories_with_streaming_response!(t(), PetstoreClient.Api.Options.GetGroupedCategoriesOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def get_grouped_categories_with_streaming_response!(
-        %__MODULE__{} = api,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def get_grouped_categories_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_grouped_categories_with_streaming_response(api, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -6045,7 +3793,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns pet inventories by status",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_inventory_metadata
 
@@ -6055,9 +3803,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -6088,9 +3836,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -6114,11 +3860,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_inventory_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_inventory_with_http_info(t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_inventory_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -6133,18 +3875,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -6162,7 +3893,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -6189,11 +3919,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_inventory_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_inventory_as_request(t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_inventory_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_inventory_call_params(api, options, opts))
@@ -6204,11 +3930,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_inventory_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_inventory_as_request!(t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_inventory_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_inventory_as_request(api, options, opts) do
@@ -6223,17 +3945,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_inventory_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_inventory_with_streaming_response(t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_inventory_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_inventory_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_inventory_call_params(api, options, opts))
   end
 
   @doc """
@@ -6241,11 +3956,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_inventory_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetInventoryOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_inventory_with_streaming_response!(t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_inventory_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_inventory_with_streaming_response(api, options, opts) do
@@ -6259,14 +3970,10 @@ defmodule PetstoreClient.Api.StoreApi do
     method: "GET",
     url_template: "/store/ledgers/{accountId}/{path}",
     tags: ["store"],
-    summary:
-      "Read a ledger entry, whose path parameter is named like a local of the generated method",
+    summary: "Read a ledger entry, whose path parameter is named like a local of the generated method",
     deprecated: false,
-    security: [
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}],
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]
-    ],
-    extensions: %{}
+    security: [[%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}], [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]],
+    extensions: %{  }
   }
   @operation_metadata @get_ledger_entry_metadata
 
@@ -6281,9 +3988,9 @@ defmodule PetstoreClient.Api.StoreApi do
   ## Parameters
     * `account_id` - String.t()
     * `path_param` - String.t()
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -6294,13 +4001,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec get_ledger_entry(
-          t(),
-          String.t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_ledger_entry(t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.ApiResponse.t()} | {:error, Exception.t()}
   @impl true
   def get_ledger_entry(%__MODULE__{} = api, account_id, path_param, options \\ nil, opts \\ []) do
@@ -6320,9 +4021,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -6332,13 +4031,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_ledger_entry!(
-          t(),
-          String.t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_ledger_entry!(t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.ApiResponse.t()
   @impl true
   def get_ledger_entry!(%__MODULE__{} = api, account_id, path_param, options \\ nil, opts \\ []) do
@@ -6354,26 +4047,11 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_ledger_entry_with_http_info(
-          t(),
-          String.t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_ledger_entry_with_http_info(t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
-  def get_ledger_entry_with_http_info(
-        %__MODULE__{} = api,
-        account_id,
-        path_param,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke(
-      api,
-      get_ledger_entry_call_params(api, account_id, path_param, options, opts)
-    )
+  def get_ledger_entry_with_http_info(%__MODULE__{} = api, account_id, path_param, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke(api, get_ledger_entry_call_params(api, account_id, path_param, options, opts))
   end
 
   # Checks the arguments of `get_ledger_entry` and describes its call.
@@ -6384,18 +4062,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -6407,7 +4074,6 @@ defmodule PetstoreClient.Api.StoreApi do
     # leaves the call to the client-level authenticator. There is no per-call
     # credential.
     auth = PetstoreClient.Api.BaseApi.scheme_auth(api, ["petStoreBasic", "petStoreBearer"])
-
     if is_nil(account_id) or account_id == "" do
       raise ArgumentError,
             "Missing the required parameter 'accountId' when calling StoreApi.get_ledger_entry"
@@ -6419,66 +4085,18 @@ defmodule PetstoreClient.Api.StoreApi do
     end
 
     path = "/store/ledgers/{accountId}/{path}"
-
-    path =
-      String.replace(
-        path,
-        "{accountId}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "accountId",
-          account_id,
-          :path,
-          "string",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
-    path =
-      String.replace(
-        path,
-        "{path}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "path",
-          path_param,
-          :path,
-          "string",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{accountId}", PetstoreClient.ValueSerializer.serialize_styled("accountId", account_id, :path, "string", nil, "simple", false) |> to_string())
+    path = String.replace(path, "{path}", PetstoreClient.ValueSerializer.serialize_styled("path", path_param, :path, "string", nil, "simple", false) |> to_string())
     query_params = []
-
     query_params =
       if not is_nil(options) and not is_nil(options.account_id2) and options.account_id2 != [] do
-        query_params ++
-          [
-            {"accountId",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "accountId",
-                 options.account_id2,
-                 :query,
-                 "string",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"accountId",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("accountId", options.account_id2, :query, "string", nil, "form", true), false)}]
       else
         query_params
       end
-
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -6506,25 +4124,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_ledger_entry_as_request(
-          t(),
-          String.t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_ledger_entry_as_request(t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
-  def get_ledger_entry_as_request(
-        %__MODULE__{} = api,
-        account_id,
-        path_param,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      get_ledger_entry_call_params(api, account_id, path_param, options, opts)
-    )
+  def get_ledger_entry_as_request(%__MODULE__{} = api, account_id, path_param, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.as_request(api, get_ledger_entry_call_params(api, account_id, path_param, options, opts))
   end
 
   @doc """
@@ -6533,21 +4136,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_ledger_entry_as_request!(
-          t(),
-          String.t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_ledger_entry_as_request!(t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
-  def get_ledger_entry_as_request!(
-        %__MODULE__{} = api,
-        account_id,
-        path_param,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def get_ledger_entry_as_request!(%__MODULE__{} = api, account_id, path_param, options \\ nil, opts \\ []) do
     case get_ledger_entry_as_request(api, account_id, path_param, options, opts) do
       {:ok, request} -> request
       {:error, error} -> raise error
@@ -6561,25 +4152,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_ledger_entry_with_streaming_response(
-          t(),
-          String.t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_ledger_entry_with_streaming_response(t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def get_ledger_entry_with_streaming_response(
-        %__MODULE__{} = api,
-        account_id,
-        path_param,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_ledger_entry_call_params(api, account_id, path_param, options, opts)
-    )
+  def get_ledger_entry_with_streaming_response(%__MODULE__{} = api, account_id, path_param, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_ledger_entry_call_params(api, account_id, path_param, options, opts))
   end
 
   @doc """
@@ -6588,21 +4164,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_ledger_entry_with_streaming_response!(
-          t(),
-          String.t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_ledger_entry_with_streaming_response!(t(), String.t(), String.t(), PetstoreClient.Api.Options.GetLedgerEntryOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def get_ledger_entry_with_streaming_response!(
-        %__MODULE__{} = api,
-        account_id,
-        path_param,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def get_ledger_entry_with_streaming_response!(%__MODULE__{} = api, account_id, path_param, options \\ nil, opts \\ []) do
     case get_ledger_entry_with_streaming_response(api, account_id, path_param, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -6617,7 +4181,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns a matrix as an array of integer arrays.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_matrix_metadata
 
@@ -6627,9 +4191,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -6660,9 +4224,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -6686,11 +4248,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_matrix_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_matrix_with_http_info(t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_matrix_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -6705,18 +4263,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -6734,7 +4281,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -6761,11 +4307,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_matrix_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_matrix_as_request(t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_matrix_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_matrix_call_params(api, options, opts))
@@ -6776,11 +4318,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_matrix_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_matrix_as_request!(t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_matrix_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_matrix_as_request(api, options, opts) do
@@ -6795,11 +4333,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_matrix_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_matrix_with_streaming_response(t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_matrix_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.invoke_streaming(api, get_matrix_call_params(api, options, opts))
@@ -6810,11 +4344,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_matrix_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetMatrixOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_matrix_with_streaming_response!(t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_matrix_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_matrix_with_streaming_response(api, options, opts) do
@@ -6831,7 +4361,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Reads a memo from the server its path declares",
     deprecated: false,
     security: [],
-    extensions: %{"x-audience" => "\"internal-tools\""}
+    extensions: %{ "x-audience" => "\"internal-tools\"" }
   }
   @operation_metadata @get_memo_metadata
 
@@ -6846,9 +4376,9 @@ defmodule PetstoreClient.Api.StoreApi do
   ### `memo_id` example — Example
 
       m1
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list. Supports `:server` (per-call server override).
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -6894,9 +4424,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -6920,12 +4448,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_memo_with_http_info(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_memo_with_http_info(t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_memo_with_http_info(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -6940,19 +4463,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :server
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :server])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -6966,30 +4477,13 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(memo_id) or memo_id == "" do
       raise ArgumentError,
             "Missing the required parameter 'memoId' when calling StoreApi.get_memo"
     end
 
     path = "/store/memos/{memoId}"
-
-    path =
-      String.replace(
-        path,
-        "{memoId}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "memoId",
-          memo_id,
-          :path,
-          "string",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{memoId}", PetstoreClient.ValueSerializer.serialize_styled("memoId", memo_id, :path, "string", nil, "simple", false) |> to_string())
     # Per-operation server override: `:server` carries one of this operation's
     # typed server variants, each generated as its own module above. Resolve the
     # URL by dispatching on the passed variant's own `url/1` — a variant with no
@@ -6999,22 +4493,16 @@ defmodule PetstoreClient.Api.StoreApi do
     # and so would raise on a typed variant). A bare `%ServerConfiguration{}`
     # still resolves too, since its module also exposes `url/1`.
     server = Keyword.get(opts, :server)
-
-    path =
-      if server do
-        server_module = if is_atom(server), do: server, else: server.__struct__
-        server_url = server_module.url(server)
-
-        if String.starts_with?(server_url, "http://") or
-             String.starts_with?(server_url, "https://"), do: server_url <> path, else: path
-      else
-        path
-      end
-
+    path = if server do
+      server_module = if is_atom(server), do: server, else: server.__struct__
+      server_url = server_module.url(server)
+      if String.starts_with?(server_url, "http://") or String.starts_with?(server_url, "https://"), do: server_url <> path, else: path
+    else
+      path
+    end
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -7030,8 +4518,8 @@ defmodule PetstoreClient.Api.StoreApi do
         |> Keyword.put(:operation, {"getMemo", "/store/memos/{memoId}"})
         |> Keyword.put(:metadata, @get_memo_metadata),
       errors: %{
-        "404" => {PetstoreClient.Errors.ApiException, "The memo does not exist"},
-        "5XX" => {PetstoreClient.Errors.ApiException, "The server failed"}
+        "404" => { PetstoreClient.Errors.ApiException, "The memo does not exist" },
+        "5XX" => { PetstoreClient.Errors.ApiException, "The server failed" }
       }
     })
   end
@@ -7044,12 +4532,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_memo_as_request(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_memo_as_request(t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_memo_as_request(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_memo_call_params(api, memo_id, options, opts))
@@ -7060,12 +4543,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_memo_as_request!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_memo_as_request!(t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_memo_as_request!(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
     case get_memo_as_request(api, memo_id, options, opts) do
@@ -7080,18 +4558,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_memo_with_streaming_response(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_memo_with_streaming_response(t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_memo_with_streaming_response(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_memo_call_params(api, memo_id, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_memo_call_params(api, memo_id, options, opts))
   end
 
   @doc """
@@ -7099,12 +4569,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_memo_with_streaming_response!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetMemoOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_memo_with_streaming_response!(t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_memo_with_streaming_response!(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
     case get_memo_with_streaming_response(api, memo_id, options, opts) do
@@ -7121,7 +4586,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Reads one exact decimal as the whole response body.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_native_amount_metadata
 
@@ -7131,9 +4596,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -7144,11 +4609,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec get_native_amount(
-          t(),
-          PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_native_amount(t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
           {:ok, Decimal.t()} | {:error, Exception.t()}
   @impl true
   def get_native_amount(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -7168,9 +4629,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -7179,11 +4638,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_amount!(
-          t(),
-          PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_native_amount!(t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
           Decimal.t()
   @impl true
   def get_native_amount!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -7198,11 +4653,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_amount_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_native_amount_with_http_info(t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_native_amount_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -7217,18 +4668,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -7246,7 +4686,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -7273,11 +4712,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_amount_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_native_amount_as_request(t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_native_amount_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_native_amount_call_params(api, options, opts))
@@ -7288,11 +4723,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_amount_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_native_amount_as_request!(t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_native_amount_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_native_amount_as_request(api, options, opts) do
@@ -7307,17 +4738,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_amount_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_native_amount_with_streaming_response(t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_native_amount_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_native_amount_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_native_amount_call_params(api, options, opts))
   end
 
   @doc """
@@ -7325,11 +4749,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_amount_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_native_amount_with_streaming_response!(t(), PetstoreClient.Api.Options.GetNativeAmountOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_native_amount_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_native_amount_with_streaming_response(api, options, opts) do
@@ -7346,7 +4766,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Reads values of the formats the SDKs type natively.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_native_values_metadata
 
@@ -7356,9 +4776,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -7369,11 +4789,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec get_native_values(
-          t(),
-          PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_native_values(t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.NativeValues.t()} | {:error, Exception.t()}
   @impl true
   def get_native_values(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -7393,9 +4809,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -7404,11 +4818,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_values!(
-          t(),
-          PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_native_values!(t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.NativeValues.t()
   @impl true
   def get_native_values!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -7423,11 +4833,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_values_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_native_values_with_http_info(t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_native_values_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -7442,18 +4848,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -7469,141 +4864,49 @@ defmodule PetstoreClient.Api.StoreApi do
     auth = PetstoreClient.Api.BaseApi.no_auth()
     path = "/store/native-values"
     query_params = []
-
     query_params =
       if not is_nil(options) and not is_nil(options.address4) and options.address4 != [] do
-        query_params ++
-          [
-            {"address4",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "address4",
-                 options.address4,
-                 :query,
-                 "string",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"address4",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("address4", options.address4, :query, "string", nil, "form", true), false)}]
       else
         query_params
       end
-
     query_params =
       if not is_nil(options) and not is_nil(options.delay) and options.delay != [] do
-        query_params ++
-          [
-            {"delay",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "delay",
-                 options.delay,
-                 :query,
-                 "string",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"delay",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("delay", options.delay, :query, "string", nil, "form", true), false)}]
       else
         query_params
       end
-
     query_params =
       if not is_nil(options) and not is_nil(options.amount) and options.amount != [] do
-        query_params ++
-          [
-            {"amount",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "amount",
-                 options.amount,
-                 :query,
-                 "number",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"amount",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("amount", options.amount, :query, "number", nil, "form", true), false)}]
       else
         query_params
       end
-
     query_params =
       if not is_nil(options) and not is_nil(options.wait) and options.wait != [] do
-        query_params ++
-          [
-            {"wait",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "wait",
-                 options.wait,
-                 :query,
-                 "boolean",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"wait",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("wait", options.wait, :query, "boolean", nil, "form", true), false)}]
       else
         query_params
       end
-
     query_params =
       if not is_nil(options) and not is_nil(options.to_string) and options.to_string != [] do
-        query_params ++
-          [
-            {"toString",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "toString",
-                 options.to_string,
-                 :query,
-                 "boolean",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"toString",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("toString", options.to_string, :query, "boolean", nil, "form", true), false)}]
       else
         query_params
       end
-
     header_params = %{}
-
     header_params =
       if not is_nil(options) and not is_nil(options.x_address6) do
-        Map.put(
-          header_params,
-          "X-Address6",
-          PetstoreClient.ValueSerializer.serialize_styled(
-            "X-Address6",
-            options.x_address6,
-            :header,
-            "string",
-            nil,
-            "simple",
-            false
-          )
-          |> to_string()
-        )
+        Map.put(header_params, "X-Address6", PetstoreClient.ValueSerializer.serialize_styled("X-Address6", options.x_address6, :header, "string", nil, "simple", false) |> to_string())
       else
         header_params
       end
-
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -7630,11 +4933,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_values_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_native_values_as_request(t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_native_values_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_native_values_call_params(api, options, opts))
@@ -7645,11 +4944,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_values_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_native_values_as_request!(t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_native_values_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_native_values_as_request(api, options, opts) do
@@ -7664,17 +4959,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_values_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_native_values_with_streaming_response(t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_native_values_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_native_values_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_native_values_call_params(api, options, opts))
   end
 
   @doc """
@@ -7682,11 +4970,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_native_values_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_native_values_with_streaming_response!(t(), PetstoreClient.Api.Options.GetNativeValuesOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_native_values_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_native_values_with_streaming_response(api, options, opts) do
@@ -7702,11 +4986,8 @@ defmodule PetstoreClient.Api.StoreApi do
     tags: ["store"],
     summary: "Find purchase order by ID",
     deprecated: false,
-    security: [
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}],
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]
-    ],
-    extensions: %{}
+    security: [[%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}], [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]],
+    extensions: %{  }
   }
   @operation_metadata @get_order_by_id_metadata
 
@@ -7718,9 +4999,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `order_id` - integer() - ID of order to return (required)
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -7740,12 +5021,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
   """
-  @spec get_order_by_id(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_order_by_id(t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
   @impl true
   def get_order_by_id(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
@@ -7765,9 +5041,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -7777,12 +5051,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_order_by_id!(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_order_by_id!(t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.Order.t()
   @impl true
   def get_order_by_id!(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
@@ -7798,19 +5067,11 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_order_by_id_with_http_info(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_order_by_id_with_http_info(t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_order_by_id_with_http_info(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke(
-      api,
-      get_order_by_id_call_params(api, order_id, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke(api, get_order_by_id_call_params(api, order_id, options, opts))
   end
 
   # Checks the arguments of `get_order_by_id` and describes its call.
@@ -7821,18 +5082,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -7844,34 +5094,16 @@ defmodule PetstoreClient.Api.StoreApi do
     # leaves the call to the client-level authenticator. There is no per-call
     # credential.
     auth = PetstoreClient.Api.BaseApi.scheme_auth(api, ["petStoreBasic", "petStoreBearer"])
-
     if is_nil(order_id) do
       raise ArgumentError,
             "Missing the required parameter 'orderId' when calling StoreApi.get_order_by_id"
     end
 
     path = "/store/order/{orderId}"
-
-    path =
-      String.replace(
-        path,
-        "{orderId}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "orderId",
-          order_id,
-          :path,
-          "integer",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{orderId}", PetstoreClient.ValueSerializer.serialize_styled("orderId", order_id, :path, "integer", nil, "simple", false) |> to_string())
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -7887,8 +5119,8 @@ defmodule PetstoreClient.Api.StoreApi do
         |> Keyword.put(:operation, {"getOrderById", "/store/order/{orderId}"})
         |> Keyword.put(:metadata, @get_order_by_id_metadata),
       errors: %{
-        "400" => {PetstoreClient.Errors.ApiException, "Invalid ID supplied"},
-        "404" => {PetstoreClient.Errors.ApiException, "Order not found"}
+        "400" => { PetstoreClient.Errors.ApiException, "Invalid ID supplied" },
+        "404" => { PetstoreClient.Errors.ApiException, "Order not found" }
       }
     })
   end
@@ -7902,18 +5134,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_order_by_id_as_request(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_order_by_id_as_request(t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_order_by_id_as_request(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      get_order_by_id_call_params(api, order_id, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, get_order_by_id_call_params(api, order_id, options, opts))
   end
 
   @doc """
@@ -7922,12 +5146,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_order_by_id_as_request!(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_order_by_id_as_request!(t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_order_by_id_as_request!(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
     case get_order_by_id_as_request(api, order_id, options, opts) do
@@ -7943,23 +5162,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_order_by_id_with_streaming_response(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_order_by_id_with_streaming_response(t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def get_order_by_id_with_streaming_response(
-        %__MODULE__{} = api,
-        order_id,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_order_by_id_call_params(api, order_id, options, opts)
-    )
+  def get_order_by_id_with_streaming_response(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_order_by_id_call_params(api, order_id, options, opts))
   end
 
   @doc """
@@ -7968,19 +5174,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec get_order_by_id_with_streaming_response!(
-          t(),
-          integer(),
-          PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_order_by_id_with_streaming_response!(t(), integer(), PetstoreClient.Api.Options.GetOrderByIdOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def get_order_by_id_with_streaming_response!(
-        %__MODULE__{} = api,
-        order_id,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def get_order_by_id_with_streaming_response!(%__MODULE__{} = api, order_id, options \\ nil, opts \\ []) do
     case get_order_by_id_with_streaming_response(api, order_id, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -7995,7 +5191,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Find purchase order by tracking id",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_order_by_tracking_id_metadata
 
@@ -8006,9 +5202,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `tracking_id` - String.t()
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -8019,12 +5215,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec get_order_by_tracking_id(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-          keyword()
-        ) ::
+  @spec get_order_by_tracking_id(t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
           {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
   @impl true
   def get_order_by_tracking_id(%__MODULE__{} = api, tracking_id, options, opts \\ []) do
@@ -8044,9 +5235,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -8055,12 +5244,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_order_by_tracking_id!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-          keyword()
-        ) ::
+  @spec get_order_by_tracking_id!(t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
           PetstoreClient.Models.Order.t()
   @impl true
   def get_order_by_tracking_id!(%__MODULE__{} = api, tracking_id, options, opts \\ []) do
@@ -8075,24 +5259,11 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_order_by_tracking_id_with_http_info(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-          keyword()
-        ) ::
+  @spec get_order_by_tracking_id_with_http_info(t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
-  def get_order_by_tracking_id_with_http_info(
-        %__MODULE__{} = api,
-        tracking_id,
-        options,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke(
-      api,
-      get_order_by_tracking_id_call_params(api, tracking_id, options, opts)
-    )
+  def get_order_by_tracking_id_with_http_info(%__MODULE__{} = api, tracking_id, options, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke(api, get_order_by_tracking_id_call_params(api, tracking_id, options, opts))
   end
 
   # Checks the arguments of `get_order_by_tracking_id` and describes its call.
@@ -8103,18 +5274,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -8128,7 +5288,6 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(tracking_id) or tracking_id == "" do
       raise ArgumentError,
             "Missing the required parameter 'trackingId' when calling StoreApi.get_order_by_tracking_id"
@@ -8155,72 +5314,24 @@ defmodule PetstoreClient.Api.StoreApi do
     end
 
     path = "/store/order/by-tracking/{trackingId}"
-
-    path =
-      String.replace(
-        path,
-        "{trackingId}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "trackingId",
-          PetstoreClient.ObjectSerializer.encode_uuid_param(tracking_id),
-          :path,
-          "uuid",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{trackingId}", PetstoreClient.ValueSerializer.serialize_styled("trackingId", PetstoreClient.ObjectSerializer.encode_uuid_param(tracking_id), :path, "uuid", nil, "simple", false) |> to_string())
     query_params = []
-
     query_params =
       if not is_nil(options) and not is_nil(options.session_id) and options.session_id != [] do
-        query_params ++
-          [
-            {"sessionId",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "sessionId",
-                 PetstoreClient.ObjectSerializer.encode_uuid_param(options.session_id),
-                 :query,
-                 "uuid",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"sessionId",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("sessionId", PetstoreClient.ObjectSerializer.encode_uuid_param(options.session_id), :query, "uuid", nil, "form", true), false)}]
       else
         query_params
       end
-
     query_params =
       if not is_nil(options) and not is_nil(options.since) and options.since != [] do
-        query_params ++
-          [
-            {"since",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "since",
-                 options.since,
-                 :query,
-                 "string",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"since",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("since", options.since, :query, "string", nil, "form", true), false)}]
       else
         query_params
       end
-
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -8233,10 +5344,7 @@ defmodule PetstoreClient.Api.StoreApi do
       auth: auth,
       call:
         call
-        |> Keyword.put(
-          :operation,
-          {"getOrderByTrackingId", "/store/order/by-tracking/{trackingId}"}
-        )
+        |> Keyword.put(:operation, {"getOrderByTrackingId", "/store/order/by-tracking/{trackingId}"})
         |> Keyword.put(:metadata, @get_order_by_tracking_id_metadata),
       errors: %{}
     })
@@ -8250,18 +5358,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_order_by_tracking_id_as_request(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_order_by_tracking_id_as_request(t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_order_by_tracking_id_as_request(%__MODULE__{} = api, tracking_id, options, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      get_order_by_tracking_id_call_params(api, tracking_id, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, get_order_by_tracking_id_call_params(api, tracking_id, options, opts))
   end
 
   @doc """
@@ -8269,12 +5369,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_order_by_tracking_id_as_request!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_order_by_tracking_id_as_request!(t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_order_by_tracking_id_as_request!(%__MODULE__{} = api, tracking_id, options, opts \\ []) do
     case get_order_by_tracking_id_as_request(api, tracking_id, options, opts) do
@@ -8289,23 +5384,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_order_by_tracking_id_with_streaming_response(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_order_by_tracking_id_with_streaming_response(t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def get_order_by_tracking_id_with_streaming_response(
-        %__MODULE__{} = api,
-        tracking_id,
-        options,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_order_by_tracking_id_call_params(api, tracking_id, options, opts)
-    )
+  def get_order_by_tracking_id_with_streaming_response(%__MODULE__{} = api, tracking_id, options, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_order_by_tracking_id_call_params(api, tracking_id, options, opts))
   end
 
   @doc """
@@ -8313,19 +5395,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_order_by_tracking_id_with_streaming_response!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(),
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_order_by_tracking_id_with_streaming_response!(t(), String.t(), PetstoreClient.Api.Options.GetOrderByTrackingIdOptions.t(), keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def get_order_by_tracking_id_with_streaming_response!(
-        %__MODULE__{} = api,
-        tracking_id,
-        options,
-        opts \\ []
-      ) do
+  def get_order_by_tracking_id_with_streaming_response!(%__MODULE__{} = api, tracking_id, options, opts \\ []) do
     case get_order_by_tracking_id_with_streaming_response(api, tracking_id, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -8337,11 +5409,10 @@ defmodule PetstoreClient.Api.StoreApi do
     method: "GET",
     url_template: "/store/stock-item",
     tags: ["store"],
-    summary:
-      "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
+    summary: "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_stock_item_metadata
 
@@ -8351,9 +5422,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -8384,9 +5455,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -8410,11 +5479,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_stock_item_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_stock_item_with_http_info(t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_stock_item_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -8429,18 +5494,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -8456,32 +5510,15 @@ defmodule PetstoreClient.Api.StoreApi do
     auth = PetstoreClient.Api.BaseApi.no_auth()
     path = "/store/stock-item"
     query_params = []
-
     query_params =
       if not is_nil(options) and not is_nil(options.as_of) and options.as_of != [] do
-        query_params ++
-          [
-            {"asOf",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "asOf",
-                 options.as_of,
-                 :query,
-                 "string",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"asOf",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("asOf", options.as_of, :query, "string", nil, "form", true), false)}]
       else
         query_params
       end
-
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -8508,11 +5545,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_stock_item_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_stock_item_as_request(t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_stock_item_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_stock_item_call_params(api, options, opts))
@@ -8523,11 +5556,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_stock_item_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_stock_item_as_request!(t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_stock_item_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_stock_item_as_request(api, options, opts) do
@@ -8542,17 +5571,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_stock_item_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_stock_item_with_streaming_response(t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_stock_item_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_stock_item_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_stock_item_call_params(api, options, opts))
   end
 
   @doc """
@@ -8560,11 +5582,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_stock_item_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetStockItemOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_stock_item_with_streaming_response!(t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_stock_item_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_stock_item_with_streaming_response(api, options, opts) do
@@ -8581,7 +5599,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns a bare enum (value-type response codegen fixture).",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_swatch_metadata
 
@@ -8591,9 +5609,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -8624,9 +5642,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -8650,11 +5666,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_swatch_with_http_info(t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_swatch_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -8669,18 +5681,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -8698,7 +5699,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -8725,11 +5725,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_swatch_as_request(t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_swatch_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_swatch_call_params(api, options, opts))
@@ -8740,11 +5736,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_swatch_as_request!(t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_swatch_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_swatch_as_request(api, options, opts) do
@@ -8759,11 +5751,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_swatch_with_streaming_response(t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_swatch_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.invoke_streaming(api, get_swatch_call_params(api, options, opts))
@@ -8774,11 +5762,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_swatch_with_streaming_response!(t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_swatch_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_swatch_with_streaming_response(api, options, opts) do
@@ -8795,7 +5779,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns swatches grouped as an array of string-keyed enum maps.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_swatch_groups_metadata
 
@@ -8805,9 +5789,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -8818,11 +5802,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec get_swatch_groups(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_swatch_groups(t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
           {:ok, [%{String.t() => PetstoreClient.Models.Swatch.t()}]} | {:error, Exception.t()}
   @impl true
   def get_swatch_groups(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -8842,9 +5822,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -8853,11 +5831,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_groups!(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_swatch_groups!(t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
           [%{String.t() => PetstoreClient.Models.Swatch.t()}]
   @impl true
   def get_swatch_groups!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -8872,11 +5846,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_groups_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_swatch_groups_with_http_info(t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_swatch_groups_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -8891,18 +5861,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -8920,7 +5879,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -8947,11 +5905,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_groups_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_swatch_groups_as_request(t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_swatch_groups_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_swatch_groups_call_params(api, options, opts))
@@ -8962,11 +5916,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_groups_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_swatch_groups_as_request!(t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_swatch_groups_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_swatch_groups_as_request(api, options, opts) do
@@ -8981,17 +5931,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_groups_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_swatch_groups_with_streaming_response(t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_swatch_groups_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_swatch_groups_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_swatch_groups_call_params(api, options, opts))
   end
 
   @doc """
@@ -8999,11 +5942,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_swatch_groups_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_swatch_groups_with_streaming_response!(t(), PetstoreClient.Api.Options.GetSwatchGroupsOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_swatch_groups_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_swatch_groups_with_streaming_response(api, options, opts) do
@@ -9020,7 +5959,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns timestamps grouped as an array of string-keyed maps.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_timestamp_groups_metadata
 
@@ -9030,9 +5969,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -9043,11 +5982,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec get_timestamp_groups(
-          t(),
-          PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_timestamp_groups(t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
           {:ok, [%{String.t() => DateTime.t()}]} | {:error, Exception.t()}
   @impl true
   def get_timestamp_groups(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -9067,9 +6002,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -9078,11 +6011,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_timestamp_groups!(
-          t(),
-          PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_timestamp_groups!(t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
           [%{String.t() => DateTime.t()}]
   @impl true
   def get_timestamp_groups!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -9097,11 +6026,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_timestamp_groups_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_timestamp_groups_with_http_info(t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_timestamp_groups_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -9116,18 +6041,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -9145,7 +6059,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -9172,17 +6085,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_timestamp_groups_as_request(
-          t(),
-          PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_timestamp_groups_as_request(t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_timestamp_groups_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      get_timestamp_groups_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, get_timestamp_groups_call_params(api, options, opts))
   end
 
   @doc """
@@ -9190,11 +6096,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_timestamp_groups_as_request!(
-          t(),
-          PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_timestamp_groups_as_request!(t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_timestamp_groups_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_timestamp_groups_as_request(api, options, opts) do
@@ -9209,21 +6111,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_timestamp_groups_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_timestamp_groups_with_streaming_response(t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def get_timestamp_groups_with_streaming_response(
-        %__MODULE__{} = api,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_timestamp_groups_call_params(api, options, opts)
-    )
+  def get_timestamp_groups_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_timestamp_groups_call_params(api, options, opts))
   end
 
   @doc """
@@ -9231,17 +6122,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_timestamp_groups_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_timestamp_groups_with_streaming_response!(t(), PetstoreClient.Api.Options.GetTimestampGroupsOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def get_timestamp_groups_with_streaming_response!(
-        %__MODULE__{} = api,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def get_timestamp_groups_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_timestamp_groups_with_streaming_response(api, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -9256,7 +6139,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Returns a self-referential tree (recursive-type codegen fixture)",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_tree_metadata
 
@@ -9266,9 +6149,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -9299,9 +6182,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -9325,11 +6206,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_tree_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec get_tree_with_http_info(t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_tree_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -9344,18 +6221,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -9373,7 +6239,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -9400,8 +6265,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_tree_as_request(t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
-          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_tree_as_request(t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_tree_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, get_tree_call_params(api, options, opts))
@@ -9412,8 +6276,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_tree_as_request!(t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
-          PetstoreClient.BuiltRequest.t()
+  @spec get_tree_as_request!(t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_tree_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_tree_as_request(api, options, opts) do
@@ -9428,11 +6291,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_tree_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_tree_with_streaming_response(t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_tree_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.invoke_streaming(api, get_tree_call_params(api, options, opts))
@@ -9443,11 +6302,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_tree_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.GetTreeOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_tree_with_streaming_response!(t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_tree_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case get_tree_with_streaming_response(api, options, opts) do
@@ -9464,7 +6319,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Reads a workspace",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @get_workspace_metadata
 
@@ -9475,9 +6330,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `quote_` - String.t()
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -9492,12 +6347,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec get_workspace(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-          keyword()
-        ) ::
+  @spec get_workspace(t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
           {:ok, PetstoreClient.Models.Workspace.t()} | {:error, Exception.t()}
   @impl true
   def get_workspace(%__MODULE__{} = api, quote_, options, opts \\ []) do
@@ -9517,9 +6367,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -9528,12 +6376,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_workspace!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-          keyword()
-        ) ::
+  @spec get_workspace!(t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
           PetstoreClient.Models.Workspace.t()
   @impl true
   def get_workspace!(%__MODULE__{} = api, quote_, options, opts \\ []) do
@@ -9548,12 +6391,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_workspace_with_http_info(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-          keyword()
-        ) ::
+  @spec get_workspace_with_http_info(t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def get_workspace_with_http_info(%__MODULE__{} = api, quote_, options, opts \\ []) do
@@ -9568,18 +6406,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -9593,7 +6420,6 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(quote_) or quote_ == "" do
       raise ArgumentError,
             "Missing the required parameter 'quote' when calling StoreApi.get_workspace"
@@ -9610,44 +6436,22 @@ defmodule PetstoreClient.Api.StoreApi do
     end
 
     path = "/store/workspaces/{quote}"
-
-    path =
-      String.replace(
-        path,
-        "{quote}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "quote",
-          quote_,
-          :path,
-          "string",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{quote}", PetstoreClient.ValueSerializer.serialize_styled("quote", quote_, :path, "string", nil, "simple", false) |> to_string())
     query_params = []
-
     query_params =
       if not is_nil(options) and options.window do
-        query_params ++
-          PetstoreClient.ValueSerializer.serialize_deep_object("window", options.window)
+        query_params ++ PetstoreClient.ValueSerializer.serialize_deep_object("window", options.window)
       else
         query_params
       end
-
     query_params =
       if not is_nil(options) and options.expand do
-        query_params ++
-          PetstoreClient.ValueSerializer.serialize_deep_object("expand", options.expand)
+        query_params ++ PetstoreClient.ValueSerializer.serialize_deep_object("expand", options.expand)
       else
         query_params
       end
-
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -9674,18 +6478,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_workspace_as_request(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec get_workspace_as_request(t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def get_workspace_as_request(%__MODULE__{} = api, quote_, options, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      get_workspace_call_params(api, quote_, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, get_workspace_call_params(api, quote_, options, opts))
   end
 
   @doc """
@@ -9693,12 +6489,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_workspace_as_request!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec get_workspace_as_request!(t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def get_workspace_as_request!(%__MODULE__{} = api, quote_, options, opts \\ []) do
     case get_workspace_as_request(api, quote_, options, opts) do
@@ -9713,18 +6504,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_workspace_with_streaming_response(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec get_workspace_with_streaming_response(t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def get_workspace_with_streaming_response(%__MODULE__{} = api, quote_, options, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      get_workspace_call_params(api, quote_, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, get_workspace_call_params(api, quote_, options, opts))
   end
 
   @doc """
@@ -9732,12 +6515,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec get_workspace_with_streaming_response!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.GetWorkspaceOptions.t(),
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec get_workspace_with_streaming_response!(t(), String.t(), PetstoreClient.Api.Options.GetWorkspaceOptions.t(), keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def get_workspace_with_streaming_response!(%__MODULE__{} = api, quote_, options, opts \\ []) do
     case get_workspace_with_streaming_response(api, quote_, options, opts) do
@@ -9754,7 +6532,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Checks that a memo exists with a HEAD request",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @head_memo_metadata
 
@@ -9771,9 +6549,9 @@ defmodule PetstoreClient.Api.StoreApi do
   ### `memo_id` example — Example
 
       m1
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -9784,12 +6562,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec head_memo(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec head_memo(t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) ::
           {:ok, nil} | {:error, Exception.t()}
   @impl true
   def head_memo(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -9804,12 +6577,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec head_memo!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec head_memo!(t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) ::
           nil
   @impl true
   def head_memo!(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -9824,12 +6592,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec head_memo_with_http_info(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec head_memo_with_http_info(t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def head_memo_with_http_info(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -9844,18 +6607,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -9869,34 +6621,16 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(memo_id) or memo_id == "" do
       raise ArgumentError,
             "Missing the required parameter 'memoId' when calling StoreApi.head_memo"
     end
 
     path = "/store/memos/{memoId}/revisions"
-
-    path =
-      String.replace(
-        path,
-        "{memoId}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "memoId",
-          memo_id,
-          :path,
-          "string",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{memoId}", PetstoreClient.ValueSerializer.serialize_styled("memoId", memo_id, :path, "string", nil, "simple", false) |> to_string())
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :HEAD,
       path: path,
@@ -9923,12 +6657,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec head_memo_as_request(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec head_memo_as_request(t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def head_memo_as_request(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, head_memo_call_params(api, memo_id, options, opts))
@@ -9939,12 +6668,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec head_memo_as_request!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.HeadMemoOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec head_memo_as_request!(t(), String.t(), PetstoreClient.Api.Options.HeadMemoOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def head_memo_as_request!(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
     case head_memo_as_request(api, memo_id, options, opts) do
@@ -9961,7 +6685,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Reads a list of exact decimals as the whole response body.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @list_native_amounts_metadata
 
@@ -9971,9 +6695,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -9984,11 +6708,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec list_native_amounts(
-          t(),
-          PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec list_native_amounts(t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
           {:ok, [Decimal.t()]} | {:error, Exception.t()}
   @impl true
   def list_native_amounts(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -10008,9 +6728,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -10019,11 +6737,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec list_native_amounts!(
-          t(),
-          PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec list_native_amounts!(t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
           [Decimal.t()]
   @impl true
   def list_native_amounts!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -10038,11 +6752,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec list_native_amounts_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec list_native_amounts_with_http_info(t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def list_native_amounts_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -10057,18 +6767,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -10086,7 +6785,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -10113,17 +6811,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec list_native_amounts_as_request(
-          t(),
-          PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec list_native_amounts_as_request(t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def list_native_amounts_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      list_native_amounts_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, list_native_amounts_call_params(api, options, opts))
   end
 
   @doc """
@@ -10131,11 +6822,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec list_native_amounts_as_request!(
-          t(),
-          PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec list_native_amounts_as_request!(t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def list_native_amounts_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case list_native_amounts_as_request(api, options, opts) do
@@ -10150,17 +6837,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec list_native_amounts_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec list_native_amounts_with_streaming_response(t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def list_native_amounts_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      list_native_amounts_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, list_native_amounts_call_params(api, options, opts))
   end
 
   @doc """
@@ -10168,17 +6848,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec list_native_amounts_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec list_native_amounts_with_streaming_response!(t(), PetstoreClient.Api.Options.ListNativeAmountsOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def list_native_amounts_with_streaming_response!(
-        %__MODULE__{} = api,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def list_native_amounts_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case list_native_amounts_with_streaming_response(api, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -10193,7 +6865,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Looks an account up by a password-formatted query and header value",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @lookup_account_metadata
 
@@ -10203,9 +6875,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -10236,9 +6908,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -10262,11 +6932,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec lookup_account_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.LookupAccountOptions.t(),
-          keyword()
-        ) ::
+  @spec lookup_account_with_http_info(t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def lookup_account_with_http_info(%__MODULE__{} = api, options, opts \\ []) do
@@ -10281,18 +6947,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -10318,53 +6973,21 @@ defmodule PetstoreClient.Api.StoreApi do
 
     path = "/store/account/lookup"
     query_params = []
-
     query_params =
       if not is_nil(options) and not is_nil(options.passphrase) and options.passphrase != [] do
-        query_params ++
-          [
-            {"passphrase",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "passphrase",
-                 options.passphrase,
-                 :query,
-                 "string",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"passphrase",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("passphrase", options.passphrase, :query, "string", nil, "form", true), false)}]
       else
         query_params
       end
-
     header_params = %{}
-
     header_params =
       if not is_nil(options) and not is_nil(options.x_account_pin) do
-        Map.put(
-          header_params,
-          "X-Account-Pin",
-          PetstoreClient.ValueSerializer.serialize_styled(
-            "X-Account-Pin",
-            options.x_account_pin,
-            :header,
-            "string",
-            nil,
-            "simple",
-            false
-          )
-          |> to_string()
-        )
+        Map.put(header_params, "X-Account-Pin", PetstoreClient.ValueSerializer.serialize_styled("X-Account-Pin", options.x_account_pin, :header, "string", nil, "simple", false) |> to_string())
       else
         header_params
       end
-
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -10391,11 +7014,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec lookup_account_as_request(
-          t(),
-          PetstoreClient.Api.Options.LookupAccountOptions.t(),
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec lookup_account_as_request(t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def lookup_account_as_request(%__MODULE__{} = api, options, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, lookup_account_call_params(api, options, opts))
@@ -10406,11 +7025,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec lookup_account_as_request!(
-          t(),
-          PetstoreClient.Api.Options.LookupAccountOptions.t(),
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec lookup_account_as_request!(t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def lookup_account_as_request!(%__MODULE__{} = api, options, opts \\ []) do
     case lookup_account_as_request(api, options, opts) do
@@ -10425,17 +7040,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec lookup_account_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.LookupAccountOptions.t(),
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec lookup_account_with_streaming_response(t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def lookup_account_with_streaming_response(%__MODULE__{} = api, options, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      lookup_account_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, lookup_account_call_params(api, options, opts))
   end
 
   @doc """
@@ -10443,11 +7051,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec lookup_account_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.LookupAccountOptions.t(),
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec lookup_account_with_streaming_response!(t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def lookup_account_with_streaming_response!(%__MODULE__{} = api, options, opts \\ []) do
     case lookup_account_with_streaming_response(api, options, opts) do
@@ -10464,7 +7068,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Lists the methods a memo accepts with an OPTIONS request",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @options_memo_metadata
 
@@ -10481,9 +7085,9 @@ defmodule PetstoreClient.Api.StoreApi do
   ### `memo_id` example — Example
 
       m1
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -10494,12 +7098,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec options_memo(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec options_memo(t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) ::
           {:ok, nil} | {:error, Exception.t()}
   @impl true
   def options_memo(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -10514,12 +7113,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec options_memo!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec options_memo!(t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) ::
           nil
   @impl true
   def options_memo!(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -10534,12 +7128,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec options_memo_with_http_info(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec options_memo_with_http_info(t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def options_memo_with_http_info(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -10554,18 +7143,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -10579,34 +7157,16 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(memo_id) or memo_id == "" do
       raise ArgumentError,
             "Missing the required parameter 'memoId' when calling StoreApi.options_memo"
     end
 
     path = "/store/memos/{memoId}/revisions"
-
-    path =
-      String.replace(
-        path,
-        "{memoId}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "memoId",
-          memo_id,
-          :path,
-          "string",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{memoId}", PetstoreClient.ValueSerializer.serialize_styled("memoId", memo_id, :path, "string", nil, "simple", false) |> to_string())
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :OPTIONS,
       path: path,
@@ -10633,18 +7193,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec options_memo_as_request(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec options_memo_as_request(t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def options_memo_as_request(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      options_memo_call_params(api, memo_id, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, options_memo_call_params(api, memo_id, options, opts))
   end
 
   @doc """
@@ -10652,12 +7204,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec options_memo_as_request!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec options_memo_as_request!(t(), String.t(), PetstoreClient.Api.Options.OptionsMemoOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def options_memo_as_request!(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
     case options_memo_as_request(api, memo_id, options, opts) do
@@ -10674,7 +7221,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Changes a memo with a PATCH request",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @patch_memo_metadata
 
@@ -10692,9 +7239,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
       m1
     * `memo` - Memo - The fields of the memo to change (required)
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -10721,13 +7268,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec patch_memo(
-          t(),
-          String.t(),
-          PetstoreClient.Models.Memo.t(),
-          PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec patch_memo(t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Memo.t()} | {:error, Exception.t()}
   @impl true
   def patch_memo(%__MODULE__{} = api, memo_id, memo, options \\ nil, opts \\ []) do
@@ -10747,9 +7288,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -10758,13 +7297,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec patch_memo!(
-          t(),
-          String.t(),
-          PetstoreClient.Models.Memo.t(),
-          PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec patch_memo!(t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.Memo.t()
   @impl true
   def patch_memo!(%__MODULE__{} = api, memo_id, memo, options \\ nil, opts \\ []) do
@@ -10779,20 +7312,11 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec patch_memo_with_http_info(
-          t(),
-          String.t(),
-          PetstoreClient.Models.Memo.t(),
-          PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec patch_memo_with_http_info(t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def patch_memo_with_http_info(%__MODULE__{} = api, memo_id, memo, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke(
-      api,
-      patch_memo_call_params(api, memo_id, memo, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke(api, patch_memo_call_params(api, memo_id, memo, options, opts))
   end
 
   # Checks the arguments of `patch_memo` and describes its call.
@@ -10803,18 +7327,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -10828,7 +7341,6 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(memo_id) or memo_id == "" do
       raise ArgumentError,
             "Missing the required parameter 'memoId' when calling StoreApi.patch_memo"
@@ -10840,27 +7352,10 @@ defmodule PetstoreClient.Api.StoreApi do
     end
 
     path = "/store/memos/{memoId}/revisions"
-
-    path =
-      String.replace(
-        path,
-        "{memoId}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "memoId",
-          memo_id,
-          :path,
-          "string",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{memoId}", PetstoreClient.ValueSerializer.serialize_styled("memoId", memo_id, :path, "string", nil, "simple", false) |> to_string())
     query_params = []
     header_params = %{}
     request_body = PetstoreClient.ObjectSerializer.prepare_body(memo, PetstoreClient.Models.Memo)
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :PATCH,
       path: path,
@@ -10887,19 +7382,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec patch_memo_as_request(
-          t(),
-          String.t(),
-          PetstoreClient.Models.Memo.t(),
-          PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec patch_memo_as_request(t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def patch_memo_as_request(%__MODULE__{} = api, memo_id, memo, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      patch_memo_call_params(api, memo_id, memo, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, patch_memo_call_params(api, memo_id, memo, options, opts))
   end
 
   @doc """
@@ -10907,13 +7393,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec patch_memo_as_request!(
-          t(),
-          String.t(),
-          PetstoreClient.Models.Memo.t(),
-          PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec patch_memo_as_request!(t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def patch_memo_as_request!(%__MODULE__{} = api, memo_id, memo, options \\ nil, opts \\ []) do
     case patch_memo_as_request(api, memo_id, memo, options, opts) do
@@ -10928,25 +7408,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec patch_memo_with_streaming_response(
-          t(),
-          String.t(),
-          PetstoreClient.Models.Memo.t(),
-          PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec patch_memo_with_streaming_response(t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def patch_memo_with_streaming_response(
-        %__MODULE__{} = api,
-        memo_id,
-        memo,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      patch_memo_call_params(api, memo_id, memo, options, opts)
-    )
+  def patch_memo_with_streaming_response(%__MODULE__{} = api, memo_id, memo, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, patch_memo_call_params(api, memo_id, memo, options, opts))
   end
 
   @doc """
@@ -10954,21 +7419,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec patch_memo_with_streaming_response!(
-          t(),
-          String.t(),
-          PetstoreClient.Models.Memo.t(),
-          PetstoreClient.Api.Options.PatchMemoOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec patch_memo_with_streaming_response!(t(), String.t(), PetstoreClient.Models.Memo.t(), PetstoreClient.Api.Options.PatchMemoOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def patch_memo_with_streaming_response!(
-        %__MODULE__{} = api,
-        memo_id,
-        memo,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def patch_memo_with_streaming_response!(%__MODULE__{} = api, memo_id, memo, options \\ nil, opts \\ []) do
     case patch_memo_with_streaming_response(api, memo_id, memo, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -10982,11 +7435,8 @@ defmodule PetstoreClient.Api.StoreApi do
     tags: ["store"],
     summary: "Place an order for a pet",
     deprecated: false,
-    security: [
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}],
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]
-    ],
-    extensions: %{}
+    security: [[%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}], [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]],
+    extensions: %{  }
   }
   @operation_metadata @place_order_metadata
 
@@ -10998,9 +7448,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `order` - Order
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -11018,12 +7468,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * HTTP 400: `PetstoreClient.Errors.BadRequestException`
 
   """
-  @spec place_order(
-          t(),
-          PetstoreClient.Models.Order.t() | nil,
-          PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec place_order(t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
   @impl true
   def place_order(%__MODULE__{} = api, order \\ nil, options \\ nil, opts \\ []) do
@@ -11043,9 +7488,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -11055,12 +7498,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec place_order!(
-          t(),
-          PetstoreClient.Models.Order.t() | nil,
-          PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec place_order!(t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.Order.t()
   @impl true
   def place_order!(%__MODULE__{} = api, order \\ nil, options \\ nil, opts \\ []) do
@@ -11076,12 +7514,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec place_order_with_http_info(
-          t(),
-          PetstoreClient.Models.Order.t() | nil,
-          PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec place_order_with_http_info(t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def place_order_with_http_info(%__MODULE__{} = api, order \\ nil, options \\ nil, opts \\ []) do
@@ -11096,18 +7529,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -11122,10 +7544,7 @@ defmodule PetstoreClient.Api.StoreApi do
     path = "/store/order"
     query_params = []
     header_params = %{}
-
-    request_body =
-      PetstoreClient.ObjectSerializer.prepare_body(order, PetstoreClient.Models.Order)
-
+    request_body = PetstoreClient.ObjectSerializer.prepare_body(order, PetstoreClient.Models.Order)
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :POST,
       path: path,
@@ -11141,7 +7560,7 @@ defmodule PetstoreClient.Api.StoreApi do
         |> Keyword.put(:operation, {"placeOrder", "/store/order"})
         |> Keyword.put(:metadata, @place_order_metadata),
       errors: %{
-        "400" => {PetstoreClient.Errors.ApiException, "Invalid Order"}
+        "400" => { PetstoreClient.Errors.ApiException, "Invalid Order" }
       }
     })
   end
@@ -11155,12 +7574,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec place_order_as_request(
-          t(),
-          PetstoreClient.Models.Order.t() | nil,
-          PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec place_order_as_request(t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def place_order_as_request(%__MODULE__{} = api, order \\ nil, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, place_order_call_params(api, order, options, opts))
@@ -11172,12 +7586,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec place_order_as_request!(
-          t(),
-          PetstoreClient.Models.Order.t() | nil,
-          PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec place_order_as_request!(t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def place_order_as_request!(%__MODULE__{} = api, order \\ nil, options \\ nil, opts \\ []) do
     case place_order_as_request(api, order, options, opts) do
@@ -11193,23 +7602,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec place_order_with_streaming_response(
-          t(),
-          PetstoreClient.Models.Order.t() | nil,
-          PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec place_order_with_streaming_response(t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def place_order_with_streaming_response(
-        %__MODULE__{} = api,
-        order \\ nil,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      place_order_call_params(api, order, options, opts)
-    )
+  def place_order_with_streaming_response(%__MODULE__{} = api, order \\ nil, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, place_order_call_params(api, order, options, opts))
   end
 
   @doc """
@@ -11218,19 +7614,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec place_order_with_streaming_response!(
-          t(),
-          PetstoreClient.Models.Order.t() | nil,
-          PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec place_order_with_streaming_response!(t(), PetstoreClient.Models.Order.t() | nil, PetstoreClient.Api.Options.PlaceOrderOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def place_order_with_streaming_response!(
-        %__MODULE__{} = api,
-        order \\ nil,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def place_order_with_streaming_response!(%__MODULE__{} = api, order \\ nil, options \\ nil, opts \\ []) do
     case place_order_with_streaming_response(api, order, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -11245,7 +7631,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Plan the shelves",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @plan_shelves_metadata
 
@@ -11255,9 +7641,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -11288,9 +7674,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -11314,11 +7698,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec plan_shelves_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-          keyword()
-        ) ::
+  @spec plan_shelves_with_http_info(t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def plan_shelves_with_http_info(%__MODULE__{} = api, options, opts \\ []) do
@@ -11333,18 +7713,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -11358,7 +7727,6 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(options) or is_nil(options.slots) or options.slots == "" do
       raise ArgumentError,
             "Missing the required parameter 'slots' when calling StoreApi.plan_shelves"
@@ -11366,18 +7734,15 @@ defmodule PetstoreClient.Api.StoreApi do
 
     path = "/store/shelf-plan"
     query_params = []
-
     query_params =
       if not is_nil(options) and options.labels do
         query_params ++ [{"labels", PetstoreClient.ObjectSerializer.serialize(options.labels)}]
       else
         query_params
       end
-
     header_params = %{}
     request_body = []
     request_body = request_body ++ [{"slots", options.slots}]
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :POST,
       path: path,
@@ -11404,8 +7769,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec plan_shelves_as_request(t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
-          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec plan_shelves_as_request(t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def plan_shelves_as_request(%__MODULE__{} = api, options, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, plan_shelves_call_params(api, options, opts))
@@ -11416,11 +7780,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec plan_shelves_as_request!(
-          t(),
-          PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec plan_shelves_as_request!(t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def plan_shelves_as_request!(%__MODULE__{} = api, options, opts \\ []) do
     case plan_shelves_as_request(api, options, opts) do
@@ -11435,11 +7795,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec plan_shelves_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec plan_shelves_with_streaming_response(t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def plan_shelves_with_streaming_response(%__MODULE__{} = api, options, opts \\ []) do
     PetstoreClient.Api.BaseApi.invoke_streaming(api, plan_shelves_call_params(api, options, opts))
@@ -11450,11 +7806,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec plan_shelves_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.PlanShelvesOptions.t(),
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec plan_shelves_with_streaming_response!(t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def plan_shelves_with_streaming_response!(%__MODULE__{} = api, options, opts \\ []) do
     case plan_shelves_with_streaming_response(api, options, opts) do
@@ -11471,7 +7823,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Reserve stock, answering with the existing or a new reservation",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @reserve_stock_metadata
 
@@ -11483,9 +7835,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -11523,9 +7875,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -11549,11 +7899,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec reserve_stock_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec reserve_stock_with_http_info(t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def reserve_stock_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -11568,18 +7914,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -11597,7 +7932,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :POST,
       path: path,
@@ -11606,15 +7940,14 @@ defmodule PetstoreClient.Api.StoreApi do
       body: request_body,
       accepts: ["application/json"],
       content_type: "application/json",
-      return_type:
-        {"ReserveStockResponse", [{"200", "Reservation"}, {"201", "ReservationReceipt"}]},
+      return_type: {"ReserveStockResponse", [{"200", "Reservation"}, {"201", "ReservationReceipt"}]},
       auth: auth,
       call:
         call
         |> Keyword.put(:operation, {"reserveStock", "/store/reservation"})
         |> Keyword.put(:metadata, @reserve_stock_metadata),
       errors: %{
-        "400" => {PetstoreClient.Errors.ApiException, "Invalid reservation"}
+        "400" => { PetstoreClient.Errors.ApiException, "Invalid reservation" }
       }
     })
   end
@@ -11627,11 +7960,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec reserve_stock_as_request(
-          t(),
-          PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec reserve_stock_as_request(t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def reserve_stock_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, reserve_stock_call_params(api, options, opts))
@@ -11642,11 +7971,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec reserve_stock_as_request!(
-          t(),
-          PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec reserve_stock_as_request!(t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def reserve_stock_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case reserve_stock_as_request(api, options, opts) do
@@ -11661,17 +7986,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec reserve_stock_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec reserve_stock_with_streaming_response(t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def reserve_stock_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      reserve_stock_call_params(api, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, reserve_stock_call_params(api, options, opts))
   end
 
   @doc """
@@ -11679,11 +7997,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec reserve_stock_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.ReserveStockOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec reserve_stock_with_streaming_response!(t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def reserve_stock_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case reserve_stock_with_streaming_response(api, options, opts) do
@@ -11700,7 +8014,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @search_store_metadata
 
@@ -11710,9 +8024,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -11743,9 +8057,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -11769,11 +8081,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec search_store_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec search_store_with_http_info(t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def search_store_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -11788,18 +8096,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -11815,73 +8112,34 @@ defmodule PetstoreClient.Api.StoreApi do
     auth = PetstoreClient.Api.BaseApi.no_auth()
     path = "/store/search"
     query_params = []
-
     query_params =
       if not is_nil(options) and options.q do
         query_params ++ [{"q", PetstoreClient.ObjectSerializer.serialize(options.q)}]
       else
         query_params
       end
-
     query_params =
       if not is_nil(options) and not is_nil(options.labels) and options.labels != [] do
-        query_params ++
-          [
-            {"labels",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "labels",
-                 options.labels,
-                 :query,
-                 "array",
-                 :multi,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"labels",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("labels", options.labels, :query, "array", :multi, "form", true), false)}]
       else
         query_params
       end
-
     query_params =
       if not is_nil(options) and not is_nil(options.at) and options.at != [] do
-        query_params ++
-          [
-            {"at",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "at",
-                 options.at,
-                 :query,
-                 "time",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"at",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("at", options.at, :query, "time", nil, "form", true), false)}]
       else
         query_params
       end
-
     header_params = %{}
-
     header_params =
       if not is_nil(options) and not is_nil(options.x_filter) do
-        Map.put(
-          header_params,
-          "X-Filter",
-          PetstoreClient.ObjectSerializer.serialize(options.x_filter)
-        )
+        Map.put(header_params, "X-Filter", PetstoreClient.ObjectSerializer.serialize(options.x_filter))
       else
         header_params
       end
-
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -11908,11 +8166,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec search_store_as_request(
-          t(),
-          PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec search_store_as_request(t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def search_store_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, search_store_call_params(api, options, opts))
@@ -11923,11 +8177,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec search_store_as_request!(
-          t(),
-          PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec search_store_as_request!(t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def search_store_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case search_store_as_request(api, options, opts) do
@@ -11942,11 +8192,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec search_store_with_streaming_response(
-          t(),
-          PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec search_store_with_streaming_response(t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def search_store_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.invoke_streaming(api, search_store_call_params(api, options, opts))
@@ -11957,11 +8203,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec search_store_with_streaming_response!(
-          t(),
-          PetstoreClient.Api.Options.SearchStoreOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec search_store_with_streaming_response!(t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
   def search_store_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case search_store_with_streaming_response(api, options, opts) do
@@ -11977,11 +8219,8 @@ defmodule PetstoreClient.Api.StoreApi do
     tags: ["store"],
     summary: "Submit an allowance whose schema uses every validation keyword",
     deprecated: false,
-    security: [
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}],
-      [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]
-    ],
-    extensions: %{}
+    security: [[%PetstoreClient.SecurityRequirement{scheme: "petStoreBasic", scopes: []}], [%PetstoreClient.SecurityRequirement{scheme: "petStoreBearer", scopes: []}]],
+    extensions: %{  }
   }
   @operation_metadata @submit_allowance_metadata
 
@@ -11993,9 +8232,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `allowance` - Allowance
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -12006,12 +8245,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec submit_allowance(
-          t(),
-          PetstoreClient.Models.Allowance.t(),
-          PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec submit_allowance(t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) ::
           {:ok, nil} | {:error, Exception.t()}
   @impl true
   def submit_allowance(%__MODULE__{} = api, allowance, options \\ nil, opts \\ []) do
@@ -12027,12 +8261,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec submit_allowance!(
-          t(),
-          PetstoreClient.Models.Allowance.t(),
-          PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec submit_allowance!(t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) ::
           nil
   @impl true
   def submit_allowance!(%__MODULE__{} = api, allowance, options \\ nil, opts \\ []) do
@@ -12048,19 +8277,11 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec submit_allowance_with_http_info(
-          t(),
-          PetstoreClient.Models.Allowance.t(),
-          PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec submit_allowance_with_http_info(t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def submit_allowance_with_http_info(%__MODULE__{} = api, allowance, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke(
-      api,
-      submit_allowance_call_params(api, allowance, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke(api, submit_allowance_call_params(api, allowance, options, opts))
   end
 
   # Checks the arguments of `submit_allowance` and describes its call.
@@ -12071,18 +8292,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -12094,7 +8304,6 @@ defmodule PetstoreClient.Api.StoreApi do
     # leaves the call to the client-level authenticator. There is no per-call
     # credential.
     auth = PetstoreClient.Api.BaseApi.scheme_auth(api, ["petStoreBasic", "petStoreBearer"])
-
     if is_nil(allowance) do
       raise ArgumentError,
             "Missing the required parameter 'allowance' when calling StoreApi.submit_allowance"
@@ -12103,10 +8312,7 @@ defmodule PetstoreClient.Api.StoreApi do
     path = "/store/allowance"
     query_params = []
     header_params = %{}
-
-    request_body =
-      PetstoreClient.ObjectSerializer.prepare_body(allowance, PetstoreClient.Models.Allowance)
-
+    request_body = PetstoreClient.ObjectSerializer.prepare_body(allowance, PetstoreClient.Models.Allowance)
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :POST,
       path: path,
@@ -12134,18 +8340,10 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec submit_allowance_as_request(
-          t(),
-          PetstoreClient.Models.Allowance.t(),
-          PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec submit_allowance_as_request(t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def submit_allowance_as_request(%__MODULE__{} = api, allowance, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      submit_allowance_call_params(api, allowance, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, submit_allowance_call_params(api, allowance, options, opts))
   end
 
   @doc """
@@ -12154,12 +8352,7 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
   """
-  @spec submit_allowance_as_request!(
-          t(),
-          PetstoreClient.Models.Allowance.t(),
-          PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec submit_allowance_as_request!(t(), PetstoreClient.Models.Allowance.t(), PetstoreClient.Api.Options.SubmitAllowanceOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def submit_allowance_as_request!(%__MODULE__{} = api, allowance, options \\ nil, opts \\ []) do
     case submit_allowance_as_request(api, allowance, options, opts) do
@@ -12176,7 +8369,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Submits a support ticket",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @submit_ticket_metadata
 
@@ -12187,9 +8380,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `submit_ticket` - SubmitTicket
-
+  
     * `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -12217,12 +8410,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * HTTP 503: `PetstoreClient.Errors.ResponseTooLargeModelException`, whose `typed_error_body/1` is a `PetstoreClient.Models.ResponseTooLarge`
 
   """
-  @spec submit_ticket(
-          t(),
-          PetstoreClient.Models.SubmitTicket.t(),
-          PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec submit_ticket(t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.SubmitTicket.t()} | {:error, Exception.t()}
   @impl true
   def submit_ticket(%__MODULE__{} = api, submit_ticket, options \\ nil, opts \\ []) do
@@ -12242,9 +8430,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -12253,12 +8439,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket!(
-          t(),
-          PetstoreClient.Models.SubmitTicket.t(),
-          PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec submit_ticket!(t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.SubmitTicket.t()
   @impl true
   def submit_ticket!(%__MODULE__{} = api, submit_ticket, options \\ nil, opts \\ []) do
@@ -12273,19 +8454,11 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket_with_http_info(
-          t(),
-          PetstoreClient.Models.SubmitTicket.t(),
-          PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec submit_ticket_with_http_info(t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def submit_ticket_with_http_info(%__MODULE__{} = api, submit_ticket, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke(
-      api,
-      submit_ticket_call_params(api, submit_ticket, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.invoke(api, submit_ticket_call_params(api, submit_ticket, options, opts))
   end
 
   # Checks the arguments of `submit_ticket` and describes its call.
@@ -12296,18 +8469,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -12321,7 +8483,6 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(submit_ticket) do
       raise ArgumentError,
             "Missing the required parameter 'submit_ticket' when calling StoreApi.submit_ticket"
@@ -12330,33 +8491,13 @@ defmodule PetstoreClient.Api.StoreApi do
     path = "/store/tickets"
     query_params = []
     header_params = %{}
-
     header_params =
       if not is_nil(options) and not is_nil(options.x_ticket_channel) do
-        Map.put(
-          header_params,
-          "X-Ticket-Channel",
-          PetstoreClient.ValueSerializer.serialize_styled(
-            "X-Ticket-Channel",
-            options.x_ticket_channel,
-            :header,
-            "string",
-            nil,
-            "simple",
-            false
-          )
-          |> to_string()
-        )
+        Map.put(header_params, "X-Ticket-Channel", PetstoreClient.ValueSerializer.serialize_styled("X-Ticket-Channel", options.x_ticket_channel, :header, "string", nil, "simple", false) |> to_string())
       else
         header_params
       end
-
-    request_body =
-      PetstoreClient.ObjectSerializer.prepare_body(
-        submit_ticket,
-        PetstoreClient.Models.SubmitTicket
-      )
-
+    request_body = PetstoreClient.ObjectSerializer.prepare_body(submit_ticket, PetstoreClient.Models.SubmitTicket)
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :POST,
       path: path,
@@ -12372,13 +8513,9 @@ defmodule PetstoreClient.Api.StoreApi do
         |> Keyword.put(:operation, {"submitTicket", "/store/tickets"})
         |> Keyword.put(:metadata, @submit_ticket_metadata),
       errors: %{
-        "403" =>
-          {PetstoreClient.Errors.AccessRefusalException, "The caller may not submit tickets"},
-        "501" =>
-          {PetstoreClient.Errors.NotImplementedModelException, "Tickets are not supported here"},
-        "503" =>
-          {PetstoreClient.Errors.ResponseTooLargeModelException,
-           "The answer of the ticket system is too large"}
+        "403" => { PetstoreClient.Errors.AccessRefusalException, "The caller may not submit tickets" },
+        "501" => { PetstoreClient.Errors.NotImplementedModelException, "Tickets are not supported here" },
+        "503" => { PetstoreClient.Errors.ResponseTooLargeModelException, "The answer of the ticket system is too large" }
       }
     })
   end
@@ -12391,18 +8528,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket_as_request(
-          t(),
-          PetstoreClient.Models.SubmitTicket.t(),
-          PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec submit_ticket_as_request(t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def submit_ticket_as_request(%__MODULE__{} = api, submit_ticket, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      submit_ticket_call_params(api, submit_ticket, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, submit_ticket_call_params(api, submit_ticket, options, opts))
   end
 
   @doc """
@@ -12410,12 +8539,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket_as_request!(
-          t(),
-          PetstoreClient.Models.SubmitTicket.t(),
-          PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec submit_ticket_as_request!(t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def submit_ticket_as_request!(%__MODULE__{} = api, submit_ticket, options \\ nil, opts \\ []) do
     case submit_ticket_as_request(api, submit_ticket, options, opts) do
@@ -12430,23 +8554,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket_with_streaming_response(
-          t(),
-          PetstoreClient.Models.SubmitTicket.t(),
-          PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec submit_ticket_with_streaming_response(t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def submit_ticket_with_streaming_response(
-        %__MODULE__{} = api,
-        submit_ticket,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      submit_ticket_call_params(api, submit_ticket, options, opts)
-    )
+  def submit_ticket_with_streaming_response(%__MODULE__{} = api, submit_ticket, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, submit_ticket_call_params(api, submit_ticket, options, opts))
   end
 
   @doc """
@@ -12454,19 +8565,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket_with_streaming_response!(
-          t(),
-          PetstoreClient.Models.SubmitTicket.t(),
-          PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec submit_ticket_with_streaming_response!(t(), PetstoreClient.Models.SubmitTicket.t(), PetstoreClient.Api.Options.SubmitTicketOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def submit_ticket_with_streaming_response!(
-        %__MODULE__{} = api,
-        submit_ticket,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def submit_ticket_with_streaming_response!(%__MODULE__{} = api, submit_ticket, options \\ nil, opts \\ []) do
     case submit_ticket_with_streaming_response(api, submit_ticket, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -12481,7 +8582,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Submits the last ticket again",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @submit_ticket_0_metadata
 
@@ -12491,9 +8592,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -12519,11 +8620,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket_0!(
-          t(),
-          PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil,
-          keyword()
-        ) ::
+  @spec submit_ticket_0!(t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) ::
           nil
   @impl true
   def submit_ticket_0!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -12538,11 +8635,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket_0_with_http_info(
-          t(),
-          PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil,
-          keyword()
-        ) ::
+  @spec submit_ticket_0_with_http_info(t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def submit_ticket_0_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -12557,18 +8650,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -12586,7 +8668,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :POST,
       path: path,
@@ -12613,11 +8694,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket_0_as_request(
-          t(),
-          PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec submit_ticket_0_as_request(t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def submit_ticket_0_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, submit_ticket_0_call_params(api, options, opts))
@@ -12628,11 +8705,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec submit_ticket_0_as_request!(
-          t(),
-          PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec submit_ticket_0_as_request!(t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def submit_ticket_0_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case submit_ticket_0_as_request(api, options, opts) do
@@ -12649,7 +8722,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Reads the settings of a ticket",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @tickets_settings_metadata
 
@@ -12660,9 +8733,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   ## Parameters
     * `ticket_code` - String.t()
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -12673,12 +8746,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec tickets_settings(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec tickets_settings(t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.TicketSettings.t()} | {:error, Exception.t()}
   @impl true
   def tickets_settings(%__MODULE__{} = api, ticket_code, options \\ nil, opts \\ []) do
@@ -12698,9 +8766,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
       {:ok, result} ->
         {:ok, result.data}
-
-      {:error, _} = error ->
-        error
+      {:error, _} = error -> error
     end
   end
 
@@ -12709,12 +8775,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec tickets_settings!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec tickets_settings!(t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
           PetstoreClient.Models.TicketSettings.t()
   @impl true
   def tickets_settings!(%__MODULE__{} = api, ticket_code, options \\ nil, opts \\ []) do
@@ -12729,24 +8790,11 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec tickets_settings_with_http_info(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec tickets_settings_with_http_info(t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
-  def tickets_settings_with_http_info(
-        %__MODULE__{} = api,
-        ticket_code,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke(
-      api,
-      tickets_settings_call_params(api, ticket_code, options, opts)
-    )
+  def tickets_settings_with_http_info(%__MODULE__{} = api, ticket_code, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke(api, tickets_settings_call_params(api, ticket_code, options, opts))
   end
 
   # Checks the arguments of `tickets_settings` and describes its call.
@@ -12757,18 +8805,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -12782,34 +8819,16 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(ticket_code) or ticket_code == "" do
       raise ArgumentError,
             "Missing the required parameter 'ticketCode' when calling StoreApi.tickets_settings"
     end
 
     path = "/store/tickets/settings/{ticketCode}"
-
-    path =
-      String.replace(
-        path,
-        "{ticketCode}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "ticketCode",
-          ticket_code,
-          :path,
-          "string",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{ticketCode}", PetstoreClient.ValueSerializer.serialize_styled("ticketCode", ticket_code, :path, "string", nil, "simple", false) |> to_string())
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -12836,18 +8855,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec tickets_settings_as_request(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec tickets_settings_as_request(t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def tickets_settings_as_request(%__MODULE__{} = api, ticket_code, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      tickets_settings_call_params(api, ticket_code, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, tickets_settings_call_params(api, ticket_code, options, opts))
   end
 
   @doc """
@@ -12855,12 +8866,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec tickets_settings_as_request!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec tickets_settings_as_request!(t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def tickets_settings_as_request!(%__MODULE__{} = api, ticket_code, options \\ nil, opts \\ []) do
     case tickets_settings_as_request(api, ticket_code, options, opts) do
@@ -12875,23 +8881,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec tickets_settings_with_streaming_response(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec tickets_settings_with_streaming_response(t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
-  def tickets_settings_with_streaming_response(
-        %__MODULE__{} = api,
-        ticket_code,
-        options \\ nil,
-        opts \\ []
-      ) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(
-      api,
-      tickets_settings_call_params(api, ticket_code, options, opts)
-    )
+  def tickets_settings_with_streaming_response(%__MODULE__{} = api, ticket_code, options \\ nil, opts \\ []) do
+    PetstoreClient.Api.BaseApi.invoke_streaming(api, tickets_settings_call_params(api, ticket_code, options, opts))
   end
 
   @doc """
@@ -12899,19 +8892,9 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec tickets_settings_with_streaming_response!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.ByteStream.t()
+  @spec tickets_settings_with_streaming_response!(t(), String.t(), PetstoreClient.Api.Options.TicketsSettingsOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
   @impl true
-  def tickets_settings_with_streaming_response!(
-        %__MODULE__{} = api,
-        ticket_code,
-        options \\ nil,
-        opts \\ []
-      ) do
+  def tickets_settings_with_streaming_response!(%__MODULE__{} = api, ticket_code, options \\ nil, opts \\ []) do
     case tickets_settings_with_streaming_response(api, ticket_code, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
@@ -12926,7 +8909,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Echoes a memo request with a TRACE request",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @trace_memo_metadata
 
@@ -12943,9 +8926,9 @@ defmodule PetstoreClient.Api.StoreApi do
   ### `memo_id` example — Example
 
       m1
-
+  
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
+  
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -12956,12 +8939,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec trace_memo(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec trace_memo(t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) ::
           {:ok, nil} | {:error, Exception.t()}
   @impl true
   def trace_memo(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -12976,12 +8954,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec trace_memo!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec trace_memo!(t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) ::
           nil
   @impl true
   def trace_memo!(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -12996,12 +8969,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec trace_memo_with_http_info(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec trace_memo_with_http_info(t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def trace_memo_with_http_info(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
@@ -13016,18 +8984,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -13041,34 +8998,16 @@ defmodule PetstoreClient.Api.StoreApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
-
     if is_nil(memo_id) or memo_id == "" do
       raise ArgumentError,
             "Missing the required parameter 'memoId' when calling StoreApi.trace_memo"
     end
 
     path = "/store/memos/{memoId}/revisions"
-
-    path =
-      String.replace(
-        path,
-        "{memoId}",
-        PetstoreClient.ValueSerializer.serialize_styled(
-          "memoId",
-          memo_id,
-          :path,
-          "string",
-          nil,
-          "simple",
-          false
-        )
-        |> to_string()
-      )
-
+    path = String.replace(path, "{memoId}", PetstoreClient.ValueSerializer.serialize_styled("memoId", memo_id, :path, "string", nil, "simple", false) |> to_string())
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :TRACE,
       path: path,
@@ -13095,18 +9034,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec trace_memo_as_request(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec trace_memo_as_request(t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def trace_memo_as_request(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      trace_memo_call_params(api, memo_id, options, opts)
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, trace_memo_call_params(api, memo_id, options, opts))
   end
 
   @doc """
@@ -13114,12 +9045,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec trace_memo_as_request!(
-          t(),
-          String.t(),
-          PetstoreClient.Api.Options.TraceMemoOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec trace_memo_as_request!(t(), String.t(), PetstoreClient.Api.Options.TraceMemoOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def trace_memo_as_request!(%__MODULE__{} = api, memo_id, options \\ nil, opts \\ []) do
     case trace_memo_as_request(api, memo_id, options, opts) do
@@ -13136,7 +9062,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Streams plain text notices as server-sent events",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @watch_notices_metadata
 
@@ -13148,19 +9074,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -13182,7 +9096,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -13209,9 +9122,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - Optional per-call settings (`timeout`, `headers`, `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url`, `should_retry`).
-
+  
     * `opts` - Keyword list. The per-call settings `:timeout`, `:headers`, `:omit_headers`, `:max_retries`, `:raw_query`, `:raw_body`, `:request_url`, `:cancellation_token` and `:should_retry`, and the stream settings `:idle_timeout`, `:max_reconnects`, `:reconnect_delay`, `:last_event_id`, `:max_event_bytes`.
 
   ## Returns
@@ -13219,39 +9132,15 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, PetstoreClient.SseStream.t()}` on success.
     * `{:error, exception}` on failure.
   """
-  @spec watch_notices_stream(
-          t(),
-          PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec watch_notices_stream(t(), PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
   @impl true
   def watch_notices_stream(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout,
-        :max_event_bytes,
-        :max_reconnects,
-        :reconnect_delay,
-        :last_event_id
-      ])
+      Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes, :max_reconnects, :reconnect_delay, :last_event_id])
 
     PetstoreClient.SseStream.open(
-      fn request_opts ->
-        PetstoreClient.Api.BaseApi.invoke(
-          api,
-          watch_notices_call_params(api, options, request_opts)
-        )
-      end,
+      fn request_opts -> PetstoreClient.Api.BaseApi.invoke(api, watch_notices_call_params(api, options, request_opts)) end,
       opts,
       decoder: nil,
       terminator: nil,
@@ -13266,11 +9155,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec watch_notices_stream!(
-          t(),
-          PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec watch_notices_stream!(t(), PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil, keyword()) ::
           PetstoreClient.SseStream.t()
   @impl true
   def watch_notices_stream!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -13288,38 +9173,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec watch_notices_stream_as_request(
-          t(),
-          PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec watch_notices_stream_as_request(t(), PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def watch_notices_stream_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      watch_notices_call_params(
-        api,
-        options,
-        PetstoreClient.SseStream.first_request_options(
-          Keyword.validate!(opts, [
-            :timeout,
-            :headers,
-            :omit_headers,
-            :max_retries,
-            :raw_query,
-            :raw_body,
-            :request_url,
-            :cancellation_token,
-            :should_retry,
-            :idle_timeout,
-            :max_event_bytes,
-            :max_reconnects,
-            :reconnect_delay,
-            :last_event_id
-          ])
-        )
-      )
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, watch_notices_call_params(api, options, PetstoreClient.SseStream.first_request_options(Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes, :max_reconnects, :reconnect_delay, :last_event_id]))))
   end
 
   @doc """
@@ -13327,11 +9184,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec watch_notices_stream_as_request!(
-          t(),
-          PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec watch_notices_stream_as_request!(t(), PetstoreClient.Api.Options.WatchNoticesOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def watch_notices_stream_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case watch_notices_stream_as_request(api, options, opts) do
@@ -13348,7 +9201,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Streams order changes as server-sent events whose data is JSON",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @watch_order_envelopes_metadata
 
@@ -13360,19 +9213,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -13394,7 +9235,6 @@ defmodule PetstoreClient.Api.StoreApi do
     query_params = []
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -13421,9 +9261,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - Optional per-call settings (`timeout`, `headers`, `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url`, `should_retry`).
-
+  
     * `opts` - Keyword list. The per-call settings `:timeout`, `:headers`, `:omit_headers`, `:max_retries`, `:raw_query`, `:raw_body`, `:request_url`, `:cancellation_token` and `:should_retry`, and the stream settings `:idle_timeout`, `:max_reconnects`, `:reconnect_delay`, `:last_event_id`, `:max_event_bytes`.
 
   ## Returns
@@ -13431,39 +9271,15 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, PetstoreClient.SseStream.t()}` on success.
     * `{:error, exception}` on failure.
   """
-  @spec watch_order_envelopes_stream(
-          t(),
-          PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec watch_order_envelopes_stream(t(), PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
   @impl true
   def watch_order_envelopes_stream(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout,
-        :max_event_bytes,
-        :max_reconnects,
-        :reconnect_delay,
-        :last_event_id
-      ])
+      Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes, :max_reconnects, :reconnect_delay, :last_event_id])
 
     PetstoreClient.SseStream.open(
-      fn request_opts ->
-        PetstoreClient.Api.BaseApi.invoke(
-          api,
-          watch_order_envelopes_call_params(api, options, request_opts)
-        )
-      end,
+      fn request_opts -> PetstoreClient.Api.BaseApi.invoke(api, watch_order_envelopes_call_params(api, options, request_opts)) end,
       opts,
       decoder: fn data -> PetstoreClient.ObjectSerializer.deserialize(data, "Order") end,
       terminator: nil,
@@ -13478,11 +9294,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec watch_order_envelopes_stream!(
-          t(),
-          PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec watch_order_envelopes_stream!(t(), PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil, keyword()) ::
           PetstoreClient.SseStream.t()
   @impl true
   def watch_order_envelopes_stream!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -13500,38 +9312,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec watch_order_envelopes_stream_as_request(
-          t(),
-          PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec watch_order_envelopes_stream_as_request(t(), PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def watch_order_envelopes_stream_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      watch_order_envelopes_call_params(
-        api,
-        options,
-        PetstoreClient.SseStream.first_request_options(
-          Keyword.validate!(opts, [
-            :timeout,
-            :headers,
-            :omit_headers,
-            :max_retries,
-            :raw_query,
-            :raw_body,
-            :request_url,
-            :cancellation_token,
-            :should_retry,
-            :idle_timeout,
-            :max_event_bytes,
-            :max_reconnects,
-            :reconnect_delay,
-            :last_event_id
-          ])
-        )
-      )
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, watch_order_envelopes_call_params(api, options, PetstoreClient.SseStream.first_request_options(Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes, :max_reconnects, :reconnect_delay, :last_event_id]))))
   end
 
   @doc """
@@ -13539,11 +9323,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec watch_order_envelopes_stream_as_request!(
-          t(),
-          PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec watch_order_envelopes_stream_as_request!(t(), PetstoreClient.Api.Options.WatchOrderEnvelopesOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def watch_order_envelopes_stream_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case watch_order_envelopes_stream_as_request(api, options, opts) do
@@ -13560,7 +9340,7 @@ defmodule PetstoreClient.Api.StoreApi do
     summary: "Streams order changes as server-sent events",
     deprecated: false,
     security: [],
-    extensions: %{}
+    extensions: %{  }
   }
   @operation_metadata @watch_orders_metadata
 
@@ -13572,19 +9352,7 @@ defmodule PetstoreClient.Api.StoreApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout
-      ])
+    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -13604,32 +9372,15 @@ defmodule PetstoreClient.Api.StoreApi do
     auth = PetstoreClient.Api.BaseApi.no_auth()
     path = "/store/orders/events"
     query_params = []
-
     query_params =
       if not is_nil(options) and not is_nil(options.status) and options.status != [] do
-        query_params ++
-          [
-            {"status",
-             PetstoreClient.ValueSerializer.maybe_allow_reserved(
-               PetstoreClient.ValueSerializer.serialize_styled(
-                 "status",
-                 options.status,
-                 :query,
-                 "string",
-                 nil,
-                 "form",
-                 true
-               ),
-               false
-             )}
-          ]
+        query_params ++ [{"status",
+          PetstoreClient.ValueSerializer.maybe_allow_reserved(PetstoreClient.ValueSerializer.serialize_styled("status", options.status, :query, "string", nil, "form", true), false)}]
       else
         query_params
       end
-
     header_params = %{}
     request_body = nil
-
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -13656,9 +9407,9 @@ defmodule PetstoreClient.Api.StoreApi do
   - Tags: store
 
   ## Parameters
-
+  
     * `options` - Optional per-call settings (`timeout`, `headers`, `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url`, `should_retry`), the optional parameters (query, header, form, cookie).
-
+  
     * `opts` - Keyword list. The per-call settings `:timeout`, `:headers`, `:omit_headers`, `:max_retries`, `:raw_query`, `:raw_body`, `:request_url`, `:cancellation_token` and `:should_retry`, and the stream settings `:idle_timeout`, `:max_reconnects`, `:reconnect_delay`, `:last_event_id`, `:max_event_bytes`.
 
   ## Returns
@@ -13666,39 +9417,15 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, PetstoreClient.SseStream.t()}` on success.
     * `{:error, exception}` on failure.
   """
-  @spec watch_orders_stream(
-          t(),
-          PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec watch_orders_stream(t(), PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.SseStream.t()} | {:error, Exception.t()}
   @impl true
   def watch_orders_stream(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     _ =
-      Keyword.validate!(opts, [
-        :timeout,
-        :headers,
-        :omit_headers,
-        :max_retries,
-        :raw_query,
-        :raw_body,
-        :request_url,
-        :cancellation_token,
-        :should_retry,
-        :idle_timeout,
-        :max_event_bytes,
-        :max_reconnects,
-        :reconnect_delay,
-        :last_event_id
-      ])
+      Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes, :max_reconnects, :reconnect_delay, :last_event_id])
 
     PetstoreClient.SseStream.open(
-      fn request_opts ->
-        PetstoreClient.Api.BaseApi.invoke(
-          api,
-          watch_orders_call_params(api, options, request_opts)
-        )
-      end,
+      fn request_opts -> PetstoreClient.Api.BaseApi.invoke(api, watch_orders_call_params(api, options, request_opts)) end,
       opts,
       decoder: fn data -> PetstoreClient.ObjectSerializer.deserialize(data, "Order") end,
       terminator: nil,
@@ -13713,11 +9440,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec watch_orders_stream!(
-          t(),
-          PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil,
-          keyword()
-        ) ::
+  @spec watch_orders_stream!(t(), PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil, keyword()) ::
           PetstoreClient.SseStream.t()
   @impl true
   def watch_orders_stream!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -13735,38 +9458,10 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec watch_orders_stream_as_request(
-          t(),
-          PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil,
-          keyword()
-        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec watch_orders_stream_as_request(t(), PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def watch_orders_stream_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(
-      api,
-      watch_orders_call_params(
-        api,
-        options,
-        PetstoreClient.SseStream.first_request_options(
-          Keyword.validate!(opts, [
-            :timeout,
-            :headers,
-            :omit_headers,
-            :max_retries,
-            :raw_query,
-            :raw_body,
-            :request_url,
-            :cancellation_token,
-            :should_retry,
-            :idle_timeout,
-            :max_event_bytes,
-            :max_reconnects,
-            :reconnect_delay,
-            :last_event_id
-          ])
-        )
-      )
-    )
+    PetstoreClient.Api.BaseApi.as_request(api, watch_orders_call_params(api, options, PetstoreClient.SseStream.first_request_options(Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry, :idle_timeout, :max_event_bytes, :max_reconnects, :reconnect_delay, :last_event_id]))))
   end
 
   @doc """
@@ -13774,11 +9469,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   """
-  @spec watch_orders_stream_as_request!(
-          t(),
-          PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil,
-          keyword()
-        ) :: PetstoreClient.BuiltRequest.t()
+  @spec watch_orders_stream_as_request!(t(), PetstoreClient.Api.Options.WatchOrdersOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def watch_orders_stream_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case watch_orders_stream_as_request(api, options, opts) do
@@ -13786,4 +9477,5 @@ defmodule PetstoreClient.Api.StoreApi do
       {:error, error} -> raise error
     end
   end
+
 end

@@ -25,14 +25,11 @@ from petstore_client.models.memo import Memo
 from petstore_client.models.order import Order
 from petstore_client.models.pet import Pet
 from petstore_client.models.pet_profile_update import PetProfileUpdate
-from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import (
-    PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-)
+from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
 from petstore_client.models.pet_with_owner import PetWithOwner
 from petstore_client.models.quota import Quota
 
 _PATTERNS: Dict[str, Optional[Pattern[str]]] = {}
-
 
 def validate_request_body(body: Any) -> None:
     """Check a request body before it is serialized.
@@ -48,10 +45,9 @@ def validate_request_body(body: Any) -> None:
     """
     if isinstance(body, (list, tuple)):
         for index, item in enumerate(body):
-            _check_model(item, f"[{index}]")
+            _check_model(item, f'[{index}]')
         return
-    _check_model(body, "")
-
+    _check_model(body, '')
 
 def _check_model(value: Any, prefix: str) -> None:
     """Check a value that may be one of the models with a check, by its class or a base class."""
@@ -61,16 +57,13 @@ def _check_model(value: Any, prefix: str) -> None:
             check(value, prefix)
             return
 
-
 def _refuse(path: str, rule: str) -> NoReturn:
     """Raise the argument error for a violation."""
-    raise ValueError(f"Invalid request body: {path} {rule}")
-
+    raise ValueError(f'Invalid request body: {path} {rule}')
 
 def _join(prefix: str, name: str) -> str:
     """The path of a property below a prefix."""
-    return f"{prefix}.{name}" if prefix else name
-
+    return f'{prefix}.{name}' if prefix else name
 
 def _is_number(value: Any) -> bool:
     """Whether a value is a number the bounds apply to.
@@ -79,16 +72,13 @@ def _is_number(value: Any) -> bool:
     """
     return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
 
-
 def _is_nan(value: Any) -> bool:
     """Whether a number is a NaN; a bound check refuses it, because it is neither above nor below any bound."""
     return bool(math.isnan(value))
 
-
 def _size(value: Any) -> int:
     """The number of items of a list or set, or of keys of a map; -1 for anything else."""
     return len(value) if isinstance(value, (list, tuple, set, frozenset, dict)) else -1
-
 
 def _is_multiple_of(value: Any, limit: float) -> bool:
     """Whether a number is a multiple of a limit, within 1e-9 of a whole quotient.
@@ -102,7 +92,6 @@ def _is_multiple_of(value: Any, limit: float) -> bool:
         return False
     return bool(abs(quotient - round(quotient)) < 1e-9)
 
-
 def _whole_value_anchors(pattern: str) -> str:
     """The pattern with each ``$`` anchor written as ``\\Z``.
 
@@ -114,23 +103,22 @@ def _whole_value_anchors(pattern: str) -> str:
     i = 0
     while i < len(pattern):
         char = pattern[i]
-        if char == "\\":
-            out.append(pattern[i : i + 2])
+        if char == '\\':
+            out.append(pattern[i:i + 2])
             i += 2
             continue
-        if char == "[" and not in_class:
+        if char == '[' and not in_class:
             in_class = True
             # A bracket right after the opening one is a member of the class.
-            opening = re.compile(r"\[\^?\]?").match(pattern, i)
+            opening = re.compile(r'\[\^?\]?').match(pattern, i)
             out.append(opening.group() if opening is not None else char)
             i += len(out[-1])
             continue
-        if char == "]":
+        if char == ']':
             in_class = False
-        out.append(r"\Z" if char == "$" and not in_class else char)
+        out.append(r'\Z' if char == '$' and not in_class else char)
         i += 1
-    return "".join(out)
-
+    return ''.join(out)
 
 def _matches(value: str, pattern: str) -> bool:
     """Whether a string contains a match of a pattern; a pattern ``re`` cannot compile always matches."""
@@ -142,194 +130,175 @@ def _matches(value: str, pattern: str) -> bool:
     compiled = _PATTERNS[pattern]
     return compiled is None or compiled.search(value) is not None
 
-
 def _check_allowance(value: Any, prefix: str) -> None:
     """Check a value of the Allowance model."""
-    field_value = getattr(value, "label", None)
+    field_value = getattr(value, 'label', None)
     if field_value is not None:
-        path = _join(prefix, "label")
+        path = _join(prefix, 'label')
         if isinstance(field_value, str) and len(field_value) < 2:
-            _refuse(path, "must be at least 2 characters long")
+            _refuse(path, 'must be at least 2 characters long')
         if isinstance(field_value, str) and len(field_value) > 5:
-            _refuse(path, "must be at most 5 characters long")
-        if isinstance(field_value, str) and not _matches(field_value, "^[a-z]+$"):
-            _refuse(path, "must match the pattern ^[a-z]+$")
-    field_value = getattr(value, "count", None)
+            _refuse(path, 'must be at most 5 characters long')
+        if isinstance(field_value, str) and not _matches(field_value, '^[a-z]+$'):
+            _refuse(path, 'must match the pattern ^[a-z]+$')
+    field_value = getattr(value, 'count', None)
     if field_value is not None:
-        path = _join(prefix, "count")
+        path = _join(prefix, 'count')
         if _is_number(field_value) and (_is_nan(field_value) or field_value < 1):
-            _refuse(path, "must be greater than or equal to 1")
+            _refuse(path, 'must be greater than or equal to 1')
         if _is_number(field_value) and (_is_nan(field_value) or field_value > 10):
-            _refuse(path, "must be less than or equal to 10")
-    field_value = getattr(value, "ratio", None)
+            _refuse(path, 'must be less than or equal to 10')
+    field_value = getattr(value, 'ratio', None)
     if field_value is not None:
-        path = _join(prefix, "ratio")
+        path = _join(prefix, 'ratio')
         if _is_number(field_value) and (_is_nan(field_value) or field_value <= 0):
-            _refuse(path, "must be greater than 0")
+            _refuse(path, 'must be greater than 0')
         if _is_number(field_value) and (_is_nan(field_value) or field_value >= 1):
-            _refuse(path, "must be less than 1")
-    field_value = getattr(value, "step", None)
+            _refuse(path, 'must be less than 1')
+    field_value = getattr(value, 'step', None)
     if field_value is not None:
-        path = _join(prefix, "step")
+        path = _join(prefix, 'step')
         if not _is_multiple_of(field_value, 5):
-            _refuse(path, "must be a multiple of 5")
-    field_value = getattr(value, "fee", None)
+            _refuse(path, 'must be a multiple of 5')
+    field_value = getattr(value, 'fee', None)
     if field_value is not None:
-        path = _join(prefix, "fee")
+        path = _join(prefix, 'fee')
         if _is_number(field_value) and (_is_nan(field_value) or field_value > 100):
-            _refuse(path, "must be less than or equal to 100")
+            _refuse(path, 'must be less than or equal to 100')
         if not _is_multiple_of(field_value, 0.01):
-            _refuse(path, "must be a multiple of 0.01")
-    field_value = getattr(value, "codes", None)
+            _refuse(path, 'must be a multiple of 0.01')
+    field_value = getattr(value, 'codes', None)
     if field_value is not None:
-        path = _join(prefix, "codes")
+        path = _join(prefix, 'codes')
         if 0 <= _size(field_value) < 1:
-            _refuse(path, "must have at least 1 items")
+            _refuse(path, 'must have at least 1 items')
         if _size(field_value) > 3:
-            _refuse(path, "must have at most 3 items")
-    field_value = getattr(value, "limits", None)
+            _refuse(path, 'must have at most 3 items')
+    field_value = getattr(value, 'limits', None)
     if field_value is not None:
-        path = _join(prefix, "limits")
+        path = _join(prefix, 'limits')
         if 0 <= _size(field_value) < 1:
-            _refuse(path, "must have at least 1 properties")
+            _refuse(path, 'must have at least 1 properties')
         if _size(field_value) > 2:
-            _refuse(path, "must have at most 2 properties")
-    field_value = getattr(value, "tier", None)
+            _refuse(path, 'must have at most 2 properties')
+    field_value = getattr(value, 'tier', None)
     if field_value is not None:
-        path = _join(prefix, "tier")
+        path = _join(prefix, 'tier')
         _check_model(field_value, path)
-    field_value = getattr(value, "parts", None)
+    field_value = getattr(value, 'parts', None)
     if field_value is not None:
-        path = _join(prefix, "parts")
+        path = _join(prefix, 'parts')
         if isinstance(field_value, (list, tuple, set, frozenset)):
             for index, item in enumerate(field_value):
-                _check_model(item, f"{path}[{index}]")
-    field_value = getattr(value, "badges", None)
+                _check_model(item, f'{path}[{index}]')
+    field_value = getattr(value, 'badges', None)
     if field_value is not None:
-        path = _join(prefix, "badges")
+        path = _join(prefix, 'badges')
         if isinstance(field_value, (list, tuple, set, frozenset)):
             for index, item in enumerate(field_value):
-                _check_model(item, f"{path}[{index}]")
-
+                _check_model(item, f'{path}[{index}]')
 
 def _check_allowance_badge(value: Any, prefix: str) -> None:
     """Check a value of the AllowanceBadge model."""
-    field_value = getattr(value, "code", None)
+    field_value = getattr(value, 'code', None)
     if field_value is not None:
-        path = _join(prefix, "code")
-        if isinstance(field_value, str) and not _matches(field_value, "^[A-Z]+$"):
-            _refuse(path, "must match the pattern ^[A-Z]+$")
-
+        path = _join(prefix, 'code')
+        if isinstance(field_value, str) and not _matches(field_value, '^[A-Z]+$'):
+            _refuse(path, 'must match the pattern ^[A-Z]+$')
 
 def _check_allowance_tier(value: Any, prefix: str) -> None:
     """Check a value of the AllowanceTier model."""
-    field_value = getattr(value, "level", None)
+    field_value = getattr(value, 'level', None)
     if field_value is not None:
-        path = _join(prefix, "level")
+        path = _join(prefix, 'level')
         if _is_number(field_value) and (_is_nan(field_value) or field_value < 0):
-            _refuse(path, "must be greater than or equal to 0")
-    field_value = getattr(value, "name", None)
+            _refuse(path, 'must be greater than or equal to 0')
+    field_value = getattr(value, 'name', None)
     if field_value is not None:
-        path = _join(prefix, "name")
+        path = _join(prefix, 'name')
         if isinstance(field_value, str) and len(field_value) > 3:
-            _refuse(path, "must be at most 3 characters long")
-    field_value = getattr(value, "serial", None)
+            _refuse(path, 'must be at most 3 characters long')
+    field_value = getattr(value, 'serial', None)
     if field_value is not None:
-        path = _join(prefix, "serial")
-        if _is_number(field_value) and (
-            _is_nan(field_value) or field_value > 18014398509481983
-        ):
-            _refuse(path, "must be less than or equal to 18014398509481983")
-
+        path = _join(prefix, 'serial')
+        if _is_number(field_value) and (_is_nan(field_value) or field_value > 18014398509481983):
+            _refuse(path, 'must be less than or equal to 18014398509481983')
 
 def _check_memo(value: Any, prefix: str) -> None:
     """Check a value of the Memo model."""
-    field_value = getattr(value, "quota", None)
+    field_value = getattr(value, 'quota', None)
     if field_value is not None:
-        path = _join(prefix, "quota")
+        path = _join(prefix, 'quota')
         _check_model(field_value, path)
-
 
 def _check_order(value: Any, prefix: str) -> None:
     """Check a value of the Order model."""
-    field_value = getattr(value, "quantity", None)
+    field_value = getattr(value, 'quantity', None)
     if field_value is not None:
-        path = _join(prefix, "quantity")
+        path = _join(prefix, 'quantity')
         if _is_number(field_value) and (_is_nan(field_value) or field_value < 1):
-            _refuse(path, "must be greater than or equal to 1")
+            _refuse(path, 'must be greater than or equal to 1')
         if _is_number(field_value) and (_is_nan(field_value) or field_value > 100):
-            _refuse(path, "must be less than or equal to 100")
-
+            _refuse(path, 'must be less than or equal to 100')
 
 def _check_pet(value: Any, prefix: str) -> None:
     """Check a value of the Pet model."""
-    field_value = getattr(value, "nickname", None)
+    field_value = getattr(value, 'nickname', None)
     if field_value is not None:
-        path = _join(prefix, "nickname")
+        path = _join(prefix, 'nickname')
         if isinstance(field_value, str) and len(field_value) < 2:
-            _refuse(path, "must be at least 2 characters long")
+            _refuse(path, 'must be at least 2 characters long')
         if isinstance(field_value, str) and len(field_value) > 8:
-            _refuse(path, "must be at most 8 characters long")
-        if isinstance(field_value, str) and not _matches(
-            field_value, "^(?!admin)[a-z']+$"
-        ):
-            _refuse(path, "must match the pattern ^(?!admin)[a-z']+$")
-
+            _refuse(path, 'must be at most 8 characters long')
+        if isinstance(field_value, str) and not _matches(field_value, '^(?!admin)[a-z\']+$'):
+            _refuse(path, 'must match the pattern ^(?!admin)[a-z\']+$')
 
 def _check_pet_profile_update(value: Any, prefix: str) -> None:
     """Check a value of the PetProfileUpdate model."""
-    field_value = getattr(value, "nickname", None)
+    field_value = getattr(value, 'nickname', None)
     if field_value is not None:
-        path = _join(prefix, "nickname")
+        path = _join(prefix, 'nickname')
         if isinstance(field_value, str) and len(field_value) > 40:
-            _refuse(path, "must be at most 40 characters long")
+            _refuse(path, 'must be at most 40 characters long')
 
-
-def _check_pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields(
-    value: Any, prefix: str
-) -> None:
+def _check_pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields(value: Any, prefix: str) -> None:
     """Check a value of the PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields model."""
-    field_value = getattr(value, "label", None)
+    field_value = getattr(value, 'label', None)
     if field_value is not None:
-        path = _join(prefix, "label")
+        path = _join(prefix, 'label')
         if isinstance(field_value, str) and len(field_value) > 40:
-            _refuse(path, "must be at most 40 characters long")
-    field_value = getattr(value, "note", None)
+            _refuse(path, 'must be at most 40 characters long')
+    field_value = getattr(value, 'note', None)
     if field_value is not None:
-        path = _join(prefix, "note")
+        path = _join(prefix, 'note')
         if isinstance(field_value, str) and len(field_value) > 120:
-            _refuse(path, "must be at most 120 characters long")
-
+            _refuse(path, 'must be at most 120 characters long')
 
 def _check_pet_with_owner(value: Any, prefix: str) -> None:
     """Check a value of the PetWithOwner model."""
-    field_value = getattr(value, "nickname", None)
+    field_value = getattr(value, 'nickname', None)
     if field_value is not None:
-        path = _join(prefix, "nickname")
+        path = _join(prefix, 'nickname')
         if isinstance(field_value, str) and len(field_value) < 2:
-            _refuse(path, "must be at least 2 characters long")
+            _refuse(path, 'must be at least 2 characters long')
         if isinstance(field_value, str) and len(field_value) > 8:
-            _refuse(path, "must be at most 8 characters long")
-        if isinstance(field_value, str) and not _matches(
-            field_value, "^(?!admin)[a-z']+$"
-        ):
-            _refuse(path, "must match the pattern ^(?!admin)[a-z']+$")
-
+            _refuse(path, 'must be at most 8 characters long')
+        if isinstance(field_value, str) and not _matches(field_value, '^(?!admin)[a-z\']+$'):
+            _refuse(path, 'must match the pattern ^(?!admin)[a-z\']+$')
 
 def _check_quota(value: Any, prefix: str) -> None:
     """Check a value of the Quota model."""
-    field_value = getattr(value, "rate", None)
+    field_value = getattr(value, 'rate', None)
     if field_value is not None:
-        path = _join(prefix, "rate")
+        path = _join(prefix, 'rate')
         if not _is_multiple_of(field_value, 0.01):
-            _refuse(path, "must be a multiple of 0.01")
-    field_value = getattr(value, "history", None)
+            _refuse(path, 'must be a multiple of 0.01')
+    field_value = getattr(value, 'history', None)
     if field_value is not None:
-        path = _join(prefix, "history")
+        path = _join(prefix, 'history')
         if isinstance(field_value, (list, tuple, set, frozenset)):
             for index, item in enumerate(field_value):
-                _check_model(item, f"{path}[{index}]")
-
+                _check_model(item, f'{path}[{index}]')
 
 _CHECKS: Dict[type, Callable[[Any, str], None]] = {
     Allowance: _check_allowance,

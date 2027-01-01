@@ -19,7 +19,9 @@ pub struct Note {
 impl Note {
     /// Creates a new Note instance with required parameters.
     pub fn new() -> Self {
-        Self { text: None }
+        Self {
+            text: None,
+        }
     }
 
     /// Returns this value with `text` replaced, every other field kept.

@@ -9,19 +9,23 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class DossierStepGate(ApiModel):
     """
     What the step waits for
     """
 
-    condition: Optional[StrictStr] = Field(default=None, alias="condition")
+    condition: Optional[StrictStr] = Field(default=None, alias='condition')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -36,13 +40,12 @@ class DossierStepGate(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 DossierStepGateDict = typing.TypedDict(
-    "DossierStepGateDict",
+    'DossierStepGateDict',
     {
-        "condition": "Optional[StrictStr]",
+        'condition': 'Optional[StrictStr]',
     },
     total=False,
 )

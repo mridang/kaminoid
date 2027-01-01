@@ -12,34 +12,26 @@ import threading
 import pytest
 from urllib.parse import urlparse, parse_qs
 
-from petstore_client.auth.oauth.oauth2_implicit_authenticator import (
-    OAuth2ImplicitAuthenticator,
-)
-
+from petstore_client.auth.oauth.oauth2_implicit_authenticator import OAuth2ImplicitAuthenticator
 
 def _create_authenticator() -> OAuth2ImplicitAuthenticator:
     return OAuth2ImplicitAuthenticator(
-        host="https://api.example.com",
-        client_id="my_implicit_client_id",
-        authorization_url="https://auth.example.com/authorize",
-        scopes=["read", "write"],
+        host='https://api.example.com',
+        client_id='my_implicit_client_id',
+        authorization_url='https://auth.example.com/authorize',
+        scopes=['read', 'write'],
     )
 
-
 class TestOAuth2ImplicitAuthenticator:
+
     @pytest.mark.bhv("authoauthtwoimplicit017")
-    def test_a_client_id_with_a_control_character_is_refused_when_the_implicit_authenticator_is_built(
-        self,
-    ) -> None:
-        with pytest.raises(
-            ValueError,
-            match="OAuth2 client id must not contain CR, LF, or NUL characters",
-        ):
+    def test_a_client_id_with_a_control_character_is_refused_when_the_implicit_authenticator_is_built(self) -> None:
+        with pytest.raises(ValueError, match='OAuth2 client id must not contain CR, LF, or NUL characters'):
             OAuth2ImplicitAuthenticator(
-                host="https://api.example.com",
-                client_id="a\r\nb",
-                authorization_url="https://auth.example.com/authorize",
-                scopes=["read"],
+                host='https://api.example.com',
+                client_id='a\r\nb',
+                authorization_url='https://auth.example.com/authorize',
+                scopes=['read'],
             )
 
     @pytest.mark.bhv("authoauthtwoimplicit003")
@@ -50,10 +42,10 @@ class TestOAuth2ImplicitAuthenticator:
         parsed = urlparse(url)
         params = parse_qs(parsed.query)
 
-        assert parsed.scheme == "https"
-        assert parsed.netloc == "auth.example.com"
-        assert parsed.path == "/authorize"
-        assert params["response_type"] == ["token"]
+        assert parsed.scheme == 'https'
+        assert parsed.netloc == 'auth.example.com'
+        assert parsed.path == '/authorize'
+        assert params['response_type'] == ['token']
 
     @pytest.mark.bhv("authoauthtwoimplicit002")
     def test_builds_authorization_url_with_client_id(self) -> None:
@@ -63,7 +55,7 @@ class TestOAuth2ImplicitAuthenticator:
         parsed = urlparse(url)
         params = parse_qs(parsed.query)
 
-        assert params["client_id"] == ["my_implicit_client_id"]
+        assert params['client_id'] == ['my_implicit_client_id']
 
     @pytest.mark.bhv("authoauthtwoimplicit004")
     def test_builds_authorization_url_with_scopes(self) -> None:
@@ -73,24 +65,22 @@ class TestOAuth2ImplicitAuthenticator:
         parsed = urlparse(url)
         params = parse_qs(parsed.query)
 
-        assert params["scope"] == ["read write"]
+        assert params['scope'] == ['read write']
 
     @pytest.mark.bhv("authoauthtwoauthcode007")
     def test_builds_authorization_url_with_state(self) -> None:
         auth = _create_authenticator()
 
-        url = auth.build_authorization_url(state="my-state")
+        url = auth.build_authorization_url(state='my-state')
         parsed = urlparse(url)
         params = parse_qs(parsed.query)
 
-        assert params["state"] == ["my-state"]
+        assert params['state'] == ['my-state']
 
     @pytest.mark.bhv("misc001")
-    def test_replacing_the_access_token_while_others_read_headers_is_race_free_and_each_read_sees_one_token(
-        self,
-    ) -> None:
+    def test_replacing_the_access_token_while_others_read_headers_is_race_free_and_each_read_sees_one_token(self) -> None:
         auth = _create_authenticator()
-        values = ["first-token", "second-token"]
+        values = ['first-token', 'second-token']
         auth.set_access_token(values[0])
         observed: list[str] = []
         errors: list[Exception] = []
@@ -98,7 +88,7 @@ class TestOAuth2ImplicitAuthenticator:
         def reader() -> None:
             try:
                 for _ in range(200):
-                    observed.append(auth.get_auth_headers()["Authorization"])
+                    observed.append(auth.get_auth_headers()['Authorization'])
             except Exception as exc:
                 errors.append(exc)
 
@@ -114,36 +104,32 @@ class TestOAuth2ImplicitAuthenticator:
             thread.join()
 
         assert errors == []
-        assert set(observed) <= {f"Bearer {value}" for value in values}
-        assert auth.get_auth_headers() == {"Authorization": "Bearer second-token"}
+        assert set(observed) <= {f'Bearer {value}' for value in values}
+        assert auth.get_auth_headers() == {'Authorization': 'Bearer second-token'}
 
     @pytest.mark.bhv("authoauthtwoimplicit007")
     def test_get_auth_headers_returns_bearer_after_set_access_token(self) -> None:
         auth = _create_authenticator()
-        auth.set_access_token("implicit-tok")
+        auth.set_access_token('implicit-tok')
 
         headers = auth.get_auth_headers()
 
-        assert headers["Authorization"] == "Bearer implicit-tok"
+        assert headers['Authorization'] == 'Bearer implicit-tok'
 
     @pytest.mark.bhv("authoauthtwoimplicit012")
     def test_a_request_fails_when_the_access_token_is_not_set(self) -> None:
         auth = _create_authenticator()
 
-        with pytest.raises(
-            RuntimeError, match="Must set the access token before making API requests"
-        ) as exc_info:
+        with pytest.raises(RuntimeError, match='Must set the access token before making API requests') as exc_info:
             auth.get_auth_headers()
         assert type(exc_info.value) is RuntimeError
 
     @pytest.mark.bhv("authoauthtwoimplicit013")
     def test_an_empty_access_token_is_refused(self) -> None:
         auth = _create_authenticator()
-        auth.set_access_token("")
+        auth.set_access_token('')
 
-        with pytest.raises(
-            RuntimeError, match="Must set the access token before making API requests"
-        ) as exc_info:
+        with pytest.raises(RuntimeError, match='Must set the access token before making API requests') as exc_info:
             auth.get_auth_headers()
         assert type(exc_info.value) is RuntimeError
 
@@ -151,23 +137,20 @@ class TestOAuth2ImplicitAuthenticator:
     def test_get_host_returns_configured_host(self) -> None:
         auth = _create_authenticator()
 
-        assert auth.get_host() == "https://api.example.com"
+        assert auth.get_host() == 'https://api.example.com'
 
     @pytest.mark.bhv("authbasic006")
     def test_the_implicit_authenticator_hides_its_secrets_when_printed(self) -> None:
         """The repr masks the access token as ``***`` once set and never leaks it."""
         auth = _create_authenticator()
-        auth.set_access_token("implicit-tok")
+        auth.set_access_token('implicit-tok')
         rendered = repr(auth)
-        assert "implicit-tok" not in rendered
-        assert "***" in rendered
-
+        assert 'implicit-tok' not in rendered
+        assert '***' in rendered
 
 class TestImplicitAuthorizationUrl:
     @pytest.mark.bhv("auth049")
-    def test_the_implicit_flow_builds_an_exact_authorize_url_with_response_type_token_and_scopes_separated_by_percent_20(
-        self,
-    ) -> None:
+    def test_the_implicit_flow_builds_an_exact_authorize_url_with_response_type_token_and_scopes_separated_by_percent_20(self) -> None:
         url = _create_authenticator().build_authorization_url(state="a b")
 
         assert url == (
@@ -176,30 +159,27 @@ class TestImplicitAuthorizationUrl:
         )
 
     @pytest.mark.bhv("authoauthtwoauthcode004")
-    def test_the_implicit_authorization_url_percent_encodes_reserved_punctuation_and_keeps_tilde(
-        self,
-    ) -> None:
+    def test_the_implicit_authorization_url_percent_encodes_reserved_punctuation_and_keeps_tilde(self) -> None:
         auth = OAuth2ImplicitAuthenticator(
-            host="https://api.example.com",
+            host='https://api.example.com',
             client_id="id~*!'()",
-            authorization_url="https://auth.example.com/authorize",
-            scopes=["a*b", "c!d"],
+            authorization_url='https://auth.example.com/authorize',
+            scopes=['a*b', 'c!d'],
         )
 
-        url = auth.build_authorization_url(state="s t~(1)")
+        url = auth.build_authorization_url(state='s t~(1)')
 
         assert url == (
-            "https://auth.example.com/authorize?response_type=token"
-            "&client_id=id~%2A%21%27%28%29"
-            "&scope=a%2Ab%20c%21d&state=s%20t~%281%29"
+            'https://auth.example.com/authorize?response_type=token'
+            '&client_id=id~%2A%21%27%28%29'
+            '&scope=a%2Ab%20c%21d&state=s%20t~%281%29'
         )
 
     @pytest.mark.bhv("authoauthtwoauthcode018")
     def test_omits_an_empty_state_from_the_authorization_url(self) -> None:
-        url = _create_authenticator().build_authorization_url(state="")
+        url = _create_authenticator().build_authorization_url(state='')
 
-        assert "state" not in parse_qs(urlparse(url).query)
-
+        assert 'state' not in parse_qs(urlparse(url).query)
 
 class TestSetAccessTokenValidation:
     @pytest.mark.parametrize(
@@ -207,9 +187,7 @@ class TestSetAccessTokenValidation:
         ["abc\r\nInjected: yes", "abc\ndef", "abc\x00def", "abc\x7fdef", "töken"],
     )
     @pytest.mark.bhv("authoauthtwoimplicit014")
-    def test_rejects_a_non_ascii_access_token_with_the_rfc_7230_message(
-        self, token: str
-    ) -> None:
+    def test_rejects_a_non_ascii_access_token_with_the_rfc_7230_message(self, token: str) -> None:
         auth = _create_authenticator()
         auth.set_access_token("kept")
 
@@ -230,7 +208,6 @@ class TestSetAccessTokenValidation:
 
         assert auth.get_auth_headers() == {"Authorization": "Bearer a\tb"}
 
-
 class TestBrowserAuthWrapper:
     @pytest.mark.bhv("authoauthtwoimplicit006")
     def test_generated_scheme_wrapper_uses_its_spec_url_and_scopes(self) -> None:
@@ -245,7 +222,6 @@ class TestBrowserAuthWrapper:
             "&client_id=cid&scope=read"
         )
         assert auth.get_host() == "https://api.example.com"
-
 
 class TestImplicitRedactedRepr:
     @pytest.mark.bhv("authoauthtwoauthcode025")

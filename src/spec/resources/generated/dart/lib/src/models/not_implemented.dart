@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class NotImplemented {
   final String? reason;
 
-  const NotImplemented({this.reason});
+  const NotImplemented({
+    this.reason,
+  });
 
   /// Creates a [NotImplemented] from a JSON map.
   factory NotImplemented.fromJson(Map<String, dynamic> json) {
     try {
-      return NotImplemented(
-        reason: decodeAt('reason', () => json['reason'] as String?),
-      );
+    return NotImplemented(
+      reason: decodeAt('reason', () => json['reason'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('NotImplemented', e);
     }
@@ -40,8 +42,12 @@ class NotImplemented {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  NotImplemented copyWith({Object? reason = copyUnset}) {
-    return NotImplemented(reason: copyField<String>(reason, this.reason));
+  NotImplemented copyWith({
+    Object? reason = copyUnset,
+  }) {
+    return NotImplemented(
+      reason: copyField<String>(reason, this.reason),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -51,7 +57,8 @@ class NotImplemented {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is NotImplemented && reason == other.reason;
+    return other is NotImplemented &&
+        reason == other.reason;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

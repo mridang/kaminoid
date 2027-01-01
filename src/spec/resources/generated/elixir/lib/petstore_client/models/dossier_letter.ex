@@ -101,4 +101,5 @@ defmodule PetstoreClient.Models.DossierLetter do
       signer: "DossierSigner"
     }
   end
+
 end

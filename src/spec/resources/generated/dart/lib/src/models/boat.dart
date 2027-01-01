@@ -32,18 +32,13 @@ class Boat extends Vessel {
       throw missingField(json, 'registration', 'Boat');
     }
     try {
-      return Boat(
-        /* A schema `default` fills in only when the key is OMITTED; an explicit
+    return Boat(
+      /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-        vesselType: json.containsKey('vesselType')
-            ? decodeAt('vesselType', () => json['vesselType'] as String?)
-            : 'boat',
-        registration: decodeAt(
-          'registration',
-          () => json['registration'] as String,
-        ),
-        oarCount: decodeAt('oarCount', () => readInt32OrNull(json['oarCount'])),
-      );
+      vesselType: json.containsKey('vesselType') ? decodeAt('vesselType', () => json['vesselType'] as String?) : 'boat',
+      registration: decodeAt('registration', () => json['registration'] as String),
+      oarCount: decodeAt('oarCount', () => readInt32OrNull(json['oarCount'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Boat', e);
     }
@@ -106,6 +101,5 @@ class Boat extends Vessel {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Boat(vesselType: $vesselType, registration: $registration, oarCount: $oarCount)';
+  String toString() => 'Boat(vesselType: $vesselType, registration: $registration, oarCount: $oarCount)';
 }

@@ -103,10 +103,7 @@ impl OAuth2ImplicitAuthenticator {
             format!("client_id={}", url_query_encode(&self.client_id)),
         ];
         if !self.scopes.is_empty() {
-            params.push(format!(
-                "scope={}",
-                url_query_encode(&self.scopes.join(" "))
-            ));
+            params.push(format!("scope={}", url_query_encode(&self.scopes.join(" "))));
         }
         if !state.is_empty() {
             params.push(format!("state={}", url_query_encode(state)));
@@ -114,17 +111,8 @@ impl OAuth2ImplicitAuthenticator {
         /* RFC 6749 §3.1: the authorization endpoint URI MAY already include
          * a query component. Use '&' as the separator when one is already
          * present so existing params are preserved, '?' otherwise. */
-        let separator = if self.authorization_url.contains('?') {
-            '&'
-        } else {
-            '?'
-        };
-        format!(
-            "{}{}{}",
-            self.authorization_url,
-            separator,
-            params.join("&")
-        )
+        let separator = if self.authorization_url.contains('?') { '&' } else { '?' };
+        format!("{}{}{}", self.authorization_url, separator, params.join("&"))
     }
 
     /// Sets the callback that answers the challenge of a call the API refused with
@@ -177,10 +165,7 @@ impl Authenticator for OAuth2ImplicitAuthenticator {
     ) -> Pin<
         Box<
             dyn Future<
-                    Output = Result<
-                        HashMap<String, String>,
-                        Box<dyn std::error::Error + Send + Sync>,
-                    >,
+                    Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>,
                 > + Send
                 + 'a,
         >,
@@ -190,12 +175,14 @@ impl Authenticator for OAuth2ImplicitAuthenticator {
             if token.is_empty() {
                 return Err(Box::new(ConfigurationException::InvalidState(
                     "Must set the access token before making API requests".to_string(),
-                ))
-                    as Box<dyn std::error::Error + Send + Sync>);
+                )) as Box<dyn std::error::Error + Send + Sync>);
             }
 
             let mut headers = HashMap::new();
-            headers.insert("Authorization".to_string(), format!("Bearer {}", token));
+            headers.insert(
+                "Authorization".to_string(),
+                format!("Bearer {}", token),
+            );
             Ok(headers)
         })
     }

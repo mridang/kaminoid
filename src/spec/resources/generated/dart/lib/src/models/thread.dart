@@ -13,12 +13,16 @@ import '../object_serializer.dart';
 class Thread {
   final String? topic;
 
-  const Thread({this.topic});
+  const Thread({
+    this.topic,
+  });
 
   /// Creates a [Thread] from a JSON map.
   factory Thread.fromJson(Map<String, dynamic> json) {
     try {
-      return Thread(topic: decodeAt('topic', () => json['topic'] as String?));
+    return Thread(
+      topic: decodeAt('topic', () => json['topic'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Thread', e);
     }
@@ -38,8 +42,12 @@ class Thread {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Thread copyWith({Object? topic = copyUnset}) {
-    return Thread(topic: copyField<String>(topic, this.topic));
+  Thread copyWith({
+    Object? topic = copyUnset,
+  }) {
+    return Thread(
+      topic: copyField<String>(topic, this.topic),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -49,7 +57,8 @@ class Thread {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Thread && topic == other.topic;
+    return other is Thread &&
+        topic == other.topic;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

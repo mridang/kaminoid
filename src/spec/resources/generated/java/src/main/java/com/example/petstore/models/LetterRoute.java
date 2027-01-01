@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -11,16 +10,16 @@
 package com.example.petstore.models;
 
 /**
- * Encoded as a JSON array of exactly 2 elements, in index order.
- *
+ * <p>Encoded as a JSON array of exactly 2 elements, in index order.
  * @param item0 the element at index 0
  * @param item1 the element at index 1
  */
-@com.fasterxml.jackson.databind.annotation.JsonSerialize(
-    using = LetterRoute.LetterRouteSerializer.class)
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-    using = LetterRoute.LetterRouteDeserializer.class)
-public record LetterRoute(String item0, Integer item1) {
+@com.fasterxml.jackson.databind.annotation.JsonSerialize(using = LetterRoute.LetterRouteSerializer.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = LetterRoute.LetterRouteDeserializer.class)
+public record LetterRoute(
+    String item0,
+    Integer item1
+) {
 
   /** Writes the tuple as a JSON array, one element per index in order. */
   static final class LetterRouteSerializer
@@ -49,13 +48,18 @@ public record LetterRoute(String item0, Integer item1) {
       com.fasterxml.jackson.databind.JsonNode node = ctxt.readTree(p);
       if (!node.isArray() || node.size() != 2) {
         throw com.fasterxml.jackson.databind.exc.MismatchedInputException.from(
-            p, LetterRoute.class, "LetterRoute must be a JSON array of 2 elements");
+            p,
+            LetterRoute.class,
+            "LetterRoute must be a JSON array of 2 elements");
       }
       return new LetterRoute(
           LetterRoute.<String>readElement(
-              ctxt, node, 0, new com.fasterxml.jackson.core.type.TypeReference<String>() {}),
+              ctxt, node, 0,
+              new com.fasterxml.jackson.core.type.TypeReference<String>() {}),
           LetterRoute.<Integer>readElement(
-              ctxt, node, 1, new com.fasterxml.jackson.core.type.TypeReference<Integer>() {}));
+              ctxt, node, 1,
+              new com.fasterxml.jackson.core.type.TypeReference<Integer>() {})
+      );
     }
   }
 

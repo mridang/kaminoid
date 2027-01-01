@@ -16,12 +16,11 @@ import 'coverage.dart';
 enum AdoptionStatusEnum {
   /// Represents the value 'pending'.
   pending('pending'),
-
   /// Represents the value 'approved'.
   approved('approved'),
-
   /// Represents the value 'rejected'.
-  rejected('rejected');
+  rejected('rejected'),
+  ;
 
   final String value;
   const AdoptionStatusEnum(this.value);
@@ -30,9 +29,7 @@ enum AdoptionStatusEnum {
   static AdoptionStatusEnum fromJson(String value) {
     return AdoptionStatusEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum AdoptionStatusEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum AdoptionStatusEnum"),
     );
   }
 
@@ -46,9 +43,9 @@ enum AdoptionStatusEnum {
 enum AdoptionClassEnum {
   /// Represents the value 'economy'.
   economy('economy'),
-
   /// Represents the value 'business'.
-  business('business');
+  business('business'),
+  ;
 
   final String value;
   const AdoptionClassEnum(this.value);
@@ -57,9 +54,7 @@ enum AdoptionClassEnum {
   static AdoptionClassEnum fromJson(String value) {
     return AdoptionClassEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum AdoptionClassEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum AdoptionClassEnum"),
     );
   }
 
@@ -146,38 +141,20 @@ class Adoption {
       throw missingField(json, 'status', 'Adoption');
     }
     try {
-      return Adoption(
-        id: decodeAt('id', () => UuidValue.fromString(json['id'] as String)),
-        petId: decodeAt('petId', () => readInt64(json['petId'])),
-        adoptedAt: decodeAt(
-          'adoptedAt',
-          () => parseDateTime(json['adoptedAt'] as String),
-        ),
-        homeVisit: decodeAt('homeVisit', () => json['homeVisit'] as bool),
-        status: decodeAt(
-          'status',
-          () => AdoptionStatusEnum.fromJson(json['status'] as String),
-        ),
-        /* A schema `default` fills in only when the key is OMITTED; an explicit
+    return Adoption(
+      id: decodeAt('id', () => UuidValue.fromString(json['id'] as String)),
+      petId: decodeAt('petId', () => readInt64(json['petId'])),
+      adoptedAt: decodeAt('adoptedAt', () => parseDateTime(json['adoptedAt'] as String)),
+      homeVisit: decodeAt('homeVisit', () => json['homeVisit'] as bool),
+      status: decodeAt('status', () => AdoptionStatusEnum.fromJson(json['status'] as String)),
+      /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-        feeUsd: json.containsKey('feeUsd')
-            ? decodeAt('feeUsd', () => readDoubleOrNull(json['feeUsd']))
-            : 0.5,
-        coverage: decodeAt(
-          'coverage',
-          () => json['coverage'] != null
-              ? Coverage.fromJson(json['coverage'] as String)
-              : null,
-        ),
-        object: decodeAt('object', () => json['object'] as String?),
-        type: decodeAt('type', () => json['type'] as String?),
-        class_: decodeAt(
-          'class',
-          () => json['class'] != null
-              ? AdoptionClassEnum.fromJson(json['class'] as String)
-              : null,
-        ),
-      );
+      feeUsd: json.containsKey('feeUsd') ? decodeAt('feeUsd', () => readDoubleOrNull(json['feeUsd'])) : 0.5,
+      coverage: decodeAt('coverage', () => json['coverage'] != null ? Coverage.fromJson(json['coverage'] as String) : null),
+      object: decodeAt('object', () => json['object'] as String?),
+      type: decodeAt('type', () => json['type'] as String?),
+      class_: decodeAt('class', () => json['class'] != null ? AdoptionClassEnum.fromJson(json['class'] as String) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Adoption', e);
     }
@@ -266,24 +243,12 @@ class Adoption {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    id,
-    petId,
-    adoptedAt,
-    homeVisit,
-    status,
-    feeUsd,
-    coverage,
-    object,
-    type,
-    class_,
-  ]);
+  int get hashCode => Object.hashAll([id, petId, adoptedAt, homeVisit, status, feeUsd, coverage, object, type, class_]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Adoption(id: $id, petId: $petId, adoptedAt: $adoptedAt, homeVisit: $homeVisit, status: $status, feeUsd: $feeUsd, coverage: $coverage, object: $object, type: $type, class_: $class_)';
+  String toString() => 'Adoption(id: $id, petId: $petId, adoptedAt: $adoptedAt, homeVisit: $homeVisit, status: $status, feeUsd: $feeUsd, coverage: $coverage, object: $object, type: $type, class_: $class_)';
 }

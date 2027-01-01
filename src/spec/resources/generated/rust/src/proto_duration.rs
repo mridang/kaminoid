@@ -19,7 +19,7 @@
  * + chrono rather than adding an ISO-8601 crate. */
 
 use chrono::TimeDelta;
-use serde::{de, Deserialize, Deserializer, Serializer};
+use serde::{Deserialize, Deserializer, Serializer, de};
 
 use crate::errors::serialization_exception::SerializationException;
 
@@ -39,11 +39,7 @@ pub fn format(d: &TimeDelta) -> String {
      * beyond ~292 years. chrono gives both parts the sign of the duration. */
     let whole_secs = d.num_seconds();
     let sub_nanos = d.subsec_nanos();
-    let sign = if whole_secs < 0 || sub_nanos < 0 {
-        "-"
-    } else {
-        ""
-    };
+    let sign = if whole_secs < 0 || sub_nanos < 0 { "-" } else { "" };
     let secs = whole_secs.unsigned_abs();
     let nanos = sub_nanos.unsigned_abs();
     if nanos == 0 {
@@ -86,8 +82,7 @@ fn parse_message(s: &str) -> Result<TimeDelta, String> {
     if secs_str.is_empty() || !secs_str.bytes().all(|b| b.is_ascii_digit()) {
         return Err(format!("protobuf-JSON duration: bad seconds in {s:?}"));
     }
-    if frac_str.len() > 9
-        || (body.contains('.') && frac_str.is_empty())
+    if frac_str.len() > 9 || (body.contains('.') && frac_str.is_empty())
         || !frac_str.bytes().all(|b| b.is_ascii_digit())
     {
         return Err(format!("protobuf-JSON duration: bad fraction in {s:?}"));
@@ -131,14 +126,19 @@ pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<TimeDelta, D::Erro
 pub mod option {
     use super::*;
 
-    pub fn serialize<S: Serializer>(d: &Option<TimeDelta>, s: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(
+        d: &Option<TimeDelta>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
         match d {
             Some(v) => s.serialize_str(&super::format(v)),
             None => s.serialize_none(),
         }
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<TimeDelta>, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<Option<TimeDelta>, D::Error> {
         let raw: Option<String> = Option::deserialize(d)?;
         match raw {
             Some(s) => super::parse(&s).map(Some).map_err(de::Error::custom),

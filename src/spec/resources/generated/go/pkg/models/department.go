@@ -17,7 +17,7 @@ import (
 
 // Department is a model class generated from the OpenAPI schema.
 type Department struct {
-	Name string    `json:"name"`
+	Name string `json:"name"`
 	Lead *Employee `json:"lead,omitempty"`
 }
 

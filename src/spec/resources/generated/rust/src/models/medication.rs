@@ -22,7 +22,7 @@ pub struct Medication {
 
 impl Medication {
     /// Creates a new Medication instance with required parameters.
-    pub fn new(drug_name: String) -> Self {
+    pub fn new(drug_name: String, ) -> Self {
         Self {
             drug_name,
             dosage: None,

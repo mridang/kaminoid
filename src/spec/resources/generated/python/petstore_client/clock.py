@@ -14,7 +14,6 @@ import datetime
 import time
 from typing import Any, Protocol
 
-
 class Clock(Protocol):
     """The source of time the client reads and waits on.
 
@@ -40,7 +39,6 @@ class Clock(Protocol):
         """Wait ``seconds`` without blocking the event loop."""
         ...
 
-
 class SystemClock:
     """The default clock: the system wall clock, the monotonic clock and real sleeping."""
 
@@ -55,7 +53,6 @@ class SystemClock:
 
     async def asleep(self, seconds: float) -> None:
         await asyncio.sleep(seconds)
-
 
 def clock_of(api_client: Any) -> Clock:
     """Return the clock an API client carries, or the system clock for any other client.

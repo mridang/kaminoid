@@ -13,9 +13,9 @@ package models
 
 // DossierRemainder is a model class generated from the OpenAPI schema.
 type DossierRemainder struct {
-	Other *string          `json:"other,omitempty"`
-	Form  *DossierFormType `json:"form,omitempty"`
-	Seal  *[]byte          `json:"seal,omitempty"`
+	Other *string `json:"other,omitempty"`
+	Form *DossierFormType `json:"form,omitempty"`
+	Seal *[]byte `json:"seal,omitempty"`
 }
 
 // Equal reports whether this DossierRemainder is value-equal to other.
@@ -75,7 +75,8 @@ func (o DossierRemainder) WithoutSeal() DossierRemainder {
 
 // NewDossierRemainder creates a new DossierRemainder instance.
 func NewDossierRemainder() *DossierRemainder {
-	return &DossierRemainder{}
+	return &DossierRemainder{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

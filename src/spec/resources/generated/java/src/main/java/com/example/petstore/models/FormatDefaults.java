@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -21,62 +20,84 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 /** FormatDefaults. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = FormatDefaults.Builder.class)
 public class FormatDefaults {
 
-  /** The {@code identifier} property. */
+  /**
+   * The {@code identifier} property.
+   */
   @JsonProperty("identifier")
   @Nullable
   public final UUID identifier;
 
-  /** The {@code homepage} property. */
+  /**
+   * The {@code homepage} property.
+   */
   @JsonProperty("homepage")
   @Nullable
   public final URI homepage;
 
-  /** The {@code alarm} property. */
+  /**
+   * The {@code alarm} property.
+   */
   @JsonProperty("alarm")
   @Nullable
   public final LocalTime alarm;
 
-  /** The {@code interval} property. */
+  /**
+   * The {@code interval} property.
+   */
   @JsonProperty("interval")
   @Nullable
   public final Duration interval;
 
-  /** The {@code token} property. */
+  /**
+   * The {@code token} property.
+   */
   @JsonProperty("token")
   @Nullable
   public final byte[] token;
 
-  /** The {@code gateway} property. */
+  /**
+   * The {@code gateway} property.
+   */
   @JsonProperty("gateway")
   @Nullable
   public final String gateway;
 
-  /** The {@code relay} property. */
+  /**
+   * The {@code relay} property.
+   */
   @JsonProperty("relay")
   @Nullable
   public final String relay;
 
-  /** The {@code fee} property. */
+  /**
+   * The {@code fee} property.
+   */
   @JsonProperty("fee")
   @Nullable
   public final BigDecimal fee;
 
-  /** The {@code total} property. */
+  /**
+   * The {@code total} property.
+   */
   @JsonProperty("total")
-  @com.fasterxml.jackson.databind.annotation.JsonSerialize(
-      using = com.example.petstore.ObjectSerializer.StringDecimalSerializer.class)
+  @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.example.petstore.ObjectSerializer.StringDecimalSerializer.class)
   @Nullable
   public final BigDecimal total;
 
-  /** The {@code createdOn} property. */
+  /**
+   * The {@code createdOn} property.
+   */
   @JsonProperty("createdOn")
   @Nullable
   public final LocalDate createdOn;
 
-  /** The {@code createdAt} property. */
+  /**
+   * The {@code createdAt} property.
+   */
   @JsonProperty("createdAt")
   @Nullable
   public final OffsetDateTime createdAt;
@@ -91,17 +112,28 @@ public class FormatDefaults {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private FormatDefaults(Builder builder) {
     builder.requireNullableProperties();
-    this.identifier = builder.identifier;
-    this.homepage = builder.homepage;
-    this.alarm = builder.alarm;
-    this.interval = builder.interval;
-    this.token = builder.token == null ? null : builder.token.clone();
-    this.gateway = builder.gateway;
-    this.relay = builder.relay;
-    this.fee = builder.fee;
-    this.total = builder.total;
-    this.createdOn = builder.createdOn;
-    this.createdAt = builder.createdAt;
+    this.identifier =
+        builder.identifier;
+    this.homepage =
+        builder.homepage;
+    this.alarm =
+        builder.alarm;
+    this.interval =
+        builder.interval;
+    this.token =
+        builder.token == null ? null : builder.token.clone();
+    this.gateway =
+        builder.gateway;
+    this.relay =
+        builder.relay;
+    this.fee =
+        builder.fee;
+    this.total =
+        builder.total;
+    this.createdOn =
+        builder.createdOn;
+    this.createdAt =
+        builder.createdAt;
   }
 
   /**
@@ -114,8 +146,8 @@ public class FormatDefaults {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -144,9 +176,7 @@ public class FormatDefaults {
       setterVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE,
       creatorVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
   public static final class Builder {
-    @Nullable
-    private UUID identifier = java.util.UUID.fromString("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f");
-
+    @Nullable private UUID identifier = java.util.UUID.fromString("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f");
     @Nullable private URI homepage = java.net.URI.create("https://example.com/start");
     @Nullable private LocalTime alarm = java.time.LocalTime.parse("08:30:15");
     @Nullable private Duration interval = java.time.Duration.parse("PT1H30M");
@@ -156,9 +186,7 @@ public class FormatDefaults {
     @Nullable private BigDecimal fee = new java.math.BigDecimal("12.5");
     @Nullable private BigDecimal total = new java.math.BigDecimal("7.25");
     @Nullable private LocalDate createdOn = java.time.LocalDate.parse("2024-01-02");
-
-    @Nullable
-    private OffsetDateTime createdAt = java.time.OffsetDateTime.parse("2024-01-02T03:04:05Z");
+    @Nullable private OffsetDateTime createdAt = java.time.OffsetDateTime.parse("2024-01-02T03:04:05Z");
 
     private Builder() {}
 
@@ -229,8 +257,7 @@ public class FormatDefaults {
      * @return this builder
      */
     @JsonProperty("gateway")
-    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-        using = com.example.petstore.ObjectSerializer.Ipv4StringDeserializer.class)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.petstore.ObjectSerializer.Ipv4StringDeserializer.class)
     public Builder gateway(@Nullable String gateway) {
       this.gateway = gateway;
       return this;
@@ -243,8 +270,7 @@ public class FormatDefaults {
      * @return this builder
      */
     @JsonProperty("relay")
-    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-        using = com.example.petstore.ObjectSerializer.Ipv6StringDeserializer.class)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.petstore.ObjectSerializer.Ipv6StringDeserializer.class)
     public Builder relay(@Nullable String relay) {
       this.relay = relay;
       return this;
@@ -269,8 +295,7 @@ public class FormatDefaults {
      * @return this builder
      */
     @JsonProperty("total")
-    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-        using = com.example.petstore.ObjectSerializer.StringDecimalDeserializer.class)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.petstore.ObjectSerializer.StringDecimalDeserializer.class)
     public Builder total(@Nullable BigDecimal total) {
       this.total = total;
       return this;
@@ -301,7 +326,8 @@ public class FormatDefaults {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -328,33 +354,12 @@ public class FormatDefaults {
     if (!(o instanceof FormatDefaults other)) {
       return false;
     }
-    return java.util.Objects.equals(this.identifier, other.identifier)
-        && java.util.Objects.equals(this.homepage, other.homepage)
-        && java.util.Objects.equals(this.alarm, other.alarm)
-        && java.util.Objects.equals(this.interval, other.interval)
-        && java.util.Arrays.equals(this.token, other.token)
-        && java.util.Objects.equals(this.gateway, other.gateway)
-        && java.util.Objects.equals(this.relay, other.relay)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.fee, other.fee)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.total, other.total)
-        && java.util.Objects.equals(this.createdOn, other.createdOn)
-        && java.util.Objects.equals(this.createdAt, other.createdAt);
+    return java.util.Objects.equals(this.identifier, other.identifier) && java.util.Objects.equals(this.homepage, other.homepage) && java.util.Objects.equals(this.alarm, other.alarm) && java.util.Objects.equals(this.interval, other.interval) && java.util.Arrays.equals(this.token, other.token) && java.util.Objects.equals(this.gateway, other.gateway) && java.util.Objects.equals(this.relay, other.relay) && com.example.petstore.ObjectSerializer.structuralEquals(this.fee, other.fee) && com.example.petstore.ObjectSerializer.structuralEquals(this.total, other.total) && java.util.Objects.equals(this.createdOn, other.createdOn) && java.util.Objects.equals(this.createdAt, other.createdAt);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        identifier,
-        homepage,
-        alarm,
-        interval,
-        java.util.Arrays.hashCode(token),
-        gateway,
-        relay,
-        com.example.petstore.ObjectSerializer.structuralHashCode(fee),
-        com.example.petstore.ObjectSerializer.structuralHashCode(total),
-        createdOn,
-        createdAt);
+    return java.util.Objects.hash(identifier, homepage, alarm, interval, java.util.Arrays.hashCode(token), gateway, relay, com.example.petstore.ObjectSerializer.structuralHashCode(fee), com.example.petstore.ObjectSerializer.structuralHashCode(total), createdOn, createdAt);
   }
 
   @Override

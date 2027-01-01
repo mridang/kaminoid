@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -453,7 +451,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         /* A malformed request URL is a caller mistake, not a network failure:
          * refuse it before any header is merged or the transport is touched. */
         if (!self::isUsableWebUrl($url)) {
-            throw new \InvalidArgumentException('Malformed request URL: ' . $this->loggableUrl($url));
+            throw new \InvalidArgumentException('Malformed request URL: ' . self::loggableUrl($url));
         }
 
         /* An SDK token request (RFC 6749 section 3.2) or OpenID Connect
@@ -462,8 +460,10 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
          * API) must not ride along. */
         $mergedHeaders = $noDefaultHeaders
             ? $headers
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            : $this->mergeHeaders(self::withoutHeaders($this->transportOptions->defaultHeaders, $omitDefaultHeaders), $headers);
+            : self::mergeHeaders(
+                self::withoutHeaders($this->transportOptions->defaultHeaders, $omitDefaultHeaders),
+                $headers
+            );
         /* Field names are case-insensitive (RFC 9110 section 5.1): a caller's
          * user-agent or x-request-id in any casing wins and is left as written. */
         $presentHeaders = array_change_key_case($mergedHeaders, CASE_LOWER);
@@ -529,7 +529,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
              * `Content-Length: 0` on body-bearing verbs to match
              * Kotlin's `ByteArray(0)` and the other 11 SDKs. */
             $upperMethod = strtoupper($method);
-            if (in_array($upperMethod, ['POST', 'PUT', 'PATCH'], true)) {
+            if ($upperMethod === 'POST' || $upperMethod === 'PUT' || $upperMethod === 'PATCH') {
                 $mergedHeaders['Content-Length'] = '0';
             }
         }
@@ -668,7 +668,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                         );
                     }
                     $isDowngrade = $prevScheme === 'https' && $nextScheme === 'http';
-                    $hasBody = !$this->isEmptyBody($currentBody);
+                    $hasBody = !self::isEmptyBody($currentBody);
                     /* misc124: a 301 or 302 downgrade is refused with a body too,
                      * even though the follow-up would drop it. 303 is still followed. */
                     if ($isDowngrade && $hasBody && (!$dropBody || $statusCode === 301 || $statusCode === 302)) {
@@ -764,7 +764,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * waits included, stays inside the one request timeout: when the next wait
      * would outlast what is left, the last failure is returned or thrown. A body
      * that is neither null, a string nor a replayable {@see BodySource} (a single-use stream, or a
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * multipart body with a single-use file part) is not replayable and is sent once. Every attempt calls $headers again, so a
      * retry carries freshly built headers, authentication included.
      *
@@ -779,7 +778,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * @param CallObserver|null               $observer   told of each retry when it is a {@see RetryObserver}
      * @param list<string>                    $omitDefaultHeaders names, in any case, of the transport default
      *                                                    headers to leave off every attempt
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param bool                            $compress   true to send a string body gzipped (D963); set to false when the
      *                                                    server answers 415 and the body goes out as it is
      * @param (\Closure(RetryInfo, bool): bool)|null $shouldRetry asked before each retry that is still possible;
@@ -811,6 +809,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         try {
             $response = $this->sendAndRetry(
                 $method,
+                $url,
                 $headers,
                 $body,
                 $timeoutMs ?? $this->transportOptions->timeout,
@@ -865,7 +864,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 null,
                 $timeout,
                 $this->transportOptions->maxRetries,
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                 fn (array $attempt): ApiHttpResponse => $this->sendRequest('GET', $url, $attempt, null, noDefaultHeaders: true)
             );
             assert($response instanceof ApiHttpResponse);
@@ -955,6 +953,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         try {
             $response = $this->sendAndRetry(
                 $method,
+                $url,
                 $headers,
                 $body,
                 $timeoutMs ?? $this->transportOptions->timeout,
@@ -1071,7 +1070,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         }
         $path = self::withoutQuery($url);
         $wire = 0;
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $pull = function () use ($raw, &$wire, $declared, $inflater, $encoding, $status, $headers, $method, $path): ?string {
             $chunk = ($raw->pull)();
             if ($chunk === null) {
@@ -1083,15 +1081,14 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                         $path
                     );
                 }
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
-                if ($inflater instanceof \InflateContext && $wire > 0 && inflate_get_status($inflater) !== ZLIB_STREAM_END) {
+                if ($inflater !== null && $wire > 0 && inflate_get_status($inflater) !== ZLIB_STREAM_END) {
                     throw new StreamException('The compressed response body ended early', null, $method, $path);
                 }
 
                 return null;
             }
             $wire += strlen($chunk);
-            if (!$inflater instanceof \InflateContext) {
+            if ($inflater === null) {
                 return $chunk;
             }
             $decoded = @inflate_add($inflater, $chunk, ZLIB_SYNC_FLUSH);
@@ -1161,7 +1158,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     /**
      * Runs the attempts of one admitted call, the buffered and the streaming one alike.
      *
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param callable(int): array<string, string>                   $headers builds the request headers for one attempt, from its number
      * @param \Closure(array<string, string>, mixed): (ApiHttpResponse|ByteStream) $send performs one attempt
      * @param CallObserver|null $observer told of each retry when it is a {@see RetryObserver}
@@ -1171,6 +1167,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      */
     private function sendAndRetry(
         string $method,
+        string $url,
         callable $headers,
         mixed $body,
         ?int $timeout,
@@ -1186,7 +1183,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         /* A call admitted before close() finishes, including its retries. */
         $this->inCall = true;
         try {
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             return $this->attemptLoop($method, $headers, $body, $timeout, $retries, $send, $observer, $compress, $shouldRetry);
         } finally {
             $this->inCall = false;
@@ -1196,7 +1192,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     /**
      * Runs the attempts of one admitted call.
      *
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param callable(int): array<string, string>                   $headers builds the request headers for one attempt, from its number
      * @param \Closure(array<string, string>, mixed): (ApiHttpResponse|ByteStream) $send performs one attempt
      * @param CallObserver|null $observer told of each retry when it is a {@see RetryObserver}
@@ -1249,8 +1244,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                  * methods, since the request may already have reached the server.
                  * misc170: a TLS or certificate failure is never retried.
                  * D1101: the caller's decision may retry any other dropped connection. */
-                $byDefault = $this->isIdempotentMethod($method);
-                if ((!$byDefault && !$shouldRetry instanceof \Closure) || $this->isTlsFailure($e)) {
+                $byDefault = self::isIdempotentMethod($method);
+                if ((!$byDefault && $shouldRetry === null) || self::isTlsFailure($e)) {
                     throw $e;
                 }
                 $response = null;
@@ -1260,7 +1255,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             }
             if (
                 $compressed !== null
-                && !$failure instanceof \PetstoreClient\Errors\NetworkException
+                && $failure === null
                 && $response->statusCode === 415
                 && ($budgetEnd === null || $this->monotonic() < $budgetEnd)
             ) {
@@ -1274,8 +1269,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             }
             if ($response !== null) {
                 $byDefault = $this->shouldRetry($response);
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
-                if ($response->statusCode < 400 || (!$byDefault && (!$shouldRetry instanceof \Closure || $response->statusCode === 401))) {
+                if ($response->statusCode < 400 || (!$byDefault && ($shouldRetry === null || $response->statusCode === 401))) {
                     return $response;
                 }
             }
@@ -1285,13 +1279,13 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             $delay = $response === null
                 ? null
                 : $this->serverDelaySeconds($response);
-            $delay ??= $this->backoffSeconds($attempt, $this->jitter());
+            $delay ??= self::backoffSeconds($attempt, $this->jitter());
             if ($budgetEnd !== null && $this->monotonic() + $delay >= $budgetEnd) {
                 break;
             }
             $retry = $this->retryInfo($attempt + 1, $delay, $response->statusCode ?? 0, $failure);
             /* A 401 is answered by the renewal of the credential and never by the caller (D1101). */
-            if ($shouldRetry instanceof \Closure && $response?->statusCode !== 401) {
+            if ($shouldRetry !== null && $response?->statusCode !== 401) {
                 try {
                     $agreed = $shouldRetry($retry, $byDefault);
                 } catch (\Throwable $thrown) {
@@ -1316,7 +1310,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             $this->lastBudgetEnd = $budgetEnd;
             $this->lastRetriesLeft = $maxRetries - $attempt;
         }
-        if ($failure instanceof \PetstoreClient\Errors\NetworkException) {
+        if ($failure !== null) {
             throw $failure;
         }
 
@@ -1399,7 +1393,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     /** What the caller's decision and the observer are told of a failed attempt. */
     private function retryInfo(int $attempt, float $delay, int $statusCode, ?\Throwable $error): RetryInfo
     {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         return new RetryInfo($attempt, PreciseDuration::ofMicroseconds((int) round($delay * 1000000)), $statusCode, $error);
     }
 
@@ -1437,9 +1430,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * Whether a response status is worth another attempt: 408, 409, 429 and
      * every 5xx except 501 (which will not change).
      */
-    private function isRetryableStatus(int $status): bool
+    private static function isRetryableStatus(int $status): bool
     {
-        return in_array($status, [408, 409, 429], true)
+        return $status === 408 || $status === 409 || $status === 429
             || ($status >= 500 && $status <= 599 && $status !== 501);
     }
 
@@ -1468,7 +1461,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * Whether a method may be sent again after a dropped connection: the
      * RFC 9110 idempotent methods plus QUERY. POST and PATCH are not.
      */
-    private function isIdempotentMethod(string $method): bool
+    private static function isIdempotentMethod(string $method): bool
     {
         return in_array(strtoupper($method), ['GET', 'HEAD', 'OPTIONS', 'TRACE', 'PUT', 'DELETE', 'QUERY'], true);
     }
@@ -1478,9 +1471,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * walking the exception and its previous chain. The lookaround keeps a
      * host such as ssl.example.com from matching.
      */
-    private function isTlsFailure(\Throwable $e): bool
+    private static function isTlsFailure(\Throwable $e): bool
     {
-        for ($cause = $e; $cause instanceof \Throwable; $cause = $cause->getPrevious()) {
+        for ($cause = $e; $cause !== null; $cause = $cause->getPrevious()) {
             if (preg_match('/(?<![.\w-])(ssl|tls)(?![.\w-])|certificate/i', $cause->getMessage()) === 1) {
                 return true;
             }
@@ -1492,7 +1485,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * Backoff before retry number $attempt + 1: 0.5 s doubling up to 8 s, cut
      * by up to 25% of itself according to $jitter in [0, 1).
      */
-    private function backoffSeconds(int $attempt, float $jitter): float
+    private static function backoffSeconds(int $attempt, float $jitter): float
     {
         $base = min(8.0, 0.5 * (2 ** min($attempt, 16)));
         return $base * (1.0 - 0.25 * $jitter);
@@ -1785,7 +1778,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * Whether a request body carries nothing: absent, an empty string or a
      * body source of known length zero.
      */
-    private function isEmptyBody(mixed $body): bool
+    private static function isEmptyBody(mixed $body): bool
     {
         if ($body === null) {
             return true;
@@ -1853,14 +1846,14 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         $literal = str_starts_with((string) $host, '[') || str_ends_with((string) $host, ']');
 
         return $host !== ''
-            && (!$literal || filter_var(trim((string) $host, '[]'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false);
+            && !($literal && filter_var(trim((string) $host, '[]'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false);
     }
 
     /**
      * The URL for an error message: no query, and any userinfo replaced by
      * `***@`, so a credential never reaches a log.
      */
-    private function loggableUrl(string $url): string
+    private static function loggableUrl(string $url): string
     {
         return preg_replace('~^([a-z][a-z0-9+.-]*://)[^/?#]*@~i', '$1***@', self::withoutQuery($url)) ?? '';
     }
@@ -1964,7 +1957,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * @param array<string, string> $overrides
      * @return array<string, string>
      */
-    private function mergeHeaders(array $base, array $overrides): array
+    private static function mergeHeaders(array $base, array $overrides): array
     {
         foreach ($overrides as $name => $value) {
             foreach (array_keys($base) as $existing) {
@@ -2006,7 +1999,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      */
     public static function isRequestUrl(string $url): bool
     {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         return preg_match('~\Ahttps?://[^\x00-\x20\x7F/?#]+[^\x00-\x1F\x7F]*\z~', $url) === 1 && self::isUsableWebUrl($url);
     }
 
@@ -2080,15 +2072,15 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             /* The @ keeps zlib's E_WARNING for a corrupt body from escaping
              * (an error handler could turn it into an \ErrorException); the
              * false return is what signals the failure. */
-            'gzip', 'x-gzip' => $this->decoded(@gzdecode($body), 'gzip'),
-            'deflate' => $this->decoded(@gzuncompress($body), 'deflate'),
+            'gzip', 'x-gzip' => self::decoded(@gzdecode($body), 'gzip'),
+            'deflate' => self::decoded(@gzuncompress($body), 'deflate'),
             'br' => function_exists('brotli_uncompress')
-                ? $this->decoded(@brotli_uncompress($body), 'br')
+                ? self::decoded(@brotli_uncompress($body), 'br')
                 : throw new \RuntimeException(
                     'Received a br-encoded response but the br extension is unavailable'
                 ),
             'zstd' => function_exists('zstd_uncompress')
-                ? $this->decoded(@zstd_uncompress($body), 'zstd')
+                ? self::decoded(@zstd_uncompress($body), 'zstd')
                 : throw new \RuntimeException(
                     'Received a zstd-encoded response but the zstd extension is unavailable'
                 ),
@@ -2099,8 +2091,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
              * and the documented contract) rather than returning the body
              * still encoded. */
             default => throw new \RuntimeException(
-                "Unsupported Content-Encoding '" . $encoding . "'"
-            ),
+                "Unsupported Content-Encoding '" . $encoding . "'"),
         };
     }
 
@@ -2194,22 +2185,29 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 throw new \RuntimeException('the br decoder could not be started');
             }
 
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            return $this->decodeIncrementally($body, $limit, 'br', static fn (string $piece, bool $last): string|false => @brotli_uncompress_add(
-                $brotli,
-                $piece,
-                $last ? BROTLI_FINISH : BROTLI_PROCESS
-            ));
+            return self::decodeIncrementally(
+                $body,
+                $limit,
+                'br',
+                static fn (string $piece, bool $last): string|false => @brotli_uncompress_add(
+                    $brotli,
+                    $piece,
+                    $last ? BROTLI_FINISH : BROTLI_PROCESS
+                ),
+            );
         }
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         if ($body !== '' && $coding === 'zstd' && function_exists('zstd_uncompress_init') && function_exists('zstd_uncompress_add')) {
             $zstd = @zstd_uncompress_init();
             if ($zstd === false) {
                 throw new \RuntimeException('the zstd decoder could not be started');
             }
 
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            return $this->decodeIncrementally($body, $limit, 'zstd', static fn (string $piece, bool $last): string|false => @zstd_uncompress_add($zstd, $piece));
+            return self::decodeIncrementally(
+                $body,
+                $limit,
+                'zstd',
+                static fn (string $piece, bool $last): string|false => @zstd_uncompress_add($zstd, $piece),
+            );
         }
         if ($body === '' || $window === null) {
             $decoded = $this->decompressBody($body, $encoding);
@@ -2252,7 +2250,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * @return string|null the decompressed body, or null when it passed the limit
      * @throws \RuntimeException when the body is corrupt or truncated
      */
-    private function decodeIncrementally(
+    private static function decodeIncrementally(
         string $body,
         int $limit,
         string $codec,
@@ -2283,7 +2281,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      *
      * @throws \RuntimeException when the decoder returned false
      */
-    private function decoded(string|false $decoded, string $codec): string
+    private static function decoded(string|false $decoded, string $codec): string
     {
         if ($decoded === false) {
             throw new \RuntimeException("the $codec stream is corrupt or truncated");
@@ -2352,7 +2350,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         $fields = $body instanceof OrderedParts ? $body->parts : $body;
         $entries = $ordered
             ? array_map(static fn (mixed $part): array => [null, $part], $fields)
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             : array_map(static fn (mixed $value, int|string $name): array => [$name, $value], $fields, array_keys($fields));
         foreach ($entries as [$name, $value]) {
             /* W-new-2: reject field-NAME CR/LF/NUL up-front to prevent
@@ -2377,9 +2374,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 }
                 /* A part whose nested encoding applies (#69) is a multipart body of its own: its head carries the
                  * body's boundary, then the body, which is built by this same function. */
-                if ($encoding instanceof \PetstoreClient\EncodedPart && self::isNestedMultipart($encoding)) {
+                if ($encoding !== null && self::isNestedMultipart($encoding)) {
                     $nestedDisposition = $name === null ? 'form-data' : 'form-data; name="' . $quotedName . '"';
-                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
                     [$innerBoundary, $innerSource] = self::multipartParts(self::nestedBody($v, $encoding->nested ?? []));
                     $text .= '--' . $boundary . $crlf;
                     $text .= 'Content-Disposition: ' . $nestedDisposition . $crlf;
@@ -2451,7 +2447,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 }
                 /* A declared part Content-Type replaces the chosen one, and the declared
                  * part headers follow it in declaration order. */
-                if ($encoding instanceof \PetstoreClient\EncodedPart && $encoding->contentType !== null) {
+                if ($encoding !== null && $encoding->contentType !== null) {
                     $partType = $encoding->contentType;
                 }
                 /* The media type a source carries wins over both (D960). */
@@ -2463,11 +2459,11 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 if ($partType !== null) {
                     $text .= 'Content-Type: ' . $partType . $crlf;
                 }
-                foreach ($encoding->headers ?? [] as $headerName => $headerValue) {
+                foreach ($encoding !== null ? $encoding->headers : [] as $headerName => $headerValue) {
                     $text .= $headerName . ': ' . $headerValue . $crlf;
                 }
                 $text .= $crlf;
-                if (!$file instanceof \PetstoreClient\BodySource) {
+                if ($file === null) {
                     $text .= $content;
                 } else {
                     $pieces[] = $text;
@@ -2534,7 +2530,6 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     continue;
                 }
                 $structured = is_array($item);
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                 $text = $structured ? json_encode($item) : (is_bool($item) ? ($item ? 'true' : 'false') : (string) $item);
                 $type = $declared['contentType'] ?? ($structured ? 'application/json' : null);
                 $fields[$key][] = $declared === null && !$structured

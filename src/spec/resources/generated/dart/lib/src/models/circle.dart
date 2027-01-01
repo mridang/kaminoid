@@ -15,7 +15,11 @@ import 'shape.dart';
 class Circle extends Shape {
   final double radius;
 
-  const Circle({super.shapeType = 'Circle', super.label, required this.radius});
+  const Circle({
+    super.shapeType = 'Circle',
+    super.label,
+    required this.radius,
+  });
 
   /// Creates a [Circle] from a JSON map.
   factory Circle.fromJson(Map<String, dynamic> json) {
@@ -43,11 +47,11 @@ class Circle extends Shape {
       throw missingField(json, 'radius', 'Circle');
     }
     try {
-      return Circle(
-        shapeType: decodeAt('shapeType', () => json['shapeType'] as String),
-        label: decodeAt('label', () => json['label'] as String?),
-        radius: decodeAt('radius', () => readDouble(json['radius'])),
-      );
+    return Circle(
+      shapeType: decodeAt('shapeType', () => json['shapeType'] as String),
+      label: decodeAt('label', () => json['label'] as String?),
+      radius: decodeAt('radius', () => readDouble(json['radius'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Circle', e);
     }
@@ -108,6 +112,5 @@ class Circle extends Shape {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Circle(shapeType: $shapeType, label: $label, radius: $radius)';
+  String toString() => 'Circle(shapeType: $shapeType, label: $label, radius: $radius)';
 }

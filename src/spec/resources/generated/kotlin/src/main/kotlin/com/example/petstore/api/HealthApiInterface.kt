@@ -14,9 +14,9 @@ package com.example.petstore.api
 import com.example.petstore.ApiResult
 import com.example.petstore.BuiltRequest
 import com.example.petstore.ByteStream
+import com.example.petstore.models.ProbeHealthProbeParameter
 import com.example.petstore.api.options.PingHealthOptions
 import com.example.petstore.api.options.ProbeHealthOptions
-import com.example.petstore.models.ProbeHealthProbeParameter
 
 /**
  * HealthApiInterface is the contract of [HealthApi]: every operation of the Health
@@ -25,6 +25,7 @@ import com.example.petstore.models.ProbeHealthProbeParameter
  * default values of the parameters live here, so an override does not restate them.
  */
 interface HealthApiInterface {
+
     /**
      * The `pingHealth` operation.
      *
@@ -58,38 +59,26 @@ interface HealthApiInterface {
      *
      * - Tags: health
      */
-    suspend fun probeHealth(
-        probe: ProbeHealthProbeParameter,
-        options: ProbeHealthOptions? = null,
-    ): String
+    suspend fun probeHealth(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions? = null): String
 
     /**
      * The `probeHealth` operation with its status code, headers and body.
      *
      * - Tags: health
      */
-    suspend fun probeHealthWithHttpInfo(
-        probe: ProbeHealthProbeParameter,
-        options: ProbeHealthOptions? = null,
-    ): ApiResult<String>
+    suspend fun probeHealthWithHttpInfo(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions? = null): ApiResult<String>
 
     /**
      * The request that `probeHealth` would send first, built and not sent.
      *
      * - Tags: health
      */
-    suspend fun probeHealthAsRequest(
-        probe: ProbeHealthProbeParameter,
-        options: ProbeHealthOptions? = null,
-    ): BuiltRequest
+    suspend fun probeHealthAsRequest(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions? = null): BuiltRequest
 
     /**
      * The `probeHealth` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: health
      */
-    suspend fun probeHealthWithStreamingResponse(
-        probe: ProbeHealthProbeParameter,
-        options: ProbeHealthOptions? = null,
-    ): ByteStream
+    suspend fun probeHealthWithStreamingResponse(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions? = null): ByteStream
 }

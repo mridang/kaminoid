@@ -13,7 +13,7 @@ package models
 
 // Error is a model class generated from the OpenAPI schema.
 type Error struct {
-	Code    *int32  `json:"code,omitempty"`
+	Code *int32 `json:"code,omitempty"`
 	Message *string `json:"message,omitempty"`
 }
 
@@ -62,7 +62,8 @@ func (o Error) WithoutMessage() Error {
 
 // NewError creates a new Error instance.
 func NewError() *Error {
-	return &Error{}
+	return &Error{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -64,9 +64,7 @@ impl<'de> serde::Deserialize<'de> for Availability {
             "a\\b" => Ok(Availability::AB),
             "$eq" => Ok(Availability::Eq),
             "#{x}" => Ok(Availability::X),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum Availability"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Availability"))),
         }
     }
 }

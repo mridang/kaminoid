@@ -157,4 +157,5 @@ defmodule PetstoreClient.Models.SetPetPreferencesRequest do
       labels: "[String.t()]"
     }
   end
+
 end

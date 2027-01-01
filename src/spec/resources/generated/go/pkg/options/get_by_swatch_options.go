@@ -8,6 +8,6 @@ import (
 
 // GetBySwatchOptions carries the parameters for the GetBySwatch operation.
 type GetBySwatchOptions struct {
-	QuerySwatch     *Swatch
+	QuerySwatch *Swatch
 	PreferredSwatch *Swatch
 }

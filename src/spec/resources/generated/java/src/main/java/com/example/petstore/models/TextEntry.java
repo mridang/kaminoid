@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,6 +15,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import javax.annotation.Nullable;
 
 /** TextEntry. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = TextEntry.Builder.class)
 public class TextEntry {
 
@@ -68,7 +68,9 @@ public class TextEntry {
     }
   }
 
-  /** The {@code type} property. */
+  /**
+   * The {@code type} property.
+   */
   @JsonProperty("type")
   public final TypeEnum type;
 
@@ -95,8 +97,10 @@ public class TextEntry {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private TextEntry(Builder builder) {
     builder.requireNullableProperties();
-    this.type = java.util.Objects.requireNonNull(builder.type, "type is required");
-    this.text = java.util.Objects.requireNonNull(builder.text, "text is required");
+    this.type =
+        java.util.Objects.requireNonNull(builder.type, "type is required");
+    this.text =
+        java.util.Objects.requireNonNull(builder.text, "text is required");
   }
 
   /**
@@ -109,8 +113,8 @@ public class TextEntry {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -142,8 +146,7 @@ public class TextEntry {
      * @return this builder
      */
     @JsonProperty("type")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder type(TypeEnum type) {
       this.type = type;
       return this;
@@ -156,15 +159,15 @@ public class TextEntry {
      * @return this builder
      */
     @JsonProperty("text")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder text(String text) {
       this.text = text;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -191,8 +194,7 @@ public class TextEntry {
     if (!(o instanceof TextEntry other)) {
       return false;
     }
-    return java.util.Objects.equals(this.type, other.type)
-        && java.util.Objects.equals(this.text, other.text);
+    return java.util.Objects.equals(this.type, other.type) && java.util.Objects.equals(this.text, other.text);
   }
 
   @Override

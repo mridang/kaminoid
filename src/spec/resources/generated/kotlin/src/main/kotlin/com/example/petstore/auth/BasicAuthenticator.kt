@@ -10,6 +10,7 @@
 package com.example.petstore.auth
 
 import com.example.petstore.SecretString
+
 import java.util.Base64
 
 /**
@@ -31,6 +32,7 @@ open class BasicAuthenticator internal constructor(
     usernameVariable: String,
     passwordVariable: String,
 ) : BaseAuthenticator() {
+
     /**
      * Creates an authenticator that reads `SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME` and
      * `SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD` for a credential that is not passed.
@@ -71,17 +73,17 @@ open class BasicAuthenticator internal constructor(
         // are read from .env files or interactive prompts).
         if (this.username.any { c -> c == '\r' || c == '\n' || c == '\u0000' }) {
             throw IllegalArgumentException(
-                "Basic auth username must not contain CR, LF, or NUL characters",
+                "Basic auth username must not contain CR, LF, or NUL characters"
             )
         }
         if (this.username.contains(':')) {
             throw IllegalArgumentException(
-                "Basic auth username must not contain ':' (RFC 7617 §2)",
+                "Basic auth username must not contain ':' (RFC 7617 §2)"
             )
         }
         if (this.passwordSecret.expose().any { c -> c == '\r' || c == '\n' || c == '\u0000' }) {
             throw IllegalArgumentException(
-                "Basic auth password must not contain CR, LF, or NUL characters",
+                "Basic auth password must not contain CR, LF, or NUL characters"
             )
         }
     }
@@ -99,5 +101,6 @@ open class BasicAuthenticator internal constructor(
      *
      * @return a redacted string representation
      */
-    override fun toString(): String = "${this::class.simpleName}(host=$host, username=$username, password=***)"
+    override fun toString(): String =
+        "${this::class.simpleName}(host=$host, username=$username, password=***)"
 }

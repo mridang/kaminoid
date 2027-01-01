@@ -149,15 +149,7 @@ impl ShouldRetry {
         by_default: bool,
     ) -> bool {
         let delay = TimeDelta::from_std(delay).unwrap_or(TimeDelta::MAX);
-        (self.0)(
-            &RetryInfo {
-                attempt,
-                delay,
-                status_code,
-                error,
-            },
-            by_default,
-        )
+        (self.0)(&RetryInfo { attempt, delay, status_code, error }, by_default)
     }
 }
 
@@ -316,13 +308,7 @@ pub(crate) struct CallScope {
 
 impl CallScope {
     pub(crate) fn new() -> Self {
-        Self {
-            hooked: false,
-            observer: None,
-            response: None,
-            timing: None,
-            request_body_size: None,
-        }
+        Self { hooked: false, observer: None, response: None, timing: None, request_body_size: None }
     }
 
     /// Whether a hook is set for this call.
@@ -381,15 +367,7 @@ impl CallScope {
     ) {
         if let Some(observer) = self.observer.as_mut() {
             let delay = TimeDelta::from_std(delay).unwrap_or(TimeDelta::MAX);
-            tell_quietly(
-                observer.as_mut(),
-                &RetryInfo {
-                    attempt,
-                    delay,
-                    status_code,
-                    error,
-                },
-            );
+            tell_quietly(observer.as_mut(), &RetryInfo { attempt, delay, status_code, error });
         }
     }
 
@@ -408,13 +386,7 @@ impl CallScope {
             let request_body_size = self.request_body_size;
             finish_quietly(
                 observer,
-                &CallOutcome {
-                    status_code,
-                    headers,
-                    error,
-                    duration,
-                    request_body_size,
-                },
+                &CallOutcome { status_code, headers, error, duration, request_body_size },
             );
         }
     }
@@ -488,36 +460,22 @@ mod tests {
             if self.refuse {
                 panic!("refused");
             }
-            self.events
-                .lock()
-                .unwrap()
-                .push(format!("start {}", self.name));
+            self.events.lock().unwrap().push(format!("start {}", self.name));
             if self.silent {
                 return None;
             }
-            Some(Box::new(RecordingObserver {
-                name: self.name,
-                events: self.events.clone(),
-            }))
+            Some(Box::new(RecordingObserver { name: self.name, events: self.events.clone() }))
         }
     }
 
     impl CallObserver for RecordingObserver {
         fn finish(self: Box<Self>, _outcome: &CallOutcome<'_>) {
-            self.events
-                .lock()
-                .unwrap()
-                .push(format!("finish {}", self.name));
+            self.events.lock().unwrap().push(format!("finish {}", self.name));
         }
     }
 
     fn hook(name: &'static str, events: &Arc<Mutex<Vec<String>>>) -> Arc<dyn CallHook> {
-        Arc::new(Recording {
-            name,
-            events: events.clone(),
-            silent: false,
-            refuse: false,
-        })
+        Arc::new(Recording { name, events: events.clone(), silent: false, refuse: false })
     }
 
     fn outcome() -> CallOutcome<'static> {
@@ -552,10 +510,7 @@ mod tests {
             self.origin + *self.elapsed.lock().unwrap()
         }
 
-        fn sleep(
-            &self,
-            duration: Duration,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>> {
+        fn sleep(&self, duration: Duration) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>> {
             self.advance(duration);
             Box::pin(std::future::ready(()))
         }
@@ -582,10 +537,7 @@ mod tests {
     }
 
     fn fake_clock() -> (Arc<FakeClock>, Arc<dyn Clock>) {
-        let clock = Arc::new(FakeClock {
-            origin: Instant::now(),
-            elapsed: std::sync::Mutex::new(Duration::ZERO),
-        });
+        let clock = Arc::new(FakeClock { origin: Instant::now(), elapsed: std::sync::Mutex::new(Duration::ZERO) });
         let dyn_clock: Arc<dyn Clock> = clock.clone();
         (clock, dyn_clock)
     }
@@ -612,10 +564,7 @@ mod tests {
     fn the_observer_is_told_how_long_the_call_took_on_the_client_clock() {
         let (clock, dyn_clock) = fake_clock();
         let seen = Arc::new(Mutex::new(None));
-        let hook: Arc<dyn CallHook> = Arc::new(SlowStart {
-            clock: clock.clone(),
-            seen: seen.clone(),
-        });
+        let hook: Arc<dyn CallHook> = Arc::new(SlowStart { clock: clock.clone(), seen: seen.clone() });
         let mut scope = CallScope::new();
 
         /* The hook's start takes 100 ms and is excluded; the send takes 250 ms and is the duration. */
@@ -634,10 +583,7 @@ mod tests {
         clock.advance(Duration::from_millis(100));
         drop(dropped_scope);
 
-        assert_eq!(
-            Some(TimeDelta::milliseconds(100)),
-            *dropped_seen.lock().unwrap()
-        );
+        assert_eq!(Some(TimeDelta::milliseconds(100)), *dropped_seen.lock().unwrap());
     }
 
     #[test]
@@ -646,9 +592,7 @@ mod tests {
         let events = Arc::new(Mutex::new(Vec::new()));
         let chained = chain(vec![hook("a", &events), hook("b", &events)]);
 
-        let observer = chained
-            .start(&info(), &mut HashMap::new())
-            .expect("an observer");
+        let observer = chained.start(&info(), &mut HashMap::new()).expect("an observer");
         observer.finish(&outcome());
 
         assert_eq!(
@@ -673,15 +617,12 @@ mod tests {
             vec!["start quiet", "start a", "start quiet", "finish a"],
             *events.lock().unwrap()
         );
-        assert!(chain(vec![silent])
-            .start(&info(), &mut HashMap::new())
-            .is_none());
+        assert!(chain(vec![silent]).start(&info(), &mut HashMap::new()).is_none());
     }
 
     #[test]
     /* bhv: hooks025 */
-    fn a_later_hook_that_refuses_the_call_finishes_the_observers_already_started_and_the_caller_gets_its_error(
-    ) {
+    fn a_later_hook_that_refuses_the_call_finishes_the_observers_already_started_and_the_caller_gets_its_error() {
         let events = Arc::new(Mutex::new(Vec::new()));
         let refusing: Arc<dyn CallHook> = Arc::new(Recording {
             name: "refuser",
@@ -691,9 +632,7 @@ mod tests {
         });
         let chained = chain(vec![hook("a", &events), refusing, hook("b", &events)]);
 
-        let caught = catch_unwind(AssertUnwindSafe(|| {
-            chained.start(&info(), &mut HashMap::new())
-        }));
+        let caught = catch_unwind(AssertUnwindSafe(|| chained.start(&info(), &mut HashMap::new())));
 
         assert!(caught.is_err(), "the refusal reaches the caller");
         assert_eq!(vec!["start a", "finish a"], *events.lock().unwrap());
@@ -711,9 +650,7 @@ mod tests {
         let seen = Arc::new(Mutex::new(None));
         let chained = chain(vec![Arc::new(Timed(seen.clone())), Arc::new(Refuser)]);
 
-        let caught = catch_unwind(AssertUnwindSafe(|| {
-            chained.start(&info(), &mut HashMap::new())
-        }));
+        let caught = catch_unwind(AssertUnwindSafe(|| chained.start(&info(), &mut HashMap::new())));
 
         assert!(caught.is_err(), "the refusal reaches the caller");
         assert_eq!(Some(TimeDelta::zero()), *seen.lock().unwrap());
@@ -774,11 +711,10 @@ mod tests {
         let events = Arc::new(Mutex::new(Vec::new()));
         let chained = chain(vec![hook("a", &events), Arc::new(PanickingHook)]);
 
-        let observer = chained
-            .start(&info(), &mut HashMap::new())
-            .expect("an observer");
+        let observer = chained.start(&info(), &mut HashMap::new()).expect("an observer");
         observer.finish(&outcome());
 
         assert_eq!(vec!["start a", "finish a"], *events.lock().unwrap());
     }
+
 }

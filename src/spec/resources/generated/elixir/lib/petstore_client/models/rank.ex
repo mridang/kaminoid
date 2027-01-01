@@ -17,19 +17,19 @@ defmodule PetstoreClient.Models.Rank do
   """
 
   @typedoc "One of the allowed enum atoms for Rank."
-  @type t :: :low | :medium | :high
+  @type t :: :"low" | :"medium" | :"high"
   @doc """
   The lowest rank.
   """
-  def low, do: :low
+  def low, do: :"low"
 
   @doc "Represents the value 2."
-  def medium, do: :medium
+  def medium, do: :"medium"
 
   @doc """
   The highest rank.
   """
-  def high, do: :high
+  def high, do: :"high"
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -39,9 +39,9 @@ defmodule PetstoreClient.Models.Rank do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: 1 | 2 | 3
-  def value(:low), do: 1
-  def value(:medium), do: 2
-  def value(:high), do: 3
+  def value(:"low"), do: 1
+  def value(:"medium"), do: 2
+  def value(:"high"), do: 3
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -53,8 +53,8 @@ defmodule PetstoreClient.Models.Rank do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value(1), do: :low
-  def from_value(2), do: :medium
-  def from_value(3), do: :high
+  def from_value(1), do: :"low"
+  def from_value(2), do: :"medium"
+  def from_value(3), do: :"high"
   def from_value(value), do: {:error, value}
 end

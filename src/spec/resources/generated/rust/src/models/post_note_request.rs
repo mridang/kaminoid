@@ -18,8 +18,10 @@ pub struct PostNoteRequest {
 
 impl PostNoteRequest {
     /// Creates a new PostNoteRequest instance with required parameters.
-    pub fn new(text: String) -> Self {
-        Self { text }
+    pub fn new(text: String, ) -> Self {
+        Self {
+            text,
+        }
     }
 
     /// Returns this value with `text` replaced, every other field kept.

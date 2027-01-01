@@ -9,22 +9,25 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Union
-
-from pydantic import ConfigDict, Field, StrictBool
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictBool
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class PetPageNumberPage(ApiModel):
     """
     PetPageNumberPage
     """
 
-    items: Optional[List[Pet]] = Field(default=None, alias="items")
-    has_more: Optional[StrictBool] = Field(
-        default=None, alias="has_more", description="Whether a further page follows"
-    )
+    items: Optional[List[Pet]] = Field(default=None, alias='items')
+    has_more: Optional[StrictBool] = Field(default=None, alias='has_more', description="Whether a further page follows")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -39,17 +42,16 @@ class PetPageNumberPage(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.pet import PetDict
 
 PetPageNumberPageDict = typing.TypedDict(
-    "PetPageNumberPageDict",
+    'PetPageNumberPageDict',
     {
-        "items": "Optional[typing.Sequence[Union[Pet, PetDict]]]",
-        "has_more": "Optional[StrictBool]",
+        'items': 'Optional[typing.Sequence[Union[Pet, PetDict]]]',
+        'has_more': 'Optional[StrictBool]',
     },
     total=False,
 )

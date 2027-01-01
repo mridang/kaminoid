@@ -27,8 +27,8 @@ import (
 	"time"
 
 	"petstore/pkg/auth"
-	errors_pkg "petstore/pkg/errors"
 	"petstore/pkg/internal/clock"
+	errors_pkg "petstore/pkg/errors"
 )
 
 // defaultDiscoveryMaxAgeSeconds is the RFC 8414 recommended default max-age
@@ -75,31 +75,31 @@ func parseDiscoveryMaxAge(headers errors_pkg.ResponseHeaders) int {
 // transport configuration (proxy, TLS, timeouts) as regular API calls.
 type OpenIdConnectAuthenticator struct {
 	auth.BaseAuthenticator
-	host             string
-	openIDConnectURL string
-	clientID         string
-	clientSecret     string
-	redirectURI      string
-	scopes           []string
-	apiClient        auth.ApiClient
-	delegate         *OAuth2AuthorizationCodeAuthenticator
+	host              string
+	openIDConnectURL  string
+	clientID          string
+	clientSecret      string
+	redirectURI       string
+	scopes            []string
+	apiClient         auth.ApiClient
+	delegate          *OAuth2AuthorizationCodeAuthenticator
 	// tokenManager holds the session of the user, which outlives every delegate.
-	tokenManager    OAuth2TokenManager
-	discoveryExpiry time.Time
-	clock           clock.Clock
+	tokenManager OAuth2TokenManager
+	discoveryExpiry   time.Time
+	clock             clock.Clock
 	// discoveredIssuer is the issuer named by the last discovery document,
 	// empty when it named none.
-	discoveredIssuer string
+	discoveredIssuer  string
 	// pendingNonce is the nonce of the last authorization URL built, until
 	// the code exchange uses it.
-	pendingNonce string
+	pendingNonce      string
 	/* discovering is a lock of one slot that a discovery request holds from its
 	 * first byte to the commit of its answer. A waiter takes it with a select, so
 	 * it can leave when its context ends. mu guards the fields and is never held
 	 * across a request, so reading the session never waits for the discovery
 	 * endpoint. */
-	discovering chan struct{}
-	mu          sync.Mutex
+	discovering       chan struct{}
+	mu                sync.Mutex
 }
 
 // idTokenClockSkew is the clock skew allowed when checking the expiry of an
@@ -116,13 +116,13 @@ func NewOpenIdConnectAuthenticator(host, openIDConnectURL, clientID, clientSecre
 	}
 	return &OpenIdConnectAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
-		host:              host,
-		openIDConnectURL:  openIDConnectURL,
-		clientID:          clientID,
-		clientSecret:      clientSecret,
-		redirectURI:       redirectURI,
-		scopes:            withOpenIDScope(scopes),
-		discovering:       make(chan struct{}, 1),
+		host:             host,
+		openIDConnectURL: openIDConnectURL,
+		clientID:         clientID,
+		clientSecret:     clientSecret,
+		redirectURI:      redirectURI,
+		scopes:           withOpenIDScope(scopes),
+		discovering:      make(chan struct{}, 1),
 	}, nil
 }
 

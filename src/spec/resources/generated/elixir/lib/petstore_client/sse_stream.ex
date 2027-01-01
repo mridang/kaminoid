@@ -108,8 +108,7 @@ defmodule PetstoreClient.SseStream do
     if Keyword.get(settings, :single_use_body, false) do
       0
     else
-      Keyword.get(opts, :max_reconnects) ||
-        if(Keyword.get(settings, :has_body, false), do: 0, else: 5)
+      Keyword.get(opts, :max_reconnects) || if(Keyword.get(settings, :has_body, false), do: 0, else: 5)
     end
   end
 
@@ -123,12 +122,7 @@ defmodule PetstoreClient.SseStream do
 
   defp request_options(opts, last_event_id) do
     extra = if last_event_id == "", do: [], else: [{"Last-Event-ID", last_event_id}]
-
-    EventStream.request_options(
-      opts,
-      [{"Cache-Control", "no-cache"}, {"Accept-Encoding", "identity"}],
-      extra
-    )
+    EventStream.request_options(opts, [{"Cache-Control", "no-cache"}, {"Accept-Encoding", "identity"}], extra)
   end
 
   # Sends the request and checks that the answer is an event stream.
@@ -156,8 +150,7 @@ defmodule PetstoreClient.SseStream do
 
       {:error,
        SerializationException.exception(
-         message:
-           "Unexpected response Content-Type '#{bare}' for #{stream.request_path}: expected text/event-stream",
+         message: "Unexpected response Content-Type '#{bare}' for #{stream.request_path}: expected text/event-stream",
          status_code: stream.status_code,
          response_headers: stream.headers
        )}
@@ -234,10 +227,7 @@ defmodule PetstoreClient.SseStream do
   defp open_state(stream, connection, last_id, consecutive) do
     %{
       connection: connection,
-      cont:
-        &Enumerable.reduce(ByteStream.chunks(connection), &1, fn chunk, _acc ->
-          {:suspend, chunk}
-        end),
+      cont: &Enumerable.reduce(ByteStream.chunks(connection), &1, fn chunk, _acc -> {:suspend, chunk} end),
       parser: EventStream.new_parser(stream.config.max_bytes, last_id),
       queue: [],
       consecutive: consecutive,
@@ -261,11 +251,7 @@ defmodule PetstoreClient.SseStream do
         {parser, events} = EventStream.parse(state.parser, chunk)
         put(stream, {:last_id, EventStream.last_event_id(parser)})
         consecutive = if events == [], do: state.consecutive, else: 0
-
-        next(
-          %{state | cont: cont, parser: parser, queue: events, consecutive: consecutive},
-          stream
-        )
+        next(%{state | cont: cont, parser: parser, queue: events, consecutive: consecutive}, stream)
 
       :eof ->
         reconnect(state, stream, nil)
@@ -281,12 +267,7 @@ defmodule PetstoreClient.SseStream do
       _finished -> :eof
     end
   rescue
-    exception in [
-      NetworkException,
-      PetstoreClient.Errors.NetworkTimeoutException,
-      StreamException
-    ] ->
-      {:lost, exception}
+    exception in [NetworkException, PetstoreClient.Errors.NetworkTimeoutException, StreamException] -> {:lost, exception}
   end
 
   defp deliver(%{queue: [{:error, exception} | _rest]}, _stream), do: raise(exception)
@@ -313,14 +294,7 @@ defmodule PetstoreClient.SseStream do
     end
   end
 
-  defp to_event(raw, nil),
-    do: %ServerSentEvent{
-      id: raw.id,
-      event: raw.event,
-      data: raw.data,
-      retry: raw.retry,
-      raw: raw.data
-    }
+  defp to_event(raw, nil), do: %ServerSentEvent{id: raw.id, event: raw.event, data: raw.data, retry: raw.retry, raw: raw.data}
 
   defp to_event(raw, decoder) do
     data =
@@ -328,8 +302,7 @@ defmodule PetstoreClient.SseStream do
         decoder.(raw.data)
       rescue
         error in [SerializationException] ->
-          reraise %{error | message: "The data of an event does not decode: #{error.message}"},
-                  __STACKTRACE__
+          reraise %{error | message: "The data of an event does not decode: #{error.message}"}, __STACKTRACE__
       end
 
     %ServerSentEvent{id: raw.id, event: raw.event, data: data, retry: raw.retry, raw: raw.data}
@@ -351,16 +324,7 @@ defmodule PetstoreClient.SseStream do
       true ->
         attempt = state.consecutive + 1
         sample = if config.jitter, do: :rand.uniform(), else: 0.0
-
-        wait =
-          EventStream.reconnect_wait(
-            attempt,
-            config.delay,
-            EventStream.retry(state.parser),
-            retry_after(cause, config.clock),
-            sample
-          )
-
+        wait = EventStream.reconnect_wait(attempt, config.delay, EventStream.retry(state.parser), retry_after(cause, config.clock), sample)
         if wait > 0, do: config.clock.sleep(wait)
         reconnected(state, stream, last_id, attempt)
     end
@@ -376,13 +340,7 @@ defmodule PetstoreClient.SseStream do
           ByteStream.close(connection)
           {:halt, state}
         else
-          next(
-            %{
-              open_state(stream, connection, last_id, attempt)
-              | parser: resume(state.parser, stream, last_id)
-            },
-            stream
-          )
+          next(%{open_state(stream, connection, last_id, attempt) | parser: resume(state.parser, stream, last_id)}, stream)
         end
 
       {:error, exception} ->
@@ -395,47 +353,31 @@ defmodule PetstoreClient.SseStream do
   end
 
   # The new connection starts a new parser that keeps the server's retry value.
-  defp resume(old, stream, last_id),
-    do: %{
-      EventStream.new_parser(stream.config.max_bytes, last_id)
-      | retry: EventStream.retry(old)
-    }
+  defp resume(old, stream, last_id), do: %{EventStream.new_parser(stream.config.max_bytes, last_id) | retry: EventStream.retry(old)}
 
   defp exhausted(count) do
-    StreamException.exception(
-      message: "The event stream ended and was not re-established after #{count} reconnects",
-      status_code: 0
-    )
+    StreamException.exception(message: "The event stream ended and was not re-established after #{count} reconnects", status_code: 0)
   end
 
   defp retryable?(%{__struct__: _} = exception) do
     cond do
-      NetworkException.network_error?(exception) ->
-        true
-
-      ApiException.api_error?(exception) ->
-        exception.status_code in [408, 429] or exception.status_code in 500..599
-
-      true ->
-        false
+      NetworkException.network_error?(exception) -> true
+      ApiException.api_error?(exception) -> exception.status_code in [408, 429] or exception.status_code in 500..599
+      true -> false
     end
   end
 
-  defp retry_after(%{status_code: status, response_headers: headers}, clock)
-       when status in [429, 502, 503, 504] and is_map(headers) do
+  defp retry_after(%{status_code: status, response_headers: headers}, clock) when status in [429, 502, 503, 504] and is_map(headers) do
     PetstoreClient.Api.BaseApi.retry_after_ms(headers, clock.now())
   end
 
   defp retry_after(_cause, _clock), do: nil
 
-  defp jitter?(%{transport_options: %PetstoreClient.TransportOptions{jitter: jitter}}),
-    do: jitter != false
-
+  defp jitter?(%{transport_options: %PetstoreClient.TransportOptions{jitter: jitter}}), do: jitter != false
   defp jitter?(_api_client), do: true
 
   defimpl Enumerable do
-    def reduce(stream, acc, fun),
-      do: Enumerable.reduce(PetstoreClient.SseStream.chunks(stream), acc, fun)
+    def reduce(stream, acc, fun), do: Enumerable.reduce(PetstoreClient.SseStream.chunks(stream), acc, fun)
 
     def count(_stream), do: {:error, __MODULE__}
 

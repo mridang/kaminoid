@@ -19,7 +19,9 @@ pub struct Measurement {
 impl Measurement {
     /// Creates a new Measurement instance with required parameters.
     pub fn new() -> Self {
-        Self { value: None }
+        Self {
+            value: None,
+        }
     }
 
     /// Returns this value with `value` replaced, every other field kept.

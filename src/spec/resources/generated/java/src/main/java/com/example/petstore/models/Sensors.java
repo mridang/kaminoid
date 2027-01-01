@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,17 +13,21 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Sensors. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Sensors.Builder.class)
 public class Sensors {
 
-  /** The {@code site} property. */
+  /**
+   * The {@code site} property.
+   */
   @JsonProperty("site")
   @Nullable
   public final String site;
 
   /* Wire names of the declared properties; an additional property with one of
    * these keys is never serialised (the declared property wins). */
-  private static final java.util.Set<String> DECLARED_PROPERTY_NAMES = java.util.Set.of("site");
+  private static final java.util.Set<String> DECLARED_PROPERTY_NAMES =
+      java.util.Set.of("site");
 
   /* Not a property itself: the entries are written flat by the any-getter. */
   @com.fasterxml.jackson.annotation.JsonIgnore
@@ -41,8 +44,7 @@ public class Sensors {
      * declared value wins and the serialised object never carries a duplicate
      * key. The copy is unmodifiable so callers cannot mutate internal state
      * through the accessor (SpotBugs EI_EXPOSE_REP-clean without a suppression). */
-    java.util.Map<String, Integer> extras =
-        new java.util.LinkedHashMap<>(this.additionalProperties);
+    java.util.Map<String, Integer> extras = new java.util.LinkedHashMap<>(this.additionalProperties);
     extras.keySet().removeAll(DECLARED_PROPERTY_NAMES);
     return java.util.Collections.unmodifiableMap(extras);
   }
@@ -57,7 +59,8 @@ public class Sensors {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Sensors(Builder builder) {
     builder.requireNullableProperties();
-    this.site = builder.site;
+    this.site =
+        builder.site;
     this.additionalProperties = new java.util.LinkedHashMap<>(builder.additionalProperties);
   }
 
@@ -71,8 +74,8 @@ public class Sensors {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -93,8 +96,7 @@ public class Sensors {
       creatorVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
   public static final class Builder {
     @Nullable private String site;
-    private final java.util.Map<String, Integer> additionalProperties =
-        new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, Integer> additionalProperties = new java.util.LinkedHashMap<>();
 
     private Builder() {}
 
@@ -123,8 +125,8 @@ public class Sensors {
     }
 
     /**
-     * Adds one additional, undeclared property; deserialization uses it for every key the schema
-     * does not declare.
+     * Adds one additional, undeclared property; deserialization uses it for every key the
+     * schema does not declare.
      *
      * @param key the property name
      * @param value the property value
@@ -161,7 +163,8 @@ public class Sensors {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -190,14 +193,12 @@ public class Sensors {
       return false;
     }
     return java.util.Objects.equals(this.site, other.site)
-        && com.example.petstore.ObjectSerializer.structuralEquals(
-            this.additionalProperties, other.additionalProperties);
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.additionalProperties, other.additionalProperties);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        site, com.example.petstore.ObjectSerializer.structuralHashCode(additionalProperties));
+    return java.util.Objects.hash(site, com.example.petstore.ObjectSerializer.structuralHashCode(additionalProperties));
   }
 
   @Override
@@ -205,8 +206,7 @@ public class Sensors {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("site=").append(site);
-    sb.append(", additionalProperties=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(additionalProperties));
+    sb.append(", additionalProperties=").append(com.example.petstore.ObjectSerializer.structuralToString(additionalProperties));
     sb.append("}");
     return sb.toString();
   }

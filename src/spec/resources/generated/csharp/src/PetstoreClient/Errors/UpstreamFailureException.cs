@@ -78,14 +78,7 @@ public class UpstreamFailureException : ServerException
         string? responseBody
     )
     {
-        return BuildDescribed(
-            requestMethod,
-            requestPath,
-            statusCode,
-            responseHeaders,
-            responseBody,
-            null
-        );
+        return BuildDescribed(requestMethod, requestPath, statusCode, responseHeaders, responseBody, null);
     }
 
     /// <summary>

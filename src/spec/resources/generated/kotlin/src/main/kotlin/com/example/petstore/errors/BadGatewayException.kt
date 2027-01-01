@@ -29,5 +29,5 @@ open class BadGatewayException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null,
+    requestPath: String? = null
 ) : ServerException(502, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

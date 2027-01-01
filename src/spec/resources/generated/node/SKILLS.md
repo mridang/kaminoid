@@ -13,15 +13,15 @@ If using locally, add it as a file dependency in your `package.json`.
 ## Quick Start
 
 ```typescript statements
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 const host = process.env.SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL;
 if (host === undefined) {
-  throw new Error("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL is not set");
+  throw new Error('SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL is not set');
 }
 const token = process.env.SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN;
 if (token === undefined) {
-  throw new Error("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN is not set");
+  throw new Error('SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN is not set');
 }
 const client = Client.withToken(host, token);
 try {
@@ -43,88 +43,60 @@ All authentication is handled via `Authenticator` implementations passed to the 
 ### Bearer Token
 
 ```typescript statements
-import { BearerAuthenticator, Client } from "petstore-client";
+import { BearerAuthenticator, Client } from 'petstore-client';
 
-const authenticator = new BearerAuthenticator(
-  "https://api.example.com",
-  "your-token",
-);
+const authenticator = new BearerAuthenticator('https://api.example.com', 'your-token');
 const client = new Client(authenticator);
 ```
 
 ### Basic Auth
 
 ```typescript statements
-import { BasicAuthenticator, Client } from "petstore-client";
+import { BasicAuthenticator, Client } from 'petstore-client';
 
-const authenticator = new BasicAuthenticator(
-  "https://api.example.com",
-  "username",
-  "password",
-);
+const authenticator = new BasicAuthenticator('https://api.example.com', 'username', 'password');
 const client = new Client(authenticator);
 ```
 
 ### API Key
 
 ```typescript statements
-import { ApiKeyAuthenticator, ApiKeyLocation, Client } from "petstore-client";
+import { ApiKeyAuthenticator, ApiKeyLocation, Client } from 'petstore-client';
 
-const authenticator = new ApiKeyAuthenticator(
-  "https://api.example.com",
-  "key-name",
-  "key-value",
-  ApiKeyLocation.HEADER,
-);
+const authenticator = new ApiKeyAuthenticator('https://api.example.com', 'key-name', 'key-value', ApiKeyLocation.HEADER);
 const client = new Client(authenticator);
 ```
 
 ### OAuth2 Client Credentials
 
 ```typescript statements
-import { OAuth2ClientCredentialsAuthenticator, Client } from "petstore-client";
+import { OAuth2ClientCredentialsAuthenticator, Client } from 'petstore-client';
 
 const authenticator = new OAuth2ClientCredentialsAuthenticator(
-  "https://api.example.com",
-  "client-id",
-  "client-secret",
-  "https://auth.example.com/token",
-  ["read"],
-);
+  'https://api.example.com', 'client-id', 'client-secret', 'https://auth.example.com/token', ['read']);
 const client = new Client(authenticator);
 ```
 
 ### OAuth2 Authorization Code
 
 ```typescript statements
-import { OAuth2AuthorizationCodeAuthenticator, Client } from "petstore-client";
+import { OAuth2AuthorizationCodeAuthenticator, Client } from 'petstore-client';
 
 const authenticator = new OAuth2AuthorizationCodeAuthenticator(
-  "https://api.example.com",
-  "client-id",
-  "client-secret",
-  "https://auth.example.com/authorize",
-  "https://auth.example.com/token",
-  "https://app.example.com/callback",
-  ["read"],
-);
+  'https://api.example.com', 'client-id', 'client-secret',
+  'https://auth.example.com/authorize', 'https://auth.example.com/token',
+  'https://app.example.com/callback', ['read']);
 const client = new Client(authenticator);
 ```
 
 ### OAuth2 Password
 
 ```typescript statements
-import { OAuth2PasswordAuthenticator, Client } from "petstore-client";
+import { OAuth2PasswordAuthenticator, Client } from 'petstore-client';
 
 const authenticator = new OAuth2PasswordAuthenticator(
-  "https://api.example.com",
-  "client-id",
-  "client-secret",
-  "https://auth.example.com/token",
-  "username",
-  "password",
-  ["read"],
-);
+  'https://api.example.com', 'client-id', 'client-secret',
+  'https://auth.example.com/token', 'username', 'password', ['read']);
 const client = new Client(authenticator);
 ```
 
@@ -133,31 +105,26 @@ const client = new Client(authenticator);
 The implicit flow obtains the access token out of band (typically in the browser). Pass the token to the authenticator:
 
 ```typescript statements
-import { OAuth2ImplicitAuthenticator, Client } from "petstore-client";
+import { OAuth2ImplicitAuthenticator, Client } from 'petstore-client';
 
 const authenticator = new OAuth2ImplicitAuthenticator(
-  "https://api.example.com",
-  "client-id",
-  "https://auth.example.com/authorize",
-  ["read"],
+  'https://api.example.com',
+  'client-id',
+  'https://auth.example.com/authorize',
+  ['read'],
 );
-authenticator.setAccessToken("your-access-token");
+authenticator.setAccessToken('your-access-token');
 const client = new Client(authenticator);
 ```
 
 ### OpenID Connect
 
 ```typescript statements
-import { OpenIdConnectAuthenticator, Client } from "petstore-client";
+import { OpenIdConnectAuthenticator, Client } from 'petstore-client';
 
 const authenticator = new OpenIdConnectAuthenticator(
-  "https://api.example.com",
-  "https://auth.example.com/.well-known/openid-configuration",
-  "client-id",
-  "client-secret",
-  "https://app.example.com/callback",
-  ["openid"],
-);
+  'https://api.example.com', 'https://auth.example.com/.well-known/openid-configuration',
+  'client-id', 'client-secret', 'https://app.example.com/callback', ['openid']);
 const client = new Client(authenticator);
 ```
 
@@ -205,19 +172,11 @@ OAuth2 clients can transmit their `client_id` and `client_secret` to the token e
 Override the default if your authorization server only accepts one form:
 
 ```typescript statements
-import {
-  ClientAuthMethod,
-  OAuth2ClientCredentialsAuthenticator,
-} from "petstore-client";
+import { ClientAuthMethod, OAuth2ClientCredentialsAuthenticator } from 'petstore-client';
 
 const authenticator = new OAuth2ClientCredentialsAuthenticator(
-  "https://api.example.com",
-  "client-id",
-  "client-secret",
-  "https://auth.example.com/token",
-  [],
-  ClientAuthMethod.Basic,
-);
+  'https://api.example.com', 'client-id', 'client-secret', 'https://auth.example.com/token',
+  [], ClientAuthMethod.Basic);
 ```
 
 ## Servers
@@ -225,9 +184,9 @@ const authenticator = new OAuth2ClientCredentialsAuthenticator(
 If the OpenAPI spec defines multiple servers, the generated `Servers` class exposes each as a `ServerConfiguration` static property (e.g., `Servers.SERVER_0`, `Servers.SERVER_1`, ...) plus a `Servers.ALL` array. A server the spec gives a name is also found by that name with `Servers.byName('name')`, which fails with `TypeError` when no server has the name. Pass the desired server's URL to the client:
 
 ```typescript statements
-import { Client, Servers } from "petstore-client";
+import { Client, Servers } from 'petstore-client';
 
-const client = Client.withToken(Servers.SERVER_0.getUrl(), "your-token");
+const client = Client.withToken(Servers.SERVER_0.getUrl(), 'your-token');
 ```
 
 ## Testing
@@ -235,24 +194,18 @@ const client = Client.withToken(Servers.SERVER_0.getUrl(), "your-token");
 The `Authenticator` interface is the seam for tests: substitute a fake authenticator that returns a known header map, and assert your code calls the API the way you expect.
 
 ```typescript statements
-import { Client, type Authenticator } from "petstore-client";
+import { Client, type Authenticator } from 'petstore-client';
 
 const fake: Authenticator = {
-  getHost(): string {
-    return "https://api.example.com";
-  },
+  getHost(): string { return 'https://api.example.com'; },
   getAuthHeaders(): Record<string, string> {
-    return { Authorization: "Bearer test-token" };
+    return { Authorization: 'Bearer test-token' };
   },
   getAuthHeadersAsync(): Promise<Record<string, string>> {
     return Promise.resolve(this.getAuthHeaders());
   },
-  getQueryParams(): Record<string, string> {
-    return {};
-  },
-  getCookieParams(): Record<string, string> {
-    return {};
-  },
+  getQueryParams(): Record<string, string> { return {}; },
+  getCookieParams(): Record<string, string> { return {}; },
 };
 
 const client = new Client(fake);
@@ -261,14 +214,11 @@ const client = new Client(fake);
 Stubbing the transport so that every call receives a canned response:
 
 ```typescript file
-import { Client, TransportOptions, type Authenticator } from "petstore-client";
+import { Client, TransportOptions, type Authenticator } from 'petstore-client';
 
 function stubbedClient(fake: Authenticator): Client {
   const stub: typeof fetch = async () =>
-    new Response("{}", {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
   const transport = TransportOptions.builder().fetch(stub).build();
   return new Client(fake, transport);
 }
@@ -308,20 +258,9 @@ Every error the SDK raises derives from `OpenAPIException`. The error hierarchy 
   - `OAuth2TokenException` (the token endpoint answered 2xx with an unusable body)
 
 ```typescript file
-import {
-  ApiException,
-  ClientException,
-  Client,
-  NotFoundException,
-  ServerException,
-  OpenAPIException,
-  Adoption,
-} from "petstore-client";
+import { ApiException, ClientException, Client, NotFoundException, ServerException, OpenAPIException, Adoption } from 'petstore-client';
 
-async function createAdoptionOrReport(
-  client: Client,
-  adoption: Adoption,
-): Promise<void> {
+async function createAdoptionOrReport(client: Client, adoption: Adoption): Promise<void> {
   try {
     const result = await client.adoptions.createAdoption(adoption);
     console.log(result);
@@ -348,14 +287,11 @@ async function createAdoptionOrReport(
 ### Custom Transport Options
 
 ```typescript statements
-import { BearerAuthenticator, Client, TransportOptions } from "petstore-client";
+import { BearerAuthenticator, Client, TransportOptions } from 'petstore-client';
 
-const authenticator = new BearerAuthenticator(
-  "https://api.example.com",
-  "your-token",
-);
+const authenticator = new BearerAuthenticator('https://api.example.com', 'your-token');
 const transport = TransportOptions.builder()
-  .proxy("http://proxy:3128")
+  .proxy('http://proxy:3128')
   .timeout(5000)
   .build();
 
@@ -379,14 +315,14 @@ Set `clock` in the `ClientOptions` argument, as `{ clock }`, to inject the clock
 An operation whose success response is binary (an octet stream, an image, `type: string, format: binary`) returns a `ByteStream` instead of the whole body in memory, so a large download never has to fit in memory. The call returns as soon as the response headers arrive, and the body is read as you consume it. A `ByteStream` has the status code, the lower-cased headers and an idempotent `close()` that aborts the connection instead of draining it, so close it when you stop early (`try`/`finally`). `readAll()` reads the rest into memory and leaves the stream closed.
 
 ```typescript file
-import { createWriteStream } from "node:fs";
-import { Writable } from "node:stream";
-import { Client } from "petstore-client";
+import { createWriteStream } from 'node:fs';
+import { Writable } from 'node:stream';
+import { Client } from 'petstore-client';
 
 async function saveTo(
   client: Client,
   path: string,
-  ...args: Parameters<Client["pet"]["downloadPetDocument"]>
+  ...args: Parameters<Client['pet']['downloadPetDocument']>
 ): Promise<void> {
   const stream = await client.pet.downloadPetDocument(...args);
   try {
@@ -405,11 +341,11 @@ An operation whose request body is raw binary (`type: string, format: binary`) t
 An operation whose success response is JSON Lines (`application/x-ndjson`, `application/jsonl`, `application/jsonlines`), a JSON text sequence (`application/json-seq`, or a `+json-seq` type such as `application/geo+json-seq`) or server-sent events (`text/event-stream`) has no buffered method. It has a `<operation>Stream` method that takes the operation's parameters, its options object and a trailing `StreamOptions`, and returns a `JsonLinesStream<T>` of the schema type or an `SseStream<T>` of `ServerSentEvent<T>` (`id`, `event`, `data`, `retry` and the raw `data` text; `T` is the schema of the `data`, or a string). Iterate it, and close it when you stop early. A JSON Lines line or JSON sequence record that does not decode or is `null`, and a line or event longer than `maxEventBytes` (1 MiB), raise `SerializationException` and end the stream. A JSON sequence record starts with the RS byte (0x1E) and may span lines; a body with no RS byte is an error naming record 1.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function readFeed(
   client: Client,
-  ...args: Parameters<Client["store"]["exportOrderLinesStream"]>
+  ...args: Parameters<Client['store']['exportOrderLinesStream']>
 ): Promise<void> {
   const feed = await client.store.exportOrderLinesStream(...args);
   try {
@@ -423,11 +359,11 @@ async function readFeed(
 ```
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function readEvents(
   client: Client,
-  ...args: Parameters<Client["store"]["followOrdersStream"]>
+  ...args: Parameters<Client['store']['followOrdersStream']>
 ): Promise<void> {
   const feed = await client.store.followOrdersStream(...args);
   try {
@@ -447,11 +383,11 @@ An event stream reconnects when the connection ends, fails or stays silent for t
 An operation that returns a list one page at a time has a `<operation>Pages` method next to its plain method. It takes the same parameters in the same order and returns a `Paginator<T, C>`, where `T` is the item type and `C` is the type of the cursor parameter. The method sends no request: the first request goes out when you first read an item or a page, and each next request goes out only when you ask for more, so stopping early sends nothing further and leaves nothing to close. Iterate the paginator with `for await` for the items (or call `items()`), call `pages()` for `Page<T, C>` values with `items`, `nextCursor` and `result`, the same `ApiResult` that the `WithHttpInfo` variant returns, so the status and headers stay reachable. Iterating again starts again from the starting position.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function listEverything(
   client: Client,
-  ...args: Parameters<Client["pet"]["listPetCatalogPages"]>
+  ...args: Parameters<Client['pet']['listPetCatalogPages']>
 ): Promise<void> {
   const list = client.pet.listPetCatalogPages(...args);
   for await (const item of list) {
@@ -478,7 +414,7 @@ Pagination covers the token cursor, id cursor, offset, page number, `Link` heade
 ### Custom HTTP client
 
 ```typescript statements
-import { TransportOptions } from "petstore-client";
+import { TransportOptions } from 'petstore-client';
 
 const transport = TransportOptions.builder()
   .fetch((input, init) => fetch(input, init))
@@ -496,20 +432,12 @@ Every operation takes a trailing `RequestOptions` object (`{ signal?: AbortSigna
 An operation with optional parameters takes them before the signal: pass `undefined` to skip them.
 
 ```typescript file
-import { Client, TransportOptions, type Authenticator } from "petstore-client";
+import { Client, TransportOptions, type Authenticator } from 'petstore-client';
 
-async function searchDocumentsCancelled(
-  client: Client,
-  authenticator: Authenticator,
-): Promise<void> {
+async function searchDocumentsCancelled(client: Client, authenticator: Authenticator): Promise<void> {
   const controller = new AbortController();
-  const perCall = client.documents.searchDocuments(undefined, {
-    signal: controller.signal,
-  });
-  const cancellable = new Client(
-    authenticator,
-    TransportOptions.builder().cancellationToken(controller.signal).build(),
-  );
+  const perCall = client.documents.searchDocuments(undefined, { signal: controller.signal });
+  const cancellable = new Client(authenticator, TransportOptions.builder().cancellationToken(controller.signal).build());
   controller.abort();
   await perCall;
 }
@@ -526,20 +454,18 @@ Every operation takes a trailing `RequestOptions` object: `{ signal?, timeout?, 
 Send a field the document does not declare with `rawBody` in the per-call options: it is merged into the top level of a JSON object body after the documented properties, and a key with the name of a documented property replaces its value. Send a request to an endpoint the document does not describe with `request` on the client: it goes through the same authentication, retries, hooks, timeout and errors as a documented call and returns the status, headers, raw body and decoded JSON of the response. An absolute URL gets the credential of the client only when its scheme, host and port are those of the base URL; `credentialOrigins` allows other origins for one call.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function searchDocumentsWithAnExtraField(client: Client): Promise<void> {
-  await client.documents.searchDocuments(undefined, {
-    rawBody: { "x-experimental": true },
-  });
+  await client.documents.searchDocuments(undefined, { rawBody: { 'x-experimental': true } });
 }
 ```
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function readBetaStatus(client: Client): Promise<unknown> {
-  const result = await client.request("GET", "/beta/status", { verbose: true });
+  const result = await client.request('GET', '/beta/status', { verbose: true });
   return result.data;
 }
 ```
@@ -587,7 +513,7 @@ All API methods are asynchronous; call them with `await`.
 Models are generated as TypeScript classes in the `src/models/` directory. Every field is `readonly`; `model.with({ field: value })` returns a copy with the fields replaced. A model constructor validates nothing; a missing required field, a wrong type or an unknown enum string fails when a response is decoded. A `format: date` field or parameter is a plain `YYYY-MM-DD` string (a `Date` is accepted on input and sent as its UTC date); `format: date-time` is a `Date`.
 
 ```typescript file
-import { AccessRefusal } from "petstore-client";
+import { AccessRefusal } from 'petstore-client';
 
 function copyOf(model: AccessRefusal): AccessRefusal {
   return model.with({});

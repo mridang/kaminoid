@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,6 +13,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Circle. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Circle.Builder.class)
 @com.fasterxml.jackson.annotation.JsonTypeInfo(
     use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME,
@@ -23,7 +23,9 @@ import javax.annotation.Nullable;
     defaultImpl = Circle.class)
 public class Circle extends Shape {
 
-  /** The {@code radius} property. */
+  /**
+   * The {@code radius} property.
+   */
   @JsonProperty("radius")
   public final Double radius;
 
@@ -40,11 +42,10 @@ public class Circle extends Shape {
    * constructor, the builder and deserialization alike. A collection is copied into an
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Circle(Builder builder) {
-    super(
-        java.util.Objects.requireNonNull(builder.shapeType, "shapeType is required"),
-        builder.label);
+    super(java.util.Objects.requireNonNull(builder.shapeType, "shapeType is required"), builder.label);
     builder.requireNullableProperties();
-    this.radius = java.util.Objects.requireNonNull(builder.radius, "radius is required");
+    this.radius =
+        java.util.Objects.requireNonNull(builder.radius, "radius is required");
   }
 
   /**
@@ -57,8 +58,8 @@ public class Circle extends Shape {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -92,8 +93,7 @@ public class Circle extends Shape {
      * @return this builder
      */
     @JsonProperty("shapeType")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder shapeType(String shapeType) {
       this.shapeType = shapeType;
       return this;
@@ -118,15 +118,15 @@ public class Circle extends Shape {
      * @return this builder
      */
     @JsonProperty("radius")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder radius(Double radius) {
       this.radius = radius;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -153,9 +153,7 @@ public class Circle extends Shape {
     if (!(o instanceof Circle other)) {
       return false;
     }
-    return java.util.Objects.equals(this.shapeType, other.shapeType)
-        && java.util.Objects.equals(this.label, other.label)
-        && java.util.Objects.equals(this.radius, other.radius);
+    return java.util.Objects.equals(this.shapeType, other.shapeType) && java.util.Objects.equals(this.label, other.label) && java.util.Objects.equals(this.radius, other.radius);
   }
 
   @Override

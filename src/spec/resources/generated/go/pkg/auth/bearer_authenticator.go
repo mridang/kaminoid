@@ -64,8 +64,8 @@ func NewBearerAuthenticator(host, token string) (*BearerAuthenticator, error) {
 	}
 	return &BearerAuthenticator{
 		BaseAuthenticator: NewBaseAuthenticator(),
-		host:              host,
-		token:             secret.NewSecretString(token),
+		host:  host,
+		token: secret.NewSecretString(token),
 	}, nil
 }
 
@@ -86,8 +86,8 @@ func NewBearerAuthenticatorWithProvider(host string, provider TokenProvider) (*B
 	}
 	return &BearerAuthenticator{
 		BaseAuthenticator: NewBaseAuthenticator(),
-		host:              host,
-		provider:          provider,
+		host:     host,
+		provider: provider,
 	}, nil
 }
 

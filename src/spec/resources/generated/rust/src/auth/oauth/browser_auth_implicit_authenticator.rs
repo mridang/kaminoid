@@ -34,17 +34,9 @@ impl BrowserAuthImplicitAuthenticator {
         host: &str,
         client_id: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let client_id = crate::auth::resolve_credential(
-            client_id,
-            "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID",
-        )?;
+        let client_id = crate::auth::resolve_credential(client_id, "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID")?;
         let client_id = client_id.as_str();
-        Ok(Self(OAuth2ImplicitAuthenticator::new(
-            host,
-            client_id,
-            "https://auth.example.com/authorize",
-            vec!["read".to_string()],
-        )?))
+        Ok(Self(OAuth2ImplicitAuthenticator::new(host, client_id, "https://auth.example.com/authorize", vec!["read".to_string()])?))
     }
 }
 
@@ -52,9 +44,7 @@ impl BrowserAuthImplicitAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for BrowserAuthImplicitAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("BrowserAuthImplicitAuthenticator")
-            .field(&self.0)
-            .finish()
+        f.debug_tuple("BrowserAuthImplicitAuthenticator").field(&self.0).finish()
     }
 }
 
@@ -75,7 +65,9 @@ impl crate::auth::Authenticator for BrowserAuthImplicitAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
+                + Send
+                + 'a,
         >,
     > {
         self.0.auth_headers()

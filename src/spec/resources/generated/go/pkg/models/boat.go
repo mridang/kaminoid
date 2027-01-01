@@ -17,9 +17,9 @@ import (
 
 // Boat is a model class generated from the OpenAPI schema.
 type Boat struct {
-	VesselType   *string `json:"vesselType,omitempty"`
-	Registration string  `json:"registration"`
-	OarCount     *int32  `json:"oarCount,omitempty"`
+	VesselType *string `json:"vesselType,omitempty"`
+	Registration string `json:"registration"`
+	OarCount *int32 `json:"oarCount,omitempty"`
 }
 
 // Equal reports whether this Boat is value-equal to other.
@@ -76,7 +76,7 @@ func NewBoat(registration string) *Boat {
 	var defaultVesselType string = "boat"
 	return &Boat{
 		Registration: registration,
-		VesselType:   &defaultVesselType,
+		VesselType: &defaultVesselType,
 	}
 }
 

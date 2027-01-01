@@ -49,7 +49,8 @@ func (o Result) WithoutOk() Result {
 
 // NewResult creates a new Result instance.
 func NewResult() *Result {
-	return &Result{}
+	return &Result{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

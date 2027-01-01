@@ -13,8 +13,8 @@ package models
 
 // ShelfCounts is a model class generated from the OpenAPI schema.
 type ShelfCounts struct {
-	Counts *[]int64          `json:"counts,omitempty"`
-	ByBin  *map[string]int64 `json:"byBin,omitempty"`
+	Counts *[]int64 `json:"counts,omitempty"`
+	ByBin *map[string]int64 `json:"byBin,omitempty"`
 }
 
 // Equal reports whether this ShelfCounts is value-equal to other.
@@ -62,7 +62,8 @@ func (o ShelfCounts) WithoutByBin() ShelfCounts {
 
 // NewShelfCounts creates a new ShelfCounts instance.
 func NewShelfCounts() *ShelfCounts {
-	return &ShelfCounts{}
+	return &ShelfCounts{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

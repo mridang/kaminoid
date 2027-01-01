@@ -12,8 +12,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Sequence, TypeVar
 
-_Method = TypeVar("_Method", bound=Callable[..., Any])
-
+_Method = TypeVar('_Method', bound=Callable[..., Any])
 
 @dataclass(frozen=True)
 class SecurityRequirement:
@@ -23,8 +22,7 @@ class SecurityRequirement:
     scopes: Sequence[str] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "scopes", tuple(self.scopes))
-
+        object.__setattr__(self, 'scopes', tuple(self.scopes))
 
 @dataclass(frozen=True)
 class OperationMetadata:
@@ -46,24 +44,21 @@ class OperationMetadata:
     method: str
     url_template: str
     tags: Sequence[str] = ()
-    summary: str = ""
+    summary: str = ''
     deprecated: bool = False
     security: Sequence[Sequence[SecurityRequirement]] = ()
     extensions: Mapping[str, str] = field(default_factory=dict, hash=False)
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "tags", tuple(self.tags))
-        object.__setattr__(
-            self, "security", tuple(tuple(alternative) for alternative in self.security)
-        )
-        object.__setattr__(self, "extensions", dict(self.extensions))
-
+        object.__setattr__(self, 'tags', tuple(self.tags))
+        object.__setattr__(self, 'security', tuple(tuple(alternative) for alternative in self.security))
+        object.__setattr__(self, 'extensions', dict(self.extensions))
 
 def operation_details(metadata: OperationMetadata) -> Callable[[_Method], _Method]:
     """Stores the metadata of an operation on its method as ``__operation__``."""
 
     def mark(method: _Method) -> _Method:
-        setattr(method, "__operation__", metadata)
+        setattr(method, '__operation__', metadata)
         return method
 
     return mark

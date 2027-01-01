@@ -44,9 +44,7 @@ impl<'de> serde::Deserialize<'de> for OrderStatusEnum {
             "placed" => Ok(OrderStatusEnum::Placed),
             "approved" => Ok(OrderStatusEnum::Approved),
             "delivered" => Ok(OrderStatusEnum::Delivered),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum OrderStatusEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum OrderStatusEnum"))),
         }
     }
 }
@@ -72,22 +70,13 @@ pub struct Order {
     /// Example: `7`
     #[serde(rename = "quantity", skip_serializing_if = "Option::is_none")]
     pub quantity: Option<i32>,
-    #[serde(
-        rename = "trackingId",
-        skip_serializing_if = "Option::is_none",
-        default,
-        deserialize_with = "crate::object_serializer::canonical_uuid::option"
-    )]
+    #[serde(rename = "trackingId", skip_serializing_if = "Option::is_none", default, deserialize_with = "crate::object_serializer::canonical_uuid::option")]
     pub tracking_id: Option<uuid::Uuid>,
     #[serde(rename = "shipDate", skip_serializing_if = "Option::is_none")]
     pub ship_date: Option<crate::date_time::DateTime>,
     /// Order Status
     /// Example: `approved`
-    #[serde(
-        rename = "status",
-        default = "default_status",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "status", default = "default_status", skip_serializing_if = "Option::is_none")]
     pub status: Option<OrderStatusEnum>,
     #[serde(rename = "complete", skip_serializing_if = "Option::is_none")]
     pub complete: Option<bool>,

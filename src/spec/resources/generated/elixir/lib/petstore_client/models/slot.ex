@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.Slot do
       choice: "SlotChoice2"
     }
   end
+
 end

@@ -12,7 +12,6 @@
 package petstore
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -28,10 +27,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
-	"fmt"
 	apierrors "petstore/pkg/errors"
 	"petstore/pkg/models"
 	"petstore/pkg/secret"
+	"fmt"
 )
 
 // Compile-time proof that the *SerializationException re-exported by this (main)
@@ -263,7 +262,7 @@ func TestObjectSerializer_RawBytesAreWrittenAsPaddedStandardBase64TextAsAPropert
 	if !strings.Contains(string(prop), `"seal":"AAEC/w=="`) {
 		t.Errorf("expected the property base64 on the wire, got %s", string(prop))
 	}
-	shards := [][]byte{{0x00, 0x01}}
+	shards := [][]byte{ {0x00, 0x01} }
 	list, err := serialize(&models.BinaryVault{Shards: &shards})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -2241,11 +2240,11 @@ func TestObjectSerializer_EveryWireShapeFailureIsASerializationError(t *testing.
 		wire   string
 		target func() any
 	}{
-		"wrong primitive type":   {`{"name":7,"photoUrls":[]}`, func() any { return &models.Pet{} }},
-		"unknown enum":           {`{"status":"lost"}`, func() any { return &models.Order{} }},
-		"missing required field": {`{"photoUrls":[]}`, func() any { return &models.Pet{} }},
-		"null required field":    {`{"name":null,"photoUrls":[]}`, func() any { return &models.Pet{} }},
-		"malformed date-time":    {`{"shipDate":"not-a-date"}`, func() any { return &models.Order{} }},
+		"wrong primitive type":    {`{"name":7,"photoUrls":[]}`, func() any { return &models.Pet{} }},
+		"unknown enum":            {`{"status":"lost"}`, func() any { return &models.Order{} }},
+		"missing required field":  {`{"photoUrls":[]}`, func() any { return &models.Pet{} }},
+		"null required field":     {`{"name":null,"photoUrls":[]}`, func() any { return &models.Pet{} }},
+		"malformed date-time":     {`{"shipDate":"not-a-date"}`, func() any { return &models.Order{} }},
 	}
 	for name, c := range cases {
 		err := deserialize([]byte(c.wire), c.target())
@@ -3464,7 +3463,7 @@ func TestObjectSerializer_AnUnknownMissingOrEmptyDiscriminatorFailsWithTheSDKsSe
 func TestObjectSerializer_AnInt64Above253KeepsEveryDigitWhenDecoded(t *testing.T) {
 	t.Parallel()
 	for wire, want := range map[string]int64{
-		`{"id":9007199254740993}`:    9007199254740993,
+		`{"id":9007199254740993}`:   9007199254740993,
 		`{"id":9223372036854775807}`: math.MaxInt64,
 	} {
 		var order models.Order
@@ -3550,14 +3549,14 @@ func TestObjectSerializer_ModelsNamedErrorAndResultNestAndRoundTrip(t *testing.T
 // bhv: langgo082
 func TestObjectSerializer_ObjectSerializerLooksLikeJsondocument(t *testing.T) {
 	for body, want := range map[string]bool{
-		`{"id":7}`:   true,
-		"  \n[1,2]":  true,
-		"5":          true,
-		"true":       true,
-		"null":       true,
-		`"aGVsbG8="`: false,
-		"plain text": false,
-		"":           false,
+		`{"id":7}`:         true,
+		"  \n[1,2]":        true,
+		"5":                true,
+		"true":             true,
+		"null":             true,
+		`"aGVsbG8="`:       false,
+		"plain text":       false,
+		"":                 false,
 	} {
 		if got := looksLikeJSONDocument(body); got != want {
 			t.Errorf("looksLikeJSONDocument(%q) = %v, want %v", body, got, want)
@@ -3887,7 +3886,7 @@ func TestObjectSerializer_AProtobufJSONDurationDecodesEncodesBackAndKeepsItsSign
 	if err := deserialize([]byte(`{"retryAfter":"-3600.5s"}`), &model); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if model.RetryAfter == nil || *model.RetryAfter != -(time.Hour+500*time.Millisecond) {
+	if model.RetryAfter == nil || *model.RetryAfter != -(time.Hour + 500*time.Millisecond) {
 		t.Fatalf("expected retryAfter of -1h0.5s, got %v", model.RetryAfter)
 	}
 	data, err := serialize(model)
@@ -4901,8 +4900,8 @@ func TestObjectSerializer_ASerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWi
 func TestObjectSerializer_TheFractionalSecondsOfAProtobufDurationStringParseToTheirExactNanosecondValue(t *testing.T) {
 	t.Parallel()
 	cases := map[string]time.Duration{
-		"1.5s":         1500 * time.Millisecond,
-		"0.1s":         100 * time.Millisecond,
+		"1.5s":        1500 * time.Millisecond,
+		"0.1s":        100 * time.Millisecond,
 		"0.000000001s": time.Nanosecond,
 	}
 	for wire, want := range cases {
@@ -9396,14 +9395,10 @@ func TestObjectSerializer_EveryModelRoundTripsRandomSchemaValidValuesThroughJSON
 			return roundTripMatches(data, func(first, second *models.PetProfileUpdate) bool { return first.Equal(second) })
 		}},
 		{"PetStoreCatalogEntryBatchOfRevisionHistoryEntries", func(data []byte) (bool, error) {
-			return roundTripMatches(data, func(first, second *models.PetStoreCatalogEntryBatchOfRevisionHistoryEntries) bool {
-				return first.Equal(second)
-			})
+			return roundTripMatches(data, func(first, second *models.PetStoreCatalogEntryBatchOfRevisionHistoryEntries) bool { return first.Equal(second) })
 		}},
 		{"PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields", func(data []byte) (bool, error) {
-			return roundTripMatches(data, func(first, second *models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) bool {
-				return first.Equal(second)
-			})
+			return roundTripMatches(data, func(first, second *models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) bool { return first.Equal(second) })
 		}},
 		{"PetTreatUpdate", func(data []byte) (bool, error) {
 			return roundTripMatches(data, func(first, second *models.PetTreatUpdate) bool { return first.Equal(second) })

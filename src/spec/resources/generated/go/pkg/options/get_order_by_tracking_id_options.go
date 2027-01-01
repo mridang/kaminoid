@@ -11,5 +11,5 @@ import (
 // GetOrderByTrackingIdOptions carries the parameters for the GetOrderByTrackingId operation.
 type GetOrderByTrackingIdOptions struct {
 	SessionId uuid.UUID
-	Since     DateTime
+	Since DateTime
 }

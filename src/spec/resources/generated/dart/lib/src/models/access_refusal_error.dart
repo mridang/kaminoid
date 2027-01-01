@@ -14,14 +14,16 @@ class AccessRefusalError {
   /// Example: `denied`
   final String? code;
 
-  const AccessRefusalError({this.code});
+  const AccessRefusalError({
+    this.code,
+  });
 
   /// Creates a [AccessRefusalError] from a JSON map.
   factory AccessRefusalError.fromJson(Map<String, dynamic> json) {
     try {
-      return AccessRefusalError(
-        code: decodeAt('code', () => json['code'] as String?),
-      );
+    return AccessRefusalError(
+      code: decodeAt('code', () => json['code'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('AccessRefusalError', e);
     }
@@ -41,8 +43,12 @@ class AccessRefusalError {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  AccessRefusalError copyWith({Object? code = copyUnset}) {
-    return AccessRefusalError(code: copyField<String>(code, this.code));
+  AccessRefusalError copyWith({
+    Object? code = copyUnset,
+  }) {
+    return AccessRefusalError(
+      code: copyField<String>(code, this.code),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -52,7 +58,8 @@ class AccessRefusalError {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is AccessRefusalError && code == other.code;
+    return other is AccessRefusalError &&
+        code == other.code;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

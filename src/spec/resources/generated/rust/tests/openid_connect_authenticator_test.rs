@@ -16,16 +16,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use petstore::api_client::{ApiClient, RequestBody, RequestOptions};
+use petstore::{Clock, SystemClock};
 use petstore::api_http_response::ApiHttpResponse;
 use petstore::auth::oauth::{OAuth2Token, OpenIdConnectAuthenticator, SsoAuthAuthenticator};
 use petstore::auth::Authenticator;
 use petstore::auth::HttpAwareAuthenticator;
 use petstore::{
-    ApiException, ConfigurationException, DefaultApiClient, InternalServerErrorException,
-    NetworkException, NetworkTimeoutException, NotFoundException, OAuth2AuthorizationCodeException,
-    OAuth2TokenException, SecretString, SerializationException, TransportOptionsBuilder,
+    ApiException, ConfigurationException, DefaultApiClient, InternalServerErrorException, NetworkException, NetworkTimeoutException,
+    NotFoundException, OAuth2AuthorizationCodeException, OAuth2TokenException, SecretString, SerializationException,
+    TransportOptionsBuilder,
 };
-use petstore::{Clock, SystemClock};
 
 mod raw_server;
 
@@ -64,10 +64,7 @@ impl Clock for FakeClock {
         self.origin + *self.elapsed.lock().unwrap()
     }
 
-    fn sleep(
-        &self,
-        duration: std::time::Duration,
-    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> {
+    fn sleep(&self, duration: std::time::Duration) -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> {
         self.advance(duration);
         Box::pin(std::future::ready(()))
     }
@@ -128,21 +125,16 @@ impl FakeApiClient {
 
     fn enqueue(&self, body: &str, status_code: u16) {
         let mut responses = self.responses.lock().unwrap();
-        responses.push(Ok(ApiHttpResponse::new(
-            status_code,
-            body.to_string(),
-            petstore::ResponseHeaders::default(),
-        )));
+        responses.push(Ok(ApiHttpResponse::new(status_code, body.to_string(), petstore::ResponseHeaders::default())));
     }
 
     fn enqueue_cached(&self, body: &str, cache_control: &str) {
         let mut headers = HashMap::new();
         headers.insert("Cache-Control".to_string(), cache_control.to_string());
-        self.responses.lock().unwrap().push(Ok(ApiHttpResponse::new(
-            200,
-            body.to_string(),
-            petstore::ResponseHeaders::from(headers),
-        )));
+        self.responses
+            .lock()
+            .unwrap()
+            .push(Ok(ApiHttpResponse::new(200, body.to_string(), petstore::ResponseHeaders::from(headers))));
     }
 
     fn enqueue_error(&self, error: BoxError) {
@@ -178,13 +170,7 @@ impl ApiClient for FakeApiClient {
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
         options: &RequestOptions,
-    ) -> Pin<
-        Box<
-            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
-                + Send
-                + '_,
-        >,
-    > {
+    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
         if method == "GET" {
             *self.discovery_options.lock().unwrap() =
                 Some((options.no_redirect, options.no_default_headers));
@@ -198,13 +184,7 @@ impl ApiClient for FakeApiClient {
         url: &str,
         _headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
-    ) -> Pin<
-        Box<
-            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
-                + Send
-                + '_,
-        >,
-    > {
+    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
         {
             let mut last_method = self.last_method.lock().unwrap();
             *last_method = Some(method.to_string());
@@ -256,8 +236,7 @@ fn authenticator_at(discovery_url: &str) -> OpenIdConnectAuthenticator {
         "my-client-secret",
         "https://app.example.com/callback",
         vec!["openid".to_string(), "profile".to_string()],
-    )
-    .expect("a valid authenticator")
+    ).expect("a valid authenticator")
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -306,8 +285,7 @@ async fn the_authorization_url_always_requests_the_openid_scope_once() {
             "my-client-secret",
             "https://app.example.com/callback",
             scopes.clone(),
-        )
-        .expect("a valid authenticator");
+        ).expect("a valid authenticator");
         auth.set_api_client(client.clone());
 
         let url = auth
@@ -316,13 +294,7 @@ async fn the_authorization_url_always_requests_the_openid_scope_once() {
             .expect("should succeed");
 
         assert!(url.contains("scope=openid"), "scopes {:?}: {}", scopes, url);
-        assert_eq!(
-            1,
-            url.matches("openid").count(),
-            "scopes {:?}: {}",
-            scopes,
-            url
-        );
+        assert_eq!(1, url.matches("openid").count(), "scopes {:?}: {}", scopes, url);
     }
 }
 
@@ -338,9 +310,7 @@ async fn the_open_id_connect_authenticator_fetches_the_discovery_document() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
 
     assert_eq!("GET", client.last_method().unwrap());
     assert_eq!(
@@ -356,25 +326,13 @@ async fn the_open_id_connect_authenticator_fetches_the_discovery_document() {
 /* bhv: authoidc054 */
 async fn discovery_follows_a_redirect_and_carries_none_of_the_transport_default_headers() {
     let server = RawServer::serve(|conn| {
-        if conn
-            .head
-            .starts_with("GET /start/.well-known/openid-configuration ")
-        {
-            let _ = conn.head(
-                302,
-                &[
-                    "Location: /final/.well-known/openid-configuration",
-                    "Content-Length: 0",
-                ],
-            );
+        if conn.head.starts_with("GET /start/.well-known/openid-configuration ") {
+            let _ = conn.head(302, &["Location: /final/.well-known/openid-configuration", "Content-Length: 0"]);
             return;
         }
         /* The issuer must equal the configured discovery URL minus its well-known suffix. */
         let head = conn.head.to_lowercase();
-        let host = head
-            .lines()
-            .find_map(|line| line.strip_prefix("host: "))
-            .unwrap_or_default();
+        let host = head.lines().find_map(|line| line.strip_prefix("host: ")).unwrap_or_default();
         let body = r#"{"issuer":"http://HOST/start","authorization_endpoint":"http://HOST/authorize","token_endpoint":"http://HOST/token"}"#
             .replace("HOST", host);
         let _ = conn.head(200, &[&format!("Content-Length: {}", body.len())]);
@@ -393,14 +351,10 @@ async fn discovery_follows_a_redirect_and_carries_none_of_the_transport_default_
         "my-client-secret",
         "https://app.example.com/callback",
         vec!["openid".to_string()],
-    )
-    .expect("a valid authenticator");
+    ).expect("a valid authenticator");
     auth.set_api_client(client);
 
-    let url = auth
-        .build_authorization_url("state")
-        .await
-        .expect("discovery succeeds");
+    let url = auth.build_authorization_url("state").await.expect("discovery succeeds");
 
     assert!(url.starts_with(&server.url("/authorize")), "got: {}", url);
     let heads = server.heads();
@@ -414,8 +368,7 @@ async fn discovery_follows_a_redirect_and_carries_none_of_the_transport_default_
 /// sends, and a request that sets no retries is sent once.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoidc055 */
-async fn a_discovery_request_answered_with_503_is_sent_again_under_the_retry_settings_of_the_transport(
-) {
+async fn a_discovery_request_answered_with_503_is_sent_again_under_the_retry_settings_of_the_transport() {
     let sent = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = sent.clone();
     let server = RawServer::serve(move |conn| {
@@ -424,19 +377,13 @@ async fn a_discovery_request_answered_with_503_is_sent_again_under_the_retry_set
             return;
         }
         let head = conn.head.to_lowercase();
-        let host = head
-            .lines()
-            .find_map(|line| line.strip_prefix("host: "))
-            .unwrap_or_default();
+        let host = head.lines().find_map(|line| line.strip_prefix("host: ")).unwrap_or_default();
         let body = r#"{"issuer":"http://HOST","authorization_endpoint":"http://HOST/authorize","token_endpoint":"http://HOST/token"}"#
             .replace("HOST", host);
         let _ = conn.head(200, &[&format!("Content-Length: {}", body.len())]);
         let _ = conn.write(body.as_bytes());
     });
-    let transport = TransportOptionsBuilder::new()
-        .max_retries(1)
-        .build()
-        .expect("valid transport options");
+    let transport = TransportOptionsBuilder::new().max_retries(1).build().expect("valid transport options");
     let mut auth = OpenIdConnectAuthenticator::new(
         "https://api.example.com",
         &server.url("/.well-known/openid-configuration"),
@@ -444,14 +391,10 @@ async fn a_discovery_request_answered_with_503_is_sent_again_under_the_retry_set
         "my-client-secret",
         "https://app.example.com/callback",
         vec!["openid".to_string()],
-    )
-    .expect("a valid authenticator");
+    ).expect("a valid authenticator");
     auth.set_api_client(Arc::new(DefaultApiClient::new(Some(transport))));
 
-    let url = auth
-        .build_authorization_url("state")
-        .await
-        .expect("the second discovery succeeds");
+    let url = auth.build_authorization_url("state").await.expect("the second discovery succeeds");
 
     assert!(url.starts_with(&server.url("/authorize")), "got: {}", url);
     assert_eq!(2, sent.load(std::sync::atomic::Ordering::SeqCst));
@@ -471,9 +414,7 @@ async fn does_not_send_the_transport_default_headers_to_the_discovery_endpoint()
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.build_authorization_url("my-state")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("my-state").await.expect("should succeed");
 
     assert_eq!(Some((false, true)), client.discovery_options());
 }
@@ -525,10 +466,7 @@ async fn malformed_discovery_document_raises_serialization_exception() {
     client.enqueue("{not json", 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    let err = auth
-        .try_auth_headers()
-        .await
-        .expect_err("malformed discovery must fail");
+    let err = auth.try_auth_headers().await.expect_err("malformed discovery must fail");
     assert!(
         err.downcast_ref::<SerializationException>().is_some(),
         "expected SerializationException, got: {}",
@@ -546,24 +484,16 @@ async fn a_transport_failure_during_the_code_exchange_reaches_the_caller_as_the_
         r#"{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"#,
         200,
     );
-    client.enqueue_error(Box::new(
-        NetworkException::try_from(ApiException::new(
-            0,
-            "connection reset".to_string(),
-            None,
-            None,
-        ))
-        .expect("status 0"),
-    ));
+    client.enqueue_error(Box::new(NetworkException::try_from(ApiException::new(
+        0,
+        "connection reset".to_string(),
+        None,
+        None,
+    )).expect("status 0")));
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
-    let err = auth
-        .exchange_code("oidc-code")
-        .await
-        .expect_err("a failed exchange must fail");
+    auth.build_authorization_url("").await.expect("should succeed");
+    let err = auth.exchange_code("oidc-code").await.expect_err("a failed exchange must fail");
     let network = err
         .downcast_ref::<NetworkException>()
         .unwrap_or_else(|| panic!("expected NetworkException, got: {}", err));
@@ -576,21 +506,15 @@ async fn a_transport_failure_during_the_code_exchange_reaches_the_caller_as_the_
 /* bhv: authoidc006 */
 async fn discovery_transport_failure_propagates_network_exception() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue_error(Box::new(
-        NetworkException::try_from(ApiException::new(
-            0,
-            "connection refused".to_string(),
-            None,
-            None,
-        ))
-        .expect("status 0"),
-    ));
+    client.enqueue_error(Box::new(NetworkException::try_from(ApiException::new(
+        0,
+        "connection refused".to_string(),
+        None,
+        None,
+    )).expect("status 0")));
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    let err = auth
-        .build_authorization_url("")
-        .await
-        .expect_err("refused discovery must fail");
+    let err = auth.build_authorization_url("").await.expect_err("refused discovery must fail");
     let network = err
         .downcast_ref::<NetworkException>()
         .unwrap_or_else(|| panic!("expected NetworkException, got: {}", err));
@@ -603,10 +527,7 @@ async fn discovery_transport_failure_propagates_network_exception() {
     )));
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    let err = auth
-        .build_authorization_url("")
-        .await
-        .expect_err("timed-out discovery must fail");
+    let err = auth.build_authorization_url("").await.expect_err("timed-out discovery must fail");
     assert!(
         err.downcast_ref::<NetworkTimeoutException>().is_some(),
         "expected NetworkTimeoutException, got: {}",
@@ -630,12 +551,8 @@ async fn obtains_token_after_code_exchange() {
     auth.set_api_client(client.clone());
 
     // Must call build_authorization_url first to trigger discovery
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
-    auth.exchange_code("oidc-code")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
+    auth.exchange_code("oidc-code").await.expect("should succeed");
 
     let body = client.last_body().expect("should have body");
     assert!(body.contains("grant_type=authorization_code"));
@@ -659,12 +576,8 @@ async fn get_auth_headers_returns_bearer_after_exchange() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
-    auth.exchange_code("oidc-code")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
+    auth.exchange_code("oidc-code").await.expect("should succeed");
     let headers = auth.auth_headers().await;
 
     assert_eq!("Bearer oidc-tok", headers.get("Authorization").unwrap());
@@ -676,10 +589,7 @@ async fn a_discovery_document_without_an_authorization_endpoint_is_refused() {
     let client = Arc::new(FakeApiClient::new());
     // Missing authorization_endpoint must produce an error rather than build a
     // delegate with a null/empty endpoint URL.
-    client.enqueue(
-        r#"{"token_endpoint":"https://auth.example.com/token"}"#,
-        200,
-    );
+    client.enqueue(r#"{"token_endpoint":"https://auth.example.com/token"}"#, 200);
 
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
@@ -690,12 +600,7 @@ async fn a_discovery_document_without_an_authorization_endpoint_is_refused() {
         .expect_err("a discovery document missing authorization_endpoint must produce an error");
     let serialization_error = err
         .downcast_ref::<SerializationException>()
-        .unwrap_or_else(|| {
-            panic!(
-                "an incomplete discovery document is a SerializationException, got: {}",
-                err
-            )
-        });
+        .unwrap_or_else(|| panic!("an incomplete discovery document is a SerializationException, got: {}", err));
     assert!(
         serialization_error
             .message()
@@ -759,12 +664,8 @@ async fn fetches_discovery_document_only_once() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
 
     // The cached discovery document must be reused on the second call.
     assert_eq!(1, client.get_count());
@@ -784,12 +685,8 @@ async fn a_max_age_beyond_one_year_is_clamped_to_one_year() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
 
     assert_eq!(1, client.get_count());
 }
@@ -823,12 +720,8 @@ async fn caches_the_discovery_document_for_the_cache_control_max_age() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
     assert_eq!(2, client.get_count());
 
     let client = Arc::new(FakeApiClient::new());
@@ -836,12 +729,8 @@ async fn caches_the_discovery_document_for_the_cache_control_max_age() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
     assert_eq!(1, client.get_count());
 }
 
@@ -857,22 +746,12 @@ async fn generated_scheme_wrapper_discovers_from_its_spec_url_and_sends_the_open
         Some("id"),
         Some("secret"),
         Some("https://app.example.com/callback"),
-    )
-    .unwrap();
-    auth.as_http_aware_mut()
-        .expect("http aware")
-        .set_api_client(client.clone());
+    ).unwrap();
+    auth.as_http_aware_mut().expect("http aware").set_api_client(client.clone());
 
-    let url = auth
-        .build_authorization_url("")
-        .await
-        .expect("should succeed");
+    let url = auth.build_authorization_url("").await.expect("should succeed");
 
-    assert!(
-        url.starts_with("https://auth.example.com/authorize?"),
-        "{}",
-        url
-    );
+    assert!(url.starts_with("https://auth.example.com/authorize?"), "{}", url);
     assert_eq!("GET", client.last_method().unwrap());
     assert_eq!(
         "https://auth.example.com/.well-known/openid-configuration",
@@ -905,9 +784,7 @@ async fn a_call_made_during_a_code_exchange_reuses_the_discovered_configuration(
 
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
 
     let exchange = auth.exchange_code("oidc-code");
     let concurrent = async {
@@ -940,18 +817,14 @@ async fn a_cancelled_code_exchange_keeps_the_discovered_delegate_for_later_calls
 
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
 
     tokio::select! {
         _ = auth.exchange_code("oidc-code") => panic!("the gated exchange must not finish"),
         _ = client.wait_for_post() => {}
     }
 
-    auth.build_authorization_url("")
-        .await
-        .expect("the delegate must survive a dropped call");
+    auth.build_authorization_url("").await.expect("the delegate must survive a dropped call");
     assert_eq!(1, client.get_count());
 }
 
@@ -970,29 +843,14 @@ async fn rediscovery_after_max_age_expiry_keeps_the_exchanged_session() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("oidc-code")
-        .await
-        .expect("the exchange succeeds");
-    let headers = auth
-        .try_auth_headers()
-        .await
-        .expect("the session survives rediscovery");
-    let url = auth
-        .build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.exchange_code("oidc-code").await.expect("the exchange succeeds");
+    let headers = auth.try_auth_headers().await.expect("the session survives rediscovery");
+    let url = auth.build_authorization_url("").await.expect("should succeed");
 
-    assert_eq!(
-        Some(&"Bearer oidc-tok".to_string()),
-        headers.get("Authorization")
-    );
+    assert_eq!(Some(&"Bearer oidc-tok".to_string()), headers.get("Authorization"));
     assert_eq!(2, client.get_count());
     assert_eq!(Some("GET".to_string()), client.last_method());
-    assert!(
-        url.starts_with("https://auth.example.com/authorize-v2?"),
-        "{}",
-        url
-    );
+    assert!(url.starts_with("https://auth.example.com/authorize-v2?"), "{}", url);
 }
 
 /// A failed rediscovery surfaces its typed error and keeps the old delegate;
@@ -1008,24 +866,12 @@ async fn failed_rediscovery_keeps_the_old_delegate() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("oidc-code")
-        .await
-        .expect("the exchange succeeds");
-    let err = auth
-        .try_auth_headers()
-        .await
-        .expect_err("the rediscovery fails");
+    auth.exchange_code("oidc-code").await.expect("the exchange succeeds");
+    let err = auth.try_auth_headers().await.expect_err("the rediscovery fails");
     let headers = auth.try_auth_headers().await.expect("the retry succeeds");
 
-    assert!(
-        err.downcast_ref::<InternalServerErrorException>().is_some(),
-        "got: {}",
-        err
-    );
-    assert_eq!(
-        Some(&"Bearer oidc-tok".to_string()),
-        headers.get("Authorization")
-    );
+    assert!(err.downcast_ref::<InternalServerErrorException>().is_some(), "got: {}", err);
+    assert_eq!(Some(&"Bearer oidc-tok".to_string()), headers.get("Authorization"));
     assert_eq!(3, client.get_count());
 }
 
@@ -1045,9 +891,7 @@ async fn concurrent_callers_on_a_cold_authenticator_share_one_discovery_request(
     );
 
     for url in [a, b, c] {
-        assert!(url
-            .expect("should succeed")
-            .starts_with("https://auth.example.com/authorize?"));
+        assert!(url.expect("should succeed").starts_with("https://auth.example.com/authorize?"));
     }
     assert_eq!(1, client.get_count());
 }
@@ -1084,11 +928,7 @@ async fn discovery_accepts_a_matching_issuer_with_a_trailing_slash() {
         .build_authorization_url("")
         .await
         .expect("a trailing slash on the issuer is accepted");
-    assert!(
-        url.starts_with("https://auth.example.com/authorize?"),
-        "{}",
-        url
-    );
+    assert!(url.starts_with("https://auth.example.com/authorize?"), "{}", url);
 }
 
 /// An empty state is left out of the authorization URL.
@@ -1099,15 +939,8 @@ async fn omits_an_empty_state_from_the_authorization_url() {
     client.enqueue(DISCOVERY, 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client);
-    let url = auth
-        .build_authorization_url("")
-        .await
-        .expect("should succeed");
-    assert!(
-        url.starts_with("https://auth.example.com/authorize?"),
-        "{}",
-        url
-    );
+    let url = auth.build_authorization_url("").await.expect("should succeed");
+    assert!(url.starts_with("https://auth.example.com/authorize?"), "{}", url);
     assert!(!url.contains("state="), "{}", url);
 }
 
@@ -1118,30 +951,16 @@ async fn omits_an_empty_state_from_the_authorization_url() {
 async fn invalidate_access_token_keeps_the_session_and_the_refresh_token() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(DISCOVERY, 200);
-    client.enqueue(
-        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
-        200,
-    );
-    client.enqueue(
-        r#"{"access_token":"tok2","refresh_token":"ref1","expires_in":3600}"#,
-        200,
-    );
+    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(r#"{"access_token":"tok2","refresh_token":"ref1","expires_in":3600}"#, 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    auth.exchange_code("oidc-code")
-        .await
-        .expect("the exchange succeeds");
+    auth.exchange_code("oidc-code").await.expect("the exchange succeeds");
 
     assert!(auth.invalidate_access_token().await);
-    let headers = auth
-        .try_auth_headers()
-        .await
-        .expect("the refresh renews the token");
+    let headers = auth.try_auth_headers().await.expect("the refresh renews the token");
 
-    assert_eq!(
-        Some(&"Bearer tok2".to_string()),
-        headers.get("Authorization")
-    );
+    assert_eq!(Some(&"Bearer tok2".to_string()), headers.get("Authorization"));
     assert_eq!(1, client.get_count());
     let body = client.last_body().expect("a refresh request body");
     assert!(body.contains("grant_type=refresh_token"), "{}", body);
@@ -1163,10 +982,7 @@ async fn rediscovery_keeps_the_pkce_verifier_of_the_authorization_url() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    let url = auth
-        .build_authorization_url("")
-        .await
-        .expect("should succeed");
+    let url = auth.build_authorization_url("").await.expect("should succeed");
     let challenge = url
         .split_once('?')
         .expect("a query string")
@@ -1176,9 +992,7 @@ async fn rediscovery_keeps_the_pkce_verifier_of_the_authorization_url() {
         .expect("a code_challenge")
         .to_string();
 
-    auth.exchange_code("oidc-code")
-        .await
-        .expect("the exchange succeeds");
+    auth.exchange_code("oidc-code").await.expect("the exchange succeeds");
 
     let body = client.last_body().expect("a token request body");
     let verifier = body
@@ -1218,13 +1032,7 @@ async fn a_discovery_issuer_that_does_not_match_the_discovery_url_is_refused() {
         let result = auth.build_authorization_url("").await;
 
         let outcome = result.as_ref().err().map(|e| e.to_string());
-        assert_eq!(
-            accepted,
-            result.is_ok(),
-            "issuer {:?}: {:?}",
-            issuer,
-            outcome
-        );
+        assert_eq!(accepted, result.is_ok(), "issuer {:?}: {:?}", issuer, outcome);
         if !accepted {
             let err = result.unwrap_err();
             let serialization = err
@@ -1262,13 +1070,7 @@ async fn discovery_rejects_a_clear_text_endpoint_unless_it_is_loopback() {
 
         let result = auth.build_authorization_url("").await;
 
-        assert_eq!(
-            accepted,
-            result.is_ok(),
-            "endpoint {}: {:?}",
-            endpoint,
-            result.err()
-        );
+        assert_eq!(accepted, result.is_ok(), "endpoint {}: {:?}", endpoint, result.err());
     }
 }
 
@@ -1278,20 +1080,17 @@ async fn discovery_rejects_a_clear_text_endpoint_unless_it_is_loopback() {
 async fn a_discovery_document_without_an_issuer_is_rejected() {
     for issuer in ["", "\"issuer\":null,", "\"issuer\":7,"] {
         let client = Arc::new(FakeApiClient::new());
-        let endpoints = r#""authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"#;
+        let endpoints =
+            r#""authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"#;
         client.enqueue(&["{", issuer, endpoints].concat(), 200);
         let mut auth = create_authenticator();
         auth.set_api_client(client);
 
-        let err = auth
-            .build_authorization_url("")
-            .await
-            .expect_err("no issuer must be refused");
+        let err = auth.build_authorization_url("").await.expect_err("no issuer must be refused");
 
         assert!(err.is::<SerializationException>(), "{issuer}: {err}");
         assert!(
-            err.to_string()
-                .contains("OIDC discovery document issuer does not match the discovery URL"),
+            err.to_string().contains("OIDC discovery document issuer does not match the discovery URL"),
             "{issuer}: {err}"
         );
     }
@@ -1301,33 +1100,16 @@ async fn a_discovery_document_without_an_issuer_is_rejected() {
  * fetched over https or from a loopback host. */
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoidc051 */
-async fn a_clear_text_discovery_url_on_a_host_that_is_not_loopback_is_refused_before_any_request_is_sent(
-) {
-    for host in [
-        "auth.example.com",
-        "idp.localhost",
-        "127.example.com",
-        "127.0.0.1.example.com",
-        "192.168.1.10",
-    ] {
+async fn a_clear_text_discovery_url_on_a_host_that_is_not_loopback_is_refused_before_any_request_is_sent() {
+    for host in ["auth.example.com", "idp.localhost", "127.example.com", "127.0.0.1.example.com", "192.168.1.10"] {
         let client = Arc::new(FakeApiClient::new());
         let mut auth = authenticator_at(&format!("http://{host}/.well-known/openid-configuration"));
         auth.set_api_client(client.clone());
 
-        let err = auth
-            .build_authorization_url("")
-            .await
-            .expect_err("clear text must be refused");
+        let err = auth.build_authorization_url("").await.expect_err("clear text must be refused");
 
-        assert!(
-            err.is::<petstore::errors::ConfigurationException>(),
-            "{host}: {err}"
-        );
-        assert_eq!(
-            "invalid argument: OIDC discovery URL must use https",
-            err.to_string(),
-            "{host}"
-        );
+        assert!(err.is::<petstore::errors::ConfigurationException>(), "{host}: {err}");
+        assert_eq!("invalid argument: OIDC discovery URL must use https", err.to_string(), "{host}");
         assert_eq!(0, client.get_count(), "{host}");
     }
 
@@ -1338,10 +1120,7 @@ async fn a_clear_text_discovery_url_on_a_host_that_is_not_loopback_is_refused_be
     );
     let mut loopback = authenticator_at("http://127.0.0.2:8080/.well-known/openid-configuration");
     loopback.set_api_client(client);
-    loopback
-        .build_authorization_url("")
-        .await
-        .expect("a loopback discovery URL is accepted");
+    loopback.build_authorization_url("").await.expect("a loopback discovery URL is accepted");
 }
 
 /* The loopback hosts are localhost, the addresses of 127.0.0.0/8 and ::1. */
@@ -1370,17 +1149,11 @@ async fn a_clear_text_endpoint_is_accepted_on_a_loopback_host_only() {
 
         let result = auth.build_authorization_url("").await;
 
-        assert_eq!(
-            accepted,
-            result.is_ok(),
-            "{host}: {:?}",
-            result.as_ref().err()
-        );
+        assert_eq!(accepted, result.is_ok(), "{host}: {:?}", result.as_ref().err());
         if let Err(err) = result {
             assert!(err.is::<SerializationException>(), "{host}: {err}");
             assert!(
-                err.to_string()
-                    .contains("OIDC discovery document 'token_endpoint' must be an https URL"),
+                err.to_string().contains("OIDC discovery document 'token_endpoint' must be an https URL"),
                 "{host}: {err}"
             );
         }
@@ -1398,23 +1171,13 @@ async fn a_max_age_too_long_for_an_integer_is_read_as_the_one_year_ceiling() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
     clock.advance(std::time::Duration::from_secs(31_535_999));
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
-    assert_eq!(
-        1,
-        client.get_count(),
-        "kept for the year, not for the one-day default"
-    );
+    auth.build_authorization_url("").await.expect("should succeed");
+    assert_eq!(1, client.get_count(), "kept for the year, not for the one-day default");
 
     clock.advance(std::time::Duration::from_secs(1));
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
     assert_eq!(2, client.get_count());
 }
 
@@ -1430,9 +1193,7 @@ async fn a_discovery_document_served_with_max_age_of_zero_is_fetched_again_on_ev
     auth.set_api_client(client.clone());
 
     for _ in 0..3 {
-        auth.build_authorization_url("")
-            .await
-            .expect("should succeed");
+        auth.build_authorization_url("").await.expect("should succeed");
     }
 
     assert_eq!(3, client.get_count());
@@ -1449,13 +1210,9 @@ async fn a_cached_discovery_document_is_fetched_again_once_its_max_age_has_elaps
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
     clock.advance(std::time::Duration::from_millis(1100));
-    auth.build_authorization_url("")
-        .await
-        .expect("should succeed");
+    auth.build_authorization_url("").await.expect("should succeed");
 
     assert_eq!(2, client.get_count());
 }
@@ -1520,12 +1277,8 @@ async fn a_discovery_response_without_a_usable_max_age_is_cached_for_the_default
         let mut auth = create_authenticator();
         auth.set_api_client(client.clone());
 
-        auth.build_authorization_url("")
-            .await
-            .expect("should succeed");
-        auth.build_authorization_url("")
-            .await
-            .expect("should succeed");
+        auth.build_authorization_url("").await.expect("should succeed");
+        auth.build_authorization_url("").await.expect("should succeed");
 
         assert_eq!(1, client.get_count(), "Cache-Control: {}", cache_control);
     }
@@ -1542,32 +1295,17 @@ async fn after_the_cached_discovery_document_expires_later_calls_use_the_newly_f
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    let first = auth
-        .build_authorization_url("")
-        .await
-        .expect("should succeed");
+    let first = auth.build_authorization_url("").await.expect("should succeed");
     clock.advance(std::time::Duration::from_millis(1100));
-    let second = auth
-        .build_authorization_url("")
-        .await
-        .expect("should succeed");
+    let second = auth.build_authorization_url("").await.expect("should succeed");
 
-    assert!(
-        first.starts_with("https://auth.example.com/authorize?"),
-        "{}",
-        first
-    );
-    assert!(
-        second.starts_with("https://auth.example.com/authorize-v2?"),
-        "{}",
-        second
-    );
+    assert!(first.starts_with("https://auth.example.com/authorize?"), "{}", first);
+    assert!(second.starts_with("https://auth.example.com/authorize-v2?"), "{}", second);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc070 */
-async fn a_discovery_document_that_is_not_a_json_object_raises_a_serialization_error_without_the_body(
-) {
+async fn a_discovery_document_that_is_not_a_json_object_raises_a_serialization_error_without_the_body() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"["leaked-body"]"#, 200);
     let mut auth = create_authenticator();
@@ -1578,17 +1316,8 @@ async fn a_discovery_document_that_is_not_a_json_object_raises_a_serialization_e
         .await
         .expect_err("a discovery document that is not an object must fail");
 
-    assert!(
-        err.downcast_ref::<SerializationException>().is_some(),
-        "{}",
-        err
-    );
-    assert!(
-        err.to_string()
-            .contains("OIDC discovery document is not a JSON object"),
-        "{}",
-        err
-    );
+    assert!(err.downcast_ref::<SerializationException>().is_some(), "{}", err);
+    assert!(err.to_string().contains("OIDC discovery document is not a JSON object"), "{}", err);
     assert!(err.source().is_none());
     assert!(!err.to_string().contains("leaked-body"), "{}", err);
 }
@@ -1601,10 +1330,7 @@ async fn an_open_id_connect_authorization_url_carries_an_s256_pkce_challenge_and
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    let url = auth
-        .build_authorization_url("")
-        .await
-        .expect("should succeed");
+    let url = auth.build_authorization_url("").await.expect("should succeed");
 
     let query = url.split_once('?').expect("a query string").1;
     let pairs: Vec<&str> = query.split('&').collect();
@@ -1615,9 +1341,7 @@ async fn an_open_id_connect_authorization_url_carries_an_s256_pkce_challenge_and
         .expect("a code_challenge");
     assert_eq!(43, challenge.len(), "{}", challenge);
     assert!(
-        challenge
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
+        challenge.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
         "{}",
         challenge
     );
@@ -1639,26 +1363,12 @@ async fn oidc_discovery_runs_again_when_the_cached_document_expires_or_its_max_a
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    let first = auth
-        .build_authorization_url("")
-        .await
-        .expect("should succeed");
+    let first = auth.build_authorization_url("").await.expect("should succeed");
     clock.advance(std::time::Duration::from_millis(1100));
-    let second = auth
-        .build_authorization_url("")
-        .await
-        .expect("should succeed");
+    let second = auth.build_authorization_url("").await.expect("should succeed");
 
-    assert!(
-        first.starts_with("https://auth.example.com/authorize?"),
-        "{}",
-        first
-    );
-    assert!(
-        second.starts_with("https://auth.example.com/authorize-v2?"),
-        "{}",
-        second
-    );
+    assert!(first.starts_with("https://auth.example.com/authorize?"), "{}", first);
+    assert!(second.starts_with("https://auth.example.com/authorize-v2?"), "{}", second);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1685,13 +1395,7 @@ async fn a_discovery_document_whose_issuer_names_another_server_is_rejected() {
         let result = auth.build_authorization_url("").await;
 
         let outcome = result.as_ref().err().map(|e| e.to_string());
-        assert_eq!(
-            accepted,
-            result.is_ok(),
-            "issuer {:?}: {:?}",
-            issuer,
-            outcome
-        );
+        assert_eq!(accepted, result.is_ok(), "issuer {:?}: {:?}", issuer, outcome);
         if !accepted {
             let err = result.unwrap_err();
             let serialization = err
@@ -1771,17 +1475,12 @@ fn nonce_of(url: &str) -> String {
 
 /// Builds an authorization URL, then answers the code exchange with the
 /// id_token that `id_token_for` makes from the URL's nonce.
-async fn authenticator_returning(
-    id_token_for: impl Fn(&str) -> String,
-) -> OpenIdConnectAuthenticator {
+async fn authenticator_returning(id_token_for: impl Fn(&str) -> String) -> OpenIdConnectAuthenticator {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(ISSUER_DISCOVERY, 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    let url = auth
-        .build_authorization_url("s")
-        .await
-        .expect("should succeed");
+    let url = auth.build_authorization_url("s").await.expect("should succeed");
     let body = serde_json::json!({
         "access_token": "oidc-tok",
         "expires_in": 3600,
@@ -1807,24 +1506,12 @@ async fn each_authorization_url_carries_a_fresh_nonce() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    let first = nonce_of(
-        &auth
-            .build_authorization_url("s")
-            .await
-            .expect("should succeed"),
-    );
-    let second = nonce_of(
-        &auth
-            .build_authorization_url("s")
-            .await
-            .expect("should succeed"),
-    );
+    let first = nonce_of(&auth.build_authorization_url("s").await.expect("should succeed"));
+    let second = nonce_of(&auth.build_authorization_url("s").await.expect("should succeed"));
 
     assert_eq!(43, first.len(), "{}", first);
     assert!(
-        first
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
+        first.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
         "{}",
         first
     );
@@ -1835,22 +1522,13 @@ async fn each_authorization_url_carries_a_fresh_nonce() {
 /* bhv: authoidc035 */
 async fn an_id_token_with_the_right_nonce_issuer_audience_and_a_future_expiry_is_accepted() {
     let auth = authenticator_returning(|nonce| {
-        id_token(&claims(
-            nonce,
-            "aud",
-            serde_json::json!(["other", "my-client-id"]),
-        ))
+        id_token(&claims(nonce, "aud", serde_json::json!(["other", "my-client-id"])))
     })
     .await;
 
-    auth.exchange_code("oidc-code")
-        .await
-        .expect("the exchange succeeds");
+    auth.exchange_code("oidc-code").await.expect("the exchange succeeds");
 
-    let headers = auth
-        .try_auth_headers()
-        .await
-        .expect("headers after the exchange");
+    let headers = auth.try_auth_headers().await.expect("headers after the exchange");
     assert_eq!("Bearer oidc-tok", headers.get("Authorization").unwrap());
 }
 
@@ -1862,10 +1540,7 @@ async fn an_id_token_with_a_different_nonce_from_the_authorization_url_is_reject
     })
     .await;
 
-    let error = auth
-        .exchange_code("oidc-code")
-        .await
-        .expect_err("the exchange fails");
+    let error = auth.exchange_code("oidc-code").await.expect_err("the exchange fails");
 
     assert_eq!(
         "The id_token nonce does not match the authorization request",
@@ -1877,18 +1552,11 @@ async fn an_id_token_with_a_different_nonce_from_the_authorization_url_is_reject
 /* bhv: authoidc037 */
 async fn an_id_token_with_a_different_issuer_from_the_discovered_issuer_is_rejected() {
     let auth = authenticator_returning(|nonce| {
-        id_token(&claims(
-            nonce,
-            "iss",
-            serde_json::json!("https://evil.example.com"),
-        ))
+        id_token(&claims(nonce, "iss", serde_json::json!("https://evil.example.com")))
     })
     .await;
 
-    let error = auth
-        .exchange_code("oidc-code")
-        .await
-        .expect_err("the exchange fails");
+    let error = auth.exchange_code("oidc-code").await.expect_err("the exchange fails");
 
     assert_eq!(
         "The id_token issuer does not match the discovered issuer",
@@ -1904,10 +1572,7 @@ async fn an_id_token_whose_audience_lacks_the_client_id_is_rejected_with_the_oau
     })
     .await;
 
-    let error = auth
-        .exchange_code("oidc-code")
-        .await
-        .expect_err("the exchange fails");
+    let error = auth.exchange_code("oidc-code").await.expect_err("the exchange fails");
 
     assert_eq!(
         "The id_token audience does not contain the client id",
@@ -1919,18 +1584,11 @@ async fn an_id_token_whose_audience_lacks_the_client_id_is_rejected_with_the_oau
 /* bhv: authoidc039 */
 async fn an_id_token_expired_beyond_the_clock_skew_is_rejected_with_the_oauth2_token_error() {
     let auth = authenticator_returning(|nonce| {
-        id_token(&claims(
-            nonce,
-            "exp",
-            serde_json::json!(now_seconds() - 120),
-        ))
+        id_token(&claims(nonce, "exp", serde_json::json!(now_seconds() - 120)))
     })
     .await;
 
-    let error = auth
-        .exchange_code("oidc-code")
-        .await
-        .expect_err("the exchange fails");
+    let error = auth.exchange_code("oidc-code").await.expect_err("the exchange fails");
 
     assert_eq!("The id_token has expired", token_error_message(&error));
 }
@@ -1940,10 +1598,7 @@ async fn an_id_token_expired_beyond_the_clock_skew_is_rejected_with_the_oauth2_t
 async fn an_id_token_that_is_not_a_decodable_jwt_is_rejected_with_the_oauth2_token_error() {
     let auth = authenticator_returning(|_| "not-a-jwt".to_string()).await;
 
-    let error = auth
-        .exchange_code("oidc-code")
-        .await
-        .expect_err("the exchange fails");
+    let error = auth.exchange_code("oidc-code").await.expect_err("the exchange fails");
 
     assert_eq!("The id_token is malformed", token_error_message(&error));
 }
@@ -1955,25 +1610,16 @@ async fn a_rejected_id_token_leaves_no_session_behind() {
         id_token(&claims(nonce, "nonce", serde_json::json!("replayed")))
     })
     .await;
-    auth.exchange_code("oidc-code")
-        .await
-        .expect_err("the exchange fails");
+    auth.exchange_code("oidc-code").await.expect_err("the exchange fails");
 
     let error = auth.try_auth_headers().await.expect_err("no session");
 
-    assert!(
-        error
-            .downcast_ref::<OAuth2AuthorizationCodeException>()
-            .is_some(),
-        "{}",
-        error
-    );
+    assert!(error.downcast_ref::<OAuth2AuthorizationCodeException>().is_some(), "{}", error);
 }
 
 #[test]
 /* bhv: authoidc951 */
-fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
-) {
+fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built() {
     for (id, secret, credential) in [
         ("a\r\nb", "my-client-secret", "client id"),
         ("my-client-id", "a\nb", "client secret"),
@@ -1997,8 +1643,7 @@ fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_aut
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoidc950 */
-async fn a_token_restored_before_the_first_discovery_needs_no_code_exchange_and_a_revoked_one_needs_a_new_exchange(
-) {
+async fn a_token_restored_before_the_first_discovery_needs_no_code_exchange_and_a_revoked_one_needs_a_new_exchange() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(DISCOVERY, 200);
     client.enqueue("", 200);
@@ -2012,26 +1657,15 @@ async fn a_token_restored_before_the_first_discovery_needs_no_code_exchange_and_
     })
     .await;
 
-    let headers = auth
-        .try_auth_headers()
-        .await
-        .expect("the restored token is used");
-    assert_eq!(
-        Some("Bearer saved"),
-        headers.get("Authorization").map(String::as_str)
-    );
+    let headers = auth.try_auth_headers().await.expect("the restored token is used");
+    assert_eq!(Some("Bearer saved"), headers.get("Authorization").map(String::as_str));
 
-    auth.revoke_token(Some("https://auth.example.com/revoke"))
-        .await
-        .expect("the revocation succeeds");
+    auth.revoke_token(Some("https://auth.example.com/revoke")).await.expect("the revocation succeeds");
     assert_eq!(
         Some("client_id=my-client-id&client_secret=my-client-secret&token=saved&token_type_hint=access_token"),
         client.last_body().as_deref()
     );
-    let error = auth
-        .try_auth_headers()
-        .await
-        .expect_err("the session is gone");
+    let error = auth.try_auth_headers().await.expect_err("the session is gone");
     assert_eq!(
         Some(&OAuth2AuthorizationCodeException::CodeNotExchanged),
         error.downcast_ref::<OAuth2AuthorizationCodeException>()

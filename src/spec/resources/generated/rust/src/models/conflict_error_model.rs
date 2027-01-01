@@ -19,7 +19,9 @@ pub struct ConflictErrorModel {
 impl ConflictErrorModel {
     /// Creates a new ConflictErrorModel instance with required parameters.
     pub fn new() -> Self {
-        Self { reason: None }
+        Self {
+            reason: None,
+        }
     }
 
     /// Returns this value with `reason` replaced, every other field kept.

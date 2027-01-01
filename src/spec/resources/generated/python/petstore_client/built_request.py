@@ -13,7 +13,6 @@ from typing import Dict, Union
 from petstore_client.body_source import BodySource
 from petstore_client.default_api_client import _redact_url
 
-
 @dataclass(frozen=True, repr=False)
 class BuiltRequest:
     """The finished request of an operation that was not sent (D964).
@@ -40,4 +39,4 @@ class BuiltRequest:
     """The serialised bytes, a :class:`BodySource` for a binary or multipart body, or ``None``."""
 
     def __repr__(self) -> str:
-        return f"BuiltRequest(method={self.method}, url={_redact_url(self.url)})"
+        return f'BuiltRequest(method={self.method}, url={_redact_url(self.url)})'

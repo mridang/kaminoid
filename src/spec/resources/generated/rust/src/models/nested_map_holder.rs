@@ -14,27 +14,22 @@ use super::Tag;
 /// NestedMapHolder is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct NestedMapHolder {
-    #[serde(
-        rename = "scopes",
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::object_serializer::sorted_map::option"
-    )]
+    #[serde(rename = "scopes", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
     pub scopes: Option<std::collections::HashMap<String, std::collections::HashMap<String, Tag>>>,
 }
 
 impl NestedMapHolder {
     /// Creates a new NestedMapHolder instance with required parameters.
     pub fn new() -> Self {
-        Self { scopes: None }
+        Self {
+            scopes: None,
+        }
     }
 
     /// Returns this value with `scopes` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_scopes(
-        mut self,
-        scopes: std::collections::HashMap<String, std::collections::HashMap<String, Tag>>,
-    ) -> Self {
+    pub fn with_scopes(mut self, scopes: std::collections::HashMap<String, std::collections::HashMap<String, Tag>>) -> Self {
         self.scopes = Some(scopes);
         self
     }

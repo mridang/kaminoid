@@ -102,4 +102,5 @@ defmodule PetstoreClient.Models.ParcelSealKeyed do
       kind: "String.t()"
     }
   end
+
 end

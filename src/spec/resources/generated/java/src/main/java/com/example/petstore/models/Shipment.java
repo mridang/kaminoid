@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,19 +13,26 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Shipment. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Shipment.Builder.class)
 public class Shipment {
 
-  /** The {@code kind} property. */
+  /**
+   * The {@code kind} property.
+   */
   @JsonProperty("kind")
   public final String kind;
 
-  /** The {@code customsCode} property. */
+  /**
+   * The {@code customsCode} property.
+   */
   @JsonProperty("customsCode")
   @Nullable
   public final String customsCode;
 
-  /** The {@code postcode} property. */
+  /**
+   * The {@code postcode} property.
+   */
   @JsonProperty("postcode")
   @Nullable
   public final String postcode;
@@ -45,9 +51,12 @@ public class Shipment {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Shipment(Builder builder) {
     builder.requireNullableProperties();
-    this.kind = java.util.Objects.requireNonNull(builder.kind, "kind is required");
-    this.customsCode = builder.customsCode;
-    this.postcode = builder.postcode;
+    this.kind =
+        java.util.Objects.requireNonNull(builder.kind, "kind is required");
+    this.customsCode =
+        builder.customsCode;
+    this.postcode =
+        builder.postcode;
   }
 
   /**
@@ -60,8 +69,8 @@ public class Shipment {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -95,8 +104,7 @@ public class Shipment {
      * @return this builder
      */
     @JsonProperty("kind")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder kind(String kind) {
       this.kind = kind;
       return this;
@@ -127,7 +135,8 @@ public class Shipment {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -154,9 +163,7 @@ public class Shipment {
     if (!(o instanceof Shipment other)) {
       return false;
     }
-    return java.util.Objects.equals(this.kind, other.kind)
-        && java.util.Objects.equals(this.customsCode, other.customsCode)
-        && java.util.Objects.equals(this.postcode, other.postcode);
+    return java.util.Objects.equals(this.kind, other.kind) && java.util.Objects.equals(this.customsCode, other.customsCode) && java.util.Objects.equals(this.postcode, other.postcode);
   }
 
   @Override

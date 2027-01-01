@@ -49,7 +49,8 @@ func (o DossierStepGate) WithoutCondition() DossierStepGate {
 
 // NewDossierStepGate creates a new DossierStepGate instance.
 func NewDossierStepGate() *DossierStepGate {
-	return &DossierStepGate{}
+	return &DossierStepGate{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

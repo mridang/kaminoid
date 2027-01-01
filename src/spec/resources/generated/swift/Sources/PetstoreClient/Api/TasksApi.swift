@@ -11,111 +11,104 @@ import Foundation
 
 /// TasksApi provides methods for the Tasks API group.
 public final class TasksApi: BaseApi, TasksApiProtocol, @unchecked Sendable {
-  /// Creates a new `TasksApi`.
-  public override init(
-    apiClient: ApiClient? = nil, config: Configuration? = nil, authenticator: Authenticator? = nil,
-    schemeAuthenticators: [String: Authenticator] = [:]
-  ) {
-    super.init(
-      apiClient: apiClient, config: config, authenticator: authenticator,
-      schemeAuthenticators: schemeAuthenticators)
-  }
-
-  /* What the specification says about getCurrentTask. */
-  private static let getCurrentTaskMetadata = OperationMetadata(
-    operationId: "getCurrentTask",
-    method: "GET",
-    urlTemplate: "/tasks/current",
-    tags: ["tasks"],
-    summary: "",
-    deprecated: false,
-    security: [],
-    extensions: [:])
-
-  ///
-  /// - Parameters:
-  ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-  ///
-  /// - Tags: tasks
-  public func getCurrentTask(options: GetCurrentTaskOptions? = nil) async throws -> Task {
-    let result = try await getCurrentTaskWithHTTPInfo(options: options)
-    guard let data = result.data else {
-      throw ApiException(
-        statusCode: result.statusCode,
-        message: "Expected a response body for getCurrentTask but received none",
-        responseBody: result.rawBody,
-        responseHeaders: result.headers
-      )
+    /// Creates a new `TasksApi`.
+    public override init(
+        apiClient: ApiClient? = nil, config: Configuration? = nil, authenticator: Authenticator? = nil,
+        schemeAuthenticators: [String: Authenticator] = [:]
+    ) {
+        super.init(
+            apiClient: apiClient, config: config, authenticator: authenticator,
+            schemeAuthenticators: schemeAuthenticators)
     }
-    return data
-  }
 
-  /// The getCurrentTask operation, with its status code, headers and body.
-  ///
-  /// - Tags: tasks
-  public func getCurrentTaskWithHTTPInfo(options: GetCurrentTaskOptions? = nil) async throws
-    -> ApiResult<Task>
-  {
-    let params = try getCurrentTaskParams(options: options)
+    /* What the specification says about getCurrentTask. */
+    private static let getCurrentTaskMetadata = OperationMetadata(
+        operationId: "getCurrentTask",
+        method: "GET",
+        urlTemplate: "/tasks/current",
+        tags: ["tasks"],
+        summary: "",
+        deprecated: false,
+        security: [],
+        extensions: [:])
 
-    return try await invokeAPIForResult(params, as: Task.self)
-  }
+    ///
+    /// - Parameters:
+    ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+    ///
+    /// - Tags: tasks
+    public func getCurrentTask(options: GetCurrentTaskOptions? = nil) async throws -> Task {
+        let result = try await getCurrentTaskWithHTTPInfo(options: options)
+        guard let data = result.data else {
+            throw ApiException(
+                statusCode: result.statusCode,
+                message: "Expected a response body for getCurrentTask but received none",
+                responseBody: result.rawBody,
+                responseHeaders: result.headers
+            )
+        }
+        return data
+    }
 
-  /* Checks the arguments of getCurrentTask and describes its call. */
-  private func getCurrentTaskParams(options: GetCurrentTaskOptions?) throws -> InvokeAPIParams {
+    /// The getCurrentTask operation, with its status code, headers and body.
+    ///
+    /// - Tags: tasks
+    public func getCurrentTaskWithHTTPInfo(options: GetCurrentTaskOptions? = nil) async throws -> ApiResult<Task> {
+        let params = try getCurrentTaskParams(options: options)
 
-    let path = "/tasks/current"
+        return try await invokeAPIForResult(params, as: Task.self)
+    }
 
-    let queryParams: OrderedParams<Any?> = [:]
+    /* Checks the arguments of getCurrentTask and describes its call. */
+    private func getCurrentTaskParams(options: GetCurrentTaskOptions?) throws -> InvokeAPIParams {
 
-    let headerParams: [String: String] = [:]
+        let path = "/tasks/current"
 
-    let requestBody: Any? = nil
-    return try atRequestUrl(
-      InvokeAPIParams(
-        method: Self.getCurrentTaskMetadata.method,
-        path: path,
-        queryParams: queryParams,
-        headerParams: headerParams,
-        body: requestBody,
-        accepts: ["application/json"],
-        contentType: "application/json",
-        returnType: "Task",
-        auth: BaseApi.noAuthSentinel,
-        operation: "TasksApi.getCurrentTask",
-        operationId: Self.getCurrentTaskMetadata.operationId,
-        urlTemplate: Self.getCurrentTaskMetadata.urlTemplate,
-        metadata: Self.getCurrentTaskMetadata,
-        timeout: options?.timeout,
-        requestHeaders: options?.headers,
-        omitHeaders: options?.omitHeaders,
-        maxRetries: options?.maxRetries,
-        shouldRetry: options?.shouldRetry,
-        rawQuery: options?.rawQuery,
-        rawBodyFields: options?.rawBody,
-        requestUrl: options?.requestUrl
-      ))
-  }
+        let queryParams: OrderedParams<Any?> = [:]
 
-  /// Builds the request of getCurrentTask and returns it without sending it: the method, the URL,
-  /// the headers with the credential, and the body. The arguments are those of the operation, and the
-  /// call hook is not called.
-  ///
-  /// - Tags: tasks
-  public func getCurrentTaskAsRequest(options: GetCurrentTaskOptions? = nil) async throws
-    -> BuiltRequest
-  {
-    return try await buildRequest(getCurrentTaskParams(options: options))
-  }
+        let headerParams: [String: String] = [:]
 
-  /// Performs the getCurrentTask operation and returns once the response headers arrive, with the body
-  /// unread and undecoded, so a very large response can be read as a stream. Read the ``ByteStream`` and
-  /// close it.
-  ///
-  /// - Tags: tasks
-  public func getCurrentTaskWithStreamingResponse(options: GetCurrentTaskOptions? = nil)
-    async throws -> ByteStream
-  {
-    return try await openedStream(getCurrentTaskParams(options: options))
-  }
+        let requestBody: Any? = nil
+        return try atRequestUrl(InvokeAPIParams(
+            method: Self.getCurrentTaskMetadata.method,
+            path: path,
+            queryParams: queryParams,
+            headerParams: headerParams,
+            body: requestBody,
+            accepts: ["application/json"],
+            contentType: "application/json",
+            returnType: "Task",
+            auth: BaseApi.noAuthSentinel,
+            operation: "TasksApi.getCurrentTask",
+            operationId: Self.getCurrentTaskMetadata.operationId,
+            urlTemplate: Self.getCurrentTaskMetadata.urlTemplate,
+            metadata: Self.getCurrentTaskMetadata,
+            timeout: options?.timeout,
+            requestHeaders: options?.headers,
+            omitHeaders: options?.omitHeaders,
+            maxRetries: options?.maxRetries,
+            shouldRetry: options?.shouldRetry,
+            rawQuery: options?.rawQuery,
+            rawBodyFields: options?.rawBody,
+            requestUrl: options?.requestUrl
+        ))
+    }
+
+    /// Builds the request of getCurrentTask and returns it without sending it: the method, the URL,
+    /// the headers with the credential, and the body. The arguments are those of the operation, and the
+    /// call hook is not called.
+    ///
+    /// - Tags: tasks
+    public func getCurrentTaskAsRequest(options: GetCurrentTaskOptions? = nil) async throws -> BuiltRequest {
+        return try await buildRequest(getCurrentTaskParams(options: options))
+    }
+
+    /// Performs the getCurrentTask operation and returns once the response headers arrive, with the body
+    /// unread and undecoded, so a very large response can be read as a stream. Read the ``ByteStream`` and
+    /// close it.
+    ///
+    /// - Tags: tasks
+    public func getCurrentTaskWithStreamingResponse(options: GetCurrentTaskOptions? = nil) async throws -> ByteStream {
+        return try await openedStream(getCurrentTaskParams(options: options))
+    }
 }

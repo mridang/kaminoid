@@ -152,7 +152,7 @@ func (h ResponseHeaders) Values(name string) []string {
 
 // messageFields are the members of a JSON error body that hold a message, in
 // the order they are read.
-var messageFields = []string{"message", "error_description", "error", "detail", "title"}
+var messageFields = []string{ "message", "error_description", "error", "detail", "title" }
 
 // maxMessageBytes is the most bytes of a message taken from a response.
 const maxMessageBytes = 512

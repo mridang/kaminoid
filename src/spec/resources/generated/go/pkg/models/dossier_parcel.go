@@ -17,7 +17,7 @@ import (
 
 // DossierParcel is a model class generated from the OpenAPI schema.
 type DossierParcel struct {
-	Grams  int64          `json:"grams"`
+	Grams int64 `json:"grams"`
 	Signer *DossierSigner `json:"signer,omitempty"`
 }
 

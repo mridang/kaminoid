@@ -14,14 +14,14 @@ package petstore_test
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"errors"
 
-	petstore "petstore/pkg"
+	"petstore/pkg"
 	"petstore/pkg/auth"
 	"petstore/pkg/auth/oauth"
 	apierrors "petstore/pkg/errors"
@@ -63,7 +63,7 @@ func (c *fakeClientCredsClient) SendRequestWithOptions(method, url string, heade
 }
 
 func createClientCredentialsAuthenticator(t *testing.T) *oauth.OAuth2ClientCredentialsAuthenticator {
-	return mustClientCredentials(t,
+	return mustClientCredentials(t, 
 		"https://api.example.com",
 		"my-client-id",
 		"my-client-secret",
@@ -309,7 +309,7 @@ func TestOAuth2ClientCredentialsAuthenticator_OneTokenIsRequestedAndCachedPerSco
 	authObj := mustClientCredentials(t, "https://api.example.com", "my-client", "cs", "https://auth.example.com/token", []string{"base"})
 	authObj.SetApiClient(client)
 
-	sets := [][]string{{"read"}, {"write", "read"}, {"read"}, {"read", "write"}, {"base"}, nil}
+	sets := [][]string{ {"read"}, {"write", "read"}, {"read"}, {"read", "write"}, {"base"}, nil}
 	want := []string{"Bearer read", "Bearer write-read", "Bearer read", "Bearer write-read", "Bearer base", "Bearer base"}
 	for i, scopes := range sets {
 		if got := authObj.WithScopes(scopes).AuthHeaders()["Authorization"]; got != want[i] {
@@ -373,7 +373,7 @@ func TestOAuth2ClientCredentialsAuthenticator_BasicAuthUrlEncodesClientIdAndSecr
 		},
 	}
 
-	authObj := mustClientCredentials(t,
+	authObj := mustClientCredentials(t, 
 		"https://api.example.com",
 		"id+with/special",
 		"secret&with=stuff",
@@ -421,7 +421,7 @@ func TestOAuth2ClientCredentialsAuthenticator_BasicAuthKeepsTheUnreservedTildeLi
 			{body: `{"access_token":"at","expires_in":3600}`, statusCode: 200},
 		},
 	}
-	inBody := mustClientCredentials(t,
+	inBody := mustClientCredentials(t, 
 		"https://api.example.com", id, secret, "https://auth.example.com/token", nil)
 	inBody.SetApiClient(body)
 	inBody.AuthHeaders()
@@ -437,7 +437,7 @@ func TestOAuth2ClientCredentialsAuthenticator_BasicAuthKeepsTheUnreservedTildeLi
 			{body: `{"access_token":"at","expires_in":3600}`, statusCode: 200},
 		},
 	}
-	inHeader := mustClientCredentials(t,
+	inHeader := mustClientCredentials(t, 
 		"https://api.example.com", id, secret, "https://auth.example.com/token", nil,
 	).WithClientAuthMethod(oauth.ClientAuthMethodBasic)
 	inHeader.SetApiClient(basic)
@@ -461,7 +461,7 @@ func TestOAuth2ClientCredentialsAuthenticator_TheTokenRequestBodyKeepsTildeLiter
 			{body: `{"access_token":"at","expires_in":3600}`, statusCode: 200},
 		},
 	}
-	authObj := mustClientCredentials(t,
+	authObj := mustClientCredentials(t, 
 		"https://api.example.com", "id~-._*!'()", "s~-._*!'()", "https://auth.example.com/token", nil)
 	authObj.SetApiClient(client)
 	authObj.AuthHeaders()
@@ -707,7 +707,7 @@ func TestOAuth2ClientCredentialsAuthenticator_TheTokenEndpointRequestNeverCarrie
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	authenticator := mustClientCredentials(t,
+	authenticator := mustClientCredentials(t, 
 		"https://api.example.com",
 		"client-id",
 		"client-secret",
@@ -747,7 +747,7 @@ func TestOAuth2ClientCredentialsAuthenticator_ACredentialThatSendsHTTPRequestsUs
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	credential := mustClientCredentials(t,
+	credential := mustClientCredentials(t, 
 		"https://api.example.com",
 		"client-id",
 		"client-secret",

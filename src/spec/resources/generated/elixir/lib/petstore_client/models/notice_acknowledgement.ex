@@ -101,4 +101,5 @@ defmodule PetstoreClient.Models.NoticeAcknowledgement do
       hosts: "String.t()"
     }
   end
+
 end

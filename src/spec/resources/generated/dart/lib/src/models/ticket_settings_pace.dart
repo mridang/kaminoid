@@ -73,9 +73,7 @@ class TicketSettingsPace {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize TicketSettingsPace: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize TicketSettingsPace: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is TicketMood || v is TicketTempo || false)) {
@@ -93,27 +91,19 @@ class TicketSettingsPace {
   /// Creates a [TicketSettingsPace] from a JSON value.
   factory TicketSettingsPace.fromJson(Object? json) {
     try {
-      return TicketSettingsPace(
-        ((Object? e) => TicketMood.fromJson(e as String))(json),
-      );
+      return TicketSettingsPace(((Object? e) => TicketMood.fromJson(e as String))(json));
     } catch (_) {}
     try {
-      return TicketSettingsPace(
-        ((Object? e) => TicketTempo.fromJson(e as int))(json),
-      );
+      return TicketSettingsPace(((Object? e) => TicketTempo.fromJson(e as int))(json));
     } catch (_) {}
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for TicketSettingsPace',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for TicketSettingsPace');
     }
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException (the same family
        as the discriminator no-match above) so the caller sees a wire-shape
        failure instead of a silently-empty union. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for TicketSettingsPace',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for TicketSettingsPace');
   }
 
   /// Value equality on the held variant, element-wise for lists and bytes, so

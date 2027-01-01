@@ -39,9 +39,7 @@ impl<'de> serde::Deserialize<'de> for TicketMood {
         match value.as_str() {
             "calm" => Ok(TicketMood::Calm),
             "urgent" => Ok(TicketMood::Urgent),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum TicketMood"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum TicketMood"))),
         }
     }
 }
@@ -49,6 +47,9 @@ impl<'de> serde::Deserialize<'de> for TicketMood {
 impl TicketMood {
     /// Returns all allowed values of TicketMood.
     pub fn all_values() -> Vec<TicketMood> {
-        vec![TicketMood::Calm, TicketMood::Urgent]
+        vec![
+            TicketMood::Calm,
+            TicketMood::Urgent,
+        ]
     }
 }

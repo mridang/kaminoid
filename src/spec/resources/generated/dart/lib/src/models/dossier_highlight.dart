@@ -15,19 +15,16 @@ import 'dossier_highlight_subject.dart';
 class DossierHighlight {
   final DossierHighlightSubject? subject;
 
-  const DossierHighlight({this.subject});
+  const DossierHighlight({
+    this.subject,
+  });
 
   /// Creates a [DossierHighlight] from a JSON map.
   factory DossierHighlight.fromJson(Map<String, dynamic> json) {
     try {
-      return DossierHighlight(
-        subject: decodeAt(
-          'subject',
-          () => json['subject'] != null
-              ? DossierHighlightSubject.fromJson(json['subject'])
-              : null,
-        ),
-      );
+    return DossierHighlight(
+      subject: decodeAt('subject', () => json['subject'] != null ? DossierHighlightSubject.fromJson(json['subject']) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierHighlight', e);
     }
@@ -47,7 +44,9 @@ class DossierHighlight {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  DossierHighlight copyWith({Object? subject = copyUnset}) {
+  DossierHighlight copyWith({
+    Object? subject = copyUnset,
+  }) {
     return DossierHighlight(
       subject: copyField<DossierHighlightSubject>(subject, this.subject),
     );
@@ -60,7 +59,8 @@ class DossierHighlight {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is DossierHighlight && subject == other.subject;
+    return other is DossierHighlight &&
+        subject == other.subject;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

@@ -54,26 +54,19 @@ class OAuth2PasswordAuthenticator extends BaseAuthenticator
     List<String> scopes, {
     String? refreshUrl,
     ClientAuthMethod clientAuthMethod = ClientAuthMethod.body,
-  }) : _host = host,
-       _clientId = clientId,
-       _clientSecret = clientSecret,
-       _tokenUrl = tokenUrl,
-       _refreshUrl = refreshUrl ?? tokenUrl,
-       _username = username,
-       _password = password,
-       _scopes = scopes,
-       _clientAuthMethod = clientAuthMethod,
-       _tokenManager = OAuth2TokenManager() {
-    for (final (credential, value) in [
-      ('client id', clientId),
-      ('client secret', clientSecret),
-      ('username', username),
-      ('password', password),
-    ]) {
+  })  : _host = host,
+        _clientId = clientId,
+        _clientSecret = clientSecret,
+        _tokenUrl = tokenUrl,
+        _refreshUrl = refreshUrl ?? tokenUrl,
+        _username = username,
+        _password = password,
+        _scopes = scopes,
+        _clientAuthMethod = clientAuthMethod,
+        _tokenManager = OAuth2TokenManager() {
+    for (final (credential, value) in [('client id', clientId), ('client secret', clientSecret), ('username', username), ('password', password)]) {
       if (value.contains(RegExp(r'[\r\n\x00]'))) {
-        throw ArgumentError(
-          'OAuth2 $credential must not contain CR, LF, or NUL characters',
-        );
+        throw ArgumentError('OAuth2 $credential must not contain CR, LF, or NUL characters');
       }
     }
   }
@@ -82,32 +75,28 @@ class OAuth2PasswordAuthenticator extends BaseAuthenticator
   String host() => _host;
 
   OAuth2PasswordAuthenticator._scoped(
-    OAuth2PasswordAuthenticator source,
-    List<String> scopes,
-  ) : _host = source._host,
-      _clientId = source._clientId,
-      _clientSecret = source._clientSecret,
-      _tokenUrl = source._tokenUrl,
-      _refreshUrl = source._refreshUrl,
-      _username = source._username,
-      _password = source._password,
-      _clientAuthMethod = source._clientAuthMethod,
-      _scopes = List.unmodifiable(scopes),
-      _tokenManager = source._tokenManager.forScopes(scopes);
+      OAuth2PasswordAuthenticator source, List<String> scopes)
+      : _host = source._host,
+        _clientId = source._clientId,
+        _clientSecret = source._clientSecret,
+        _tokenUrl = source._tokenUrl,
+        _refreshUrl = source._refreshUrl,
+        _username = source._username,
+        _password = source._password,
+        _clientAuthMethod = source._clientAuthMethod,
+        _scopes = List.unmodifiable(scopes),
+        _tokenManager = source._tokenManager.forScopes(scopes);
 
   @override
   Authenticator withScopes(List<String> scopes) {
     final wanted = scopes.toSet();
     final configured = _scopes.toSet();
     if (wanted.isEmpty ||
-        (wanted.length == configured.length &&
-            wanted.containsAll(configured))) {
+        (wanted.length == configured.length && wanted.containsAll(configured))) {
       return this;
     }
     return sharingChallenges(
-      OAuth2PasswordAuthenticator._scoped(this, scopes),
-      this,
-    );
+        OAuth2PasswordAuthenticator._scoped(this, scopes), this);
   }
 
   @override
@@ -120,20 +109,15 @@ class OAuth2PasswordAuthenticator extends BaseAuthenticator
     /* The password flow needs an async token exchange; an empty map would
      * send the request unauthenticated without any error. */
     throw StateError(
-      'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
-    );
+        'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.');
   }
 
   /// Asynchronously retrieves auth headers with a valid access token.
   @override
-  Future<Map<String, String>> authHeadersAsync({
-    CancellationToken? cancellationToken,
-  }) async {
-    final credentials = clientCredentials(
-      _clientId,
-      _clientSecret,
-      _clientAuthMethod,
-    );
+  Future<Map<String, String>> authHeadersAsync(
+      {CancellationToken? cancellationToken}) async {
+    final credentials =
+        clientCredentials(_clientId, _clientSecret, _clientAuthMethod);
 
     /* Always hand the manager the password grant: once a refresh token is
      * held the manager sends the refresh grant to the refresh URL with the
@@ -150,12 +134,7 @@ class OAuth2PasswordAuthenticator extends BaseAuthenticator
     }
 
     final token = await _tokenManager.getAccessToken(
-      _tokenUrl,
-      params,
-      credentials.extraHeaders,
-      _refreshUrl,
-      cancellationToken,
-    );
+        _tokenUrl, params, credentials.extraHeaders, _refreshUrl, cancellationToken);
     return {'Authorization': 'Bearer $token'};
   }
 
@@ -199,17 +178,10 @@ class OAuth2PasswordAuthenticator extends BaseAuthenticator
     String? revocationUrl,
     CancellationToken? cancellationToken,
   }) async {
-    final credentials = clientCredentials(
-      _clientId,
-      _clientSecret,
-      _clientAuthMethod,
-    );
-    await _tokenManager.revokeToken(
-      revocationUrl,
-      credentials.params,
-      credentials.extraHeaders,
-      cancellationToken,
-    );
+    final credentials =
+        clientCredentials(_clientId, _clientSecret, _clientAuthMethod);
+    await _tokenManager.revokeToken(revocationUrl, credentials.params,
+        credentials.extraHeaders, cancellationToken);
   }
 
   /// Drops the cached access token so the next request obtains a new one (a

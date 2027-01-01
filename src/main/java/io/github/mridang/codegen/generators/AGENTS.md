@@ -44,7 +44,7 @@ Ordered by how much they cost in past sessions. Each rule: what to do, an exampl
 
 ### Test images and caches
 - Every spec container is built from a Dockerfile in `src/spec/resources/docker/<language>[-<variant>]/`, resolved by `SpecImages` (src/spec/java). A spec holds no image name and no command that installs the environment (`make`, compilers, Chromium, tools); put it in the Dockerfile. `getSetupCommands` only installs the SDK's own dependencies into the cached folder.
-- Exactly two caches per language in the workflows: `<language>` (the mounted dependency folder) and `<language>-image` (the image tarball, keyed by the Dockerfile), plus `helpers-image`. Do not add a cache for one language alone, and keep `generic-cache` and `docker-cache` off in the workflows that use them.
+- Exactly two caches per language in the workflows: `<language>` (the mounted dependency folder) and `<language>-image` (the image tarball, keyed by the Dockerfile), plus `helpers-image`. Do not add a cache for one language alone, and keep `generic-cache` off in the workflows that use them. `docker-cache` stays on for the formatter images of the generator tests.
 - The mounted cache folder belongs to the runner user and the tools run as root, and some refuse what root does not own (pip turns its cache off, git will not use a repository of another owner). `SharedRuntimeContainer` hands the folder to root when a container starts, for every language, and the workflow hands it back before it saves.
 
 ### Shared helper containers (Chasm and Squid)

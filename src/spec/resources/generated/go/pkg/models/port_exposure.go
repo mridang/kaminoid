@@ -14,7 +14,7 @@ package models
 // PortExposure is a model class generated from the OpenAPI schema.
 type PortExposure struct {
 	ExposedPorts *map[string]map[string]any `json:"exposedPorts,omitempty"`
-	Marker       *any                       `json:"marker,omitempty"`
+	Marker *any `json:"marker,omitempty"`
 }
 
 // Equal reports whether this PortExposure is value-equal to other.
@@ -62,7 +62,8 @@ func (o PortExposure) WithoutMarker() PortExposure {
 
 // NewPortExposure creates a new PortExposure instance.
 func NewPortExposure() *PortExposure {
-	return &PortExposure{}
+	return &PortExposure{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

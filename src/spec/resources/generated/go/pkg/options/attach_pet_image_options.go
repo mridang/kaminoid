@@ -9,7 +9,7 @@ import (
 // AttachPetImageOptions carries the parameters for the AttachPetImage operation.
 type AttachPetImageOptions struct {
 	Image *BodySource
-	Note  *string
+	Note *string
 	/* ImageContentType The content type of the image part, one of those its encoding declares. */
 	ImageContentType *string
 	/* NoteXNoteId The value of the X-Note-Id header of the note part. */

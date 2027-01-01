@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	petstore "petstore/pkg"
+	"petstore/pkg"
 )
 
 // format:duration ↔ time.Duration protobuf-JSON round-trip helpers.

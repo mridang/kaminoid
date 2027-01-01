@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -33,8 +31,8 @@ final class AdoptionClientAuthClientCredentialsAuthenticator extends OAuth2Clien
     ) {
         parent::__construct(
             $host,
-            self::credentialOrEnvironment($clientId, 'clientId'),
-            self::credentialOrEnvironment($clientSecret, 'clientSecret'),
+            static::credentialOrEnvironment($clientId, 'clientId'),
+            static::credentialOrEnvironment($clientSecret, 'clientSecret'),
             'https://auth.example.com/oauth/token',
             ['adoptions:read']
         );

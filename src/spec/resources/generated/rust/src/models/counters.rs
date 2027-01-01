@@ -17,11 +17,7 @@ pub struct Counters {
     /// Additional properties not defined in the schema. An entry whose key is
     /// the wire name of a declared property is not written: the declared
     /// property wins and the key appears once.
-    #[serde(
-        flatten,
-        serialize_with = "serialize_additional_properties",
-        deserialize_with = "crate::object_serializer::extras::deserialize"
-    )]
+    #[serde(flatten, serialize_with = "serialize_additional_properties", deserialize_with = "crate::object_serializer::extras::deserialize")]
     pub additional_properties: std::collections::HashMap<String, i32>,
 }
 
@@ -31,7 +27,7 @@ fn serialize_additional_properties<S: serde::Serializer>(
     value: &std::collections::HashMap<String, i32>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    const DECLARED: &[&str] = &["label"];
+    const DECLARED: &[&str] = &["label", ];
     crate::object_serializer::serialize_extras(value, DECLARED, serializer)
 }
 
@@ -53,10 +49,7 @@ impl Counters {
     }
 
     /// Returns this value with its additional properties replaced.
-    pub fn with_additional_properties(
-        mut self,
-        additional_properties: std::collections::HashMap<String, i32>,
-    ) -> Self {
+    pub fn with_additional_properties(mut self, additional_properties: std::collections::HashMap<String, i32>) -> Self {
         self.additional_properties = additional_properties;
         self
     }

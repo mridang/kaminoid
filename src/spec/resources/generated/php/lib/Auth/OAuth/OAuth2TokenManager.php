@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -216,8 +214,7 @@ final class OAuth2TokenManager
         $refreshToken = $token->refreshToken?->expose();
         $this->accessToken = $accessToken === '' ? null : $accessToken;
         $this->refreshToken = $refreshToken === '' ? null : $refreshToken;
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        $this->tokenExpiry = $token->expiresAt instanceof \DateTimeImmutable ? (float) $token->expiresAt->format('U.u') : null;
+        $this->tokenExpiry = $token->expiresAt === null ? null : (float) $token->expiresAt->format('U.u');
         $this->exchanged = true;
         $this->revoked = false;
         $this->generation++;
@@ -269,7 +266,6 @@ final class OAuth2TokenManager
      * @param array<string, string> $params       the form fields of the client authentication
      * @param array<string, string> $extraHeaders the headers of the client authentication
      */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     private function revoke(string $revocationUrl, #[\SensitiveParameter] array $params, #[\SensitiveParameter] array $extraHeaders): void
     {
         $generation = $this->generation;
@@ -296,7 +292,7 @@ final class OAuth2TokenManager
      */
     private function notifyListener(): void
     {
-        if (!$this->tokenListener instanceof \Closure) {
+        if ($this->tokenListener === null) {
             return;
         }
         ($this->tokenListener)(new OAuth2Token(
@@ -382,7 +378,6 @@ final class OAuth2TokenManager
      * @param array<string, string> $extraHeaders additional HTTP headers
      * @return array{accessToken: string, refreshToken: ?string, expiry: ?float, idToken: ?string}
      */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     private function requestToken(string $tokenUrl, #[\SensitiveParameter] array $params, #[\SensitiveParameter] array $extraHeaders, ?string $refreshUrl): array
     {
         $isRefreshGrant = ($params['grant_type'] ?? null) === 'refresh_token';
@@ -451,7 +446,7 @@ final class OAuth2TokenManager
         $this->assertNotStopped();
         $generation = $this->generation;
         $session = $this->fetchToken($tokenUrl, $params, $extraHeaders);
-        if ($idTokenCheck instanceof \Closure) {
+        if ($idTokenCheck !== null) {
             $idTokenCheck($session['idToken']);
         }
         if ($generation === $this->generation) {
@@ -537,7 +532,6 @@ final class OAuth2TokenManager
      * @throws OAuth2ServerException if the token endpoint returns an error response
      * @throws OAuth2TokenException if the token endpoint answers unusably
      */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     private function fetchToken(string $tokenUrl, #[\SensitiveParameter] array $params, #[\SensitiveParameter] array $extraHeaders = []): array
     {
         $responseText = $this->postForm($tokenUrl, $params + $this->tokenParams, $extraHeaders);
@@ -551,8 +545,7 @@ final class OAuth2TokenManager
             throw new OAuth2TokenException('Token response is not a JSON object');
         }
         /** @var array<string, mixed> $responseBody */
-        if (
-            !isset($responseBody['access_token'])
+        if (!isset($responseBody['access_token'])
             || !is_string($responseBody['access_token'])
             || $responseBody['access_token'] === ''
         ) {
@@ -626,7 +619,6 @@ final class OAuth2TokenManager
      * @throws OAuth2ServerException if the endpoint returns a non-2xx response
      * @throws OAuth2TokenException if the token manager has been stopped
      */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public function postForm(string $url, #[\SensitiveParameter] array $params, #[\SensitiveParameter] array $extraHeaders = []): string
     {
         $this->assertNotStopped();

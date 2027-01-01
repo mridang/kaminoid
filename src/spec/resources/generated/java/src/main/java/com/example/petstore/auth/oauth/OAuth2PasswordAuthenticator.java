@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -24,315 +23,268 @@ import javax.annotation.Nullable;
 /**
  * Authenticator for the OAuth2 Resource Owner Password flow.
  *
- * <p>Implements {@link HttpAwareAuthenticator} so that token exchange requests use the shared
- * {@link ApiClient} with the same transport configuration (proxy, TLS, timeouts) as regular API
- * calls.
+ * <p>Implements {@link HttpAwareAuthenticator} so that token exchange requests
+ * use the shared {@link ApiClient} with the same transport configuration
+ * (proxy, TLS, timeouts) as regular API calls.
  */
-public class OAuth2PasswordAuthenticator extends BaseAuthenticator
-    implements HttpAwareAuthenticator {
+public class OAuth2PasswordAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator {
 
-  private final String host;
-  private final String clientId;
-  private final SecretString clientSecret;
-  private final String tokenUrl;
-  private final String refreshUrl;
-  private final String username;
-  private final SecretString password;
-  private final List<String> scopes;
-  private final ClientAuthMethod clientAuthMethod;
-  private final OAuth2TokenManager tokenManager;
+    private final String             host;
+    private final String             clientId;
+    private final SecretString             clientSecret;
+    private final String             tokenUrl;
+    private final String             refreshUrl;
+    private final String             username;
+    private final SecretString             password;
+    private final List<String>       scopes;
+    private final ClientAuthMethod   clientAuthMethod;
+    private final OAuth2TokenManager tokenManager;
 
-  /**
-   * Create a new password authenticator.
-   *
-   * @param host API base URL
-   * @param clientId OAuth2 client ID
-   * @param clientSecret OAuth2 client secret
-   * @param tokenUrl token endpoint URL
-   * @param username resource owner username
-   * @param password resource owner password
-   * @param scopes requested scopes
-   */
-  public OAuth2PasswordAuthenticator(
-      String host,
-      String clientId,
-      String clientSecret,
-      String tokenUrl,
-      String username,
-      String password,
-      List<String> scopes) {
-    this(
-        host,
-        clientId,
-        clientSecret,
-        tokenUrl,
-        username,
-        password,
-        scopes,
-        null,
-        ClientAuthMethod.BODY);
-  }
-
-  /**
-   * Create a new password authenticator from a client secret and a password held as {@link
-   * SecretString}.
-   *
-   * @param host API base URL
-   * @param clientId OAuth2 client ID
-   * @param clientSecret OAuth2 client secret
-   * @param tokenUrl token endpoint URL
-   * @param username resource owner username
-   * @param password resource owner password
-   * @param scopes requested scopes
-   */
-  public OAuth2PasswordAuthenticator(
-      String host,
-      String clientId,
-      SecretString clientSecret,
-      String tokenUrl,
-      String username,
-      SecretString password,
-      List<String> scopes) {
-    this(host, clientId, clientSecret.expose(), tokenUrl, username, password.expose(), scopes);
-  }
-
-  /**
-   * Create a new password authenticator with a refresh URL.
-   *
-   * @param host API base URL
-   * @param clientId OAuth2 client ID
-   * @param clientSecret OAuth2 client secret
-   * @param tokenUrl token endpoint URL
-   * @param username resource owner username
-   * @param password resource owner password
-   * @param scopes requested scopes
-   * @param refreshUrl refresh token endpoint URL (falls back to tokenUrl if null)
-   */
-  public OAuth2PasswordAuthenticator(
-      String host,
-      String clientId,
-      String clientSecret,
-      String tokenUrl,
-      String username,
-      String password,
-      List<String> scopes,
-      @Nullable String refreshUrl) {
-    this(
-        host,
-        clientId,
-        clientSecret,
-        tokenUrl,
-        username,
-        password,
-        scopes,
-        refreshUrl,
-        ClientAuthMethod.BODY);
-  }
-
-  /**
-   * Create a new password authenticator with a refresh URL and explicit client authentication
-   * method.
-   *
-   * @param host API base URL
-   * @param clientId OAuth2 client ID
-   * @param clientSecret OAuth2 client secret
-   * @param tokenUrl token endpoint URL
-   * @param username resource owner username
-   * @param password resource owner password
-   * @param scopes requested scopes
-   * @param refreshUrl refresh token endpoint URL (falls back to tokenUrl if null)
-   * @param clientAuthMethod how to transmit the client credentials
-   */
-  public OAuth2PasswordAuthenticator(
-      String host,
-      String clientId,
-      String clientSecret,
-      String tokenUrl,
-      String username,
-      String password,
-      List<String> scopes,
-      @Nullable String refreshUrl,
-      ClientAuthMethod clientAuthMethod) {
-    this.host = host;
-    this.clientId = requireNoControlCharacters("client id", clientId);
-    this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
-    this.tokenUrl = tokenUrl;
-    this.refreshUrl = refreshUrl != null ? refreshUrl : tokenUrl;
-    this.username = requireNoControlCharacters("username", username);
-    this.password = new SecretString(requireNoControlCharacters("password", password));
-    this.scopes = List.copyOf(scopes);
-    this.clientAuthMethod = clientAuthMethod;
-    this.tokenManager = new OAuth2TokenManager();
-  }
-
-  private OAuth2PasswordAuthenticator(
-      OAuth2PasswordAuthenticator source, List<String> scopes, OAuth2TokenManager tokenManager) {
-    super(source.challengeResponder());
-    this.host = source.host;
-    this.clientId = source.clientId;
-    this.clientSecret = source.clientSecret;
-    this.tokenUrl = source.tokenUrl;
-    this.refreshUrl = source.refreshUrl;
-    this.username = source.username;
-    this.password = source.password;
-    this.scopes = List.copyOf(scopes);
-    this.clientAuthMethod = source.clientAuthMethod;
-    this.tokenManager = tokenManager;
-  }
-
-  @Override
-  public HttpAwareAuthenticator withScopes(List<String> scopes) {
-    if (scopes.isEmpty()
-        || new java.util.HashSet<>(scopes).equals(new java.util.HashSet<>(this.scopes))) {
-      return this;
-    }
-    return new OAuth2PasswordAuthenticator(this, scopes, tokenManager.forScopes(scopes));
-  }
-
-  @Override
-  public void setApiClient(ApiClient apiClient) {
-    tokenManager.setApiClient(apiClient);
-  }
-
-  /**
-   * Set fields to add to every token request, refreshes included, such as the {@code audience} some
-   * servers require. A field the grant itself sends keeps its value.
-   *
-   * @param tokenParams the fields by name
-   */
-  public void setTokenParams(Map<String, String> tokenParams) {
-    tokenManager.setTokenParams(tokenParams);
-  }
-
-  /**
-   * Set the function told of every token this authenticator obtains, by a grant or a refresh, so
-   * that it can be saved for a later process. An error it throws fails the call that obtained the
-   * token; the token is kept. It must not call the authenticator.
-   *
-   * @param tokenListener the listener, or {@code null} to remove it
-   */
-  public void setTokenListener(@Nullable java.util.function.Consumer<OAuth2Token> tokenListener) {
-    tokenManager.setTokenListener(tokenListener);
-  }
-
-  /**
-   * Use a token saved earlier, as if the authenticator had obtained it itself.
-   *
-   * @param token the saved token
-   */
-  public void restoreToken(OAuth2Token token) {
-    tokenManager.restoreToken(token);
-  }
-
-  /**
-   * Set the revocation URL (RFC 7009) used when {@link #revokeToken()} is given none. It starts as
-   * the {@code x-revocation-url} of the security scheme.
-   *
-   * @param revocationUrl the revocation endpoint URL, or {@code null} to remove it
-   */
-  public void setRevocationUrl(@Nullable String revocationUrl) {
-    tokenManager.setRevocationUrl(revocationUrl);
-  }
-
-  /**
-   * Revoke the held tokens (RFC 7009) and forget them, for a sign-out. It sends the refresh token,
-   * which ends its access tokens too, or the access token when there is no refresh token.
-   *
-   * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
-   *     then kept
-   * @throws IllegalArgumentException if no revocation URL is set; nothing is sent
-   */
-  public void revokeToken() {
-    revokeToken(null);
-  }
-
-  /**
-   * Revoke the held tokens (RFC 7009) and forget them, for a sign-out. It sends the refresh token,
-   * which ends its access tokens too, or the access token when there is no refresh token.
-   *
-   * @param revocationUrl the revocation endpoint URL, or {@code null} or empty for the one set with
-   *     {@link #setRevocationUrl}
-   * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
-   *     then kept
-   * @throws IllegalArgumentException if no revocation URL is given or set; nothing is sent
-   */
-  public void revokeToken(@Nullable String revocationUrl) {
-    Map<String, String> params = new LinkedHashMap<>();
-    Map<String, String> extraHeaders = new HashMap<>();
-    clientAuthMethod.authenticate(clientId, clientSecret, params, extraHeaders);
-    tokenManager.revokeToken(revocationUrl, params, extraHeaders);
-  }
-
-  /**
-   * Drop the cached access token so the next request fetches a new one. The refresh token is kept,
-   * so the new token comes from the refresh grant when the server issued one.
-   */
-  @Override
-  public void invalidateAccessToken() {
-    tokenManager.invalidateAccessToken();
-  }
-
-  /**
-   * Drop the cached access token only when it is still the refused one. A newer token that another
-   * call has obtained meanwhile is kept.
-   *
-   * @param refusedToken the access token a request was refused with
-   */
-  @Override
-  public void invalidateRefusedToken(String refusedToken) {
-    tokenManager.invalidateRefusedToken(refusedToken);
-  }
-
-  @Override
-  public String getHost() {
-    return host;
-  }
-
-  @Override
-  public Map<String, String> getAuthHeaders() {
-    /*
-     * RFC 6749 §4.3.2: the password grant goes to the token endpoint. Once
-     * a refresh token is held, the token manager POSTs the refresh grant
-     * (§6) to the refresh endpoint, authenticated like this grant (§3.2.1:
-     * client_id/client_secret in BODY mode, the Basic header otherwise),
-     * and re-runs this password grant if the refresh is rejected.
+    /**
+     * Create a new password authenticator.
+     *
+     * @param host         API base URL
+     * @param clientId     OAuth2 client ID
+     * @param clientSecret OAuth2 client secret
+     * @param tokenUrl     token endpoint URL
+     * @param username     resource owner username
+     * @param password     resource owner password
+     * @param scopes       requested scopes
      */
-    Map<String, String> params = new LinkedHashMap<>();
-    params.put("grant_type", "password");
-    params.put("username", username);
-    params.put("password", password.expose());
-    if (!scopes.isEmpty()) {
-      params.put("scope", String.join(" ", scopes));
+    public OAuth2PasswordAuthenticator(String host, String clientId,
+            String clientSecret, String tokenUrl, String username,
+            String password, List<String> scopes) {
+        this(host, clientId, clientSecret, tokenUrl, username, password, scopes, null,
+                ClientAuthMethod.BODY);
     }
-    Map<String, String> extraHeaders = new HashMap<>();
-    clientAuthMethod.authenticate(clientId, clientSecret, params, extraHeaders);
-    String token = tokenManager.getAccessToken(tokenUrl, params, extraHeaders, refreshUrl);
-    return Collections.singletonMap("Authorization", "Bearer " + token);
-  }
 
-  /**
-   * Returns a string representation that redacts the client secret and the resource owner password
-   * so credentials never leak into logs or stack traces (matching the other SDKs).
-   *
-   * @return a redacted string representation
-   */
-  @Override
-  public String toString() {
-    return getClass().getSimpleName()
-        + "(host="
-        + host
-        + ", clientId="
-        + clientId
-        + ", clientSecret=***, tokenUrl="
-        + tokenUrl
-        + ", refreshUrl="
-        + refreshUrl
-        + ", username="
-        + username
-        + ", password=***, scopes="
-        + scopes
-        + ", clientAuthMethod="
-        + clientAuthMethod
-        + ")";
-  }
+    /**
+     * Create a new password authenticator from a client secret and a password held as {@link SecretString}.
+     *
+     * @param host         API base URL
+     * @param clientId     OAuth2 client ID
+     * @param clientSecret OAuth2 client secret
+     * @param tokenUrl     token endpoint URL
+     * @param username     resource owner username
+     * @param password     resource owner password
+     * @param scopes       requested scopes
+     */
+    public OAuth2PasswordAuthenticator(String host, String clientId,
+            SecretString clientSecret, String tokenUrl, String username,
+            SecretString password, List<String> scopes) {
+        this(host, clientId, clientSecret.expose(), tokenUrl, username, password.expose(), scopes);
+    }
+
+    /**
+     * Create a new password authenticator with a refresh URL.
+     *
+     * @param host         API base URL
+     * @param clientId     OAuth2 client ID
+     * @param clientSecret OAuth2 client secret
+     * @param tokenUrl     token endpoint URL
+     * @param username     resource owner username
+     * @param password     resource owner password
+     * @param scopes       requested scopes
+     * @param refreshUrl   refresh token endpoint URL (falls back to tokenUrl if null)
+     */
+    public OAuth2PasswordAuthenticator(String host, String clientId,
+            String clientSecret, String tokenUrl, String username,
+            String password, List<String> scopes, @Nullable String refreshUrl) {
+        this(host, clientId, clientSecret, tokenUrl, username, password, scopes, refreshUrl,
+                ClientAuthMethod.BODY);
+    }
+
+    /**
+     * Create a new password authenticator with a refresh URL and explicit
+     * client authentication method.
+     *
+     * @param host             API base URL
+     * @param clientId         OAuth2 client ID
+     * @param clientSecret     OAuth2 client secret
+     * @param tokenUrl         token endpoint URL
+     * @param username         resource owner username
+     * @param password         resource owner password
+     * @param scopes           requested scopes
+     * @param refreshUrl       refresh token endpoint URL (falls back to tokenUrl if null)
+     * @param clientAuthMethod how to transmit the client credentials
+     */
+    public OAuth2PasswordAuthenticator(String host, String clientId,
+            String clientSecret, String tokenUrl, String username,
+            String password, List<String> scopes, @Nullable String refreshUrl,
+            ClientAuthMethod clientAuthMethod) {
+        this.host             = host;
+        this.clientId         = requireNoControlCharacters("client id", clientId);
+        this.clientSecret     = new SecretString(requireNoControlCharacters("client secret", clientSecret));
+        this.tokenUrl         = tokenUrl;
+        this.refreshUrl       = refreshUrl != null ? refreshUrl : tokenUrl;
+        this.username         = requireNoControlCharacters("username", username);
+        this.password         = new SecretString(requireNoControlCharacters("password", password));
+        this.scopes           = List.copyOf(scopes);
+        this.clientAuthMethod = clientAuthMethod;
+        this.tokenManager     = new OAuth2TokenManager();
+    }
+
+    private OAuth2PasswordAuthenticator(OAuth2PasswordAuthenticator source,
+            List<String> scopes, OAuth2TokenManager tokenManager) {
+        super(source.challengeResponder());
+        this.host             = source.host;
+        this.clientId         = source.clientId;
+        this.clientSecret     = source.clientSecret;
+        this.tokenUrl         = source.tokenUrl;
+        this.refreshUrl       = source.refreshUrl;
+        this.username         = source.username;
+        this.password         = source.password;
+        this.scopes           = List.copyOf(scopes);
+        this.clientAuthMethod = source.clientAuthMethod;
+        this.tokenManager     = tokenManager;
+    }
+
+    @Override
+    public HttpAwareAuthenticator withScopes(List<String> scopes) {
+        if (scopes.isEmpty()
+                || new java.util.HashSet<>(scopes).equals(new java.util.HashSet<>(this.scopes))) {
+            return this;
+        }
+        return new OAuth2PasswordAuthenticator(this, scopes, tokenManager.forScopes(scopes));
+    }
+
+    @Override
+    public void setApiClient(ApiClient apiClient) {
+        tokenManager.setApiClient(apiClient);
+    }
+
+    /**
+     * Set fields to add to every token request, refreshes included, such as the {@code audience}
+     * some servers require. A field the grant itself sends keeps its value.
+     *
+     * @param tokenParams the fields by name
+     */
+    public void setTokenParams(Map<String, String> tokenParams) {
+        tokenManager.setTokenParams(tokenParams);
+    }
+
+    /**
+     * Set the function told of every token this authenticator obtains, by a grant or a refresh, so
+     * that it can be saved for a later process. An error it throws fails the call that obtained the
+     * token; the token is kept. It must not call the authenticator.
+     *
+     * @param tokenListener the listener, or {@code null} to remove it
+     */
+    public void setTokenListener(@Nullable java.util.function.Consumer<OAuth2Token> tokenListener) {
+        tokenManager.setTokenListener(tokenListener);
+    }
+
+    /**
+     * Use a token saved earlier, as if the authenticator had obtained it itself.
+     *
+     * @param token the saved token
+     */
+    public void restoreToken(OAuth2Token token) {
+        tokenManager.restoreToken(token);
+    }
+
+    /**
+     * Set the revocation URL (RFC 7009) used when {@link #revokeToken()} is given none. It starts as
+     * the {@code x-revocation-url} of the security scheme.
+     *
+     * @param revocationUrl the revocation endpoint URL, or {@code null} to remove it
+     */
+    public void setRevocationUrl(@Nullable String revocationUrl) {
+        tokenManager.setRevocationUrl(revocationUrl);
+    }
+
+    /**
+     * Revoke the held tokens (RFC 7009) and forget them, for a sign-out. It sends the refresh token, which ends its
+     * access tokens too, or the access token when there is no refresh token.
+     *
+     * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
+     *     then kept
+     * @throws IllegalArgumentException if no revocation URL is set; nothing is sent
+     */
+    public void revokeToken() {
+        revokeToken(null);
+    }
+
+    /**
+     * Revoke the held tokens (RFC 7009) and forget them, for a sign-out. It sends the refresh token, which ends its
+     * access tokens too, or the access token when there is no refresh token.
+     *
+     * @param revocationUrl the revocation endpoint URL, or {@code null} or empty for the one set
+     *     with {@link #setRevocationUrl}
+     * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
+     *     then kept
+     * @throws IllegalArgumentException if no revocation URL is given or set; nothing is sent
+     */
+    public void revokeToken(@Nullable String revocationUrl) {
+        Map<String, String> params = new LinkedHashMap<>();
+        Map<String, String> extraHeaders = new HashMap<>();
+        clientAuthMethod.authenticate(clientId, clientSecret, params, extraHeaders);
+        tokenManager.revokeToken(revocationUrl, params, extraHeaders);
+    }
+
+    /**
+     * Drop the cached access token so the next request fetches a new one. The
+     * refresh token is kept, so the new token comes from the refresh grant
+     * when the server issued one.
+     */
+    @Override
+    public void invalidateAccessToken() {
+        tokenManager.invalidateAccessToken();
+    }
+
+    /**
+     * Drop the cached access token only when it is still the refused one. A newer
+     * token that another call has obtained meanwhile is kept.
+     *
+     * @param refusedToken the access token a request was refused with
+     */
+    @Override
+    public void invalidateRefusedToken(String refusedToken) {
+        tokenManager.invalidateRefusedToken(refusedToken);
+    }
+
+    @Override
+    public String getHost() {
+        return host;
+    }
+
+    @Override
+    public Map<String, String> getAuthHeaders() {
+        /*
+         * RFC 6749 §4.3.2: the password grant goes to the token endpoint. Once
+         * a refresh token is held, the token manager POSTs the refresh grant
+         * (§6) to the refresh endpoint, authenticated like this grant (§3.2.1:
+         * client_id/client_secret in BODY mode, the Basic header otherwise),
+         * and re-runs this password grant if the refresh is rejected.
+         */
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("grant_type", "password");
+        params.put("username", username);
+        params.put("password", password.expose());
+        if (!scopes.isEmpty()) {
+            params.put("scope", String.join(" ", scopes));
+        }
+        Map<String, String> extraHeaders = new HashMap<>();
+        clientAuthMethod.authenticate(clientId, clientSecret, params, extraHeaders);
+        String token = tokenManager.getAccessToken(tokenUrl, params, extraHeaders, refreshUrl);
+        return Collections.singletonMap("Authorization", "Bearer " + token);
+    }
+
+    /**
+     * Returns a string representation that redacts the client secret and the
+     * resource owner password so credentials never leak into logs or stack
+     * traces (matching the other SDKs).
+     *
+     * @return a redacted string representation
+     */
+    @Override
+    public String toString() {
+        return getClass().getSimpleName() + "(host=" + host
+                + ", clientId=" + clientId
+                + ", clientSecret=***, tokenUrl=" + tokenUrl
+                + ", refreshUrl=" + refreshUrl
+                + ", username=" + username
+                + ", password=***, scopes=" + scopes
+                + ", clientAuthMethod=" + clientAuthMethod + ")";
+    }
 }

@@ -8,6 +8,6 @@ import (
 
 // AttachPetFilesOptions carries the parameters for the AttachPetFiles operation.
 type AttachPetFilesOptions struct {
-	File    *BodySource
+	File *BodySource
 	Caption *string
 }

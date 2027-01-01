@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,19 +13,26 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Surgery. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Surgery.Builder.class)
 public class Surgery {
 
-  /** The {@code procedureName} property. */
+  /**
+   * The {@code procedureName} property.
+   */
   @JsonProperty("procedureName")
   public final String procedureName;
 
-  /** The {@code durationMinutes} property. */
+  /**
+   * The {@code durationMinutes} property.
+   */
   @JsonProperty("durationMinutes")
   @Nullable
   public final Integer durationMinutes;
 
-  /** The {@code notes} property. */
+  /**
+   * The {@code notes} property.
+   */
   @JsonProperty("notes")
   @Nullable
   public final String notes;
@@ -47,8 +53,10 @@ public class Surgery {
     builder.requireNullableProperties();
     this.procedureName =
         java.util.Objects.requireNonNull(builder.procedureName, "procedureName is required");
-    this.durationMinutes = builder.durationMinutes;
-    this.notes = builder.notes;
+    this.durationMinutes =
+        builder.durationMinutes;
+    this.notes =
+        builder.notes;
   }
 
   /**
@@ -61,8 +69,8 @@ public class Surgery {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -96,8 +104,7 @@ public class Surgery {
      * @return this builder
      */
     @JsonProperty("procedureName")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder procedureName(String procedureName) {
       this.procedureName = procedureName;
       return this;
@@ -128,7 +135,8 @@ public class Surgery {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -155,9 +163,7 @@ public class Surgery {
     if (!(o instanceof Surgery other)) {
       return false;
     }
-    return java.util.Objects.equals(this.procedureName, other.procedureName)
-        && java.util.Objects.equals(this.durationMinutes, other.durationMinutes)
-        && java.util.Objects.equals(this.notes, other.notes);
+    return java.util.Objects.equals(this.procedureName, other.procedureName) && java.util.Objects.equals(this.durationMinutes, other.durationMinutes) && java.util.Objects.equals(this.notes, other.notes);
   }
 
   @Override

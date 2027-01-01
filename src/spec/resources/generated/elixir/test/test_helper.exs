@@ -69,9 +69,7 @@ defmodule PetstoreClient.RawServer do
 
         :ok = :gen_tcp.controlling_process(socket, handler)
         send(handler, {:socket, socket})
-
         Agent.update(server.state, fn state -> %{state | handlers: [handler | state.handlers]} end)
-
         accept_loop(listen, script, server)
 
       {:error, _closed} ->
@@ -113,16 +111,12 @@ defmodule PetstoreClient.RawServer do
     lowered = String.downcase(head)
 
     case Regex.run(~r/content-length: (\d+)/, lowered) do
-      [_, length] ->
-        read_exact(socket, rest, String.to_integer(length))
-
-      nil ->
-        if lowered =~ "transfer-encoding: chunked", do: read_chunked(socket, rest, ""), else: ""
+      [_, length] -> read_exact(socket, rest, String.to_integer(length))
+      nil -> if lowered =~ "transfer-encoding: chunked", do: read_chunked(socket, rest, ""), else: ""
     end
   end
 
-  defp read_exact(_socket, buffer, length) when byte_size(buffer) >= length,
-    do: binary_part(buffer, 0, length)
+  defp read_exact(_socket, buffer, length) when byte_size(buffer) >= length, do: binary_part(buffer, 0, length)
 
   defp read_exact(socket, buffer, length) do
     case :gen_tcp.recv(socket, 0, 5_000) do
@@ -142,11 +136,7 @@ defmodule PetstoreClient.RawServer do
           need = size + 2
 
           if byte_size(after_size) >= need do
-            read_chunked(
-              socket,
-              binary_part(after_size, need, byte_size(after_size) - need),
-              decoded <> binary_part(after_size, 0, size)
-            )
+            read_chunked(socket, binary_part(after_size, need, byte_size(after_size) - need), decoded <> binary_part(after_size, 0, size))
           else
             more(socket, buffer, decoded)
           end
@@ -195,9 +185,7 @@ defmodule PetstoreClient.RawServer do
 
   def head(socket, status, headers) do
     lines = Enum.map_join(headers, "", fn header -> header <> "\r\n" end)
-
-    :ok =
-      :gen_tcp.send(socket, "HTTP/1.1 #{status} Test\r\n" <> lines <> "Connection: close\r\n\r\n")
+    :ok = :gen_tcp.send(socket, "HTTP/1.1 #{status} Test\r\n" <> lines <> "Connection: close\r\n\r\n")
   end
 
   def chunk(socket, data) do
@@ -254,16 +242,10 @@ unless System.get_env("CHASM_HTTP_URL") && System.get_env("PROXY_URL") do
     |> Testcontainers.Container.with_bind_mount(chasm_cert_path, "/certs/cert.pem", "ro")
     |> Testcontainers.Container.with_bind_mount(chasm_key_path, "/certs/key.pem", "ro")
     |> Testcontainers.Container.with_cmd([
-      "mock",
-      "/tmp/openapi.yaml",
-      "--host",
-      "0.0.0.0",
-      "--tls-cert",
-      "/certs/cert.pem",
-      "--tls-key",
-      "/certs/key.pem",
-      "--tls-port",
-      "8443"
+      "mock", "/tmp/openapi.yaml", "--host", "0.0.0.0",
+      "--tls-cert", "/certs/cert.pem",
+      "--tls-key", "/certs/key.pem",
+      "--tls-port", "8443"
     ])
     |> Testcontainers.Container.with_waiting_strategy(
       Testcontainers.LogWaitStrategy.new(~r/Listening on/, 120_000)
@@ -357,11 +339,7 @@ unless System.get_env("CHASM_HTTP_URL") && System.get_env("PROXY_URL") do
   front_config =
     Testcontainers.Container.new("nginx:1.29-alpine")
     |> Testcontainers.Container.with_exposed_ports([8443, 8444, 8080])
-    |> Testcontainers.Container.with_bind_mount(
-      nginx_conf_path,
-      "/etc/nginx/conf.d/default.conf",
-      "ro"
-    )
+    |> Testcontainers.Container.with_bind_mount(nginx_conf_path, "/etc/nginx/conf.d/default.conf", "ro")
     |> Testcontainers.Container.with_bind_mount(chasm_cert_path, "/certs/cert.pem", "ro")
     |> Testcontainers.Container.with_bind_mount(chasm_key_path, "/certs/key.pem", "ro")
     |> Testcontainers.Container.with_network(network_name)
@@ -373,22 +351,9 @@ unless System.get_env("CHASM_HTTP_URL") && System.get_env("PROXY_URL") do
   {:ok, front} = Testcontainers.start_container(front_config)
 
   front_host = System.get_env("TESTCONTAINERS_HOST_OVERRIDE") || Testcontainers.get_host()
-
-  System.put_env(
-    "HTTP2_URL",
-    "https://#{front_host}:#{Testcontainers.Container.mapped_port(front, 8443)}"
-  )
-
-  System.put_env(
-    "HTTP1_TLS_URL",
-    "https://#{front_host}:#{Testcontainers.Container.mapped_port(front, 8444)}"
-  )
-
-  System.put_env(
-    "HTTP2_PLAIN_URL",
-    "http://#{front_host}:#{Testcontainers.Container.mapped_port(front, 8080)}"
-  )
-
+  System.put_env("HTTP2_URL", "https://#{front_host}:#{Testcontainers.Container.mapped_port(front, 8443)}")
+  System.put_env("HTTP1_TLS_URL", "https://#{front_host}:#{Testcontainers.Container.mapped_port(front, 8444)}")
+  System.put_env("HTTP2_PLAIN_URL", "http://#{front_host}:#{Testcontainers.Container.mapped_port(front, 8080)}")
   System.put_env("HTTP2_INTERNAL_URL", "https://h2front:8443")
 
   # Ryuk (the testcontainers reaper) is disabled above, so nothing tears the

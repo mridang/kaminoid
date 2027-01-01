@@ -45,9 +45,7 @@ public sealed record AuthenticationChallenge(
 
     /// <summary>Every parameter by its lower-case name, read-only.</summary>
     public IReadOnlyDictionary<string, string> Parameters { get; init; } =
-        new ReadOnlyDictionary<string, string>(
-            new Dictionary<string, string>(Parameters, StringComparer.Ordinal)
-        );
+        new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(Parameters, StringComparer.Ordinal));
 
     /// <summary>Reads the challenges of a <c>WWW-Authenticate</c> header.</summary>
     /// <param name="header">The header value; join several header lines with a comma.</param>
@@ -86,9 +84,7 @@ public sealed record AuthenticationChallenge(
             {
                 int valueStart = SkipSpaces(header, afterName + 1);
                 bool quoted = valueStart < header.Length && header[valueStart] == '"';
-                int valueEnd = quoted
-                    ? EndOfQuoted(header, valueStart)
-                    : EndOfBareValue(header, valueStart);
+                int valueEnd = quoted ? EndOfQuoted(header, valueStart) : EndOfBareValue(header, valueStart);
                 if (scheme is not null)
                 {
                     _ = parameters.TryAdd(
@@ -130,11 +126,7 @@ public sealed record AuthenticationChallenge(
         return $"AuthenticationChallenge(Scheme={Scheme}, Error={Error ?? "null"})";
     }
 
-    private static AuthenticationChallenge Of(
-        string scheme,
-        Dictionary<string, string> parameters,
-        string rawHeader
-    )
+    private static AuthenticationChallenge Of(string scheme, Dictionary<string, string> parameters, string rawHeader)
     {
         string? maxAge = parameters.GetValueOrDefault("max_age");
         return new AuthenticationChallenge(

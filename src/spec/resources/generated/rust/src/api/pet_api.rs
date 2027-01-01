@@ -16,22 +16,22 @@ use std::sync::Arc;
 use crate::api::base_api::BaseApi;
 use crate::api::base_api::CallAuth;
 use crate::api::base_api::OperationCall;
-use crate::api::options::*;
 use crate::api_client::ApiClient;
 use crate::api_client::MultipartValue;
-use crate::api_result::ApiResult;
-use crate::auth::Authenticator;
 use crate::body_source::BodySource;
-use crate::byte_stream::ByteStream;
-use crate::configuration::Configuration;
-use crate::errors::api_exception::ApiException;
-use crate::models::*;
-use crate::object_serializer;
 use crate::paginator::CursorOf;
 use crate::paginator::MoreOf;
 use crate::paginator::UrlOf;
 use crate::paginator::{ItemsOf, PageFuture, Paginator};
+use crate::errors::api_exception::ApiException;
+use crate::api_result::ApiResult;
+use crate::auth::Authenticator;
+use crate::byte_stream::ByteStream;
+use crate::configuration::Configuration;
+use crate::models::*;
+use crate::object_serializer;
 use crate::value_serializer;
+use crate::api::options::*;
 use crate::value_serializer::SerializedValue;
 
 /// Per-operation server URL trait for get_external_pet_info.
@@ -42,10 +42,12 @@ pub trait GetExternalPetInfoServer {
 
 /// Server variant for GetExternalPetInfoServer.
 #[derive(Debug, Clone)]
-pub struct GetExternalPetInfoServerServer0 {}
+pub struct GetExternalPetInfoServerServer0 {
+}
 
 impl GetExternalPetInfoServer for GetExternalPetInfoServerServer0 {
     fn get_url(&self) -> String {
+
         "https://external-api.example.com/v1".to_string()
     }
 }
@@ -108,10 +110,12 @@ impl GetMultiServerPetInfoServerChannel {
 
 /// Primary
 #[derive(Debug, Clone)]
-pub struct GetMultiServerPetInfoServerPrimary {}
+pub struct GetMultiServerPetInfoServerPrimary {
+}
 
 impl GetMultiServerPetInfoServer for GetMultiServerPetInfoServerPrimary {
     fn get_url(&self) -> String {
+
         "https://primary.example.com/v1".to_string()
     }
 }
@@ -124,10 +128,16 @@ pub struct GetMultiServerPetInfoServerRegional {
 
 impl GetMultiServerPetInfoServer for GetMultiServerPetInfoServerRegional {
     fn get_url(&self) -> String {
+
         crate::server_configuration::expand_placeholders(
             "https://{region}.example.com/v1",
-            &[("region", self.region.as_str())],
+            &[
+
+                ("region", self.region.as_str()),
+
+            ],
         )
+
     }
 }
 
@@ -140,13 +150,17 @@ pub struct GetMultiServerPetInfoServerMirror {
 
 impl GetMultiServerPetInfoServer for GetMultiServerPetInfoServerMirror {
     fn get_url(&self) -> String {
+
         crate::server_configuration::expand_placeholders(
             "https://{region}.mirror.example.com/{channel}/v1",
             &[
+
                 ("region", self.region.as_str()),
                 ("channel", self.channel.as_str()),
+
             ],
         )
+
     }
 }
 
@@ -158,10 +172,12 @@ pub trait GetPetByIdServer {
 
 /// CDN-backed read endpoint for pet details
 #[derive(Debug, Clone)]
-pub struct GetPetByIdServerCDNBackedReadEndpointForPetDetails {}
+pub struct GetPetByIdServerCDNBackedReadEndpointForPetDetails {
+}
 
 impl GetPetByIdServer for GetPetByIdServerCDNBackedReadEndpointForPetDetails {
     fn get_url(&self) -> String {
+
         "https://cdn.petstore.io/v3".to_string()
     }
 }
@@ -213,703 +229,415 @@ pub struct GetStagingPetInfoServerStagingServer {
 
 impl GetStagingPetInfoServer for GetStagingPetInfoServerStagingServer {
     fn get_url(&self) -> String {
+
         crate::server_configuration::expand_placeholders(
             "https://{environment}.example.com/api/{version}",
             &[
+
                 ("environment", self.environment.as_str()),
                 ("version", self.version.as_str()),
+
             ],
         )
+
     }
 }
 
 /// What the specification says about the `add_pet` operation.
-const ADD_PET_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "addPet",
-        method: "POST",
-        url_template: "/pet",
-        tags: &["pet"],
-        summary: "Add a new pet to the store",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "apiKeyHeader",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const ADD_PET_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "addPet",
+    method: "POST",
+    url_template: "/pet",
+    tags: &["pet"],
+    summary: "Add a new pet to the store",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "apiKeyHeader", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `add_pet_label` operation.
-const ADD_PET_LABEL_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "addPetLabel",
-        method: "POST",
-        url_template: "/pet/{petId}/label",
-        tags: &["pet"],
-        summary: "Add a label to a pet",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const ADD_PET_LABEL_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "addPetLabel",
+    method: "POST",
+    url_template: "/pet/{petId}/label",
+    tags: &["pet"],
+    summary: "Add a label to a pet",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `add_pet_label_form` operation.
-const ADD_PET_LABEL_FORM_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "addPetLabel_form",
-        method: "POST",
-        url_template: "/pet/{petId}/label",
-        tags: &["pet"],
-        summary: "Add a label to a pet",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const ADD_PET_LABEL_FORM_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "addPetLabel_form",
+    method: "POST",
+    url_template: "/pet/{petId}/label",
+    tags: &["pet"],
+    summary: "Add a label to a pet",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `add_pet_photos` operation.
-const ADD_PET_PHOTOS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "addPetPhotos",
-        method: "POST",
-        url_template: "/pet/{petId}/photos",
-        tags: &["pet"],
-        summary: "Add photos to the pet's gallery",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const ADD_PET_PHOTOS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "addPetPhotos",
+    method: "POST",
+    url_template: "/pet/{petId}/photos",
+    tags: &["pet"],
+    summary: "Add photos to the pet's gallery",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `add_pet_treatment` operation.
-const ADD_PET_TREATMENT_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "addPetTreatment",
-        method: "POST",
-        url_template: "/pet/{petId}/treatment",
-        tags: &["pet"],
-        summary: "Record a treatment for a pet",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petstore_auth",
-            scopes: &["write:pets"],
-        }]],
-        extensions: &[],
-    };
+const ADD_PET_TREATMENT_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "addPetTreatment",
+    method: "POST",
+    url_template: "/pet/{petId}/treatment",
+    tags: &["pet"],
+    summary: "Record a treatment for a pet",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petstore_auth", scopes: &["write:pets"] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `append_pet_note` operation.
-const APPEND_PET_NOTE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "appendPetNote",
-        method: "POST",
-        url_template: "/pet/{petId}/notes/append",
-        tags: &["pet"],
-        summary: "Appends a note to a pet, where every option is optional and the body is a form",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const APPEND_PET_NOTE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "appendPetNote",
+    method: "POST",
+    url_template: "/pet/{petId}/notes/append",
+    tags: &["pet"],
+    summary: "Appends a note to a pet, where every option is optional and the body is a form",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `attach_pet_files` operation.
-const ATTACH_PET_FILES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "attachPetFiles",
-        method: "POST",
-        url_template: "/pet/{petId}/attachments",
-        tags: &["pet"],
-        summary: "Attach files in a multipart/mixed request",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const ATTACH_PET_FILES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "attachPetFiles",
+    method: "POST",
+    url_template: "/pet/{petId}/attachments",
+    tags: &["pet"],
+    summary: "Attach files in a multipart/mixed request",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `attach_pet_image` operation.
-const ATTACH_PET_IMAGE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "attachPetImage",
-        method: "POST",
-        url_template: "/pet/{petId}/images",
-        tags: &["pet"],
-        summary: "Upload an image whose content type the caller chooses",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const ATTACH_PET_IMAGE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "attachPetImage",
+    method: "POST",
+    url_template: "/pet/{petId}/images",
+    tags: &["pet"],
+    summary: "Upload an image whose content type the caller chooses",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `create_adoption` operation.
-const CREATE_ADOPTION_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "createAdoption",
-        method: "POST",
-        url_template: "/adoptions",
-        tags: &["adoptions", "pet"],
-        summary: "Create an adoption request",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "adoptionAuth",
-            scopes: &["adoptions:write"],
-        }]],
-        extensions: &[],
-    };
+const CREATE_ADOPTION_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "createAdoption",
+    method: "POST",
+    url_template: "/adoptions",
+    tags: &["adoptions", "pet"],
+    summary: "Create an adoption request",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "adoptionAuth", scopes: &["adoptions:write"] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `delete_pet` operation.
-const DELETE_PET_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "deletePet",
-        method: "DELETE",
-        url_template: "/pet/{petId}",
-        tags: &["pet"],
-        summary: "Deletes a pet",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "adminBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "machineAuth",
-                scopes: &["pets:write"],
-            }],
-        ],
-        extensions: &[],
-    };
+const DELETE_PET_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "deletePet",
+    method: "DELETE",
+    url_template: "/pet/{petId}",
+    tags: &["pet"],
+    summary: "Deletes a pet",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "adminBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "machineAuth", scopes: &["pets:write"] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `download_pet_document` operation.
-const DOWNLOAD_PET_DOCUMENT_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "downloadPetDocument",
-        method: "GET",
-        url_template: "/pet/{petId}/documents/{documentId}",
-        tags: &["pet"],
-        summary: "Download a vet document",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const DOWNLOAD_PET_DOCUMENT_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "downloadPetDocument",
+    method: "GET",
+    url_template: "/pet/{petId}/documents/{documentId}",
+    tags: &["pet"],
+    summary: "Download a vet document",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `find_pets_born_on` operation.
-const FIND_PETS_BORN_ON_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "findPetsBornOn",
-        method: "GET",
-        url_template: "/pet/born-on/{bornOn}",
-        tags: &["pet"],
-        summary: "List pets born on a given date",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const FIND_PETS_BORN_ON_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "findPetsBornOn",
+    method: "GET",
+    url_template: "/pet/born-on/{bornOn}",
+    tags: &["pet"],
+    summary: "List pets born on a given date",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `find_pets_by_status` operation.
-const FIND_PETS_BY_STATUS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "findPetsByStatus",
-        method: "GET",
-        url_template: "/pet/findByStatus",
-        tags: &["pet", "adoptions"],
-        summary: "Finds Pets by status",
-        deprecated: true,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[
-            (
-                "x-speakeasy-deprecation-message",
-                "\"Listing by status moved to the paged catalog\"",
-            ),
-            ("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""),
-            (
-                "x-ms-deprecation",
-                "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}",
-            ),
-        ],
-    };
+const FIND_PETS_BY_STATUS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "findPetsByStatus",
+    method: "GET",
+    url_template: "/pet/findByStatus",
+    tags: &["pet", "adoptions"],
+    summary: "Finds Pets by status",
+    deprecated: true,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), ("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), ("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")],
+};
 
 /// What the specification says about the `get_external_pet_info` operation.
-const GET_EXTERNAL_PET_INFO_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getExternalPetInfo",
-        method: "GET",
-        url_template: "/pet/{petId}/external",
-        tags: &["pet"],
-        summary: "Get external pet info",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_EXTERNAL_PET_INFO_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getExternalPetInfo",
+    method: "GET",
+    url_template: "/pet/{petId}/external",
+    tags: &["pet"],
+    summary: "Get external pet info",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_multi_server_pet_info` operation.
-const GET_MULTI_SERVER_PET_INFO_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getMultiServerPetInfo",
-        method: "GET",
-        url_template: "/pet/{petId}/multi",
-        tags: &["pet"],
-        summary: "Get multi-server pet info",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_MULTI_SERVER_PET_INFO_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getMultiServerPetInfo",
+    method: "GET",
+    url_template: "/pet/{petId}/multi",
+    tags: &["pet"],
+    summary: "Get multi-server pet info",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_avatar` operation.
-const GET_PET_AVATAR_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetAvatar",
-        method: "GET",
-        url_template: "/pet/{petId}/avatar",
-        tags: &["pet"],
-        summary: "Get the pet's profile photo",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_AVATAR_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetAvatar",
+    method: "GET",
+    url_template: "/pet/{petId}/avatar",
+    tags: &["pet"],
+    summary: "Get the pet's profile photo",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_avatar_thumbnail` operation.
-const GET_PET_AVATAR_THUMBNAIL_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetAvatarThumbnail",
-        method: "GET",
-        url_template: "/pet/{petId}/avatar/thumbnail",
-        tags: &["pet"],
-        summary: "Get the pet's avatar thumbnail as base64",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_AVATAR_THUMBNAIL_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetAvatarThumbnail",
+    method: "GET",
+    url_template: "/pet/{petId}/avatar/thumbnail",
+    tags: &["pet"],
+    summary: "Get the pet's avatar thumbnail as base64",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_by_id` operation.
-const GET_PET_BY_ID_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetById",
-        method: "GET",
-        url_template: "/pet/{petId}",
-        tags: &["pet"],
-        summary: "Find pet by ID",
-        deprecated: true,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_BY_ID_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetById",
+    method: "GET",
+    url_template: "/pet/{petId}",
+    tags: &["pet"],
+    summary: "Find pet by ID",
+    deprecated: true,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_by_name` operation.
-const GET_PET_BY_NAME_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetByName",
-        method: "GET",
-        url_template: "/pet/byName/{name}",
-        tags: &["pet"],
-        summary: "Look up a pet by name (simple string path param + required query)",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_BY_NAME_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetByName",
+    method: "GET",
+    url_template: "/pet/byName/{name}",
+    tags: &["pet"],
+    summary: "Look up a pet by name (simple string path param + required query)",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_by_note` operation.
-const GET_PET_BY_NOTE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetByNote",
-        method: "GET",
-        url_template: "/pet/byNote",
-        tags: &["pet"],
-        summary: "Look up a pet by note (required query parameters whose value may be null)",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_BY_NOTE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetByNote",
+    method: "GET",
+    url_template: "/pet/byNote",
+    tags: &["pet"],
+    summary: "Look up a pet by note (required query parameters whose value may be null)",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_passport` operation.
-const GET_PET_PASSPORT_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetPassport",
-        method: "GET",
-        url_template: "/pet/{petId}/passport",
-        tags: &["pet"],
-        summary: "Get the pet's passport",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[("x-fern-availability", "\"beta\"")],
-    };
+const GET_PET_PASSPORT_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetPassport",
+    method: "GET",
+    url_template: "/pet/{petId}/passport",
+    tags: &["pet"],
+    summary: "Get the pet's passport",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[("x-fern-availability", "\"beta\"")],
+};
 
 /// What the specification says about the `get_pet_photo` operation.
-const GET_PET_PHOTO_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetPhoto",
-        method: "GET",
-        url_template: "/pet/{petId}/photos/{photoId}",
-        tags: &["pet"],
-        summary: "Get a photo or its metadata",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_PHOTO_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetPhoto",
+    method: "GET",
+    url_template: "/pet/{petId}/photos/{photoId}",
+    tags: &["pet"],
+    summary: "Get a photo or its metadata",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_photo_jpeg` operation.
-const GET_PET_PHOTO_JPEG_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetPhoto_jpeg",
-        method: "GET",
-        url_template: "/pet/{petId}/photos/{photoId}",
-        tags: &["pet"],
-        summary: "Get a photo or its metadata",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_PHOTO_JPEG_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetPhoto_jpeg",
+    method: "GET",
+    url_template: "/pet/{petId}/photos/{photoId}",
+    tags: &["pet"],
+    summary: "Get a photo or its metadata",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_photo_png` operation.
-const GET_PET_PHOTO_PNG_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetPhoto_png",
-        method: "GET",
-        url_template: "/pet/{petId}/photos/{photoId}",
-        tags: &["pet"],
-        summary: "Get a photo or its metadata",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_PHOTO_PNG_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetPhoto_png",
+    method: "GET",
+    url_template: "/pet/{petId}/photos/{photoId}",
+    tags: &["pet"],
+    summary: "Get a photo or its metadata",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_summary` operation.
-const GET_PET_SUMMARY_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetSummary",
-        method: "GET",
-        url_template: "/pet/{petId}/summary/{asOf}",
-        tags: &["pet"],
-        summary: "Get a <plain> \"text\" summary & it's short",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_SUMMARY_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetSummary",
+    method: "GET",
+    url_template: "/pet/{petId}/summary/{asOf}",
+    tags: &["pet"],
+    summary: "Get a <plain> \"text\" summary & it's short",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_pet_tag` operation.
-const GET_PET_TAG_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getPetTag",
-        method: "GET",
-        url_template: "/pet/{petId}/tag/{tagName}",
-        tags: &["pet"],
-        summary: "Get a tag for a pet",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_PET_TAG_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getPetTag",
+    method: "GET",
+    url_template: "/pet/{petId}/tag/{tagName}",
+    tags: &["pet"],
+    summary: "Get a tag for a pet",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_staging_pet_info` operation.
-const GET_STAGING_PET_INFO_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getStagingPetInfo",
-        method: "GET",
-        url_template: "/pet/{petId}/staging",
-        tags: &["pet"],
-        summary: "Get staging pet info",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_STAGING_PET_INFO_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getStagingPetInfo",
+    method: "GET",
+    url_template: "/pet/{petId}/staging",
+    tags: &["pet"],
+    summary: "Get staging pet info",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_pet_archive` operation.
-const LIST_PET_ARCHIVE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listPetArchive",
-        method: "GET",
-        url_template: "/pet/archive",
-        tags: &["pet"],
-        summary: "Lists archived pets; it looks paged, and the generator option says it is not",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petStoreBearer",
-            scopes: &[],
-        }]],
-        extensions: &[],
-    };
+const LIST_PET_ARCHIVE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listPetArchive",
+    method: "GET",
+    url_template: "/pet/archive",
+    tags: &["pet"],
+    summary: "Lists archived pets; it looks paged, and the generator option says it is not",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_pet_catalog` operation.
-const LIST_PET_CATALOG_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listPetCatalog",
-        method: "GET",
-        url_template: "/pet/catalog",
-        tags: &["pet"],
-        summary: "Lists the pet catalog one page at a time with a next-cursor token",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petStoreBearer",
-            scopes: &[],
-        }]],
-        extensions: &[],
-    };
+const LIST_PET_CATALOG_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listPetCatalog",
+    method: "GET",
+    url_template: "/pet/catalog",
+    tags: &["pet"],
+    summary: "Lists the pet catalog one page at a time with a next-cursor token",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_pet_events` operation.
-const LIST_PET_EVENTS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listPetEvents",
-        method: "GET",
-        url_template: "/pet/events",
-        tags: &["pet"],
-        summary: "Lists pet events; only the generator option says it is paged",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petStoreBearer",
-            scopes: &[],
-        }]],
-        extensions: &[],
-    };
+const LIST_PET_EVENTS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listPetEvents",
+    method: "GET",
+    url_template: "/pet/events",
+    tags: &["pet"],
+    summary: "Lists pet events; only the generator option says it is paged",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_pet_feed` operation.
-const LIST_PET_FEED_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listPetFeed",
-        method: "GET",
-        url_template: "/pet/feed",
-        tags: &["pet"],
-        summary: "Lists the pet feed one page at a time with a Link header",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petStoreBearer",
-            scopes: &[],
-        }]],
-        extensions: &[],
-    };
+const LIST_PET_FEED_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listPetFeed",
+    method: "GET",
+    url_template: "/pet/feed",
+    tags: &["pet"],
+    summary: "Lists the pet feed one page at a time with a Link header",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_pet_matches` operation.
-const LIST_PET_MATCHES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listPetMatches",
-        method: "GET",
-        url_template: "/pet/matches",
-        tags: &["pet"],
-        summary: "Finds pets and their owners; two lists make it ambiguous, so it is not paged",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petStoreBearer",
-            scopes: &[],
-        }]],
-        extensions: &[],
-    };
+const LIST_PET_MATCHES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listPetMatches",
+    method: "GET",
+    url_template: "/pet/matches",
+    tags: &["pet"],
+    summary: "Finds pets and their owners; two lists make it ambiguous, so it is not paged",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_pet_next_url` operation.
-const LIST_PET_NEXT_URL_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listPetNextUrl",
-        method: "GET",
-        url_template: "/pet/next",
-        tags: &["pet"],
-        summary: "Lists pets with the URL of the next page in the body",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petStoreBearer",
-            scopes: &[],
-        }]],
-        extensions: &[],
-    };
+const LIST_PET_NEXT_URL_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listPetNextUrl",
+    method: "GET",
+    url_template: "/pet/next",
+    tags: &["pet"],
+    summary: "Lists pets with the URL of the next page in the body",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_pet_notes` operation.
 const LIST_PET_NOTES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
@@ -924,95 +652,76 @@ const LIST_PET_NOTES_METADATA: crate::operation_metadata::OperationMetadata = cr
 };
 
 /// What the specification says about the `list_pet_offsets` operation.
-const LIST_PET_OFFSETS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listPetOffsets",
-        method: "GET",
-        url_template: "/pet/offsets",
-        tags: &["pet"],
-        summary: "Lists pets by offset and limit; the list ends on an empty page",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petStoreBearer",
-            scopes: &[],
-        }]],
-        extensions: &[],
-    };
+const LIST_PET_OFFSETS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listPetOffsets",
+    method: "GET",
+    url_template: "/pet/offsets",
+    tags: &["pet"],
+    summary: "Lists pets by offset and limit; the list ends on an empty page",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_pet_page_numbers` operation.
-const LIST_PET_PAGE_NUMBERS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listPetPageNumbers",
-        method: "GET",
-        url_template: "/pet/pages",
-        tags: &["pet"],
-        summary: "Lists pets one numbered page at a time; the list ends on an empty page",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petStoreBearer",
-            scopes: &[],
-        }]],
-        extensions: &[],
-    };
+const LIST_PET_PAGE_NUMBERS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listPetPageNumbers",
+    method: "GET",
+    url_template: "/pet/pages",
+    tags: &["pet"],
+    summary: "Lists pets one numbered page at a time; the list ends on an empty page",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_pets_after` operation.
-const LIST_PETS_AFTER_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listPetsAfter",
-        method: "GET",
-        url_template: "/pet/after",
-        tags: &["pet"],
-        summary:
-            "Lists pets after the id of the last one; the has_more flag says when the list ends",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "petStoreBearer",
-            scopes: &[],
-        }]],
-        extensions: &[],
-    };
+const LIST_PETS_AFTER_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listPetsAfter",
+    method: "GET",
+    url_template: "/pet/after",
+    tags: &["pet"],
+    summary: "Lists pets after the id of the last one; the has_more flag says when the list ends",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `post_note` operation.
-const POST_NOTE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "postNote",
-        method: "POST",
-        url_template: "/notes",
-        tags: &["pet"],
-        summary: "Post a note in either JSON or XML",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const POST_NOTE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "postNote",
+    method: "POST",
+    url_template: "/notes",
+    tags: &["pet"],
+    summary: "Post a note in either JSON or XML",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `post_note_xml` operation.
-const POST_NOTE_XML_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "postNote_xml",
-        method: "POST",
-        url_template: "/notes",
-        tags: &["pet"],
-        summary: "Post a note in either JSON or XML",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const POST_NOTE_XML_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "postNote_xml",
+    method: "POST",
+    url_template: "/notes",
+    tags: &["pet"],
+    summary: "Post a note in either JSON or XML",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `read_pet_as_machine` operation.
-const READ_PET_AS_MACHINE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "readPetAsMachine",
-        method: "GET",
-        url_template: "/pet/{petId}/machine-read",
-        tags: &["pet"],
-        summary: "Reads a pet as a machine client",
-        deprecated: false,
-        security: &[&[crate::operation_metadata::SecurityRequirement {
-            scheme: "machineAuth",
-            scopes: &["pets:read"],
-        }]],
-        extensions: &[],
-    };
+const READ_PET_AS_MACHINE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "readPetAsMachine",
+    method: "GET",
+    url_template: "/pet/{petId}/machine-read",
+    tags: &["pet"],
+    summary: "Reads a pet as a machine client",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "machineAuth", scopes: &["pets:read"] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `record_pet_catalog_entry` operation.
 const RECORD_PET_CATALOG_ENTRY_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
@@ -1039,26 +748,16 @@ const REGISTER_PET_WEBHOOK_METADATA: crate::operation_metadata::OperationMetadat
 };
 
 /// What the specification says about the `schedule_pet_reminder` operation.
-const SCHEDULE_PET_REMINDER_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "schedulePetReminder",
-        method: "POST",
-        url_template: "/pet/{petId}/reminder",
-        tags: &["pet"],
-        summary: "Schedule a reminder for a pet",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const SCHEDULE_PET_REMINDER_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "schedulePetReminder",
+    method: "POST",
+    url_template: "/pet/{petId}/reminder",
+    tags: &["pet"],
+    summary: "Schedule a reminder for a pet",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `search_pets_by_owner` operation.
 const SEARCH_PETS_BY_OWNER_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
@@ -1073,246 +772,136 @@ const SEARCH_PETS_BY_OWNER_METADATA: crate::operation_metadata::OperationMetadat
 };
 
 /// What the specification says about the `set_pet_avatar` operation.
-const SET_PET_AVATAR_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "setPetAvatar",
-        method: "PUT",
-        url_template: "/pet/{petId}/avatar",
-        tags: &["pet"],
-        summary: "Set the pet's profile photo",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const SET_PET_AVATAR_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "setPetAvatar",
+    method: "PUT",
+    url_template: "/pet/{petId}/avatar",
+    tags: &["pet"],
+    summary: "Set the pet's profile photo",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `set_pet_avatar_jpeg` operation.
-const SET_PET_AVATAR_JPEG_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "setPetAvatar_jpeg",
-        method: "PUT",
-        url_template: "/pet/{petId}/avatar",
-        tags: &["pet"],
-        summary: "Set the pet's profile photo",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const SET_PET_AVATAR_JPEG_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "setPetAvatar_jpeg",
+    method: "PUT",
+    url_template: "/pet/{petId}/avatar",
+    tags: &["pet"],
+    summary: "Set the pet's profile photo",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `set_pet_avatar_png` operation.
-const SET_PET_AVATAR_PNG_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "setPetAvatar_png",
-        method: "PUT",
-        url_template: "/pet/{petId}/avatar",
-        tags: &["pet"],
-        summary: "Set the pet's profile photo",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const SET_PET_AVATAR_PNG_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "setPetAvatar_png",
+    method: "PUT",
+    url_template: "/pet/{petId}/avatar",
+    tags: &["pet"],
+    summary: "Set the pet's profile photo",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `set_pet_avatar_thumbnail` operation.
-const SET_PET_AVATAR_THUMBNAIL_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "setPetAvatarThumbnail",
-        method: "PUT",
-        url_template: "/pet/{petId}/avatar/thumbnail",
-        tags: &["pet"],
-        summary: "Set the pet's avatar thumbnail as base64",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const SET_PET_AVATAR_THUMBNAIL_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "setPetAvatarThumbnail",
+    method: "PUT",
+    url_template: "/pet/{petId}/avatar/thumbnail",
+    tags: &["pet"],
+    summary: "Set the pet's avatar thumbnail as base64",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `set_pet_preferences` operation.
-const SET_PET_PREFERENCES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "setPetPreferences",
-        method: "POST",
-        url_template: "/pet/{petId}/preferences",
-        tags: &["pet"],
-        summary: "Update a pet's notification preferences",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const SET_PET_PREFERENCES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "setPetPreferences",
+    method: "POST",
+    url_template: "/pet/{petId}/preferences",
+    tags: &["pet"],
+    summary: "Update a pet's notification preferences",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `update_pet` operation.
-const UPDATE_PET_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "updatePet",
-        method: "PUT",
-        url_template: "/pet/{petId}",
-        tags: &["pet"],
-        summary: "Update an existing pet",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const UPDATE_PET_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "updatePet",
+    method: "PUT",
+    url_template: "/pet/{petId}",
+    tags: &["pet"],
+    summary: "Update an existing pet",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `update_pet_profile` operation.
-const UPDATE_PET_PROFILE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "updatePetProfile",
-        method: "PATCH",
-        url_template: "/pet/{petId}/profile",
-        tags: &["pet"],
-        summary: "Update a part of a pet's profile",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const UPDATE_PET_PROFILE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "updatePetProfile",
+    method: "PATCH",
+    url_template: "/pet/{petId}/profile",
+    tags: &["pet"],
+    summary: "Update a part of a pet's profile",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `upload_pet_certificate` operation.
-const UPLOAD_PET_CERTIFICATE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "uploadPetCertificate",
-        method: "POST",
-        url_template: "/pet/{petId}/certificate",
-        tags: &["pet"],
-        summary: "Upload the pet's adoption certificate",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const UPLOAD_PET_CERTIFICATE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "uploadPetCertificate",
+    method: "POST",
+    url_template: "/pet/{petId}/certificate",
+    tags: &["pet"],
+    summary: "Upload the pet's adoption certificate",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `upload_pet_document` operation.
-const UPLOAD_PET_DOCUMENT_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "uploadPetDocument",
-        method: "POST",
-        url_template: "/pet/{petId}/documents",
-        tags: &["pet"],
-        summary: "Attach a vet document or health record",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const UPLOAD_PET_DOCUMENT_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "uploadPetDocument",
+    method: "POST",
+    url_template: "/pet/{petId}/documents",
+    tags: &["pet"],
+    summary: "Attach a vet document or health record",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `upload_pet_document_octet` operation.
-const UPLOAD_PET_DOCUMENT_OCTET_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "uploadPetDocument_octet",
-        method: "POST",
-        url_template: "/pet/{petId}/documents",
-        tags: &["pet"],
-        summary: "Attach a vet document or health record",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const UPLOAD_PET_DOCUMENT_OCTET_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "uploadPetDocument_octet",
+    method: "POST",
+    url_template: "/pet/{petId}/documents",
+    tags: &["pet"],
+    summary: "Attach a vet document or health record",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `upload_pet_scan` operation.
-const UPLOAD_PET_SCAN_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "uploadPetScan",
-        method: "PUT",
-        url_template: "/pet/{petId}/scan",
-        tags: &["pet"],
-        summary: "Upload a scan of the pet's paperwork",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const UPLOAD_PET_SCAN_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "uploadPetScan",
+    method: "PUT",
+    url_template: "/pet/{petId}/scan",
+    tags: &["pet"],
+    summary: "Upload a scan of the pet's paperwork",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// PetApi provides methods for the Pet API group.
 /// Everything about your Pets
@@ -1339,11 +928,7 @@ impl std::default::Default for PetApi {
 
 impl PetApi {
     /// Creates a new PetApi instance.
-    pub fn new(
-        api_client: Arc<dyn ApiClient>,
-        config: Configuration,
-        authenticator: Option<Arc<dyn Authenticator>>,
-    ) -> Self {
+    pub fn new(api_client: Arc<dyn ApiClient>, config: Configuration, authenticator: Option<Arc<dyn Authenticator>>) -> Self {
         Self {
             base: BaseApi::new(api_client, config, authenticator),
         }
@@ -1366,10 +951,7 @@ impl PetApi {
     }
 
     /// Sets the default query parameters of this API.
-    pub(crate) fn with_default_query_params(
-        mut self,
-        params: Vec<(String, crate::json_value::JsonValue)>,
-    ) -> Self {
+    pub(crate) fn with_default_query_params(mut self, params: Vec<(String, crate::json_value::JsonValue)>) -> Self {
         self.base = self.base.with_default_query_params(params);
         self
     }
@@ -1388,8 +970,13 @@ impl PetApi {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self.add_pet_with_http_info(pet, options).await?;
+        let result = self.add_pet_with_http_info(
+            pet,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -1415,12 +1002,19 @@ impl PetApi {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.add_pet_prepared_call(pet, options, None)?;
+        let call =
+self.add_pet_prepared_call(
+            pet,
+            options,
+
+            None,
+        )?;
         Ok(self.add_pet_invoke(call).await?)
     }
 
@@ -1434,8 +1028,15 @@ impl PetApi {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.add_pet_prepared_call(pet, options, None)?;
+        let call =
+self.add_pet_prepared_call(
+            pet,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1449,12 +1050,16 @@ impl PetApi {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.add_pet_prepared_call(pet, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.add_pet_prepared_call(
+            pet,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the add_pet operation and describes its call,
@@ -1473,9 +1078,7 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["apiKeyHeader"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["apiKeyHeader"], &["petStoreBearer"]]);
 
         let mut path = "/pet".to_string();
 
@@ -1505,16 +1108,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "Pet",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("400", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Invalid input"),
-                )
-            })],
+            error_schemas: &[
+                ("400", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Invalid input"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -1544,10 +1142,14 @@ impl PetApi {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .add_pet_label_with_http_info(pet_id, pet_label, options)
-            .await?;
+        let result = self.add_pet_label_with_http_info(
+            pet_id,
+            pet_label,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -1561,12 +1163,20 @@ impl PetApi {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.add_pet_label_prepared_call(pet_id, pet_label, options, None)?;
+        let call =
+self.add_pet_label_prepared_call(
+            pet_id,
+            pet_label,
+            options,
+
+            None,
+        )?;
         Ok(self.add_pet_label_invoke(call).await?)
     }
 
@@ -1581,8 +1191,16 @@ impl PetApi {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.add_pet_label_prepared_call(pet_id, pet_label, options, None)?;
+        let call =
+self.add_pet_label_prepared_call(
+            pet_id,
+            pet_label,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1603,16 +1221,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/label".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -1654,16 +1268,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -1693,10 +1302,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .add_pet_label_form_with_http_info(pet_id, options)
-            .await?;
+        let result = self.add_pet_label_form_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -1709,12 +1321,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/x-www-form-urlencoded, is the default
          * and this operation declares no alternative to select. */
-        let call = self.add_pet_label_form_prepared_call(pet_id, options, None)?;
+        let call =
+self.add_pet_label_form_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.add_pet_label_form_invoke(call).await?)
     }
 
@@ -1728,8 +1347,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.add_pet_label_form_prepared_call(pet_id, options, None)?;
+        let call =
+self.add_pet_label_form_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1744,22 +1370,17 @@ impl PetApi {
 
         request_content_type: Option<&str>,
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
-        let request_content_type =
-            request_content_type.unwrap_or("application/x-www-form-urlencoded");
+        let request_content_type = request_content_type.unwrap_or("application/x-www-form-urlencoded");
         /* The credential of the first security alternative this operation lists
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/label".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -1790,11 +1411,7 @@ impl PetApi {
             if opts.label.is_empty() {
                 return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.add_pet_label_form", "label"))));
             }
-            form_pairs.push((
-                "label".to_string(),
-                serde_json::to_value(&opts.label)?,
-                false,
-            ));
+            form_pairs.push(("label".to_string(), serde_json::to_value(&opts.label)?, false));
         }
         let request_body = Some(serde_json::to_vec(&form_pairs)?);
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
@@ -1817,16 +1434,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -1855,8 +1467,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> Result<Vec<Photo>, crate::Error> {
-        let result = self.add_pet_photos_with_http_info(pet_id, options).await?;
+        let result = self.add_pet_photos_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -1882,12 +1499,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> Result<ApiResult<Vec<Photo>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * multipart/form-data, is the default
          * and this operation declares no alternative to select. */
-        let call = self.add_pet_photos_prepared_call(pet_id, options, None)?;
+        let call =
+self.add_pet_photos_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.add_pet_photos_invoke(call).await?)
     }
 
@@ -1901,8 +1525,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.add_pet_photos_prepared_call(pet_id, options, None)?;
+        let call =
+self.add_pet_photos_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1916,12 +1547,16 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.add_pet_photos_prepared_call(pet_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.add_pet_photos_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the add_pet_photos operation and describes its call,
@@ -1940,16 +1575,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/photos".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -1988,32 +1619,10 @@ impl PetApi {
          * up front (matching the required path/query/header param validation)
          * instead of silently sending an empty body. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.add_pet_photos",
-                        "files"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.add_pet_photos", "files")))
         })?;
-        multipart.push((
-            "files".to_string(),
-            MultipartValue::List(
-                opts.files
-                    .iter()
-                    .map(|b| MultipartValue::File(b.clone()))
-                    .collect(),
-            ),
-        ));
-        multipart.push((
-            "metadata".to_string(),
-            MultipartValue::encoded(
-                MultipartValue::Json(object_serializer::serialize(&opts.metadata)?),
-                Some("application/json"),
-                &[],
-            ),
-        ));
+            multipart.push(("files".to_string(), MultipartValue::List(opts.files.iter().map(|b| MultipartValue::File(b.clone())).collect())));
+            multipart.push(("metadata".to_string(), MultipartValue::encoded(MultipartValue::Json(object_serializer::serialize(&opts.metadata)?), Some("application/json"), &[])));
         let request_body: Option<Vec<u8>> = None;
         let multipart = Some(multipart);
 
@@ -2035,16 +1644,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "Vec<Photo>",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -2056,9 +1660,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Vec<Photo>>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Vec<Photo>>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Vec<Photo>>(call.params()).await
     }
 
     /// Record a treatment for a pet
@@ -2071,10 +1673,14 @@ impl PetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> Result<PetTreatment, crate::Error> {
-        let result = self
-            .add_pet_treatment_with_http_info(pet_id, pet_treatment, options)
-            .await?;
+        let result = self.add_pet_treatment_with_http_info(
+            pet_id,
+            pet_treatment,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2101,12 +1707,20 @@ impl PetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> Result<ApiResult<PetTreatment>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.add_pet_treatment_prepared_call(pet_id, pet_treatment, options, None)?;
+        let call =
+self.add_pet_treatment_prepared_call(
+            pet_id,
+            pet_treatment,
+            options,
+
+            None,
+        )?;
         Ok(self.add_pet_treatment_invoke(call).await?)
     }
 
@@ -2121,8 +1735,16 @@ impl PetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.add_pet_treatment_prepared_call(pet_id, pet_treatment, options, None)?;
+        let call =
+self.add_pet_treatment_prepared_call(
+            pet_id,
+            pet_treatment,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2137,13 +1759,17 @@ impl PetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
         let mut call =
-            self.add_pet_treatment_prepared_call(pet_id, pet_treatment, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+self.add_pet_treatment_prepared_call(
+            pet_id,
+            pet_treatment,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the add_pet_treatment operation and describes its call,
@@ -2163,9 +1789,7 @@ impl PetApi {
         let mut path = "/pet/{petId}/treatment".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -2219,9 +1843,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetTreatment>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetTreatment>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetTreatment>(call.params()).await
     }
 
     /// Appends a note to a pet, where every option is optional and the body is a form
@@ -2233,8 +1855,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self.append_pet_note_with_http_info(pet_id, options).await?;
+        let result = self.append_pet_note_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -2247,12 +1874,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/x-www-form-urlencoded, is the default
          * and this operation declares no alternative to select. */
-        let call = self.append_pet_note_prepared_call(pet_id, options, None)?;
+        let call =
+self.append_pet_note_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.append_pet_note_invoke(call).await?)
     }
 
@@ -2266,8 +1900,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.append_pet_note_prepared_call(pet_id, options, None)?;
+        let call =
+self.append_pet_note_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2282,22 +1923,17 @@ impl PetApi {
 
         request_content_type: Option<&str>,
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
-        let request_content_type =
-            request_content_type.unwrap_or("application/x-www-form-urlencoded");
+        let request_content_type = request_content_type.unwrap_or("application/x-www-form-urlencoded");
         /* The credential of the first security alternative this operation lists
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/notes/append".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -2378,10 +2014,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> Result<ApiResponse, crate::Error> {
-        let result = self
-            .attach_pet_files_with_http_info(pet_id, options)
-            .await?;
+        let result = self.attach_pet_files_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2407,12 +2046,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> Result<ApiResult<ApiResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * multipart/mixed, is the default
          * and this operation declares no alternative to select. */
-        let call = self.attach_pet_files_prepared_call(pet_id, options, None)?;
+        let call =
+self.attach_pet_files_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.attach_pet_files_invoke(call).await?)
     }
 
@@ -2426,8 +2072,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.attach_pet_files_prepared_call(pet_id, options, None)?;
+        let call =
+self.attach_pet_files_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2441,12 +2094,16 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.attach_pet_files_prepared_call(pet_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.attach_pet_files_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the attach_pet_files operation and describes its call,
@@ -2465,16 +2122,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/attachments".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -2513,26 +2166,12 @@ impl PetApi {
          * up front (matching the required path/query/header param validation)
          * instead of silently sending an empty body. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.attach_pet_files",
-                        "file"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.attach_pet_files", "file")))
         })?;
-        multipart.push(("file".to_string(), MultipartValue::File(opts.file.clone())));
-        if let Some(ref val) = opts.caption {
-            multipart.push((
-                "caption".to_string(),
-                MultipartValue::encoded(
-                    MultipartValue::Text(object_serializer::stringify(val)?),
-                    Some("text/markdown"),
-                    &[("X-Caption-Format", r#"commonmark"#)],
-                ),
-            ));
-        }
+            multipart.push(("file".to_string(), MultipartValue::File(opts.file.clone())));
+            if let Some(ref val) = opts.caption {
+            multipart.push(("caption".to_string(), MultipartValue::encoded(MultipartValue::Text(object_serializer::stringify(val)?), Some("text/markdown"), &[("X-Caption-Format", r#"commonmark"#)])));
+            }
         let request_body: Option<Vec<u8>> = None;
         let multipart = Some(multipart);
 
@@ -2566,9 +2205,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ApiResponse>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<ApiResponse>(call.params())
-            .await
+        self.base.invoke_api_for_result::<ApiResponse>(call.params()).await
     }
 
     /// Upload an image whose content type the caller chooses
@@ -2581,10 +2218,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> Result<ApiResponse, crate::Error> {
-        let result = self
-            .attach_pet_image_with_http_info(pet_id, options)
-            .await?;
+        let result = self.attach_pet_image_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2610,12 +2250,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> Result<ApiResult<ApiResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * multipart/form-data, is the default
          * and this operation declares no alternative to select. */
-        let call = self.attach_pet_image_prepared_call(pet_id, options, None)?;
+        let call =
+self.attach_pet_image_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.attach_pet_image_invoke(call).await?)
     }
 
@@ -2629,8 +2276,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.attach_pet_image_prepared_call(pet_id, options, None)?;
+        let call =
+self.attach_pet_image_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2644,12 +2298,16 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.attach_pet_image_prepared_call(pet_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.attach_pet_image_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the attach_pet_image operation and describes its call,
@@ -2668,16 +2326,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/images".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -2716,41 +2370,12 @@ impl PetApi {
          * up front (matching the required path/query/header param validation)
          * instead of silently sending an empty body. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.attach_pet_image",
-                        "image"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.attach_pet_image", "image")))
         })?;
-        multipart.push((
-            "image".to_string(),
-            MultipartValue::encoded_chosen(
-                MultipartValue::File(opts.image.clone()),
-                value_serializer::part_content_type(
-                    "image",
-                    opts.image_content_type.as_deref(),
-                    &["image/png", "image/jpeg"],
-                )?,
-                value_serializer::part_headers("image", &[], &[])?,
-            ),
-        ));
-        if let Some(ref val) = opts.note {
-            multipart.push((
-                "note".to_string(),
-                MultipartValue::encoded_chosen(
-                    MultipartValue::Text(object_serializer::stringify(val)?),
-                    Some("text/plain".to_string()),
-                    value_serializer::part_headers(
-                        "note",
-                        &[("X-Note-Format", "plain")],
-                        &[("X-Note-Id", opts.note_x_note_id.as_deref())],
-                    )?,
-                ),
-            ));
-        }
+            multipart.push(("image".to_string(), MultipartValue::encoded_chosen(MultipartValue::File(opts.image.clone()), value_serializer::part_content_type("image", opts.image_content_type.as_deref(), &["image/png", "image/jpeg"])?, value_serializer::part_headers("image", &[], &[])?)));
+            if let Some(ref val) = opts.note {
+            multipart.push(("note".to_string(), MultipartValue::encoded_chosen(MultipartValue::Text(object_serializer::stringify(val)?), Some("text/plain".to_string()), value_serializer::part_headers("note", &[("X-Note-Format", "plain")], &[("X-Note-Id", opts.note_x_note_id.as_deref())])?)));
+            }
         let request_body: Option<Vec<u8>> = None;
         let multipart = Some(multipart);
 
@@ -2784,9 +2409,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ApiResponse>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<ApiResponse>(call.params())
-            .await
+        self.base.invoke_api_for_result::<ApiResponse>(call.params()).await
     }
 
     /// Create an adoption request
@@ -2799,10 +2422,13 @@ impl PetApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> Result<Adoption, crate::Error> {
-        let result = self
-            .create_adoption_with_http_info(adoption, options)
-            .await?;
+        let result = self.create_adoption_with_http_info(
+            adoption,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2828,12 +2454,19 @@ impl PetApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> Result<ApiResult<Adoption>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.create_adoption_prepared_call(adoption, options, None)?;
+        let call =
+self.create_adoption_prepared_call(
+            adoption,
+            options,
+
+            None,
+        )?;
         Ok(self.create_adoption_invoke(call).await?)
     }
 
@@ -2847,8 +2480,15 @@ impl PetApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.create_adoption_prepared_call(adoption, options, None)?;
+        let call =
+self.create_adoption_prepared_call(
+            adoption,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2862,12 +2502,16 @@ impl PetApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.create_adoption_prepared_call(adoption, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.create_adoption_prepared_call(
+            adoption,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the create_adoption operation and describes its call,
@@ -2886,10 +2530,7 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self.base.authenticator_for_scoped_alternatives(
-            &[&["adoptionAuth"]],
-            &[("adoptionAuth", &["adoptions:write"])],
-        );
+        let credential = self.base.authenticator_for_scoped_alternatives(&[&["adoptionAuth"]], &[("adoptionAuth", &["adoptions:write"])]);
 
         let mut path = "/adoptions".to_string();
 
@@ -2931,9 +2572,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Adoption>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Adoption>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Adoption>(call.params()).await
     }
 
     /// Deletes a pet
@@ -2952,8 +2591,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self.delete_pet_with_http_info(pet_id, options).await?;
+        let result = self.delete_pet_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -2966,12 +2610,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.delete_pet_prepared_call(pet_id, options, None)?;
+        let call =
+self.delete_pet_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.delete_pet_invoke(call).await?)
     }
 
@@ -2985,8 +2636,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.delete_pet_prepared_call(pet_id, options, None)?;
+        let call =
+self.delete_pet_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3006,17 +2664,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self.base.authenticator_for_scoped_alternatives(
-            &[&["adminBasic"], &["machineAuth"]],
-            &[("machineAuth", &["pets:write"])],
-        );
+        let credential = self.base.authenticator_for_scoped_alternatives(&[&["adminBasic"], &["machineAuth"]], &[("machineAuth", &["pets:write"])]);
 
         let mut path = "/pet/{petId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -3098,16 +2751,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("400", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Invalid pet value"),
-                )
-            })],
+            error_schemas: &[
+                ("400", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Invalid pet value"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -3137,10 +2785,14 @@ impl PetApi {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> Result<ByteStream, crate::Error> {
-        let result = self
-            .download_pet_document_with_http_info(pet_id, document_id, options)
-            .await?;
+        let result = self.download_pet_document_with_http_info(
+            pet_id,
+            document_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3167,12 +2819,20 @@ impl PetApi {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> Result<ApiResult<ByteStream>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.download_pet_document_prepared_call(pet_id, document_id, options, None)?;
+        let call =
+self.download_pet_document_prepared_call(
+            pet_id,
+            document_id,
+            options,
+
+            None,
+        )?;
         Ok(self.download_pet_document_invoke(call).await?)
     }
 
@@ -3187,8 +2847,16 @@ impl PetApi {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.download_pet_document_prepared_call(pet_id, document_id, options, None)?;
+        let call =
+self.download_pet_document_prepared_call(
+            pet_id,
+            document_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3209,16 +2877,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/documents/{documentId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -3235,12 +2899,7 @@ impl PetApi {
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "documentId",
-            Some(&object_serializer::stringify_param(
-                "documentId",
-                &document_id,
-                "simple",
-                false,
-            )?),
+            Some(&object_serializer::stringify_param("documentId", &document_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -3281,16 +2940,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "ByteStream",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Document not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Document not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -3317,10 +2971,13 @@ impl PetApi {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> Result<Vec<Pet>, crate::Error> {
-        let result = self
-            .find_pets_born_on_with_http_info(born_on, options)
-            .await?;
+        let result = self.find_pets_born_on_with_http_info(
+            born_on,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3346,12 +3003,19 @@ impl PetApi {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> Result<ApiResult<Vec<Pet>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.find_pets_born_on_prepared_call(born_on, options, None)?;
+        let call =
+self.find_pets_born_on_prepared_call(
+            born_on,
+            options,
+
+            None,
+        )?;
         Ok(self.find_pets_born_on_invoke(call).await?)
     }
 
@@ -3365,8 +3029,15 @@ impl PetApi {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.find_pets_born_on_prepared_call(born_on, options, None)?;
+        let call =
+self.find_pets_born_on_prepared_call(
+            born_on,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3380,12 +3051,16 @@ impl PetApi {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.find_pets_born_on_prepared_call(born_on, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.find_pets_born_on_prepared_call(
+            born_on,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the find_pets_born_on operation and describes its call,
@@ -3404,16 +3079,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/born-on/{bornOn}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "bornOn",
-            Some(&object_serializer::stringify_param(
-                "bornOn", &born_on, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("bornOn", &born_on, "simple", false)?),
             None,
             "path",
             "date",
@@ -3466,9 +3137,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Vec<Pet>>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Vec<Pet>>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Vec<Pet>>(call.params()).await
     }
 
     /// Finds Pets by status
@@ -3487,14 +3156,16 @@ impl PetApi {
     ///
     /// The status that arrived picks the variant of [`Error`](crate::Error), which holds:
     /// * HTTP 400: [`BadRequestException`](crate::errors::BadRequestException)
-    #[deprecated(
-        note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
-    )]
+    #[deprecated(note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")]
     pub async fn find_pets_by_status(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> Result<Vec<Pet>, crate::Error> {
-        let result = self.find_pets_by_status_with_http_info(options).await?;
+        let result = self.find_pets_by_status_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3519,18 +3190,22 @@ impl PetApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-    #[deprecated(
-        note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
-    )]
+    #[deprecated(note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")]
     pub async fn find_pets_by_status_with_http_info(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> Result<ApiResult<Vec<Pet>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.find_pets_by_status_prepared_call(options, None)?;
+        let call =
+self.find_pets_by_status_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.find_pets_by_status_invoke(call).await?)
     }
 
@@ -3542,14 +3217,18 @@ impl PetApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-    #[deprecated(
-        note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
-    )]
+    #[deprecated(note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")]
     pub async fn find_pets_by_status_as_request(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.find_pets_by_status_prepared_call(options, None)?;
+        let call =
+self.find_pets_by_status_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3561,18 +3240,19 @@ impl PetApi {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-    #[deprecated(
-        note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
-    )]
+    #[deprecated(note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")]
     pub async fn find_pets_by_status_with_streaming_response(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.find_pets_by_status_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.find_pets_by_status_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the find_pets_by_status operation and describes its call,
@@ -3590,34 +3270,25 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/findByStatus".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.status {
-                if let Some(serialized) = value_serializer::serialize_styled(
-                    "status",
-                    Some(&object_serializer::stringify_param(
-                        "status", val, "form", true,
-                    )?),
-                    None,
-                    "query",
-                    "string",
-                    "",
-                    "form",
-                    true,
-                ) {
-                    value_serializer::push_serialized_query(
-                        &mut query_params,
-                        "status",
-                        serialized,
-                        false,
-                    );
-                }
+        if let Some(serialized) = value_serializer::serialize_styled(
+            "status",
+            Some(&object_serializer::stringify_param("status", val, "form", true)?),
+            None,
+            "query",
+            "string",
+            "",
+            "form",
+            true,
+        ) {
+            value_serializer::push_serialized_query(&mut query_params, "status", serialized, false);
+        }
             }
         }
         if let Some(opts) = options {
@@ -3629,76 +3300,62 @@ impl PetApi {
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.born_after {
-                let object_pairs =
-                    object_serializer::object_query_pairs("bornAfter", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "bornAfter",
-                        Some(&object_serializer::stringify_param(
-                            "bornAfter",
-                            val,
-                            "form",
-                            true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("bornAfter", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "bornAfter",
+                Some(&object_serializer::stringify_param("bornAfter", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.n2nd_page {
-                let object_pairs =
-                    object_serializer::object_query_pairs("2ndPage", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "2ndPage",
-                        Some(&object_serializer::stringify_param(
-                            "2ndPage", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("2ndPage", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "2ndPage",
+                Some(&object_serializer::stringify_param("2ndPage", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
         let mut header_params: HashMap<String, String> = HashMap::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.report_date {
-                if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
-                    "Report-Date",
-                    Some(&object_serializer::stringify_param(
-                        "Report-Date",
-                        val,
-                        "simple",
-                        false,
-                    )?),
-                    None,
-                    "header",
-                    "date",
-                    "",
-                    "simple",
-                    false,
-                ) {
-                    header_params.insert("Report-Date".to_string(), v);
-                }
+        if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
+            "Report-Date",
+            Some(&object_serializer::stringify_param("Report-Date", val, "simple", false)?),
+            None,
+            "header",
+            "date",
+            "",
+            "simple",
+            false,
+        ) {
+            header_params.insert("Report-Date".to_string(), v);
+        }
             }
         }
 
@@ -3723,16 +3380,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "Vec<Pet>",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("400", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Invalid status value"),
-                )
-            })],
+            error_schemas: &[
+                ("400", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Invalid status value"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -3744,9 +3396,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Vec<Pet>>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Vec<Pet>>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Vec<Pet>>(call.params()).await
     }
 
     /// Get external pet info
@@ -3760,10 +3410,14 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self
-            .get_external_pet_info_with_http_info(pet_id, server, options)
-            .await?;
+        let result = self.get_external_pet_info_with_http_info(
+            pet_id,
+            server,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3790,12 +3444,20 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_external_pet_info_prepared_call(pet_id, server, options, None)?;
+        let call =
+self.get_external_pet_info_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.get_external_pet_info_invoke(call).await?)
     }
 
@@ -3810,8 +3472,16 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_external_pet_info_prepared_call(pet_id, server, options, None)?;
+        let call =
+self.get_external_pet_info_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3826,12 +3496,17 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_external_pet_info_prepared_call(pet_id, server, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_external_pet_info_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_external_pet_info operation and describes its call,
@@ -3851,16 +3526,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/external".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -3933,10 +3604,14 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self
-            .get_multi_server_pet_info_with_http_info(pet_id, server, options)
-            .await?;
+        let result = self.get_multi_server_pet_info_with_http_info(
+            pet_id,
+            server,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3947,8 +3622,7 @@ impl PetApi {
             Some(data) => Ok(data),
             None => Err(crate::Error::from(ApiException::new(
                 status_code,
-                "Expected a response body for get_multi_server_pet_info but received none"
-                    .to_string(),
+                "Expected a response body for get_multi_server_pet_info but received none".to_string(),
                 Some(headers),
                 Some(raw_body),
             ))),
@@ -3964,12 +3638,20 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_multi_server_pet_info_prepared_call(pet_id, server, options, None)?;
+        let call =
+self.get_multi_server_pet_info_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.get_multi_server_pet_info_invoke(call).await?)
     }
 
@@ -3984,8 +3666,16 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_multi_server_pet_info_prepared_call(pet_id, server, options, None)?;
+        let call =
+self.get_multi_server_pet_info_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4000,13 +3690,17 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
         let mut call =
-            self.get_multi_server_pet_info_prepared_call(pet_id, server, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+self.get_multi_server_pet_info_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_multi_server_pet_info operation and describes its call,
@@ -4026,16 +3720,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/multi".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -4111,8 +3801,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> Result<ByteStream, crate::Error> {
-        let result = self.get_pet_avatar_with_http_info(pet_id, options).await?;
+        let result = self.get_pet_avatar_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4138,12 +3833,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> Result<ApiResult<ByteStream>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_avatar_prepared_call(pet_id, options, None)?;
+        let call =
+self.get_pet_avatar_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_avatar_invoke(call).await?)
     }
 
@@ -4157,8 +3859,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_avatar_prepared_call(pet_id, options, None)?;
+        let call =
+self.get_pet_avatar_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4178,16 +3887,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/avatar".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -4228,16 +3933,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "ByteStream",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -4268,10 +3968,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> Result<Vec<u8>, crate::Error> {
-        let result = self
-            .get_pet_avatar_thumbnail_with_http_info(pet_id, options)
-            .await?;
+        let result = self.get_pet_avatar_thumbnail_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4282,8 +3985,7 @@ impl PetApi {
             Some(data) => Ok(data),
             None => Err(crate::Error::from(ApiException::new(
                 status_code,
-                "Expected a response body for get_pet_avatar_thumbnail but received none"
-                    .to_string(),
+                "Expected a response body for get_pet_avatar_thumbnail but received none".to_string(),
                 Some(headers),
                 Some(raw_body),
             ))),
@@ -4298,12 +4000,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> Result<ApiResult<Vec<u8>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_avatar_thumbnail_prepared_call(pet_id, options, None)?;
+        let call =
+self.get_pet_avatar_thumbnail_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_avatar_thumbnail_invoke(call).await?)
     }
 
@@ -4317,8 +4026,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_avatar_thumbnail_prepared_call(pet_id, options, None)?;
+        let call =
+self.get_pet_avatar_thumbnail_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4332,12 +4048,16 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_pet_avatar_thumbnail_prepared_call(pet_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_pet_avatar_thumbnail_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_pet_avatar_thumbnail operation and describes its call,
@@ -4356,16 +4076,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/avatar/thumbnail".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -4406,16 +4122,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "Vec<u8>",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -4427,9 +4138,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Vec<u8>>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Vec<u8>>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Vec<u8>>(call.params()).await
     }
 
     /// Find pet by ID
@@ -4467,10 +4176,14 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self
-            .get_pet_by_id_with_http_info(pet_id, server, options)
-            .await?;
+        let result = self.get_pet_by_id_with_http_info(
+            pet_id,
+            server,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4499,12 +4212,20 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_by_id_prepared_call(pet_id, server, options, None)?;
+        let call =
+self.get_pet_by_id_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_by_id_invoke(call).await?)
     }
 
@@ -4521,8 +4242,16 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_by_id_prepared_call(pet_id, server, options, None)?;
+        let call =
+self.get_pet_by_id_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4539,12 +4268,17 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_pet_by_id_prepared_call(pet_id, server, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_pet_by_id_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_pet_by_id operation and describes its call,
@@ -4564,16 +4298,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -4622,24 +4352,10 @@ impl PetApi {
             call: options.map(|o| o.call_options()).unwrap_or_default(),
             error_schemas: &[
                 ("400", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("Invalid ID supplied"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Invalid ID supplied"))
                 }),
                 ("404", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("Pet not found"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
                 }),
             ],
             /* Secured operation: pass the resolved credential; without one
@@ -4665,8 +4381,13 @@ impl PetApi {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self.get_pet_by_name_with_http_info(name, options).await?;
+        let result = self.get_pet_by_name_with_http_info(
+            name,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4692,12 +4413,19 @@ impl PetApi {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_by_name_prepared_call(name, options, None)?;
+        let call =
+self.get_pet_by_name_prepared_call(
+            name,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_by_name_invoke(call).await?)
     }
 
@@ -4711,8 +4439,15 @@ impl PetApi {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_by_name_prepared_call(name, options, None)?;
+        let call =
+self.get_pet_by_name_prepared_call(
+            name,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4726,12 +4461,16 @@ impl PetApi {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_pet_by_name_prepared_call(name, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_pet_by_name_prepared_call(
+            name,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_pet_by_name operation and describes its call,
@@ -4750,26 +4489,15 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
         if name.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_by_name",
-                        "name"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_by_name", "name"))));
         }
 
         let mut path = "/pet/byName/{name}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "name",
-            Some(&object_serializer::stringify_param(
-                "name", &name, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("name", &name, "simple", false)?),
             None,
             "path",
             "string",
@@ -4790,31 +4518,16 @@ impl PetApi {
          * missing Options is a programming error and is rejected up front,
          * matching the required-param validation the other SDKs perform. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_by_name",
-                        "category"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_by_name", "category")))
         })?;
         /* A required string must not be empty: an empty string is not a present
          * value for a required parameter, so reject it like the other SDKs. */
         if opts.category.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_by_name",
-                        "category"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_by_name", "category"))));
         }
         /* An object-valued parameter in form style with explode=true becomes one
          * `name=value` pair per property, in declaration order (D47). */
-        let object_pairs =
-            object_serializer::object_query_pairs("category", &opts.category, "form", true)?;
+        let object_pairs = object_serializer::object_query_pairs("category", &opts.category, "form", true)?;
         if let Some(pairs) = object_pairs {
             for (k, v) in pairs {
                 query_params.push((k, v, false));
@@ -4823,12 +4536,7 @@ impl PetApi {
             value_serializer::push_styled_query(
                 &mut query_params,
                 "category",
-                Some(&object_serializer::stringify_param(
-                    "category",
-                    &opts.category,
-                    "form",
-                    true,
-                )?),
+                Some(&object_serializer::stringify_param("category", &opts.category, "form", true)?),
                 None,
                 "",
                 "form",
@@ -4840,34 +4548,15 @@ impl PetApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
         /* Required header parameter: a missing Options is a programming error. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_by_name",
-                        "X-Correlation-Id"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_by_name", "X-Correlation-Id")))
         })?;
         /* A required string must not be empty: reject it like the other SDKs. */
         if opts.x_correlation_id.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_by_name",
-                        "X-Correlation-Id"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_by_name", "X-Correlation-Id"))));
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "X-Correlation-Id",
-            Some(&object_serializer::stringify_param(
-                "X-Correlation-Id",
-                &opts.x_correlation_id,
-                "simple",
-                false,
-            )?),
+            Some(&object_serializer::stringify_param("X-Correlation-Id", &opts.x_correlation_id, "simple", false)?),
             None,
             "header",
             "string",
@@ -4922,8 +4611,12 @@ impl PetApi {
     pub async fn get_pet_by_note(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self.get_pet_by_note_with_http_info(options).await?;
+        let result = self.get_pet_by_note_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4948,12 +4641,18 @@ impl PetApi {
     pub async fn get_pet_by_note_with_http_info(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_by_note_prepared_call(options, None)?;
+        let call =
+self.get_pet_by_note_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_by_note_invoke(call).await?)
     }
 
@@ -4966,8 +4665,14 @@ impl PetApi {
     pub async fn get_pet_by_note_as_request(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_by_note_prepared_call(options, None)?;
+        let call =
+self.get_pet_by_note_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4980,12 +4685,15 @@ impl PetApi {
     pub async fn get_pet_by_note_with_streaming_response(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_pet_by_note_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_pet_by_note_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_pet_by_note operation and describes its call,
@@ -5003,9 +4711,7 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/byNote".to_string();
 
@@ -5014,14 +4720,7 @@ impl PetApi {
          * error and is rejected up front; a None value is sent as the key with
          * an empty value so the required key is always on the wire. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_by_note",
-                        "note"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_by_note", "note")))
         })?;
         match opts.note {
             None => query_params.push(("note".to_string(), String::new(), false)),
@@ -5030,17 +4729,14 @@ impl PetApi {
                 if val.is_empty() {
                     return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_by_note", "note"))));
                 }
-                let object_pairs =
-                    object_serializer::object_query_pairs("note", val, "form", true)?;
+                let object_pairs = object_serializer::object_query_pairs("note", val, "form", true)?;
                 if let Some(pairs) = object_pairs {
                     for (k, v) in pairs {
                         query_params.push((k, v, false));
                     }
                 } else if let Some(serialized) = value_serializer::serialize_styled(
                     "note",
-                    Some(&object_serializer::stringify_param(
-                        "note", val, "form", true,
-                    )?),
+                    Some(&object_serializer::stringify_param("note", val, "form", true)?),
                     None,
                     "query",
                     "string",
@@ -5048,12 +4744,7 @@ impl PetApi {
                     "form",
                     true,
                 ) {
-                    value_serializer::push_serialized_query(
-                        &mut query_params,
-                        "note",
-                        serialized,
-                        false,
-                    );
+                    value_serializer::push_serialized_query(&mut query_params, "note", serialized, false);
                 }
             }
         }
@@ -5061,29 +4752,19 @@ impl PetApi {
          * error and is rejected up front; a None value is sent as the key with
          * an empty value so the required key is always on the wire. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_by_note",
-                        "rank"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_by_note", "rank")))
         })?;
         match opts.rank {
             None => query_params.push(("rank".to_string(), String::new(), false)),
             Some(ref val) => {
-                let object_pairs =
-                    object_serializer::object_query_pairs("rank", val, "form", true)?;
+                let object_pairs = object_serializer::object_query_pairs("rank", val, "form", true)?;
                 if let Some(pairs) = object_pairs {
                     for (k, v) in pairs {
                         query_params.push((k, v, false));
                     }
                 } else if let Some(serialized) = value_serializer::serialize_styled(
                     "rank",
-                    Some(&object_serializer::stringify_param(
-                        "rank", val, "form", true,
-                    )?),
+                    Some(&object_serializer::stringify_param("rank", val, "form", true)?),
                     None,
                     "query",
                     "integer",
@@ -5091,12 +4772,7 @@ impl PetApi {
                     "form",
                     true,
                 ) {
-                    value_serializer::push_serialized_query(
-                        &mut query_params,
-                        "rank",
-                        serialized,
-                        false,
-                    );
+                    value_serializer::push_serialized_query(&mut query_params, "rank", serialized, false);
                 }
             }
         }
@@ -5154,10 +4830,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> Result<PetPassport, crate::Error> {
-        let result = self
-            .get_pet_passport_with_http_info(pet_id, options)
-            .await?;
+        let result = self.get_pet_passport_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5184,12 +4863,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> Result<ApiResult<PetPassport>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_passport_prepared_call(pet_id, options, None)?;
+        let call =
+self.get_pet_passport_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_passport_invoke(call).await?)
     }
 
@@ -5204,8 +4890,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_passport_prepared_call(pet_id, options, None)?;
+        let call =
+self.get_pet_passport_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5220,12 +4913,16 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_pet_passport_prepared_call(pet_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_pet_passport_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_pet_passport operation and describes its call,
@@ -5244,16 +4941,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/passport".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -5294,16 +4987,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "PetPassport",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -5315,9 +5003,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetPassport>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetPassport>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetPassport>(call.params()).await
     }
 
     /// Get a photo or its metadata
@@ -5335,10 +5021,14 @@ impl PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> Result<ByteStream, crate::Error> {
-        let result = self
-            .get_pet_photo_with_http_info(pet_id, photo_id, options)
-            .await?;
+        let result = self.get_pet_photo_with_http_info(
+            pet_id,
+            photo_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5365,12 +5055,20 @@ impl PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> Result<ApiResult<ByteStream>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_photo_prepared_call(pet_id, photo_id, options, None)?;
+        let call =
+self.get_pet_photo_prepared_call(
+            pet_id,
+            photo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_photo_invoke(call).await?)
     }
 
@@ -5385,8 +5083,16 @@ impl PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_photo_prepared_call(pet_id, photo_id, options, None)?;
+        let call =
+self.get_pet_photo_prepared_call(
+            pet_id,
+            photo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5407,16 +5113,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/photos/{photoId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -5433,9 +5135,7 @@ impl PetApi {
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "photoId",
-            Some(&object_serializer::stringify_param(
-                "photoId", &photo_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("photoId", &photo_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -5476,16 +5176,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "ByteStream",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Photo not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Photo not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -5517,10 +5212,14 @@ impl PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> Result<ByteStream, crate::Error> {
-        let result = self
-            .get_pet_photo_jpeg_with_http_info(pet_id, photo_id, options)
-            .await?;
+        let result = self.get_pet_photo_jpeg_with_http_info(
+            pet_id,
+            photo_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5547,12 +5246,20 @@ impl PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> Result<ApiResult<ByteStream>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_photo_jpeg_prepared_call(pet_id, photo_id, options, None)?;
+        let call =
+self.get_pet_photo_jpeg_prepared_call(
+            pet_id,
+            photo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_photo_jpeg_invoke(call).await?)
     }
 
@@ -5567,8 +5274,16 @@ impl PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_photo_jpeg_prepared_call(pet_id, photo_id, options, None)?;
+        let call =
+self.get_pet_photo_jpeg_prepared_call(
+            pet_id,
+            photo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5589,16 +5304,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/photos/{photoId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -5615,9 +5326,7 @@ impl PetApi {
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "photoId",
-            Some(&object_serializer::stringify_param(
-                "photoId", &photo_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("photoId", &photo_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -5658,16 +5367,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "ByteStream",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Photo not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Photo not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -5699,10 +5403,14 @@ impl PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> Result<ByteStream, crate::Error> {
-        let result = self
-            .get_pet_photo_png_with_http_info(pet_id, photo_id, options)
-            .await?;
+        let result = self.get_pet_photo_png_with_http_info(
+            pet_id,
+            photo_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5729,12 +5437,20 @@ impl PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> Result<ApiResult<ByteStream>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_photo_png_prepared_call(pet_id, photo_id, options, None)?;
+        let call =
+self.get_pet_photo_png_prepared_call(
+            pet_id,
+            photo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_photo_png_invoke(call).await?)
     }
 
@@ -5749,8 +5465,16 @@ impl PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_photo_png_prepared_call(pet_id, photo_id, options, None)?;
+        let call =
+self.get_pet_photo_png_prepared_call(
+            pet_id,
+            photo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5771,16 +5495,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/photos/{photoId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -5797,9 +5517,7 @@ impl PetApi {
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "photoId",
-            Some(&object_serializer::stringify_param(
-                "photoId", &photo_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("photoId", &photo_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -5840,16 +5558,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "ByteStream",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Photo not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Photo not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -5889,10 +5602,14 @@ impl PetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> Result<String, crate::Error> {
-        let result = self
-            .get_pet_summary_with_http_info(pet_id, as_of, options)
-            .await?;
+        let result = self.get_pet_summary_with_http_info(
+            pet_id,
+            as_of,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5919,12 +5636,20 @@ impl PetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> Result<ApiResult<String>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_summary_prepared_call(pet_id, as_of, options, None)?;
+        let call =
+self.get_pet_summary_prepared_call(
+            pet_id,
+            as_of,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_summary_invoke(call).await?)
     }
 
@@ -5939,8 +5664,16 @@ impl PetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_summary_prepared_call(pet_id, as_of, options, None)?;
+        let call =
+self.get_pet_summary_prepared_call(
+            pet_id,
+            as_of,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5955,12 +5688,17 @@ impl PetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_pet_summary_prepared_call(pet_id, as_of, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_pet_summary_prepared_call(
+            pet_id,
+            as_of,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_pet_summary operation and describes its call,
@@ -5980,16 +5718,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/summary/{asOf}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -6006,9 +5740,7 @@ impl PetApi {
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "asOf",
-            Some(&object_serializer::stringify_param(
-                "asOf", &as_of, "matrix", false,
-            )?),
+            Some(&object_serializer::stringify_param("asOf", &as_of, "matrix", false)?),
             None,
             "path",
             "date",
@@ -6027,20 +5759,17 @@ impl PetApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.days {
-                let items: Vec<String> = val
-                    .iter()
-                    .map(object_serializer::stringify)
-                    .collect::<Result<_, _>>()?;
-                value_serializer::push_styled_query(
-                    &mut query_params,
-                    "days",
-                    None,
-                    Some(&items),
-                    "multi",
-                    "form",
-                    true,
-                    false,
-                );
+        let items: Vec<String> = val.iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;
+        value_serializer::push_styled_query(
+            &mut query_params,
+            "days",
+            None,
+            Some(&items),
+            "multi",
+            "form",
+            true,
+            false,
+        );
             }
         }
 
@@ -6048,25 +5777,11 @@ impl PetApi {
         let mut cookie_parts: Vec<String> = Vec::new();
         /* Required cookie parameter: a missing Options is a programming error. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_summary",
-                        "session"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_summary", "session")))
         })?;
         /* A required string must not be empty: reject it like the other SDKs. */
         if opts.session.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_summary",
-                        "session"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_summary", "session"))));
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "session",
@@ -6127,16 +5842,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "String",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -6148,9 +5858,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<String>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<String>(call.params())
-            .await
+        self.base.invoke_api_for_result::<String>(call.params()).await
     }
 
     /// Get a tag for a pet
@@ -6166,10 +5874,14 @@ impl PetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self
-            .get_pet_tag_with_http_info(pet_id, tag_name, options)
-            .await?;
+        let result = self.get_pet_tag_with_http_info(
+            pet_id,
+            tag_name,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -6196,12 +5908,20 @@ impl PetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_pet_tag_prepared_call(pet_id, tag_name, options, None)?;
+        let call =
+self.get_pet_tag_prepared_call(
+            pet_id,
+            tag_name,
+            options,
+
+            None,
+        )?;
         Ok(self.get_pet_tag_invoke(call).await?)
     }
 
@@ -6216,8 +5936,16 @@ impl PetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_pet_tag_prepared_call(pet_id, tag_name, options, None)?;
+        let call =
+self.get_pet_tag_prepared_call(
+            pet_id,
+            tag_name,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6232,12 +5960,17 @@ impl PetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_pet_tag_prepared_call(pet_id, tag_name, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_pet_tag_prepared_call(
+            pet_id,
+            tag_name,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_pet_tag operation and describes its call,
@@ -6257,26 +5990,15 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
         if tag_name.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling PetApi.get_pet_tag",
-                        "tagName"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.get_pet_tag", "tagName"))));
         }
 
         let mut path = "/pet/{petId}/tag/{tagName}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "matrix", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "matrix", false)?),
             None,
             "path",
             "integer",
@@ -6293,9 +6015,7 @@ impl PetApi {
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "tagName",
-            Some(&object_serializer::stringify_param(
-                "tagName", &tag_name, "label", false,
-            )?),
+            Some(&object_serializer::stringify_param("tagName", &tag_name, "label", false)?),
             None,
             "path",
             "string",
@@ -6314,136 +6034,111 @@ impl PetApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.colors {
-                let items: Vec<String> = val
-                    .iter()
-                    .map(object_serializer::stringify)
-                    .collect::<Result<_, _>>()?;
-                value_serializer::push_styled_query(
-                    &mut query_params,
-                    "colors",
-                    None,
-                    Some(&items),
-                    "pipes",
-                    "pipeDelimited",
-                    false,
-                    false,
-                );
+        let items: Vec<String> = val.iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;
+        value_serializer::push_styled_query(
+            &mut query_params,
+            "colors",
+            None,
+            Some(&items),
+            "pipes",
+            "pipeDelimited",
+            false,
+            false,
+        );
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.sizes {
-                let items: Vec<String> = val
-                    .iter()
-                    .map(object_serializer::stringify)
-                    .collect::<Result<_, _>>()?;
-                value_serializer::push_styled_query(
-                    &mut query_params,
-                    "sizes",
-                    None,
-                    Some(&items),
-                    "ssv",
-                    "spaceDelimited",
-                    false,
-                    false,
-                );
+        let items: Vec<String> = val.iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;
+        value_serializer::push_styled_query(
+            &mut query_params,
+            "sizes",
+            None,
+            Some(&items),
+            "ssv",
+            "spaceDelimited",
+            false,
+            false,
+        );
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.filter {
-                if let Some(serialized) = value_serializer::serialize_styled(
-                    "filter",
-                    Some(&object_serializer::stringify_param(
-                        "filter", val, "form", true,
-                    )?),
-                    None,
-                    "query",
-                    "string",
-                    "",
-                    "form",
-                    true,
-                ) {
-                    value_serializer::push_serialized_query(
-                        &mut query_params,
-                        "filter",
-                        serialized,
-                        false,
-                    );
-                }
+        if let Some(serialized) = value_serializer::serialize_styled(
+            "filter",
+            Some(&object_serializer::stringify_param("filter", val, "form", true)?),
+            None,
+            "query",
+            "string",
+            "",
+            "form",
+            true,
+        ) {
+            value_serializer::push_serialized_query(&mut query_params, "filter", serialized, false);
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.revision {
-                let object_pairs =
-                    object_serializer::object_query_pairs("revision", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, true));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "revision",
-                        Some(&object_serializer::stringify_param(
-                            "revision", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        true,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("revision", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, true));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "revision",
+                Some(&object_serializer::stringify_param("revision", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                true,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.criteria {
-                let object_pairs =
-                    object_serializer::object_query_pairs("criteria", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "criteria",
-                        Some(&object_serializer::stringify_param(
-                            "criteria", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("criteria", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "criteria",
+                Some(&object_serializer::stringify_param("criteria", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.criteria_csv {
-                let object_pairs =
-                    object_serializer::object_query_pairs("criteriaCsv", val, "form", false)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "criteriaCsv",
-                        Some(&object_serializer::stringify_param(
-                            "criteriaCsv",
-                            val,
-                            "form",
-                            false,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        false,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("criteriaCsv", val, "form", false)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "criteriaCsv",
+                Some(&object_serializer::stringify_param("criteriaCsv", val, "form", false)?),
+                None,
+                "",
+                "form",
+                false,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
@@ -6455,73 +6150,57 @@ impl PetApi {
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.fingerprint {
-                let object_pairs =
-                    object_serializer::object_query_pairs("fingerprint", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "fingerprint",
-                        Some(&object_serializer::stringify_param(
-                            "fingerprint",
-                            val,
-                            "form",
-                            true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("fingerprint", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "fingerprint",
+                Some(&object_serializer::stringify_param("fingerprint", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
         let mut header_params: HashMap<String, String> = HashMap::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.x_criteria {
-                if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
-                    "X-Criteria",
-                    Some(&object_serializer::stringify_param(
-                        "X-Criteria",
-                        val,
-                        "simple",
-                        false,
-                    )?),
-                    None,
-                    "header",
-                    "object",
-                    "",
-                    "simple",
-                    false,
-                ) {
-                    header_params.insert("X-Criteria".to_string(), v);
-                }
+        if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
+            "X-Criteria",
+            Some(&object_serializer::stringify_param("X-Criteria", val, "simple", false)?),
+            None,
+            "header",
+            "object",
+            "",
+            "simple",
+            false,
+        ) {
+            header_params.insert("X-Criteria".to_string(), v);
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.x_fingerprint {
-                if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
-                    "X-Fingerprint",
-                    Some(&object_serializer::stringify_param(
-                        "X-Fingerprint",
-                        val,
-                        "simple",
-                        false,
-                    )?),
-                    None,
-                    "header",
-                    "string",
-                    "",
-                    "simple",
-                    false,
-                ) {
-                    header_params.insert("X-Fingerprint".to_string(), v);
-                }
+        if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
+            "X-Fingerprint",
+            Some(&object_serializer::stringify_param("X-Fingerprint", val, "simple", false)?),
+            None,
+            "header",
+            "string",
+            "",
+            "simple",
+            false,
+        ) {
+            header_params.insert("X-Fingerprint".to_string(), v);
+        }
             }
         }
 
@@ -6572,10 +6251,14 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self
-            .get_staging_pet_info_with_http_info(pet_id, server, options)
-            .await?;
+        let result = self.get_staging_pet_info_with_http_info(
+            pet_id,
+            server,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -6602,12 +6285,20 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_staging_pet_info_prepared_call(pet_id, server, options, None)?;
+        let call =
+self.get_staging_pet_info_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.get_staging_pet_info_invoke(call).await?)
     }
 
@@ -6622,8 +6313,16 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_staging_pet_info_prepared_call(pet_id, server, options, None)?;
+        let call =
+self.get_staging_pet_info_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6638,12 +6337,17 @@ impl PetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_staging_pet_info_prepared_call(pet_id, server, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_staging_pet_info_prepared_call(
+            pet_id,
+            server,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_staging_pet_info operation and describes its call,
@@ -6663,16 +6367,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/staging".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -6742,8 +6442,12 @@ impl PetApi {
     pub async fn list_pet_archive(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> Result<PetArchivePage, crate::Error> {
-        let result = self.list_pet_archive_with_http_info(options).await?;
+        let result = self.list_pet_archive_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -6768,12 +6472,18 @@ impl PetApi {
     pub async fn list_pet_archive_with_http_info(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> Result<ApiResult<PetArchivePage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pet_archive_prepared_call(options, None)?;
+        let call =
+self.list_pet_archive_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pet_archive_invoke(call).await?)
     }
 
@@ -6786,8 +6496,14 @@ impl PetApi {
     pub async fn list_pet_archive_as_request(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pet_archive_prepared_call(options, None)?;
+        let call =
+self.list_pet_archive_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6800,12 +6516,15 @@ impl PetApi {
     pub async fn list_pet_archive_with_streaming_response(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pet_archive_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pet_archive_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pet_archive operation and describes its call,
@@ -6823,35 +6542,30 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/archive".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.cursor {
-                let object_pairs =
-                    object_serializer::object_query_pairs("cursor", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "cursor",
-                        Some(&object_serializer::stringify_param(
-                            "cursor", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("cursor", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "cursor",
+                Some(&object_serializer::stringify_param("cursor", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -6890,9 +6604,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetArchivePage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetArchivePage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetArchivePage>(call.params()).await
     }
 
     /// Lists the pet catalog one page at a time with a next-cursor token
@@ -6906,8 +6618,12 @@ impl PetApi {
     pub async fn list_pet_catalog(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> Result<PetCatalogPage, crate::Error> {
-        let result = self.list_pet_catalog_with_http_info(options).await?;
+        let result = self.list_pet_catalog_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -6932,12 +6648,18 @@ impl PetApi {
     pub async fn list_pet_catalog_with_http_info(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> Result<ApiResult<PetCatalogPage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pet_catalog_prepared_call(options, None)?;
+        let call =
+self.list_pet_catalog_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pet_catalog_invoke(call).await?)
     }
 
@@ -6950,8 +6672,14 @@ impl PetApi {
     pub async fn list_pet_catalog_as_request(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pet_catalog_prepared_call(options, None)?;
+        let call =
+self.list_pet_catalog_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6964,12 +6692,15 @@ impl PetApi {
     pub async fn list_pet_catalog_with_streaming_response(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pet_catalog_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pet_catalog_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pet_catalog operation and describes its call,
@@ -6987,83 +6718,72 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/catalog".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.bucket {
-                let object_pairs =
-                    object_serializer::object_query_pairs("bucket", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "bucket",
-                        Some(&object_serializer::stringify_param(
-                            "bucket", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("bucket", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "bucket",
+                Some(&object_serializer::stringify_param("bucket", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.limit {
-                let object_pairs =
-                    object_serializer::object_query_pairs("limit", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "limit",
-                        Some(&object_serializer::stringify_param(
-                            "limit", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("limit", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "limit",
+                Some(&object_serializer::stringify_param("limit", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.cursor {
-                let object_pairs =
-                    object_serializer::object_query_pairs("cursor", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "cursor",
-                        Some(&object_serializer::stringify_param(
-                            "cursor", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("cursor", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "cursor",
+                Some(&object_serializer::stringify_param("cursor", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -7102,9 +6822,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetCatalogPage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetCatalogPage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetCatalogPage>(call.params()).await
     }
 
     /// Lists the items of list_pet_catalog as a lazy [`Paginator`] instead of one page.
@@ -7121,34 +6839,30 @@ impl PetApi {
     pub fn list_pet_catalog_pages(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> Paginator<Pet, String, PetCatalogPage> {
         let api = self.clone();
         let base_options: Option<ListPetCatalogOptions> = options.cloned();
         Paginator::of_cursor(
-            base_options
-                .as_ref()
-                .and_then(|options| options.cursor.clone()),
+            base_options.as_ref().and_then(|options| options.cursor.clone()),
             move |cursor: Option<String>| -> PageFuture<PetCatalogPage> {
                 let api = api.clone();
                 let mut page_options = base_options.clone();
-                if cursor
-                    != base_options
-                        .as_ref()
-                        .and_then(|options| options.cursor.clone())
-                {
+                if cursor != base_options.as_ref().and_then(|options| options.cursor.clone()) {
                     /* The URL of the options is the first page only (D966). */
                     if let Some(page_options) = page_options.as_mut() {
                         page_options.request_url = None;
                     }
                 }
                 if page_options.is_some() || cursor.is_some() {
-                    page_options
-                        .get_or_insert_with(ListPetCatalogOptions::new)
-                        .cursor = cursor;
+                    page_options.get_or_insert_with(ListPetCatalogOptions::new).cursor = cursor;
                 }
                 Box::pin(async move {
-                    api.list_pet_catalog_with_http_info(page_options.as_ref())
-                        .await
+                    api.list_pet_catalog_with_http_info(
+                        page_options.as_ref(),
+
+                    )
+                    .await
                 })
             },
             |page: &PetCatalogPage| page.items.items_of(),
@@ -7166,8 +6880,12 @@ impl PetApi {
     pub async fn list_pet_events(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> Result<PetEventPage, crate::Error> {
-        let result = self.list_pet_events_with_http_info(options).await?;
+        let result = self.list_pet_events_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -7192,12 +6910,18 @@ impl PetApi {
     pub async fn list_pet_events_with_http_info(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> Result<ApiResult<PetEventPage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pet_events_prepared_call(options, None)?;
+        let call =
+self.list_pet_events_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pet_events_invoke(call).await?)
     }
 
@@ -7210,8 +6934,14 @@ impl PetApi {
     pub async fn list_pet_events_as_request(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pet_events_prepared_call(options, None)?;
+        let call =
+self.list_pet_events_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -7224,12 +6954,15 @@ impl PetApi {
     pub async fn list_pet_events_with_streaming_response(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pet_events_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pet_events_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pet_events operation and describes its call,
@@ -7247,35 +6980,30 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/events".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.since {
-                let object_pairs =
-                    object_serializer::object_query_pairs("since", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "since",
-                        Some(&object_serializer::stringify_param(
-                            "since", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("since", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "since",
+                Some(&object_serializer::stringify_param("since", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -7314,9 +7042,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetEventPage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetEventPage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetEventPage>(call.params()).await
     }
 
     /// Lists the items of list_pet_events as a lazy [`Paginator`] instead of one page.
@@ -7333,34 +7059,30 @@ impl PetApi {
     pub fn list_pet_events_pages(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> Paginator<String, String, PetEventPage> {
         let api = self.clone();
         let base_options: Option<ListPetEventsOptions> = options.cloned();
         Paginator::of_cursor(
-            base_options
-                .as_ref()
-                .and_then(|options| options.since.clone()),
+            base_options.as_ref().and_then(|options| options.since.clone()),
             move |cursor: Option<String>| -> PageFuture<PetEventPage> {
                 let api = api.clone();
                 let mut page_options = base_options.clone();
-                if cursor
-                    != base_options
-                        .as_ref()
-                        .and_then(|options| options.since.clone())
-                {
+                if cursor != base_options.as_ref().and_then(|options| options.since.clone()) {
                     /* The URL of the options is the first page only (D966). */
                     if let Some(page_options) = page_options.as_mut() {
                         page_options.request_url = None;
                     }
                 }
                 if page_options.is_some() || cursor.is_some() {
-                    page_options
-                        .get_or_insert_with(ListPetEventsOptions::new)
-                        .since = cursor;
+                    page_options.get_or_insert_with(ListPetEventsOptions::new).since = cursor;
                 }
                 Box::pin(async move {
-                    api.list_pet_events_with_http_info(page_options.as_ref())
-                        .await
+                    api.list_pet_events_with_http_info(
+                        page_options.as_ref(),
+
+                    )
+                    .await
                 })
             },
             |page: &PetEventPage| page.events.items_of(),
@@ -7379,8 +7101,12 @@ impl PetApi {
     pub async fn list_pet_feed(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> Result<Vec<Pet>, crate::Error> {
-        let result = self.list_pet_feed_with_http_info(options).await?;
+        let result = self.list_pet_feed_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -7405,12 +7131,18 @@ impl PetApi {
     pub async fn list_pet_feed_with_http_info(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> Result<ApiResult<Vec<Pet>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pet_feed_prepared_call(options, None)?;
+        let call =
+self.list_pet_feed_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pet_feed_invoke(call).await?)
     }
 
@@ -7423,8 +7155,14 @@ impl PetApi {
     pub async fn list_pet_feed_as_request(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pet_feed_prepared_call(options, None)?;
+        let call =
+self.list_pet_feed_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -7437,12 +7175,15 @@ impl PetApi {
     pub async fn list_pet_feed_with_streaming_response(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pet_feed_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pet_feed_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pet_feed operation and describes its call,
@@ -7460,35 +7201,30 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/feed".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.limit {
-                let object_pairs =
-                    object_serializer::object_query_pairs("limit", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "limit",
-                        Some(&object_serializer::stringify_param(
-                            "limit", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("limit", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "limit",
+                Some(&object_serializer::stringify_param("limit", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -7527,9 +7263,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Vec<Pet>>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Vec<Pet>>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Vec<Pet>>(call.params()).await
     }
 
     /// Lists the items of list_pet_feed as a lazy [`Paginator`] instead of one page.
@@ -7546,6 +7280,7 @@ impl PetApi {
     pub fn list_pet_feed_pages(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> Paginator<Pet, (), Vec<Pet>> {
         let api = self.clone();
         let base_options: Option<ListPetFeedOptions> = options.cloned();
@@ -7563,7 +7298,11 @@ impl PetApi {
                     }
                 }
                 Box::pin(async move {
-                    let mut call = api.list_pet_feed_prepared_call(page_options.as_ref(), None)?;
+                    let mut call = api.list_pet_feed_prepared_call(
+                        page_options.as_ref(),
+
+                        None,
+                    )?;
                     if let Some(url) = page_url.as_deref() {
                         api.base.send_to(&mut call, url);
                     }
@@ -7583,8 +7322,12 @@ impl PetApi {
     pub async fn list_pet_matches(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> Result<PetMatchPage, crate::Error> {
-        let result = self.list_pet_matches_with_http_info(options).await?;
+        let result = self.list_pet_matches_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -7609,12 +7352,18 @@ impl PetApi {
     pub async fn list_pet_matches_with_http_info(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> Result<ApiResult<PetMatchPage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pet_matches_prepared_call(options, None)?;
+        let call =
+self.list_pet_matches_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pet_matches_invoke(call).await?)
     }
 
@@ -7627,8 +7376,14 @@ impl PetApi {
     pub async fn list_pet_matches_as_request(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pet_matches_prepared_call(options, None)?;
+        let call =
+self.list_pet_matches_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -7641,12 +7396,15 @@ impl PetApi {
     pub async fn list_pet_matches_with_streaming_response(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pet_matches_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pet_matches_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pet_matches operation and describes its call,
@@ -7664,35 +7422,30 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/matches".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.cursor {
-                let object_pairs =
-                    object_serializer::object_query_pairs("cursor", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "cursor",
-                        Some(&object_serializer::stringify_param(
-                            "cursor", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("cursor", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "cursor",
+                Some(&object_serializer::stringify_param("cursor", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -7731,9 +7484,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetMatchPage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetMatchPage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetMatchPage>(call.params()).await
     }
 
     /// Lists pets with the URL of the next page in the body
@@ -7745,8 +7496,12 @@ impl PetApi {
     pub async fn list_pet_next_url(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> Result<PetNextUrlPage, crate::Error> {
-        let result = self.list_pet_next_url_with_http_info(options).await?;
+        let result = self.list_pet_next_url_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -7771,12 +7526,18 @@ impl PetApi {
     pub async fn list_pet_next_url_with_http_info(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> Result<ApiResult<PetNextUrlPage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pet_next_url_prepared_call(options, None)?;
+        let call =
+self.list_pet_next_url_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pet_next_url_invoke(call).await?)
     }
 
@@ -7789,8 +7550,14 @@ impl PetApi {
     pub async fn list_pet_next_url_as_request(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pet_next_url_prepared_call(options, None)?;
+        let call =
+self.list_pet_next_url_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -7803,12 +7570,15 @@ impl PetApi {
     pub async fn list_pet_next_url_with_streaming_response(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pet_next_url_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pet_next_url_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pet_next_url operation and describes its call,
@@ -7826,35 +7596,30 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/next".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.limit {
-                let object_pairs =
-                    object_serializer::object_query_pairs("limit", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "limit",
-                        Some(&object_serializer::stringify_param(
-                            "limit", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("limit", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "limit",
+                Some(&object_serializer::stringify_param("limit", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -7893,9 +7658,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetNextUrlPage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetNextUrlPage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetNextUrlPage>(call.params()).await
     }
 
     /// Lists the items of list_pet_next_url as a lazy [`Paginator`] instead of one page.
@@ -7911,6 +7674,7 @@ impl PetApi {
     pub fn list_pet_next_url_pages(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> Paginator<Pet, (), PetNextUrlPage> {
         let api = self.clone();
         let base_options: Option<ListPetNextUrlOptions> = options.cloned();
@@ -7928,8 +7692,11 @@ impl PetApi {
                     }
                 }
                 Box::pin(async move {
-                    let mut call =
-                        api.list_pet_next_url_prepared_call(page_options.as_ref(), None)?;
+                    let mut call = api.list_pet_next_url_prepared_call(
+                        page_options.as_ref(),
+
+                        None,
+                    )?;
                     if let Some(url) = page_url.as_deref() {
                         api.base.send_to(&mut call, url);
                     }
@@ -7951,8 +7718,12 @@ impl PetApi {
     pub async fn list_pet_notes(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> Result<PetNotePage, crate::Error> {
-        let result = self.list_pet_notes_with_http_info(options).await?;
+        let result = self.list_pet_notes_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -7978,12 +7749,18 @@ impl PetApi {
     pub async fn list_pet_notes_with_http_info(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> Result<ApiResult<PetNotePage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pet_notes_prepared_call(options, None)?;
+        let call =
+self.list_pet_notes_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pet_notes_invoke(call).await?)
     }
 
@@ -7997,8 +7774,14 @@ impl PetApi {
     pub async fn list_pet_notes_as_request(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pet_notes_prepared_call(options, None)?;
+        let call =
+self.list_pet_notes_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -8012,12 +7795,15 @@ impl PetApi {
     pub async fn list_pet_notes_with_streaming_response(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pet_notes_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pet_notes_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pet_notes operation and describes its call,
@@ -8035,34 +7821,30 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/notes".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.pos {
-                let object_pairs = object_serializer::object_query_pairs("pos", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "pos",
-                        Some(&object_serializer::stringify_param(
-                            "pos", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("pos", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "pos",
+                Some(&object_serializer::stringify_param("pos", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -8101,9 +7883,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetNotePage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetNotePage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetNotePage>(call.params()).await
     }
 
     /// Lists the items of list_pet_notes as a lazy [`Paginator`] instead of one page.
@@ -8121,34 +7901,30 @@ impl PetApi {
     pub fn list_pet_notes_pages(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> Paginator<String, String, PetNotePage> {
         let api = self.clone();
         let base_options: Option<ListPetNotesOptions> = options.cloned();
         Paginator::of_cursor(
-            base_options
-                .as_ref()
-                .and_then(|options| options.pos.clone()),
+            base_options.as_ref().and_then(|options| options.pos.clone()),
             move |cursor: Option<String>| -> PageFuture<PetNotePage> {
                 let api = api.clone();
                 let mut page_options = base_options.clone();
-                if cursor
-                    != base_options
-                        .as_ref()
-                        .and_then(|options| options.pos.clone())
-                {
+                if cursor != base_options.as_ref().and_then(|options| options.pos.clone()) {
                     /* The URL of the options is the first page only (D966). */
                     if let Some(page_options) = page_options.as_mut() {
                         page_options.request_url = None;
                     }
                 }
                 if page_options.is_some() || cursor.is_some() {
-                    page_options
-                        .get_or_insert_with(ListPetNotesOptions::new)
-                        .pos = cursor;
+                    page_options.get_or_insert_with(ListPetNotesOptions::new).pos = cursor;
                 }
                 Box::pin(async move {
-                    api.list_pet_notes_with_http_info(page_options.as_ref())
-                        .await
+                    api.list_pet_notes_with_http_info(
+                        page_options.as_ref(),
+
+                    )
+                    .await
                 })
             },
             |page: &PetNotePage| page.rows.items_of(),
@@ -8168,8 +7944,12 @@ impl PetApi {
     pub async fn list_pet_offsets(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> Result<PetOffsetPage, crate::Error> {
-        let result = self.list_pet_offsets_with_http_info(options).await?;
+        let result = self.list_pet_offsets_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -8194,12 +7974,18 @@ impl PetApi {
     pub async fn list_pet_offsets_with_http_info(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> Result<ApiResult<PetOffsetPage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pet_offsets_prepared_call(options, None)?;
+        let call =
+self.list_pet_offsets_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pet_offsets_invoke(call).await?)
     }
 
@@ -8212,8 +7998,14 @@ impl PetApi {
     pub async fn list_pet_offsets_as_request(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pet_offsets_prepared_call(options, None)?;
+        let call =
+self.list_pet_offsets_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -8226,12 +8018,15 @@ impl PetApi {
     pub async fn list_pet_offsets_with_streaming_response(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pet_offsets_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pet_offsets_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pet_offsets operation and describes its call,
@@ -8249,59 +8044,51 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/offsets".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.offset {
-                let object_pairs =
-                    object_serializer::object_query_pairs("offset", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "offset",
-                        Some(&object_serializer::stringify_param(
-                            "offset", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("offset", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "offset",
+                Some(&object_serializer::stringify_param("offset", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.limit {
-                let object_pairs =
-                    object_serializer::object_query_pairs("limit", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "limit",
-                        Some(&object_serializer::stringify_param(
-                            "limit", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("limit", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "limit",
+                Some(&object_serializer::stringify_param("limit", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -8340,9 +8127,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetOffsetPage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetOffsetPage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetOffsetPage>(call.params()).await
     }
 
     /// Lists the items of list_pet_offsets as a lazy [`Paginator`] instead of one page.
@@ -8359,6 +8144,7 @@ impl PetApi {
     pub fn list_pet_offsets_pages(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> Paginator<Pet, i32, PetOffsetPage> {
         let api = self.clone();
         let base_options: Option<ListPetOffsetsOptions> = options.cloned();
@@ -8374,23 +8160,18 @@ impl PetApi {
                     }
                 }
                 if page_options.is_some() || cursor.is_some() {
-                    page_options
-                        .get_or_insert_with(ListPetOffsetsOptions::new)
-                        .offset = cursor;
+                    page_options.get_or_insert_with(ListPetOffsetsOptions::new).offset = cursor;
                 }
                 Box::pin(async move {
-                    api.list_pet_offsets_with_http_info(page_options.as_ref())
-                        .await
+                    api.list_pet_offsets_with_http_info(
+                        page_options.as_ref(),
+
+                    )
+                    .await
                 })
             },
             |page: &PetOffsetPage| page.items.items_of(),
-            |_: &PetOffsetPage, sent: Option<&i32>, count: usize| {
-                if count == 0 {
-                    None
-                } else {
-                    Some(sent.copied().unwrap_or(0) + count as i32)
-                }
-            },
+            |_: &PetOffsetPage, sent: Option<&i32>, count: usize| if count == 0 { None } else { Some(sent.copied().unwrap_or(0) + count as i32) },
             |page: &PetOffsetPage| page.has_more.more_of(),
             "/pet/offsets".to_string(),
         )
@@ -8406,8 +8187,12 @@ impl PetApi {
     pub async fn list_pet_page_numbers(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> Result<PetPageNumberPage, crate::Error> {
-        let result = self.list_pet_page_numbers_with_http_info(options).await?;
+        let result = self.list_pet_page_numbers_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -8432,12 +8217,18 @@ impl PetApi {
     pub async fn list_pet_page_numbers_with_http_info(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> Result<ApiResult<PetPageNumberPage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pet_page_numbers_prepared_call(options, None)?;
+        let call =
+self.list_pet_page_numbers_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pet_page_numbers_invoke(call).await?)
     }
 
@@ -8450,8 +8241,14 @@ impl PetApi {
     pub async fn list_pet_page_numbers_as_request(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pet_page_numbers_prepared_call(options, None)?;
+        let call =
+self.list_pet_page_numbers_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -8464,12 +8261,15 @@ impl PetApi {
     pub async fn list_pet_page_numbers_with_streaming_response(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pet_page_numbers_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pet_page_numbers_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pet_page_numbers operation and describes its call,
@@ -8487,59 +8287,51 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/pages".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.page {
-                let object_pairs =
-                    object_serializer::object_query_pairs("page", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "page",
-                        Some(&object_serializer::stringify_param(
-                            "page", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("page", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "page",
+                Some(&object_serializer::stringify_param("page", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.per_page {
-                let object_pairs =
-                    object_serializer::object_query_pairs("per_page", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "per_page",
-                        Some(&object_serializer::stringify_param(
-                            "per_page", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("per_page", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "per_page",
+                Some(&object_serializer::stringify_param("per_page", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -8578,9 +8370,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetPageNumberPage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetPageNumberPage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetPageNumberPage>(call.params()).await
     }
 
     /// Lists the items of list_pet_page_numbers as a lazy [`Paginator`] instead of one page.
@@ -8597,6 +8387,7 @@ impl PetApi {
     pub fn list_pet_page_numbers_pages(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> Paginator<Pet, i32, PetPageNumberPage> {
         let api = self.clone();
         let base_options: Option<ListPetPageNumbersOptions> = options.cloned();
@@ -8612,23 +8403,18 @@ impl PetApi {
                     }
                 }
                 if page_options.is_some() || cursor.is_some() {
-                    page_options
-                        .get_or_insert_with(ListPetPageNumbersOptions::new)
-                        .page = cursor;
+                    page_options.get_or_insert_with(ListPetPageNumbersOptions::new).page = cursor;
                 }
                 Box::pin(async move {
-                    api.list_pet_page_numbers_with_http_info(page_options.as_ref())
-                        .await
+                    api.list_pet_page_numbers_with_http_info(
+                        page_options.as_ref(),
+
+                    )
+                    .await
                 })
             },
             |page: &PetPageNumberPage| page.items.items_of(),
-            |_: &PetPageNumberPage, sent: Option<&i32>, count: usize| {
-                if count == 0 {
-                    None
-                } else {
-                    Some(sent.copied().unwrap_or(1) + 1)
-                }
-            },
+            |_: &PetPageNumberPage, sent: Option<&i32>, count: usize| if count == 0 { None } else { Some(sent.copied().unwrap_or(1) + 1) },
             |page: &PetPageNumberPage| page.has_more.more_of(),
             "/pet/pages".to_string(),
         )
@@ -8644,8 +8430,12 @@ impl PetApi {
     pub async fn list_pets_after(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> Result<PetAfterPage, crate::Error> {
-        let result = self.list_pets_after_with_http_info(options).await?;
+        let result = self.list_pets_after_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -8670,12 +8460,18 @@ impl PetApi {
     pub async fn list_pets_after_with_http_info(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> Result<ApiResult<PetAfterPage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_pets_after_prepared_call(options, None)?;
+        let call =
+self.list_pets_after_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_pets_after_invoke(call).await?)
     }
 
@@ -8688,8 +8484,14 @@ impl PetApi {
     pub async fn list_pets_after_as_request(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_pets_after_prepared_call(options, None)?;
+        let call =
+self.list_pets_after_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -8702,12 +8504,15 @@ impl PetApi {
     pub async fn list_pets_after_with_streaming_response(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_pets_after_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_pets_after_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_pets_after operation and describes its call,
@@ -8725,62 +8530,51 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/after".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.starting_after {
-                let object_pairs =
-                    object_serializer::object_query_pairs("starting_after", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "starting_after",
-                        Some(&object_serializer::stringify_param(
-                            "starting_after",
-                            val,
-                            "form",
-                            true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("starting_after", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "starting_after",
+                Some(&object_serializer::stringify_param("starting_after", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.limit {
-                let object_pairs =
-                    object_serializer::object_query_pairs("limit", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "limit",
-                        Some(&object_serializer::stringify_param(
-                            "limit", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("limit", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "limit",
+                Some(&object_serializer::stringify_param("limit", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -8819,9 +8613,7 @@ impl PetApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetAfterPage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetAfterPage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetAfterPage>(call.params()).await
     }
 
     /// Lists the items of list_pets_after as a lazy [`Paginator`] instead of one page.
@@ -8839,34 +8631,30 @@ impl PetApi {
     pub fn list_pets_after_pages(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> Paginator<Pet, String, PetAfterPage> {
         let api = self.clone();
         let base_options: Option<ListPetsAfterOptions> = options.cloned();
         Paginator::of_cursor(
-            base_options
-                .as_ref()
-                .and_then(|options| options.starting_after.clone()),
+            base_options.as_ref().and_then(|options| options.starting_after.clone()),
             move |cursor: Option<String>| -> PageFuture<PetAfterPage> {
                 let api = api.clone();
                 let mut page_options = base_options.clone();
-                if cursor
-                    != base_options
-                        .as_ref()
-                        .and_then(|options| options.starting_after.clone())
-                {
+                if cursor != base_options.as_ref().and_then(|options| options.starting_after.clone()) {
                     /* The URL of the options is the first page only (D966). */
                     if let Some(page_options) = page_options.as_mut() {
                         page_options.request_url = None;
                     }
                 }
                 if page_options.is_some() || cursor.is_some() {
-                    page_options
-                        .get_or_insert_with(ListPetsAfterOptions::new)
-                        .starting_after = cursor;
+                    page_options.get_or_insert_with(ListPetsAfterOptions::new).starting_after = cursor;
                 }
                 Box::pin(async move {
-                    api.list_pets_after_with_http_info(page_options.as_ref())
-                        .await
+                    api.list_pets_after_with_http_info(
+                        page_options.as_ref(),
+
+                    )
+                    .await
                 })
             },
             |page: &PetAfterPage| page.data.items_of(),
@@ -8884,10 +8672,13 @@ impl PetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .post_note_with_http_info(post_note_request, options)
-            .await?;
+        let result = self.post_note_with_http_info(
+            post_note_request,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -8899,12 +8690,19 @@ impl PetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.post_note_prepared_call(post_note_request, options, None)?;
+        let call =
+self.post_note_prepared_call(
+            post_note_request,
+            options,
+
+            None,
+        )?;
         Ok(self.post_note_invoke(call).await?)
     }
 
@@ -8917,8 +8715,15 @@ impl PetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.post_note_prepared_call(post_note_request, options, None)?;
+        let call =
+self.post_note_prepared_call(
+            post_note_request,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -8989,10 +8794,13 @@ impl PetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .post_note_xml_with_http_info(post_note_request, options)
-            .await?;
+        let result = self.post_note_xml_with_http_info(
+            post_note_request,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -9004,12 +8812,19 @@ impl PetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/xml, is the default
          * and this operation declares no alternative to select. */
-        let call = self.post_note_xml_prepared_call(post_note_request, options, None)?;
+        let call =
+self.post_note_xml_prepared_call(
+            post_note_request,
+            options,
+
+            None,
+        )?;
         Ok(self.post_note_xml_invoke(call).await?)
     }
 
@@ -9022,8 +8837,15 @@ impl PetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.post_note_xml_prepared_call(post_note_request, options, None)?;
+        let call =
+self.post_note_xml_prepared_call(
+            post_note_request,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -9101,10 +8923,13 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self
-            .read_pet_as_machine_with_http_info(pet_id, options)
-            .await?;
+        let result = self.read_pet_as_machine_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -9130,12 +8955,19 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.read_pet_as_machine_prepared_call(pet_id, options, None)?;
+        let call =
+self.read_pet_as_machine_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.read_pet_as_machine_invoke(call).await?)
     }
 
@@ -9149,8 +8981,15 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.read_pet_as_machine_prepared_call(pet_id, options, None)?;
+        let call =
+self.read_pet_as_machine_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -9164,12 +9003,16 @@ impl PetApi {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.read_pet_as_machine_prepared_call(pet_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.read_pet_as_machine_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the read_pet_as_machine operation and describes its call,
@@ -9188,17 +9031,12 @@ impl PetApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self.base.authenticator_for_scoped_alternatives(
-            &[&["machineAuth"]],
-            &[("machineAuth", &["pets:read"])],
-        );
+        let credential = self.base.authenticator_for_scoped_alternatives(&[&["machineAuth"]], &[("machineAuth", &["pets:read"])]);
 
         let mut path = "/pet/{petId}/machine-read".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -9239,16 +9077,11 @@ impl PetApi {
             content_type: request_content_type.to_string(),
             return_type: "Pet",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -9273,6 +9106,7 @@ impl PetApi {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> Result<(), crate::Error> {
         let result = self.record_pet_catalog_entry_with_http_info(
             pet_id,
@@ -9293,6 +9127,7 @@ impl PetApi {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
@@ -9320,6 +9155,7 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
         let call =
 self.record_pet_catalog_entry_prepared_call(
@@ -9349,16 +9185,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/catalog-entries".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -9424,10 +9256,13 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .register_pet_webhook_with_http_info(pet_id, options)
-            .await?;
+        let result = self.register_pet_webhook_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -9440,12 +9275,19 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/x-www-form-urlencoded, is the default
          * and this operation declares no alternative to select. */
-        let call = self.register_pet_webhook_prepared_call(pet_id, options, None)?;
+        let call =
+self.register_pet_webhook_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.register_pet_webhook_invoke(call).await?)
     }
 
@@ -9459,8 +9301,15 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.register_pet_webhook_prepared_call(pet_id, options, None)?;
+        let call =
+self.register_pet_webhook_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -9475,22 +9324,17 @@ self.record_pet_catalog_entry_prepared_call(
 
         request_content_type: Option<&str>,
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
-        let request_content_type =
-            request_content_type.unwrap_or("application/x-www-form-urlencoded");
+        let request_content_type = request_content_type.unwrap_or("application/x-www-form-urlencoded");
         /* The credential of the first security alternative this operation lists
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/webhooks".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -9520,8 +9364,7 @@ self.record_pet_catalog_entry_prepared_call(
         }
         /* An object-valued parameter in form style with explode=true becomes one
          * `name=value` pair per property, in declaration order (D47). */
-        let object_pairs =
-            object_serializer::object_query_pairs("callbackUri", &opts.callback_uri, "form", true)?;
+        let object_pairs = object_serializer::object_query_pairs("callbackUri", &opts.callback_uri, "form", true)?;
         if let Some(pairs) = object_pairs {
             for (k, v) in pairs {
                 query_params.push((k, v, false));
@@ -9530,12 +9373,7 @@ self.record_pet_catalog_entry_prepared_call(
             value_serializer::push_styled_query(
                 &mut query_params,
                 "callbackUri",
-                Some(&object_serializer::stringify_param(
-                    "callbackUri",
-                    &opts.callback_uri,
-                    "form",
-                    true,
-                )?),
+                Some(&object_serializer::stringify_param("callbackUri", &opts.callback_uri, "form", true)?),
                 None,
                 "",
                 "form",
@@ -9545,26 +9383,23 @@ self.record_pet_catalog_entry_prepared_call(
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.filter {
-                let object_pairs =
-                    object_serializer::object_query_pairs("filter", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "filter",
-                        Some(&object_serializer::stringify_param(
-                            "filter", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("filter", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "filter",
+                Some(&object_serializer::stringify_param("filter", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -9633,10 +9468,14 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .schedule_pet_reminder_with_http_info(pet_id, pet_label, options)
-            .await?;
+        let result = self.schedule_pet_reminder_with_http_info(
+            pet_id,
+            pet_label,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -9650,12 +9489,20 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.schedule_pet_reminder_prepared_call(pet_id, pet_label, options, None)?;
+        let call =
+self.schedule_pet_reminder_prepared_call(
+            pet_id,
+            pet_label,
+            options,
+
+            None,
+        )?;
         Ok(self.schedule_pet_reminder_invoke(call).await?)
     }
 
@@ -9670,8 +9517,16 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.schedule_pet_reminder_prepared_call(pet_id, pet_label, options, None)?;
+        let call =
+self.schedule_pet_reminder_prepared_call(
+            pet_id,
+            pet_label,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -9692,16 +9547,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/reminder".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -9720,29 +9571,23 @@ self.record_pet_catalog_entry_prepared_call(
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.snooze_minutes {
-                let object_pairs =
-                    object_serializer::object_query_pairs("snoozeMinutes", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "snoozeMinutes",
-                        Some(&object_serializer::stringify_param(
-                            "snoozeMinutes",
-                            val,
-                            "form",
-                            true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("snoozeMinutes", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "snoozeMinutes",
+                Some(&object_serializer::stringify_param("snoozeMinutes", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         /* Required query parameter: the caller must supply it via Options. A
@@ -9758,8 +9603,7 @@ self.record_pet_catalog_entry_prepared_call(
         }
         /* An object-valued parameter in form style with explode=true becomes one
          * `name=value` pair per property, in declaration order (D47). */
-        let object_pairs =
-            object_serializer::object_query_pairs("channel", &opts.channel, "form", true)?;
+        let object_pairs = object_serializer::object_query_pairs("channel", &opts.channel, "form", true)?;
         if let Some(pairs) = object_pairs {
             for (k, v) in pairs {
                 query_params.push((k, v, false));
@@ -9768,12 +9612,7 @@ self.record_pet_catalog_entry_prepared_call(
             value_serializer::push_styled_query(
                 &mut query_params,
                 "channel",
-                Some(&object_serializer::stringify_param(
-                    "channel",
-                    &opts.channel,
-                    "form",
-                    true,
-                )?),
+                Some(&object_serializer::stringify_param("channel", &opts.channel, "form", true)?),
                 None,
                 "",
                 "form",
@@ -9814,16 +9653,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -9851,8 +9685,12 @@ self.record_pet_catalog_entry_prepared_call(
     pub async fn search_pets_by_owner(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> Result<PetNotePage, crate::Error> {
-        let result = self.search_pets_by_owner_with_http_info(options).await?;
+        let result = self.search_pets_by_owner_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -9878,12 +9716,18 @@ self.record_pet_catalog_entry_prepared_call(
     pub async fn search_pets_by_owner_with_http_info(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> Result<ApiResult<PetNotePage>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.search_pets_by_owner_prepared_call(options, None)?;
+        let call =
+self.search_pets_by_owner_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.search_pets_by_owner_invoke(call).await?)
     }
 
@@ -9897,8 +9741,14 @@ self.record_pet_catalog_entry_prepared_call(
     pub async fn search_pets_by_owner_as_request(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.search_pets_by_owner_prepared_call(options, None)?;
+        let call =
+self.search_pets_by_owner_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -9912,12 +9762,15 @@ self.record_pet_catalog_entry_prepared_call(
     pub async fn search_pets_by_owner_with_streaming_response(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.search_pets_by_owner_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.search_pets_by_owner_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the search_pets_by_owner operation and describes its call,
@@ -9935,9 +9788,7 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer"]]);
 
         let mut path = "/pet/search".to_string();
 
@@ -9955,8 +9806,7 @@ self.record_pet_catalog_entry_prepared_call(
         }
         /* An object-valued parameter in form style with explode=true becomes one
          * `name=value` pair per property, in declaration order (D47). */
-        let object_pairs =
-            object_serializer::object_query_pairs("owner", &opts.owner, "form", true)?;
+        let object_pairs = object_serializer::object_query_pairs("owner", &opts.owner, "form", true)?;
         if let Some(pairs) = object_pairs {
             for (k, v) in pairs {
                 query_params.push((k, v, false));
@@ -9965,12 +9815,7 @@ self.record_pet_catalog_entry_prepared_call(
             value_serializer::push_styled_query(
                 &mut query_params,
                 "owner",
-                Some(&object_serializer::stringify_param(
-                    "owner",
-                    &opts.owner,
-                    "form",
-                    true,
-                )?),
+                Some(&object_serializer::stringify_param("owner", &opts.owner, "form", true)?),
                 None,
                 "",
                 "form",
@@ -9980,80 +9825,68 @@ self.record_pet_catalog_entry_prepared_call(
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.tags {
-                let items: Vec<String> = val
-                    .iter()
-                    .map(object_serializer::stringify)
-                    .collect::<Result<_, _>>()?;
-                value_serializer::push_styled_query(
-                    &mut query_params,
-                    "tags",
-                    None,
-                    Some(&items),
-                    "multi",
-                    "form",
-                    true,
-                    false,
-                );
+        let items: Vec<String> = val.iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;
+        value_serializer::push_styled_query(
+            &mut query_params,
+            "tags",
+            None,
+            Some(&items),
+            "multi",
+            "form",
+            true,
+            false,
+        );
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.ids {
-                let items: Vec<String> = val
-                    .iter()
-                    .map(object_serializer::stringify)
-                    .collect::<Result<_, _>>()?;
-                value_serializer::push_styled_query(
-                    &mut query_params,
-                    "ids",
-                    None,
-                    Some(&items),
-                    "multi",
-                    "form",
-                    true,
-                    false,
-                );
+        let items: Vec<String> = val.iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;
+        value_serializer::push_styled_query(
+            &mut query_params,
+            "ids",
+            None,
+            Some(&items),
+            "multi",
+            "form",
+            true,
+            false,
+        );
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.owners {
-                let items: Vec<String> = val
-                    .iter()
-                    .map(object_serializer::stringify)
-                    .collect::<Result<_, _>>()?;
-                value_serializer::push_styled_query(
-                    &mut query_params,
-                    "owners",
-                    None,
-                    Some(&items),
-                    "multi",
-                    "form",
-                    true,
-                    false,
-                );
+        let items: Vec<String> = val.iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;
+        value_serializer::push_styled_query(
+            &mut query_params,
+            "owners",
+            None,
+            Some(&items),
+            "multi",
+            "form",
+            true,
+            false,
+        );
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.cursor {
-                let object_pairs =
-                    object_serializer::object_query_pairs("cursor", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "cursor",
-                        Some(&object_serializer::stringify_param(
-                            "cursor", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("cursor", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "cursor",
+                Some(&object_serializer::stringify_param("cursor", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -10092,9 +9925,7 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<PetNotePage>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<PetNotePage>(call.params())
-            .await
+        self.base.invoke_api_for_result::<PetNotePage>(call.params()).await
     }
 
     /// Lists the items of search_pets_by_owner as a lazy [`Paginator`] instead of one page.
@@ -10112,21 +9943,16 @@ self.record_pet_catalog_entry_prepared_call(
     pub fn search_pets_by_owner_pages(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> Paginator<String, String, PetNotePage> {
         let api = self.clone();
         let base_options: Option<SearchPetsByOwnerOptions> = options.cloned();
         Paginator::of_cursor(
-            base_options
-                .as_ref()
-                .and_then(|options| options.cursor.clone()),
+            base_options.as_ref().and_then(|options| options.cursor.clone()),
             move |cursor: Option<String>| -> PageFuture<PetNotePage> {
                 let api = api.clone();
                 let mut page_options = base_options.clone();
-                if cursor
-                    != base_options
-                        .as_ref()
-                        .and_then(|options| options.cursor.clone())
-                {
+                if cursor != base_options.as_ref().and_then(|options| options.cursor.clone()) {
                     /* The URL of the options is the first page only (D966). */
                     if let Some(page_options) = page_options.as_mut() {
                         page_options.request_url = None;
@@ -10136,8 +9962,11 @@ self.record_pet_catalog_entry_prepared_call(
                     page_options.cursor = cursor;
                 }
                 Box::pin(async move {
-                    api.search_pets_by_owner_with_http_info(page_options.as_ref())
-                        .await
+                    api.search_pets_by_owner_with_http_info(
+                        page_options.as_ref(),
+
+                    )
+                    .await
                 })
             },
             |page: &PetNotePage| page.rows.items_of(),
@@ -10162,10 +9991,14 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .set_pet_avatar_with_http_info(pet_id, set_pet_avatar_request, options)
-            .await?;
+        let result = self.set_pet_avatar_with_http_info(
+            pet_id,
+            set_pet_avatar_request,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -10179,13 +10012,20 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
         let call =
-            self.set_pet_avatar_prepared_call(pet_id, set_pet_avatar_request, options, None)?;
+self.set_pet_avatar_prepared_call(
+            pet_id,
+            set_pet_avatar_request,
+            options,
+
+            None,
+        )?;
         Ok(self.set_pet_avatar_invoke(call).await?)
     }
 
@@ -10200,9 +10040,16 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
         let call =
-            self.set_pet_avatar_prepared_call(pet_id, set_pet_avatar_request, options, None)?;
+self.set_pet_avatar_prepared_call(
+            pet_id,
+            set_pet_avatar_request,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -10223,16 +10070,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/avatar".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -10253,8 +10096,7 @@ self.record_pet_catalog_entry_prepared_call(
         let mut header_params: HashMap<String, String> = HashMap::new();
 
         self.base.validate_request_body(&set_pet_avatar_request)?;
-        let request_body =
-            Some(object_serializer::serialize(&set_pet_avatar_request)?.into_bytes());
+        let request_body = Some(object_serializer::serialize(&set_pet_avatar_request)?.into_bytes());
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -10275,16 +10117,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -10314,10 +10151,14 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .set_pet_avatar_jpeg_with_http_info(pet_id, body, options)
-            .await?;
+        let result = self.set_pet_avatar_jpeg_with_http_info(
+            pet_id,
+            body,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -10331,12 +10172,20 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * image/jpeg, is the default
          * and this operation declares no alternative to select. */
-        let call = self.set_pet_avatar_jpeg_prepared_call(pet_id, body, options, None)?;
+        let call =
+self.set_pet_avatar_jpeg_prepared_call(
+            pet_id,
+            body,
+            options,
+
+            None,
+        )?;
         Ok(self.set_pet_avatar_jpeg_invoke(call).await?)
     }
 
@@ -10351,8 +10200,16 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.set_pet_avatar_jpeg_prepared_call(pet_id, body, options, None)?;
+        let call =
+self.set_pet_avatar_jpeg_prepared_call(
+            pet_id,
+            body,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -10373,16 +10230,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/avatar".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -10431,16 +10284,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -10470,10 +10318,14 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .set_pet_avatar_png_with_http_info(pet_id, body, options)
-            .await?;
+        let result = self.set_pet_avatar_png_with_http_info(
+            pet_id,
+            body,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -10487,12 +10339,20 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * image/png, is the default
          * and this operation declares no alternative to select. */
-        let call = self.set_pet_avatar_png_prepared_call(pet_id, body, options, None)?;
+        let call =
+self.set_pet_avatar_png_prepared_call(
+            pet_id,
+            body,
+            options,
+
+            None,
+        )?;
         Ok(self.set_pet_avatar_png_invoke(call).await?)
     }
 
@@ -10507,8 +10367,16 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.set_pet_avatar_png_prepared_call(pet_id, body, options, None)?;
+        let call =
+self.set_pet_avatar_png_prepared_call(
+            pet_id,
+            body,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -10529,16 +10397,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/avatar".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -10587,16 +10451,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -10626,14 +10485,14 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .set_pet_avatar_thumbnail_with_http_info(
-                pet_id,
-                set_pet_avatar_thumbnail_request,
-                options,
-            )
-            .await?;
+        let result = self.set_pet_avatar_thumbnail_with_http_info(
+            pet_id,
+            set_pet_avatar_thumbnail_request,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -10647,15 +10506,18 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.set_pet_avatar_thumbnail_prepared_call(
+        let call =
+self.set_pet_avatar_thumbnail_prepared_call(
             pet_id,
             set_pet_avatar_thumbnail_request,
             options,
+
             None,
         )?;
         Ok(self.set_pet_avatar_thumbnail_invoke(call).await?)
@@ -10672,11 +10534,14 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.set_pet_avatar_thumbnail_prepared_call(
+        let call =
+self.set_pet_avatar_thumbnail_prepared_call(
             pet_id,
             set_pet_avatar_thumbnail_request,
             options,
+
             None,
         )?;
         Ok(self.base.build_request(call, None).await?)
@@ -10699,16 +10564,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/avatar/thumbnail".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -10728,10 +10589,8 @@ self.record_pet_catalog_entry_prepared_call(
 
         let mut header_params: HashMap<String, String> = HashMap::new();
 
-        self.base
-            .validate_request_body(&set_pet_avatar_thumbnail_request)?;
-        let request_body =
-            Some(object_serializer::serialize(&set_pet_avatar_thumbnail_request)?.into_bytes());
+        self.base.validate_request_body(&set_pet_avatar_thumbnail_request)?;
+        let request_body = Some(object_serializer::serialize(&set_pet_avatar_thumbnail_request)?.into_bytes());
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
 
         let ordered_multipart = None;
@@ -10752,16 +10611,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -10790,10 +10644,13 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> Result<ApiResponse, crate::Error> {
-        let result = self
-            .set_pet_preferences_with_http_info(pet_id, options)
-            .await?;
+        let result = self.set_pet_preferences_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -10819,12 +10676,19 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> Result<ApiResult<ApiResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/x-www-form-urlencoded, is the default
          * and this operation declares no alternative to select. */
-        let call = self.set_pet_preferences_prepared_call(pet_id, options, None)?;
+        let call =
+self.set_pet_preferences_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.set_pet_preferences_invoke(call).await?)
     }
 
@@ -10838,8 +10702,15 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.set_pet_preferences_prepared_call(pet_id, options, None)?;
+        let call =
+self.set_pet_preferences_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -10853,12 +10724,16 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.set_pet_preferences_prepared_call(pet_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.set_pet_preferences_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the set_pet_preferences operation and describes its call,
@@ -10872,22 +10747,17 @@ self.record_pet_catalog_entry_prepared_call(
 
         request_content_type: Option<&str>,
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
-        let request_content_type =
-            request_content_type.unwrap_or("application/x-www-form-urlencoded");
+        let request_content_type = request_content_type.unwrap_or("application/x-www-form-urlencoded");
         /* The credential of the first security alternative this operation lists
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/preferences".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -10918,11 +10788,7 @@ self.record_pet_catalog_entry_prepared_call(
             if opts.nickname.is_empty() {
                 return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.set_pet_preferences", "nickname"))));
             }
-            form_pairs.push((
-                "nickname".to_string(),
-                serde_json::to_value(&opts.nickname)?,
-                false,
-            ));
+            form_pairs.push(("nickname".to_string(), serde_json::to_value(&opts.nickname)?, false));
             if let Some(ref val) = opts.tags {
                 form_pairs.push(("tags".to_string(), serde_json::to_value(val)?, false));
             }
@@ -10936,11 +10802,7 @@ self.record_pet_catalog_entry_prepared_call(
                 form_pairs.push(("reminder".to_string(), serde_json::to_value(val)?, false));
             }
             if let Some(ref val) = opts.interval_days {
-                form_pairs.push((
-                    "intervalDays".to_string(),
-                    serde_json::to_value(val)?,
-                    false,
-                ));
+                form_pairs.push(("intervalDays".to_string(), serde_json::to_value(val)?, false));
             }
             if let Some(ref val) = opts.ratio {
                 form_pairs.push(("ratio".to_string(), serde_json::to_value(val)?, false));
@@ -10956,17 +10818,8 @@ self.record_pet_catalog_entry_prepared_call(
             }
             if let Some(ref val) = opts.aliases {
                 /* D165: styled like a query parameter, see the required branch. */
-                let items: Vec<String> = val
-                    .iter()
-                    .map(object_serializer::stringify)
-                    .collect::<Result<_, _>>()?;
-                for (k, v) in value_serializer::styled_form_pairs(
-                    "aliases",
-                    val,
-                    Some(&items),
-                    "pipeDelimited",
-                    false,
-                )? {
+                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;
+                for (k, v) in value_serializer::styled_form_pairs("aliases", val, Some(&items), "pipeDelimited", false)? {
                     form_pairs.push((k, serde_json::Value::String(v), false));
                 }
             }
@@ -10975,11 +10828,7 @@ self.record_pet_catalog_entry_prepared_call(
             }
             if let Some(ref val) = opts.labels {
                 /* One JSON text, see the required branch. */
-                form_pairs.push((
-                    "labels".to_string(),
-                    serde_json::Value::String(serde_json::to_string(val)?),
-                    false,
-                ));
+                form_pairs.push(("labels".to_string(), serde_json::Value::String(serde_json::to_string(val)?), false));
             }
         }
         let request_body = Some(serde_json::to_vec(&form_pairs)?);
@@ -11003,16 +10852,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ApiResponse",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -11024,9 +10868,7 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ApiResponse>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<ApiResponse>(call.params())
-            .await
+        self.base.invoke_api_for_result::<ApiResponse>(call.params()).await
     }
 
     /// Update an existing pet
@@ -11046,8 +10888,14 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> Result<Pet, crate::Error> {
-        let result = self.update_pet_with_http_info(pet_id, pet, options).await?;
+        let result = self.update_pet_with_http_info(
+            pet_id,
+            pet,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -11074,12 +10922,20 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> Result<ApiResult<Pet>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.update_pet_prepared_call(pet_id, pet, options, None)?;
+        let call =
+self.update_pet_prepared_call(
+            pet_id,
+            pet,
+            options,
+
+            None,
+        )?;
         Ok(self.update_pet_invoke(call).await?)
     }
 
@@ -11094,8 +10950,16 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.update_pet_prepared_call(pet_id, pet, options, None)?;
+        let call =
+self.update_pet_prepared_call(
+            pet_id,
+            pet,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -11110,12 +10974,17 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.update_pet_prepared_call(pet_id, pet, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.update_pet_prepared_call(
+            pet_id,
+            pet,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the update_pet operation and describes its call,
@@ -11135,16 +11004,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -11188,24 +11053,10 @@ self.record_pet_catalog_entry_prepared_call(
             call: options.map(|o| o.call_options()).unwrap_or_default(),
             error_schemas: &[
                 ("400", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("Invalid ID supplied"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Invalid ID supplied"))
                 }),
                 ("404", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("Pet not found"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
                 }),
             ],
             /* Secured operation: pass the resolved credential; without one
@@ -11234,10 +11085,14 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .update_pet_profile_with_http_info(pet_id, pet_profile_update, options)
-            .await?;
+        let result = self.update_pet_profile_with_http_info(
+            pet_id,
+            pet_profile_update,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -11251,13 +11106,20 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
         let call =
-            self.update_pet_profile_prepared_call(pet_id, pet_profile_update, options, None)?;
+self.update_pet_profile_prepared_call(
+            pet_id,
+            pet_profile_update,
+            options,
+
+            None,
+        )?;
         Ok(self.update_pet_profile_invoke(call).await?)
     }
 
@@ -11272,9 +11134,16 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
         let call =
-            self.update_pet_profile_prepared_call(pet_id, pet_profile_update, options, None)?;
+self.update_pet_profile_prepared_call(
+            pet_id,
+            pet_profile_update,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -11295,16 +11164,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/profile".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -11375,10 +11240,13 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> Result<ApiResponse, crate::Error> {
-        let result = self
-            .upload_pet_certificate_with_http_info(pet_id, options)
-            .await?;
+        let result = self.upload_pet_certificate_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -11404,12 +11272,19 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> Result<ApiResult<ApiResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * multipart/form-data, is the default
          * and this operation declares no alternative to select. */
-        let call = self.upload_pet_certificate_prepared_call(pet_id, options, None)?;
+        let call =
+self.upload_pet_certificate_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.upload_pet_certificate_invoke(call).await?)
     }
 
@@ -11423,8 +11298,15 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.upload_pet_certificate_prepared_call(pet_id, options, None)?;
+        let call =
+self.upload_pet_certificate_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -11438,12 +11320,16 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.upload_pet_certificate_prepared_call(pet_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.upload_pet_certificate_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the upload_pet_certificate operation and describes its call,
@@ -11462,16 +11348,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/certificate".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -11512,7 +11394,7 @@ self.record_pet_catalog_entry_prepared_call(
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
             Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.upload_pet_certificate", "file")))
         })?;
-        multipart.push(("file".to_string(), MultipartValue::File(opts.file.clone())));
+            multipart.push(("file".to_string(), MultipartValue::File(opts.file.clone())));
         let request_body: Option<Vec<u8>> = None;
         let multipart = Some(multipart);
 
@@ -11534,16 +11416,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ApiResponse",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -11555,9 +11432,7 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ApiResponse>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<ApiResponse>(call.params())
-            .await
+        self.base.invoke_api_for_result::<ApiResponse>(call.params()).await
     }
 
     /// Attach a vet document or health record
@@ -11574,10 +11449,13 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> Result<ApiResponse, crate::Error> {
-        let result = self
-            .upload_pet_document_with_http_info(pet_id, options)
-            .await?;
+        let result = self.upload_pet_document_with_http_info(
+            pet_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -11603,12 +11481,19 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> Result<ApiResult<ApiResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * multipart/form-data, is the default
          * and this operation declares no alternative to select. */
-        let call = self.upload_pet_document_prepared_call(pet_id, options, None)?;
+        let call =
+self.upload_pet_document_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.upload_pet_document_invoke(call).await?)
     }
 
@@ -11622,8 +11507,15 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.upload_pet_document_prepared_call(pet_id, options, None)?;
+        let call =
+self.upload_pet_document_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -11637,12 +11529,16 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.upload_pet_document_prepared_call(pet_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.upload_pet_document_prepared_call(
+            pet_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the upload_pet_document operation and describes its call,
@@ -11661,16 +11557,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/documents".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -11711,43 +11603,25 @@ self.record_pet_catalog_entry_prepared_call(
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
             Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling PetApi.upload_pet_document", "file")))
         })?;
-        multipart.push(("file".to_string(), MultipartValue::File(opts.file.clone())));
-        if let Some(ref val) = opts.document_type {
-            multipart.push((
-                "documentType".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)?),
-            ));
-        }
-        if let Some(ref val) = opts.notes {
-            multipart.push((
-                "notes".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)?),
-            ));
-        }
-        if let Some(ref val) = opts.is_primary {
-            multipart.push((
-                "isPrimary".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)?),
-            ));
-        }
-        if let Some(ref val) = opts.page_count {
-            multipart.push((
-                "pageCount".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)?),
-            ));
-        }
-        if let Some(ref val) = opts.taken_at {
-            multipart.push((
-                "takenAt".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)?),
-            ));
-        }
-        if let Some(ref val) = opts.swatch {
-            multipart.push((
-                "swatch".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)?),
-            ));
-        }
+            multipart.push(("file".to_string(), MultipartValue::File(opts.file.clone())));
+            if let Some(ref val) = opts.document_type {
+            multipart.push(("documentType".to_string(), MultipartValue::Text(object_serializer::stringify(val)?)));
+            }
+            if let Some(ref val) = opts.notes {
+            multipart.push(("notes".to_string(), MultipartValue::Text(object_serializer::stringify(val)?)));
+            }
+            if let Some(ref val) = opts.is_primary {
+            multipart.push(("isPrimary".to_string(), MultipartValue::Text(object_serializer::stringify(val)?)));
+            }
+            if let Some(ref val) = opts.page_count {
+            multipart.push(("pageCount".to_string(), MultipartValue::Text(object_serializer::stringify(val)?)));
+            }
+            if let Some(ref val) = opts.taken_at {
+            multipart.push(("takenAt".to_string(), MultipartValue::Text(object_serializer::stringify(val)?)));
+            }
+            if let Some(ref val) = opts.swatch {
+            multipart.push(("swatch".to_string(), MultipartValue::Text(object_serializer::stringify(val)?)));
+            }
         let request_body: Option<Vec<u8>> = None;
         let multipart = Some(multipart);
 
@@ -11769,16 +11643,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ApiResponse",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -11790,9 +11659,7 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ApiResponse>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<ApiResponse>(call.params())
-            .await
+        self.base.invoke_api_for_result::<ApiResponse>(call.params()).await
     }
 
     /// Attach a vet document or health record
@@ -11810,10 +11677,14 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> Result<ApiResponse, crate::Error> {
-        let result = self
-            .upload_pet_document_octet_with_http_info(pet_id, body, options)
-            .await?;
+        let result = self.upload_pet_document_octet_with_http_info(
+            pet_id,
+            body,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -11824,8 +11695,7 @@ self.record_pet_catalog_entry_prepared_call(
             Some(data) => Ok(data),
             None => Err(crate::Error::from(ApiException::new(
                 status_code,
-                "Expected a response body for upload_pet_document_octet but received none"
-                    .to_string(),
+                "Expected a response body for upload_pet_document_octet but received none".to_string(),
                 Some(headers),
                 Some(raw_body),
             ))),
@@ -11841,12 +11711,20 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> Result<ApiResult<ApiResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/octet-stream, is the default
          * and this operation declares no alternative to select. */
-        let call = self.upload_pet_document_octet_prepared_call(pet_id, body, options, None)?;
+        let call =
+self.upload_pet_document_octet_prepared_call(
+            pet_id,
+            body,
+            options,
+
+            None,
+        )?;
         Ok(self.upload_pet_document_octet_invoke(call).await?)
     }
 
@@ -11861,8 +11739,16 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.upload_pet_document_octet_prepared_call(pet_id, body, options, None)?;
+        let call =
+self.upload_pet_document_octet_prepared_call(
+            pet_id,
+            body,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -11877,12 +11763,17 @@ self.record_pet_catalog_entry_prepared_call(
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.upload_pet_document_octet_prepared_call(pet_id, body, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.upload_pet_document_octet_prepared_call(
+            pet_id,
+            body,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the upload_pet_document_octet operation and describes its call,
@@ -11902,16 +11793,12 @@ self.record_pet_catalog_entry_prepared_call(
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/documents".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -11960,16 +11847,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ApiResponse",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -11981,9 +11863,7 @@ self.record_pet_catalog_entry_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ApiResponse>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<ApiResponse>(call.params())
-            .await
+        self.base.invoke_api_for_result::<ApiResponse>(call.params()).await
     }
 
     /// Upload a scan of the pet's paperwork
@@ -12008,9 +11888,13 @@ self.record_pet_catalog_entry_prepared_call(
 
         request_content_type: Option<&str>,
     ) -> Result<ByteStream, crate::Error> {
-        let result = self
-            .upload_pet_scan_with_http_info(pet_id, body, options, request_content_type)
-            .await?;
+        let result = self.upload_pet_scan_with_http_info(
+            pet_id,
+            body,
+            options,
+
+            request_content_type,
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -12045,7 +11929,13 @@ self.record_pet_catalog_entry_prepared_call(
          * application/octet-stream, is the default
          * when the caller passes no `request_content_type`. */
         let call =
-            self.upload_pet_scan_prepared_call(pet_id, body, options, request_content_type)?;
+self.upload_pet_scan_prepared_call(
+            pet_id,
+            body,
+            options,
+
+            request_content_type,
+        )?;
         Ok(self.upload_pet_scan_invoke(call).await?)
     }
 
@@ -12064,7 +11954,13 @@ self.record_pet_catalog_entry_prepared_call(
         request_content_type: Option<&str>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
         let call =
-            self.upload_pet_scan_prepared_call(pet_id, body, options, request_content_type)?;
+self.upload_pet_scan_prepared_call(
+            pet_id,
+            body,
+            options,
+
+            request_content_type,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -12085,49 +11981,40 @@ self.record_pet_catalog_entry_prepared_call(
          * java/elixir and the other SDKs). Only an explicit selection is
          * checked; without one the default below is sent. */
         if let Some(request_content_type) = request_content_type {
-            const DECLARED_CONSUMES: &[&str] = &["image/*"];
-            /* D216: a concrete type inside a declared media range is accepted; a
-             * range itself is never sent as a Content-Type. */
-            let chosen = request_content_type
-                .split(';')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_lowercase();
-            let chosen_concrete = chosen.matches('/').count() == 1
-                && !chosen.starts_with('/')
-                && !chosen.ends_with('/')
-                && !chosen.contains('*')
-                && !chosen.contains(' ');
-            let in_declared_range =
-                chosen_concrete && ["image/"].iter().any(|prefix| chosen.starts_with(prefix));
-            if request_content_type.contains('*')
-                || (!DECLARED_CONSUMES.contains(&request_content_type) && !in_declared_range)
-            {
-                return Err(Box::new(
+        const DECLARED_CONSUMES: &[&str] = &["image/*"];
+        /* D216: a concrete type inside a declared media range is accepted; a
+         * range itself is never sent as a Content-Type. */
+        let chosen = request_content_type.split(';').next().unwrap_or("").trim().to_lowercase();
+        let chosen_concrete = chosen.matches('/').count() == 1
+            && !chosen.starts_with('/')
+            && !chosen.ends_with('/')
+            && !chosen.contains('*')
+            && !chosen.contains(' ');
+        let in_declared_range =
+            chosen_concrete && ["image/"].iter().any(|prefix| chosen.starts_with(prefix));
+        if request_content_type.contains('*')
+            || (!DECLARED_CONSUMES.contains(&request_content_type) && !in_declared_range)
+        {
+            return Err(Box::new(
                 crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!(
                     "Unsupported request content-type '{}' for upload_pet_scan; declared types are [{}]",
                     request_content_type,
                     DECLARED_CONSUMES.join(", ")
                 )),
             ));
-            }
+        }
         }
         let request_content_type = request_content_type.unwrap_or("application/octet-stream");
         /* The credential of the first security alternative this operation lists
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/pet/{petId}/scan".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "petId",
-            Some(&object_serializer::stringify_param(
-                "petId", &pet_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("petId", &pet_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -12176,16 +12063,11 @@ self.record_pet_catalog_entry_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ByteStream",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("404", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Pet not found"),
-                )
-            })],
+            error_schemas: &[
+                ("404", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Pet not found"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -12201,6 +12083,7 @@ self.record_pet_catalog_entry_prepared_call(
          * returns once the response headers have arrived. */
         self.base.invoke_api_for_stream(call.params()).await
     }
+
 }
 
 /// The contract of [`PetApi`]: every operation of the Pet API group and its
@@ -12216,6 +12099,7 @@ pub trait PetApiTrait {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `add_pet` operation with its status code, headers and body.
     ///
@@ -12225,6 +12109,7 @@ pub trait PetApiTrait {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `add_pet` operation, built and not sent.
     ///
@@ -12234,6 +12119,7 @@ pub trait PetApiTrait {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `add_pet` operation with its body unread and undecoded.
     ///
@@ -12243,6 +12129,7 @@ pub trait PetApiTrait {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `add_pet_label` operation.
     ///
@@ -12253,6 +12140,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `add_pet_label` operation with its status code, headers and body.
     ///
@@ -12263,6 +12151,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `add_pet_label` operation, built and not sent.
     ///
@@ -12273,6 +12162,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `add_pet_label_form` operation.
     ///
@@ -12282,6 +12172,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `add_pet_label_form` operation with its status code, headers and body.
     ///
@@ -12291,6 +12182,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `add_pet_label_form` operation, built and not sent.
     ///
@@ -12300,6 +12192,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `add_pet_photos` operation.
     ///
@@ -12309,6 +12202,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<Vec<Photo>, crate::Error>>;
     /// The `add_pet_photos` operation with its status code, headers and body.
     ///
@@ -12318,6 +12212,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Photo>>, crate::Error>>;
     /// The request of the `add_pet_photos` operation, built and not sent.
     ///
@@ -12327,6 +12222,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `add_pet_photos` operation with its body unread and undecoded.
     ///
@@ -12336,6 +12232,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `add_pet_treatment` operation.
     ///
@@ -12346,6 +12243,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<PetTreatment, crate::Error>>;
     /// The `add_pet_treatment` operation with its status code, headers and body.
     ///
@@ -12356,6 +12254,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetTreatment>, crate::Error>>;
     /// The request of the `add_pet_treatment` operation, built and not sent.
     ///
@@ -12366,6 +12265,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `add_pet_treatment` operation with its body unread and undecoded.
     ///
@@ -12376,6 +12276,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `append_pet_note` operation.
     ///
@@ -12385,6 +12286,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `append_pet_note` operation with its status code, headers and body.
     ///
@@ -12394,6 +12296,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `append_pet_note` operation, built and not sent.
     ///
@@ -12403,6 +12306,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `attach_pet_files` operation.
     ///
@@ -12412,6 +12316,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>>;
     /// The `attach_pet_files` operation with its status code, headers and body.
     ///
@@ -12421,6 +12326,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>>;
     /// The request of the `attach_pet_files` operation, built and not sent.
     ///
@@ -12430,6 +12336,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `attach_pet_files` operation with its body unread and undecoded.
     ///
@@ -12439,6 +12346,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `attach_pet_image` operation.
     ///
@@ -12448,6 +12356,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>>;
     /// The `attach_pet_image` operation with its status code, headers and body.
     ///
@@ -12457,6 +12366,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>>;
     /// The request of the `attach_pet_image` operation, built and not sent.
     ///
@@ -12466,6 +12376,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `attach_pet_image` operation with its body unread and undecoded.
     ///
@@ -12475,6 +12386,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `create_adoption` operation.
     ///
@@ -12484,6 +12396,7 @@ pub trait PetApiTrait {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<Adoption, crate::Error>>;
     /// The `create_adoption` operation with its status code, headers and body.
     ///
@@ -12493,6 +12406,7 @@ pub trait PetApiTrait {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Adoption>, crate::Error>>;
     /// The request of the `create_adoption` operation, built and not sent.
     ///
@@ -12502,6 +12416,7 @@ pub trait PetApiTrait {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `create_adoption` operation with its body unread and undecoded.
     ///
@@ -12511,6 +12426,7 @@ pub trait PetApiTrait {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `delete_pet` operation.
     ///
@@ -12520,6 +12436,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `delete_pet` operation with its status code, headers and body.
     ///
@@ -12529,6 +12446,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `delete_pet` operation, built and not sent.
     ///
@@ -12538,6 +12456,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `download_pet_document` operation.
     ///
@@ -12548,6 +12467,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>>;
     /// The `download_pet_document` operation with its status code, headers and body.
     ///
@@ -12558,6 +12478,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>>;
     /// The request of the `download_pet_document` operation, built and not sent.
     ///
@@ -12568,6 +12489,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `find_pets_born_on` operation.
     ///
@@ -12577,6 +12499,7 @@ pub trait PetApiTrait {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, crate::Error>>;
     /// The `find_pets_born_on` operation with its status code, headers and body.
     ///
@@ -12586,6 +12509,7 @@ pub trait PetApiTrait {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, crate::Error>>;
     /// The request of the `find_pets_born_on` operation, built and not sent.
     ///
@@ -12595,6 +12519,7 @@ pub trait PetApiTrait {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `find_pets_born_on` operation with its body unread and undecoded.
     ///
@@ -12604,6 +12529,7 @@ pub trait PetApiTrait {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `find_pets_by_status` operation.
     ///
@@ -12611,12 +12537,11 @@ pub trait PetApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-    #[deprecated(
-        note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
-    )]
+    #[deprecated(note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")]
     fn find_pets_by_status(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, crate::Error>>;
     /// The `find_pets_by_status` operation with its status code, headers and body.
     ///
@@ -12624,12 +12549,11 @@ pub trait PetApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-    #[deprecated(
-        note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
-    )]
+    #[deprecated(note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")]
     fn find_pets_by_status_with_http_info(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, crate::Error>>;
     /// The request of the `find_pets_by_status` operation, built and not sent.
     ///
@@ -12637,12 +12561,11 @@ pub trait PetApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-    #[deprecated(
-        note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
-    )]
+    #[deprecated(note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")]
     fn find_pets_by_status_as_request(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `find_pets_by_status` operation with its body unread and undecoded.
     ///
@@ -12650,12 +12573,11 @@ pub trait PetApiTrait {
     /// - Deprecated: yes
     /// - Security: petStoreBasic or petStoreBearer
     /// - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-    #[deprecated(
-        note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31."
-    )]
+    #[deprecated(note = "This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")]
     fn find_pets_by_status_with_streaming_response(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_external_pet_info` operation.
     ///
@@ -12666,6 +12588,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `get_external_pet_info` operation with its status code, headers and body.
     ///
@@ -12676,6 +12599,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `get_external_pet_info` operation, built and not sent.
     ///
@@ -12686,6 +12610,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_external_pet_info` operation with its body unread and undecoded.
     ///
@@ -12696,6 +12621,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_multi_server_pet_info` operation.
     ///
@@ -12706,6 +12632,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `get_multi_server_pet_info` operation with its status code, headers and body.
     ///
@@ -12716,6 +12643,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `get_multi_server_pet_info` operation, built and not sent.
     ///
@@ -12726,6 +12654,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_multi_server_pet_info` operation with its body unread and undecoded.
     ///
@@ -12736,6 +12665,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_pet_avatar` operation.
     ///
@@ -12745,6 +12675,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>>;
     /// The `get_pet_avatar` operation with its status code, headers and body.
     ///
@@ -12754,6 +12685,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>>;
     /// The request of the `get_pet_avatar` operation, built and not sent.
     ///
@@ -12763,6 +12695,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_avatar_thumbnail` operation.
     ///
@@ -12772,6 +12705,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<Vec<u8>, crate::Error>>;
     /// The `get_pet_avatar_thumbnail` operation with its status code, headers and body.
     ///
@@ -12781,6 +12715,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<u8>>, crate::Error>>;
     /// The request of the `get_pet_avatar_thumbnail` operation, built and not sent.
     ///
@@ -12790,6 +12725,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_avatar_thumbnail` operation with its body unread and undecoded.
     ///
@@ -12799,6 +12735,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_pet_by_id` operation.
     ///
@@ -12811,6 +12748,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `get_pet_by_id` operation with its status code, headers and body.
     ///
@@ -12823,6 +12761,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `get_pet_by_id` operation, built and not sent.
     ///
@@ -12835,6 +12774,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_by_id` operation with its body unread and undecoded.
     ///
@@ -12847,6 +12787,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_pet_by_name` operation.
     ///
@@ -12856,6 +12797,7 @@ pub trait PetApiTrait {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `get_pet_by_name` operation with its status code, headers and body.
     ///
@@ -12865,6 +12807,7 @@ pub trait PetApiTrait {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `get_pet_by_name` operation, built and not sent.
     ///
@@ -12874,6 +12817,7 @@ pub trait PetApiTrait {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_by_name` operation with its body unread and undecoded.
     ///
@@ -12883,6 +12827,7 @@ pub trait PetApiTrait {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_pet_by_note` operation.
     ///
@@ -12891,6 +12836,7 @@ pub trait PetApiTrait {
     fn get_pet_by_note(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `get_pet_by_note` operation with its status code, headers and body.
     ///
@@ -12899,6 +12845,7 @@ pub trait PetApiTrait {
     fn get_pet_by_note_with_http_info(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `get_pet_by_note` operation, built and not sent.
     ///
@@ -12907,6 +12854,7 @@ pub trait PetApiTrait {
     fn get_pet_by_note_as_request(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_by_note` operation with its body unread and undecoded.
     ///
@@ -12915,6 +12863,7 @@ pub trait PetApiTrait {
     fn get_pet_by_note_with_streaming_response(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_pet_passport` operation.
     ///
@@ -12925,6 +12874,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<PetPassport, crate::Error>>;
     /// The `get_pet_passport` operation with its status code, headers and body.
     ///
@@ -12935,6 +12885,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetPassport>, crate::Error>>;
     /// The request of the `get_pet_passport` operation, built and not sent.
     ///
@@ -12945,6 +12896,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_passport` operation with its body unread and undecoded.
     ///
@@ -12955,6 +12907,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_pet_photo` operation.
     ///
@@ -12965,6 +12918,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>>;
     /// The `get_pet_photo` operation with its status code, headers and body.
     ///
@@ -12975,6 +12929,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>>;
     /// The request of the `get_pet_photo` operation, built and not sent.
     ///
@@ -12985,6 +12940,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_photo_jpeg` operation.
     ///
@@ -12995,6 +12951,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>>;
     /// The `get_pet_photo_jpeg` operation with its status code, headers and body.
     ///
@@ -13005,6 +12962,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>>;
     /// The request of the `get_pet_photo_jpeg` operation, built and not sent.
     ///
@@ -13015,6 +12973,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_photo_png` operation.
     ///
@@ -13025,6 +12984,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>>;
     /// The `get_pet_photo_png` operation with its status code, headers and body.
     ///
@@ -13035,6 +12995,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>>;
     /// The request of the `get_pet_photo_png` operation, built and not sent.
     ///
@@ -13045,6 +13006,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_summary` operation.
     ///
@@ -13055,6 +13017,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<String, crate::Error>>;
     /// The `get_pet_summary` operation with its status code, headers and body.
     ///
@@ -13065,6 +13028,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<String>, crate::Error>>;
     /// The request of the `get_pet_summary` operation, built and not sent.
     ///
@@ -13075,6 +13039,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_summary` operation with its body unread and undecoded.
     ///
@@ -13085,6 +13050,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_pet_tag` operation.
     ///
@@ -13095,6 +13061,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `get_pet_tag` operation with its status code, headers and body.
     ///
@@ -13105,6 +13072,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `get_pet_tag` operation, built and not sent.
     ///
@@ -13115,6 +13083,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_pet_tag` operation with its body unread and undecoded.
     ///
@@ -13125,6 +13094,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_staging_pet_info` operation.
     ///
@@ -13135,6 +13105,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `get_staging_pet_info` operation with its status code, headers and body.
     ///
@@ -13145,6 +13116,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `get_staging_pet_info` operation, built and not sent.
     ///
@@ -13155,6 +13127,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_staging_pet_info` operation with its body unread and undecoded.
     ///
@@ -13165,6 +13138,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pet_archive` operation.
     ///
@@ -13173,6 +13147,7 @@ pub trait PetApiTrait {
     fn list_pet_archive(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<PetArchivePage, crate::Error>>;
     /// The `list_pet_archive` operation with its status code, headers and body.
     ///
@@ -13181,6 +13156,7 @@ pub trait PetApiTrait {
     fn list_pet_archive_with_http_info(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetArchivePage>, crate::Error>>;
     /// The request of the `list_pet_archive` operation, built and not sent.
     ///
@@ -13189,6 +13165,7 @@ pub trait PetApiTrait {
     fn list_pet_archive_as_request(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pet_archive` operation with its body unread and undecoded.
     ///
@@ -13197,6 +13174,7 @@ pub trait PetApiTrait {
     fn list_pet_archive_with_streaming_response(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pet_catalog` operation.
     ///
@@ -13205,6 +13183,7 @@ pub trait PetApiTrait {
     fn list_pet_catalog(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<PetCatalogPage, crate::Error>>;
     /// The `list_pet_catalog` operation with its status code, headers and body.
     ///
@@ -13213,6 +13192,7 @@ pub trait PetApiTrait {
     fn list_pet_catalog_with_http_info(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetCatalogPage>, crate::Error>>;
     /// The items of the `list_pet_catalog` operation, read page by page.
     ///
@@ -13221,6 +13201,7 @@ pub trait PetApiTrait {
     fn list_pet_catalog_pages(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> Paginator<Pet, String, PetCatalogPage>;
     /// The request of the `list_pet_catalog` operation, built and not sent.
     ///
@@ -13229,6 +13210,7 @@ pub trait PetApiTrait {
     fn list_pet_catalog_as_request(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pet_catalog` operation with its body unread and undecoded.
     ///
@@ -13237,6 +13219,7 @@ pub trait PetApiTrait {
     fn list_pet_catalog_with_streaming_response(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pet_events` operation.
     ///
@@ -13245,6 +13228,7 @@ pub trait PetApiTrait {
     fn list_pet_events(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<PetEventPage, crate::Error>>;
     /// The `list_pet_events` operation with its status code, headers and body.
     ///
@@ -13253,6 +13237,7 @@ pub trait PetApiTrait {
     fn list_pet_events_with_http_info(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetEventPage>, crate::Error>>;
     /// The items of the `list_pet_events` operation, read page by page.
     ///
@@ -13261,6 +13246,7 @@ pub trait PetApiTrait {
     fn list_pet_events_pages(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> Paginator<String, String, PetEventPage>;
     /// The request of the `list_pet_events` operation, built and not sent.
     ///
@@ -13269,6 +13255,7 @@ pub trait PetApiTrait {
     fn list_pet_events_as_request(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pet_events` operation with its body unread and undecoded.
     ///
@@ -13277,6 +13264,7 @@ pub trait PetApiTrait {
     fn list_pet_events_with_streaming_response(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pet_feed` operation.
     ///
@@ -13285,6 +13273,7 @@ pub trait PetApiTrait {
     fn list_pet_feed(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, crate::Error>>;
     /// The `list_pet_feed` operation with its status code, headers and body.
     ///
@@ -13293,6 +13282,7 @@ pub trait PetApiTrait {
     fn list_pet_feed_with_http_info(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, crate::Error>>;
     /// The items of the `list_pet_feed` operation, read page by page.
     ///
@@ -13301,6 +13291,7 @@ pub trait PetApiTrait {
     fn list_pet_feed_pages(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> Paginator<Pet, (), Vec<Pet>>;
     /// The request of the `list_pet_feed` operation, built and not sent.
     ///
@@ -13309,6 +13300,7 @@ pub trait PetApiTrait {
     fn list_pet_feed_as_request(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pet_feed` operation with its body unread and undecoded.
     ///
@@ -13317,6 +13309,7 @@ pub trait PetApiTrait {
     fn list_pet_feed_with_streaming_response(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pet_matches` operation.
     ///
@@ -13325,6 +13318,7 @@ pub trait PetApiTrait {
     fn list_pet_matches(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<PetMatchPage, crate::Error>>;
     /// The `list_pet_matches` operation with its status code, headers and body.
     ///
@@ -13333,6 +13327,7 @@ pub trait PetApiTrait {
     fn list_pet_matches_with_http_info(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetMatchPage>, crate::Error>>;
     /// The request of the `list_pet_matches` operation, built and not sent.
     ///
@@ -13341,6 +13336,7 @@ pub trait PetApiTrait {
     fn list_pet_matches_as_request(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pet_matches` operation with its body unread and undecoded.
     ///
@@ -13349,6 +13345,7 @@ pub trait PetApiTrait {
     fn list_pet_matches_with_streaming_response(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pet_next_url` operation.
     ///
@@ -13357,6 +13354,7 @@ pub trait PetApiTrait {
     fn list_pet_next_url(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<PetNextUrlPage, crate::Error>>;
     /// The `list_pet_next_url` operation with its status code, headers and body.
     ///
@@ -13365,6 +13363,7 @@ pub trait PetApiTrait {
     fn list_pet_next_url_with_http_info(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetNextUrlPage>, crate::Error>>;
     /// The items of the `list_pet_next_url` operation, read page by page.
     ///
@@ -13373,6 +13372,7 @@ pub trait PetApiTrait {
     fn list_pet_next_url_pages(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> Paginator<Pet, (), PetNextUrlPage>;
     /// The request of the `list_pet_next_url` operation, built and not sent.
     ///
@@ -13381,6 +13381,7 @@ pub trait PetApiTrait {
     fn list_pet_next_url_as_request(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pet_next_url` operation with its body unread and undecoded.
     ///
@@ -13389,6 +13390,7 @@ pub trait PetApiTrait {
     fn list_pet_next_url_with_streaming_response(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pet_notes` operation.
     ///
@@ -13398,6 +13400,7 @@ pub trait PetApiTrait {
     fn list_pet_notes(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<PetNotePage, crate::Error>>;
     /// The `list_pet_notes` operation with its status code, headers and body.
     ///
@@ -13407,6 +13410,7 @@ pub trait PetApiTrait {
     fn list_pet_notes_with_http_info(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetNotePage>, crate::Error>>;
     /// The items of the `list_pet_notes` operation, read page by page.
     ///
@@ -13416,6 +13420,7 @@ pub trait PetApiTrait {
     fn list_pet_notes_pages(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> Paginator<String, String, PetNotePage>;
     /// The request of the `list_pet_notes` operation, built and not sent.
     ///
@@ -13425,6 +13430,7 @@ pub trait PetApiTrait {
     fn list_pet_notes_as_request(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pet_notes` operation with its body unread and undecoded.
     ///
@@ -13434,6 +13440,7 @@ pub trait PetApiTrait {
     fn list_pet_notes_with_streaming_response(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pet_offsets` operation.
     ///
@@ -13442,6 +13449,7 @@ pub trait PetApiTrait {
     fn list_pet_offsets(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<PetOffsetPage, crate::Error>>;
     /// The `list_pet_offsets` operation with its status code, headers and body.
     ///
@@ -13450,6 +13458,7 @@ pub trait PetApiTrait {
     fn list_pet_offsets_with_http_info(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetOffsetPage>, crate::Error>>;
     /// The items of the `list_pet_offsets` operation, read page by page.
     ///
@@ -13458,6 +13467,7 @@ pub trait PetApiTrait {
     fn list_pet_offsets_pages(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> Paginator<Pet, i32, PetOffsetPage>;
     /// The request of the `list_pet_offsets` operation, built and not sent.
     ///
@@ -13466,6 +13476,7 @@ pub trait PetApiTrait {
     fn list_pet_offsets_as_request(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pet_offsets` operation with its body unread and undecoded.
     ///
@@ -13474,6 +13485,7 @@ pub trait PetApiTrait {
     fn list_pet_offsets_with_streaming_response(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pet_page_numbers` operation.
     ///
@@ -13482,6 +13494,7 @@ pub trait PetApiTrait {
     fn list_pet_page_numbers(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<PetPageNumberPage, crate::Error>>;
     /// The `list_pet_page_numbers` operation with its status code, headers and body.
     ///
@@ -13490,6 +13503,7 @@ pub trait PetApiTrait {
     fn list_pet_page_numbers_with_http_info(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetPageNumberPage>, crate::Error>>;
     /// The items of the `list_pet_page_numbers` operation, read page by page.
     ///
@@ -13498,6 +13512,7 @@ pub trait PetApiTrait {
     fn list_pet_page_numbers_pages(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> Paginator<Pet, i32, PetPageNumberPage>;
     /// The request of the `list_pet_page_numbers` operation, built and not sent.
     ///
@@ -13506,6 +13521,7 @@ pub trait PetApiTrait {
     fn list_pet_page_numbers_as_request(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pet_page_numbers` operation with its body unread and undecoded.
     ///
@@ -13514,6 +13530,7 @@ pub trait PetApiTrait {
     fn list_pet_page_numbers_with_streaming_response(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `list_pets_after` operation.
     ///
@@ -13522,6 +13539,7 @@ pub trait PetApiTrait {
     fn list_pets_after(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<PetAfterPage, crate::Error>>;
     /// The `list_pets_after` operation with its status code, headers and body.
     ///
@@ -13530,6 +13548,7 @@ pub trait PetApiTrait {
     fn list_pets_after_with_http_info(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetAfterPage>, crate::Error>>;
     /// The items of the `list_pets_after` operation, read page by page.
     ///
@@ -13538,6 +13557,7 @@ pub trait PetApiTrait {
     fn list_pets_after_pages(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> Paginator<Pet, String, PetAfterPage>;
     /// The request of the `list_pets_after` operation, built and not sent.
     ///
@@ -13546,6 +13566,7 @@ pub trait PetApiTrait {
     fn list_pets_after_as_request(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_pets_after` operation with its body unread and undecoded.
     ///
@@ -13554,6 +13575,7 @@ pub trait PetApiTrait {
     fn list_pets_after_with_streaming_response(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `post_note` operation.
     ///
@@ -13562,6 +13584,7 @@ pub trait PetApiTrait {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `post_note` operation with its status code, headers and body.
     ///
@@ -13570,6 +13593,7 @@ pub trait PetApiTrait {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `post_note` operation, built and not sent.
     ///
@@ -13578,6 +13602,7 @@ pub trait PetApiTrait {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `post_note_xml` operation.
     ///
@@ -13586,6 +13611,7 @@ pub trait PetApiTrait {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `post_note_xml` operation with its status code, headers and body.
     ///
@@ -13594,6 +13620,7 @@ pub trait PetApiTrait {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `post_note_xml` operation, built and not sent.
     ///
@@ -13602,6 +13629,7 @@ pub trait PetApiTrait {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `read_pet_as_machine` operation.
     ///
@@ -13611,6 +13639,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `read_pet_as_machine` operation with its status code, headers and body.
     ///
@@ -13620,6 +13649,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `read_pet_as_machine` operation, built and not sent.
     ///
@@ -13629,6 +13659,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `read_pet_as_machine` operation with its body unread and undecoded.
     ///
@@ -13638,6 +13669,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `record_pet_catalog_entry` operation.
     ///
@@ -13648,6 +13680,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `record_pet_catalog_entry` operation with its status code, headers and body.
     ///
@@ -13658,6 +13691,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `record_pet_catalog_entry` operation, built and not sent.
     ///
@@ -13668,6 +13702,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `register_pet_webhook` operation.
     ///
@@ -13677,6 +13712,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `register_pet_webhook` operation with its status code, headers and body.
     ///
@@ -13686,6 +13722,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `register_pet_webhook` operation, built and not sent.
     ///
@@ -13695,6 +13732,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `schedule_pet_reminder` operation.
     ///
@@ -13705,6 +13743,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `schedule_pet_reminder` operation with its status code, headers and body.
     ///
@@ -13715,6 +13754,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `schedule_pet_reminder` operation, built and not sent.
     ///
@@ -13725,6 +13765,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `search_pets_by_owner` operation.
     ///
@@ -13734,6 +13775,7 @@ pub trait PetApiTrait {
     fn search_pets_by_owner(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<PetNotePage, crate::Error>>;
     /// The `search_pets_by_owner` operation with its status code, headers and body.
     ///
@@ -13743,6 +13785,7 @@ pub trait PetApiTrait {
     fn search_pets_by_owner_with_http_info(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetNotePage>, crate::Error>>;
     /// The items of the `search_pets_by_owner` operation, read page by page.
     ///
@@ -13752,6 +13795,7 @@ pub trait PetApiTrait {
     fn search_pets_by_owner_pages(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> Paginator<String, String, PetNotePage>;
     /// The request of the `search_pets_by_owner` operation, built and not sent.
     ///
@@ -13761,6 +13805,7 @@ pub trait PetApiTrait {
     fn search_pets_by_owner_as_request(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `search_pets_by_owner` operation with its body unread and undecoded.
     ///
@@ -13770,6 +13815,7 @@ pub trait PetApiTrait {
     fn search_pets_by_owner_with_streaming_response(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `set_pet_avatar` operation.
     ///
@@ -13780,6 +13826,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `set_pet_avatar` operation with its status code, headers and body.
     ///
@@ -13790,6 +13837,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `set_pet_avatar` operation, built and not sent.
     ///
@@ -13800,6 +13848,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `set_pet_avatar_jpeg` operation.
     ///
@@ -13810,6 +13859,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `set_pet_avatar_jpeg` operation with its status code, headers and body.
     ///
@@ -13820,6 +13870,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `set_pet_avatar_jpeg` operation, built and not sent.
     ///
@@ -13830,6 +13881,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `set_pet_avatar_png` operation.
     ///
@@ -13840,6 +13892,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `set_pet_avatar_png` operation with its status code, headers and body.
     ///
@@ -13850,6 +13903,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `set_pet_avatar_png` operation, built and not sent.
     ///
@@ -13860,6 +13914,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `set_pet_avatar_thumbnail` operation.
     ///
@@ -13870,6 +13925,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `set_pet_avatar_thumbnail` operation with its status code, headers and body.
     ///
@@ -13880,6 +13936,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `set_pet_avatar_thumbnail` operation, built and not sent.
     ///
@@ -13890,6 +13947,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `set_pet_preferences` operation.
     ///
@@ -13899,6 +13957,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>>;
     /// The `set_pet_preferences` operation with its status code, headers and body.
     ///
@@ -13908,6 +13967,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>>;
     /// The request of the `set_pet_preferences` operation, built and not sent.
     ///
@@ -13917,6 +13977,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `set_pet_preferences` operation with its body unread and undecoded.
     ///
@@ -13926,6 +13987,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `update_pet` operation.
     ///
@@ -13936,6 +13998,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>>;
     /// The `update_pet` operation with its status code, headers and body.
     ///
@@ -13946,6 +14009,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>>;
     /// The request of the `update_pet` operation, built and not sent.
     ///
@@ -13956,6 +14020,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `update_pet` operation with its body unread and undecoded.
     ///
@@ -13966,6 +14031,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `update_pet_profile` operation.
     ///
@@ -13976,6 +14042,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `update_pet_profile` operation with its status code, headers and body.
     ///
@@ -13986,6 +14053,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `update_pet_profile` operation, built and not sent.
     ///
@@ -13996,6 +14064,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `upload_pet_certificate` operation.
     ///
@@ -14005,6 +14074,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>>;
     /// The `upload_pet_certificate` operation with its status code, headers and body.
     ///
@@ -14014,6 +14084,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>>;
     /// The request of the `upload_pet_certificate` operation, built and not sent.
     ///
@@ -14023,6 +14094,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `upload_pet_certificate` operation with its body unread and undecoded.
     ///
@@ -14032,6 +14104,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `upload_pet_document` operation.
     ///
@@ -14041,6 +14114,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>>;
     /// The `upload_pet_document` operation with its status code, headers and body.
     ///
@@ -14050,6 +14124,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>>;
     /// The request of the `upload_pet_document` operation, built and not sent.
     ///
@@ -14059,6 +14134,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `upload_pet_document` operation with its body unread and undecoded.
     ///
@@ -14068,6 +14144,7 @@ pub trait PetApiTrait {
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `upload_pet_document_octet` operation.
     ///
@@ -14078,6 +14155,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>>;
     /// The `upload_pet_document_octet` operation with its status code, headers and body.
     ///
@@ -14088,6 +14166,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>>;
     /// The request of the `upload_pet_document_octet` operation, built and not sent.
     ///
@@ -14098,6 +14177,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `upload_pet_document_octet` operation with its body unread and undecoded.
     ///
@@ -14108,6 +14188,7 @@ pub trait PetApiTrait {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `upload_pet_scan` operation.
     ///
@@ -14152,40 +14233,71 @@ impl PetApiTrait for PetApi {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::add_pet(self, pet, options)
+        PetApi::add_pet(
+            self,
+            pet,
+            options,
+
+        )
     }
 
     fn add_pet_with_http_info(
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::add_pet_with_http_info(self, pet, options)
+        PetApi::add_pet_with_http_info(
+            self,
+            pet,
+            options,
+
+        )
     }
 
     fn add_pet_as_request(
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::add_pet_as_request(self, pet, options)
+        PetApi::add_pet_as_request(
+            self,
+            pet,
+            options,
+
+        )
     }
 
     fn add_pet_with_streaming_response(
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::add_pet_with_streaming_response(self, pet, options)
+        PetApi::add_pet_with_streaming_response(
+            self,
+            pet,
+            options,
+
+        )
     }
     fn add_pet_label(
         &self,
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::add_pet_label(self, pet_id, pet_label, options)
+        PetApi::add_pet_label(
+            self,
+            pet_id,
+            pet_label,
+            options,
+
+        )
     }
 
     fn add_pet_label_with_http_info(
@@ -14193,8 +14305,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::add_pet_label_with_http_info(self, pet_id, pet_label, options)
+        PetApi::add_pet_label_with_http_info(
+            self,
+            pet_id,
+            pet_label,
+            options,
+
+        )
     }
 
     fn add_pet_label_as_request(
@@ -14202,70 +14321,126 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::add_pet_label_as_request(self, pet_id, pet_label, options)
+        PetApi::add_pet_label_as_request(
+            self,
+            pet_id,
+            pet_label,
+            options,
+
+        )
     }
     fn add_pet_label_form(
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::add_pet_label_form(self, pet_id, options)
+        PetApi::add_pet_label_form(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn add_pet_label_form_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::add_pet_label_form_with_http_info(self, pet_id, options)
+        PetApi::add_pet_label_form_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn add_pet_label_form_as_request(
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::add_pet_label_form_as_request(self, pet_id, options)
+        PetApi::add_pet_label_form_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn add_pet_photos(
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<Vec<Photo>, crate::Error>> {
-        PetApi::add_pet_photos(self, pet_id, options)
+        PetApi::add_pet_photos(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn add_pet_photos_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Photo>>, crate::Error>> {
-        PetApi::add_pet_photos_with_http_info(self, pet_id, options)
+        PetApi::add_pet_photos_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn add_pet_photos_as_request(
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::add_pet_photos_as_request(self, pet_id, options)
+        PetApi::add_pet_photos_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn add_pet_photos_with_streaming_response(
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::add_pet_photos_with_streaming_response(self, pet_id, options)
+        PetApi::add_pet_photos_with_streaming_response(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn add_pet_treatment(
         &self,
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<PetTreatment, crate::Error>> {
-        PetApi::add_pet_treatment(self, pet_id, pet_treatment, options)
+        PetApi::add_pet_treatment(
+            self,
+            pet_id,
+            pet_treatment,
+            options,
+
+        )
     }
 
     fn add_pet_treatment_with_http_info(
@@ -14273,8 +14448,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetTreatment>, crate::Error>> {
-        PetApi::add_pet_treatment_with_http_info(self, pet_id, pet_treatment, options)
+        PetApi::add_pet_treatment_with_http_info(
+            self,
+            pet_id,
+            pet_treatment,
+            options,
+
+        )
     }
 
     fn add_pet_treatment_as_request(
@@ -14282,8 +14464,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::add_pet_treatment_as_request(self, pet_id, pet_treatment, options)
+        PetApi::add_pet_treatment_as_request(
+            self,
+            pet_id,
+            pet_treatment,
+            options,
+
+        )
     }
 
     fn add_pet_treatment_with_streaming_response(
@@ -14291,155 +14480,277 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::add_pet_treatment_with_streaming_response(self, pet_id, pet_treatment, options)
+        PetApi::add_pet_treatment_with_streaming_response(
+            self,
+            pet_id,
+            pet_treatment,
+            options,
+
+        )
     }
     fn append_pet_note(
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::append_pet_note(self, pet_id, options)
+        PetApi::append_pet_note(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn append_pet_note_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::append_pet_note_with_http_info(self, pet_id, options)
+        PetApi::append_pet_note_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn append_pet_note_as_request(
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::append_pet_note_as_request(self, pet_id, options)
+        PetApi::append_pet_note_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn attach_pet_files(
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>> {
-        PetApi::attach_pet_files(self, pet_id, options)
+        PetApi::attach_pet_files(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn attach_pet_files_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>> {
-        PetApi::attach_pet_files_with_http_info(self, pet_id, options)
+        PetApi::attach_pet_files_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn attach_pet_files_as_request(
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::attach_pet_files_as_request(self, pet_id, options)
+        PetApi::attach_pet_files_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn attach_pet_files_with_streaming_response(
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::attach_pet_files_with_streaming_response(self, pet_id, options)
+        PetApi::attach_pet_files_with_streaming_response(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn attach_pet_image(
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>> {
-        PetApi::attach_pet_image(self, pet_id, options)
+        PetApi::attach_pet_image(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn attach_pet_image_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>> {
-        PetApi::attach_pet_image_with_http_info(self, pet_id, options)
+        PetApi::attach_pet_image_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn attach_pet_image_as_request(
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::attach_pet_image_as_request(self, pet_id, options)
+        PetApi::attach_pet_image_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn attach_pet_image_with_streaming_response(
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::attach_pet_image_with_streaming_response(self, pet_id, options)
+        PetApi::attach_pet_image_with_streaming_response(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn create_adoption(
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<Adoption, crate::Error>> {
-        PetApi::create_adoption(self, adoption, options)
+        PetApi::create_adoption(
+            self,
+            adoption,
+            options,
+
+        )
     }
 
     fn create_adoption_with_http_info(
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Adoption>, crate::Error>> {
-        PetApi::create_adoption_with_http_info(self, adoption, options)
+        PetApi::create_adoption_with_http_info(
+            self,
+            adoption,
+            options,
+
+        )
     }
 
     fn create_adoption_as_request(
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::create_adoption_as_request(self, adoption, options)
+        PetApi::create_adoption_as_request(
+            self,
+            adoption,
+            options,
+
+        )
     }
 
     fn create_adoption_with_streaming_response(
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::create_adoption_with_streaming_response(self, adoption, options)
+        PetApi::create_adoption_with_streaming_response(
+            self,
+            adoption,
+            options,
+
+        )
     }
     fn delete_pet(
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::delete_pet(self, pet_id, options)
+        PetApi::delete_pet(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn delete_pet_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::delete_pet_with_http_info(self, pet_id, options)
+        PetApi::delete_pet_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn delete_pet_as_request(
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::delete_pet_as_request(self, pet_id, options)
+        PetApi::delete_pet_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn download_pet_document(
         &self,
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>> {
-        PetApi::download_pet_document(self, pet_id, document_id, options)
+        PetApi::download_pet_document(
+            self,
+            pet_id,
+            document_id,
+            options,
+
+        )
     }
 
     fn download_pet_document_with_http_info(
@@ -14447,8 +14758,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>> {
-        PetApi::download_pet_document_with_http_info(self, pet_id, document_id, options)
+        PetApi::download_pet_document_with_http_info(
+            self,
+            pet_id,
+            document_id,
+            options,
+
+        )
     }
 
     fn download_pet_document_as_request(
@@ -14456,78 +14774,136 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::download_pet_document_as_request(self, pet_id, document_id, options)
+        PetApi::download_pet_document_as_request(
+            self,
+            pet_id,
+            document_id,
+            options,
+
+        )
     }
     fn find_pets_born_on(
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, crate::Error>> {
-        PetApi::find_pets_born_on(self, born_on, options)
+        PetApi::find_pets_born_on(
+            self,
+            born_on,
+            options,
+
+        )
     }
 
     fn find_pets_born_on_with_http_info(
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, crate::Error>> {
-        PetApi::find_pets_born_on_with_http_info(self, born_on, options)
+        PetApi::find_pets_born_on_with_http_info(
+            self,
+            born_on,
+            options,
+
+        )
     }
 
     fn find_pets_born_on_as_request(
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::find_pets_born_on_as_request(self, born_on, options)
+        PetApi::find_pets_born_on_as_request(
+            self,
+            born_on,
+            options,
+
+        )
     }
 
     fn find_pets_born_on_with_streaming_response(
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::find_pets_born_on_with_streaming_response(self, born_on, options)
+        PetApi::find_pets_born_on_with_streaming_response(
+            self,
+            born_on,
+            options,
+
+        )
     }
     #[allow(deprecated)]
     fn find_pets_by_status(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, crate::Error>> {
-        PetApi::find_pets_by_status(self, options)
+        PetApi::find_pets_by_status(
+            self,
+            options,
+
+        )
     }
 
     #[allow(deprecated)]
     fn find_pets_by_status_with_http_info(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, crate::Error>> {
-        PetApi::find_pets_by_status_with_http_info(self, options)
+        PetApi::find_pets_by_status_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     #[allow(deprecated)]
     fn find_pets_by_status_as_request(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::find_pets_by_status_as_request(self, options)
+        PetApi::find_pets_by_status_as_request(
+            self,
+            options,
+
+        )
     }
 
     #[allow(deprecated)]
     fn find_pets_by_status_with_streaming_response(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::find_pets_by_status_with_streaming_response(self, options)
+        PetApi::find_pets_by_status_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_external_pet_info(
         &self,
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::get_external_pet_info(self, pet_id, server, options)
+        PetApi::get_external_pet_info(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_external_pet_info_with_http_info(
@@ -14535,8 +14911,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::get_external_pet_info_with_http_info(self, pet_id, server, options)
+        PetApi::get_external_pet_info_with_http_info(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_external_pet_info_as_request(
@@ -14544,8 +14927,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_external_pet_info_as_request(self, pet_id, server, options)
+        PetApi::get_external_pet_info_as_request(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_external_pet_info_with_streaming_response(
@@ -14553,16 +14943,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_external_pet_info_with_streaming_response(self, pet_id, server, options)
+        PetApi::get_external_pet_info_with_streaming_response(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
     fn get_multi_server_pet_info(
         &self,
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::get_multi_server_pet_info(self, pet_id, server, options)
+        PetApi::get_multi_server_pet_info(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_multi_server_pet_info_with_http_info(
@@ -14570,8 +14974,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::get_multi_server_pet_info_with_http_info(self, pet_id, server, options)
+        PetApi::get_multi_server_pet_info_with_http_info(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_multi_server_pet_info_as_request(
@@ -14579,8 +14990,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_multi_server_pet_info_as_request(self, pet_id, server, options)
+        PetApi::get_multi_server_pet_info_as_request(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_multi_server_pet_info_with_streaming_response(
@@ -14588,62 +15006,111 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_multi_server_pet_info_with_streaming_response(self, pet_id, server, options)
+        PetApi::get_multi_server_pet_info_with_streaming_response(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
     fn get_pet_avatar(
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>> {
-        PetApi::get_pet_avatar(self, pet_id, options)
+        PetApi::get_pet_avatar(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn get_pet_avatar_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>> {
-        PetApi::get_pet_avatar_with_http_info(self, pet_id, options)
+        PetApi::get_pet_avatar_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn get_pet_avatar_as_request(
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_avatar_as_request(self, pet_id, options)
+        PetApi::get_pet_avatar_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn get_pet_avatar_thumbnail(
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<Vec<u8>, crate::Error>> {
-        PetApi::get_pet_avatar_thumbnail(self, pet_id, options)
+        PetApi::get_pet_avatar_thumbnail(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn get_pet_avatar_thumbnail_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<u8>>, crate::Error>> {
-        PetApi::get_pet_avatar_thumbnail_with_http_info(self, pet_id, options)
+        PetApi::get_pet_avatar_thumbnail_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn get_pet_avatar_thumbnail_as_request(
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_avatar_thumbnail_as_request(self, pet_id, options)
+        PetApi::get_pet_avatar_thumbnail_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn get_pet_avatar_thumbnail_with_streaming_response(
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_pet_avatar_thumbnail_with_streaming_response(self, pet_id, options)
+        PetApi::get_pet_avatar_thumbnail_with_streaming_response(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     #[allow(deprecated)]
     fn get_pet_by_id(
@@ -14651,8 +15118,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::get_pet_by_id(self, pet_id, server, options)
+        PetApi::get_pet_by_id(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     #[allow(deprecated)]
@@ -14661,8 +15135,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::get_pet_by_id_with_http_info(self, pet_id, server, options)
+        PetApi::get_pet_by_id_with_http_info(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     #[allow(deprecated)]
@@ -14671,8 +15152,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_by_id_as_request(self, pet_id, server, options)
+        PetApi::get_pet_by_id_as_request(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     #[allow(deprecated)]
@@ -14681,105 +15169,187 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_pet_by_id_with_streaming_response(self, pet_id, server, options)
+        PetApi::get_pet_by_id_with_streaming_response(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
     fn get_pet_by_name(
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::get_pet_by_name(self, name, options)
+        PetApi::get_pet_by_name(
+            self,
+            name,
+            options,
+
+        )
     }
 
     fn get_pet_by_name_with_http_info(
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::get_pet_by_name_with_http_info(self, name, options)
+        PetApi::get_pet_by_name_with_http_info(
+            self,
+            name,
+            options,
+
+        )
     }
 
     fn get_pet_by_name_as_request(
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_by_name_as_request(self, name, options)
+        PetApi::get_pet_by_name_as_request(
+            self,
+            name,
+            options,
+
+        )
     }
 
     fn get_pet_by_name_with_streaming_response(
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_pet_by_name_with_streaming_response(self, name, options)
+        PetApi::get_pet_by_name_with_streaming_response(
+            self,
+            name,
+            options,
+
+        )
     }
     fn get_pet_by_note(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::get_pet_by_note(self, options)
+        PetApi::get_pet_by_note(
+            self,
+            options,
+
+        )
     }
 
     fn get_pet_by_note_with_http_info(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::get_pet_by_note_with_http_info(self, options)
+        PetApi::get_pet_by_note_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_pet_by_note_as_request(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_by_note_as_request(self, options)
+        PetApi::get_pet_by_note_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_pet_by_note_with_streaming_response(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_pet_by_note_with_streaming_response(self, options)
+        PetApi::get_pet_by_note_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_pet_passport(
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<PetPassport, crate::Error>> {
-        PetApi::get_pet_passport(self, pet_id, options)
+        PetApi::get_pet_passport(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn get_pet_passport_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetPassport>, crate::Error>> {
-        PetApi::get_pet_passport_with_http_info(self, pet_id, options)
+        PetApi::get_pet_passport_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn get_pet_passport_as_request(
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_passport_as_request(self, pet_id, options)
+        PetApi::get_pet_passport_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn get_pet_passport_with_streaming_response(
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_pet_passport_with_streaming_response(self, pet_id, options)
+        PetApi::get_pet_passport_with_streaming_response(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn get_pet_photo(
         &self,
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>> {
-        PetApi::get_pet_photo(self, pet_id, photo_id, options)
+        PetApi::get_pet_photo(
+            self,
+            pet_id,
+            photo_id,
+            options,
+
+        )
     }
 
     fn get_pet_photo_with_http_info(
@@ -14787,8 +15357,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>> {
-        PetApi::get_pet_photo_with_http_info(self, pet_id, photo_id, options)
+        PetApi::get_pet_photo_with_http_info(
+            self,
+            pet_id,
+            photo_id,
+            options,
+
+        )
     }
 
     fn get_pet_photo_as_request(
@@ -14796,16 +15373,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_photo_as_request(self, pet_id, photo_id, options)
+        PetApi::get_pet_photo_as_request(
+            self,
+            pet_id,
+            photo_id,
+            options,
+
+        )
     }
     fn get_pet_photo_jpeg(
         &self,
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>> {
-        PetApi::get_pet_photo_jpeg(self, pet_id, photo_id, options)
+        PetApi::get_pet_photo_jpeg(
+            self,
+            pet_id,
+            photo_id,
+            options,
+
+        )
     }
 
     fn get_pet_photo_jpeg_with_http_info(
@@ -14813,8 +15404,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>> {
-        PetApi::get_pet_photo_jpeg_with_http_info(self, pet_id, photo_id, options)
+        PetApi::get_pet_photo_jpeg_with_http_info(
+            self,
+            pet_id,
+            photo_id,
+            options,
+
+        )
     }
 
     fn get_pet_photo_jpeg_as_request(
@@ -14822,16 +15420,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_photo_jpeg_as_request(self, pet_id, photo_id, options)
+        PetApi::get_pet_photo_jpeg_as_request(
+            self,
+            pet_id,
+            photo_id,
+            options,
+
+        )
     }
     fn get_pet_photo_png(
         &self,
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, crate::Error>> {
-        PetApi::get_pet_photo_png(self, pet_id, photo_id, options)
+        PetApi::get_pet_photo_png(
+            self,
+            pet_id,
+            photo_id,
+            options,
+
+        )
     }
 
     fn get_pet_photo_png_with_http_info(
@@ -14839,8 +15451,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>> {
-        PetApi::get_pet_photo_png_with_http_info(self, pet_id, photo_id, options)
+        PetApi::get_pet_photo_png_with_http_info(
+            self,
+            pet_id,
+            photo_id,
+            options,
+
+        )
     }
 
     fn get_pet_photo_png_as_request(
@@ -14848,16 +15467,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_photo_png_as_request(self, pet_id, photo_id, options)
+        PetApi::get_pet_photo_png_as_request(
+            self,
+            pet_id,
+            photo_id,
+            options,
+
+        )
     }
     fn get_pet_summary(
         &self,
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<String, crate::Error>> {
-        PetApi::get_pet_summary(self, pet_id, as_of, options)
+        PetApi::get_pet_summary(
+            self,
+            pet_id,
+            as_of,
+            options,
+
+        )
     }
 
     fn get_pet_summary_with_http_info(
@@ -14865,8 +15498,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<String>, crate::Error>> {
-        PetApi::get_pet_summary_with_http_info(self, pet_id, as_of, options)
+        PetApi::get_pet_summary_with_http_info(
+            self,
+            pet_id,
+            as_of,
+            options,
+
+        )
     }
 
     fn get_pet_summary_as_request(
@@ -14874,8 +15514,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_summary_as_request(self, pet_id, as_of, options)
+        PetApi::get_pet_summary_as_request(
+            self,
+            pet_id,
+            as_of,
+            options,
+
+        )
     }
 
     fn get_pet_summary_with_streaming_response(
@@ -14883,16 +15530,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_pet_summary_with_streaming_response(self, pet_id, as_of, options)
+        PetApi::get_pet_summary_with_streaming_response(
+            self,
+            pet_id,
+            as_of,
+            options,
+
+        )
     }
     fn get_pet_tag(
         &self,
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::get_pet_tag(self, pet_id, tag_name, options)
+        PetApi::get_pet_tag(
+            self,
+            pet_id,
+            tag_name,
+            options,
+
+        )
     }
 
     fn get_pet_tag_with_http_info(
@@ -14900,8 +15561,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::get_pet_tag_with_http_info(self, pet_id, tag_name, options)
+        PetApi::get_pet_tag_with_http_info(
+            self,
+            pet_id,
+            tag_name,
+            options,
+
+        )
     }
 
     fn get_pet_tag_as_request(
@@ -14909,8 +15577,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_pet_tag_as_request(self, pet_id, tag_name, options)
+        PetApi::get_pet_tag_as_request(
+            self,
+            pet_id,
+            tag_name,
+            options,
+
+        )
     }
 
     fn get_pet_tag_with_streaming_response(
@@ -14918,16 +15593,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_pet_tag_with_streaming_response(self, pet_id, tag_name, options)
+        PetApi::get_pet_tag_with_streaming_response(
+            self,
+            pet_id,
+            tag_name,
+            options,
+
+        )
     }
     fn get_staging_pet_info(
         &self,
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::get_staging_pet_info(self, pet_id, server, options)
+        PetApi::get_staging_pet_info(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_staging_pet_info_with_http_info(
@@ -14935,8 +15624,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::get_staging_pet_info_with_http_info(self, pet_id, server, options)
+        PetApi::get_staging_pet_info_with_http_info(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_staging_pet_info_as_request(
@@ -14944,8 +15640,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::get_staging_pet_info_as_request(self, pet_id, server, options)
+        PetApi::get_staging_pet_info_as_request(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_staging_pet_info_with_streaming_response(
@@ -14953,417 +15656,725 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::get_staging_pet_info_with_streaming_response(self, pet_id, server, options)
+        PetApi::get_staging_pet_info_with_streaming_response(
+            self,
+            pet_id,
+            server,
+            options,
+
+        )
     }
     fn list_pet_archive(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<PetArchivePage, crate::Error>> {
-        PetApi::list_pet_archive(self, options)
+        PetApi::list_pet_archive(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_archive_with_http_info(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetArchivePage>, crate::Error>> {
-        PetApi::list_pet_archive_with_http_info(self, options)
+        PetApi::list_pet_archive_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_archive_as_request(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pet_archive_as_request(self, options)
+        PetApi::list_pet_archive_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_archive_with_streaming_response(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pet_archive_with_streaming_response(self, options)
+        PetApi::list_pet_archive_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn list_pet_catalog(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<PetCatalogPage, crate::Error>> {
-        PetApi::list_pet_catalog(self, options)
+        PetApi::list_pet_catalog(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_catalog_with_http_info(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetCatalogPage>, crate::Error>> {
-        PetApi::list_pet_catalog_with_http_info(self, options)
+        PetApi::list_pet_catalog_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_catalog_pages(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> Paginator<Pet, String, PetCatalogPage> {
-        PetApi::list_pet_catalog_pages(self, options)
+        PetApi::list_pet_catalog_pages(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_catalog_as_request(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pet_catalog_as_request(self, options)
+        PetApi::list_pet_catalog_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_catalog_with_streaming_response(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pet_catalog_with_streaming_response(self, options)
+        PetApi::list_pet_catalog_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn list_pet_events(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<PetEventPage, crate::Error>> {
-        PetApi::list_pet_events(self, options)
+        PetApi::list_pet_events(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_events_with_http_info(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetEventPage>, crate::Error>> {
-        PetApi::list_pet_events_with_http_info(self, options)
+        PetApi::list_pet_events_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_events_pages(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> Paginator<String, String, PetEventPage> {
-        PetApi::list_pet_events_pages(self, options)
+        PetApi::list_pet_events_pages(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_events_as_request(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pet_events_as_request(self, options)
+        PetApi::list_pet_events_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_events_with_streaming_response(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pet_events_with_streaming_response(self, options)
+        PetApi::list_pet_events_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn list_pet_feed(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, crate::Error>> {
-        PetApi::list_pet_feed(self, options)
+        PetApi::list_pet_feed(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_feed_with_http_info(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, crate::Error>> {
-        PetApi::list_pet_feed_with_http_info(self, options)
+        PetApi::list_pet_feed_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_feed_pages(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> Paginator<Pet, (), Vec<Pet>> {
-        PetApi::list_pet_feed_pages(self, options)
+        PetApi::list_pet_feed_pages(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_feed_as_request(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pet_feed_as_request(self, options)
+        PetApi::list_pet_feed_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_feed_with_streaming_response(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pet_feed_with_streaming_response(self, options)
+        PetApi::list_pet_feed_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn list_pet_matches(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<PetMatchPage, crate::Error>> {
-        PetApi::list_pet_matches(self, options)
+        PetApi::list_pet_matches(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_matches_with_http_info(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetMatchPage>, crate::Error>> {
-        PetApi::list_pet_matches_with_http_info(self, options)
+        PetApi::list_pet_matches_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_matches_as_request(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pet_matches_as_request(self, options)
+        PetApi::list_pet_matches_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_matches_with_streaming_response(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pet_matches_with_streaming_response(self, options)
+        PetApi::list_pet_matches_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn list_pet_next_url(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<PetNextUrlPage, crate::Error>> {
-        PetApi::list_pet_next_url(self, options)
+        PetApi::list_pet_next_url(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_next_url_with_http_info(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetNextUrlPage>, crate::Error>> {
-        PetApi::list_pet_next_url_with_http_info(self, options)
+        PetApi::list_pet_next_url_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_next_url_pages(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> Paginator<Pet, (), PetNextUrlPage> {
-        PetApi::list_pet_next_url_pages(self, options)
+        PetApi::list_pet_next_url_pages(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_next_url_as_request(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pet_next_url_as_request(self, options)
+        PetApi::list_pet_next_url_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_next_url_with_streaming_response(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pet_next_url_with_streaming_response(self, options)
+        PetApi::list_pet_next_url_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn list_pet_notes(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<PetNotePage, crate::Error>> {
-        PetApi::list_pet_notes(self, options)
+        PetApi::list_pet_notes(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_notes_with_http_info(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetNotePage>, crate::Error>> {
-        PetApi::list_pet_notes_with_http_info(self, options)
+        PetApi::list_pet_notes_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_notes_pages(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> Paginator<String, String, PetNotePage> {
-        PetApi::list_pet_notes_pages(self, options)
+        PetApi::list_pet_notes_pages(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_notes_as_request(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pet_notes_as_request(self, options)
+        PetApi::list_pet_notes_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_notes_with_streaming_response(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pet_notes_with_streaming_response(self, options)
+        PetApi::list_pet_notes_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn list_pet_offsets(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<PetOffsetPage, crate::Error>> {
-        PetApi::list_pet_offsets(self, options)
+        PetApi::list_pet_offsets(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_offsets_with_http_info(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetOffsetPage>, crate::Error>> {
-        PetApi::list_pet_offsets_with_http_info(self, options)
+        PetApi::list_pet_offsets_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_offsets_pages(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> Paginator<Pet, i32, PetOffsetPage> {
-        PetApi::list_pet_offsets_pages(self, options)
+        PetApi::list_pet_offsets_pages(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_offsets_as_request(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pet_offsets_as_request(self, options)
+        PetApi::list_pet_offsets_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_offsets_with_streaming_response(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pet_offsets_with_streaming_response(self, options)
+        PetApi::list_pet_offsets_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn list_pet_page_numbers(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<PetPageNumberPage, crate::Error>> {
-        PetApi::list_pet_page_numbers(self, options)
+        PetApi::list_pet_page_numbers(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_page_numbers_with_http_info(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetPageNumberPage>, crate::Error>> {
-        PetApi::list_pet_page_numbers_with_http_info(self, options)
+        PetApi::list_pet_page_numbers_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_page_numbers_pages(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> Paginator<Pet, i32, PetPageNumberPage> {
-        PetApi::list_pet_page_numbers_pages(self, options)
+        PetApi::list_pet_page_numbers_pages(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_page_numbers_as_request(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pet_page_numbers_as_request(self, options)
+        PetApi::list_pet_page_numbers_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pet_page_numbers_with_streaming_response(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pet_page_numbers_with_streaming_response(self, options)
+        PetApi::list_pet_page_numbers_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn list_pets_after(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<PetAfterPage, crate::Error>> {
-        PetApi::list_pets_after(self, options)
+        PetApi::list_pets_after(
+            self,
+            options,
+
+        )
     }
 
     fn list_pets_after_with_http_info(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetAfterPage>, crate::Error>> {
-        PetApi::list_pets_after_with_http_info(self, options)
+        PetApi::list_pets_after_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_pets_after_pages(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> Paginator<Pet, String, PetAfterPage> {
-        PetApi::list_pets_after_pages(self, options)
+        PetApi::list_pets_after_pages(
+            self,
+            options,
+
+        )
     }
 
     fn list_pets_after_as_request(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::list_pets_after_as_request(self, options)
+        PetApi::list_pets_after_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_pets_after_with_streaming_response(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::list_pets_after_with_streaming_response(self, options)
+        PetApi::list_pets_after_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn post_note(
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::post_note(self, post_note_request, options)
+        PetApi::post_note(
+            self,
+            post_note_request,
+            options,
+
+        )
     }
 
     fn post_note_with_http_info(
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::post_note_with_http_info(self, post_note_request, options)
+        PetApi::post_note_with_http_info(
+            self,
+            post_note_request,
+            options,
+
+        )
     }
 
     fn post_note_as_request(
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::post_note_as_request(self, post_note_request, options)
+        PetApi::post_note_as_request(
+            self,
+            post_note_request,
+            options,
+
+        )
     }
     fn post_note_xml(
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::post_note_xml(self, post_note_request, options)
+        PetApi::post_note_xml(
+            self,
+            post_note_request,
+            options,
+
+        )
     }
 
     fn post_note_xml_with_http_info(
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::post_note_xml_with_http_info(self, post_note_request, options)
+        PetApi::post_note_xml_with_http_info(
+            self,
+            post_note_request,
+            options,
+
+        )
     }
 
     fn post_note_xml_as_request(
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::post_note_xml_as_request(self, post_note_request, options)
+        PetApi::post_note_xml_as_request(
+            self,
+            post_note_request,
+            options,
+
+        )
     }
     fn read_pet_as_machine(
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::read_pet_as_machine(self, pet_id, options)
+        PetApi::read_pet_as_machine(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn read_pet_as_machine_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::read_pet_as_machine_with_http_info(self, pet_id, options)
+        PetApi::read_pet_as_machine_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn read_pet_as_machine_as_request(
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::read_pet_as_machine_as_request(self, pet_id, options)
+        PetApi::read_pet_as_machine_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn read_pet_as_machine_with_streaming_response(
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::read_pet_as_machine_with_streaming_response(self, pet_id, options)
+        PetApi::read_pet_as_machine_with_streaming_response(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn record_pet_catalog_entry(
         &self,
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
         PetApi::record_pet_catalog_entry(
             self,
@@ -15379,6 +16390,7 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
         PetApi::record_pet_catalog_entry_with_http_info(
             self,
@@ -15394,6 +16406,7 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
         PetApi::record_pet_catalog_entry_as_request(
             self,
@@ -15407,32 +16420,57 @@ impl PetApiTrait for PetApi {
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::register_pet_webhook(self, pet_id, options)
+        PetApi::register_pet_webhook(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn register_pet_webhook_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::register_pet_webhook_with_http_info(self, pet_id, options)
+        PetApi::register_pet_webhook_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn register_pet_webhook_as_request(
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::register_pet_webhook_as_request(self, pet_id, options)
+        PetApi::register_pet_webhook_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn schedule_pet_reminder(
         &self,
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::schedule_pet_reminder(self, pet_id, pet_label, options)
+        PetApi::schedule_pet_reminder(
+            self,
+            pet_id,
+            pet_label,
+            options,
+
+        )
     }
 
     fn schedule_pet_reminder_with_http_info(
@@ -15440,8 +16478,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::schedule_pet_reminder_with_http_info(self, pet_id, pet_label, options)
+        PetApi::schedule_pet_reminder_with_http_info(
+            self,
+            pet_id,
+            pet_label,
+            options,
+
+        )
     }
 
     fn schedule_pet_reminder_as_request(
@@ -15449,50 +16494,89 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::schedule_pet_reminder_as_request(self, pet_id, pet_label, options)
+        PetApi::schedule_pet_reminder_as_request(
+            self,
+            pet_id,
+            pet_label,
+            options,
+
+        )
     }
     fn search_pets_by_owner(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<PetNotePage, crate::Error>> {
-        PetApi::search_pets_by_owner(self, options)
+        PetApi::search_pets_by_owner(
+            self,
+            options,
+
+        )
     }
 
     fn search_pets_by_owner_with_http_info(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetNotePage>, crate::Error>> {
-        PetApi::search_pets_by_owner_with_http_info(self, options)
+        PetApi::search_pets_by_owner_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn search_pets_by_owner_pages(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> Paginator<String, String, PetNotePage> {
-        PetApi::search_pets_by_owner_pages(self, options)
+        PetApi::search_pets_by_owner_pages(
+            self,
+            options,
+
+        )
     }
 
     fn search_pets_by_owner_as_request(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::search_pets_by_owner_as_request(self, options)
+        PetApi::search_pets_by_owner_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn search_pets_by_owner_with_streaming_response(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::search_pets_by_owner_with_streaming_response(self, options)
+        PetApi::search_pets_by_owner_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn set_pet_avatar(
         &self,
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::set_pet_avatar(self, pet_id, set_pet_avatar_request, options)
+        PetApi::set_pet_avatar(
+            self,
+            pet_id,
+            set_pet_avatar_request,
+            options,
+
+        )
     }
 
     fn set_pet_avatar_with_http_info(
@@ -15500,8 +16584,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::set_pet_avatar_with_http_info(self, pet_id, set_pet_avatar_request, options)
+        PetApi::set_pet_avatar_with_http_info(
+            self,
+            pet_id,
+            set_pet_avatar_request,
+            options,
+
+        )
     }
 
     fn set_pet_avatar_as_request(
@@ -15509,16 +16600,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::set_pet_avatar_as_request(self, pet_id, set_pet_avatar_request, options)
+        PetApi::set_pet_avatar_as_request(
+            self,
+            pet_id,
+            set_pet_avatar_request,
+            options,
+
+        )
     }
     fn set_pet_avatar_jpeg(
         &self,
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::set_pet_avatar_jpeg(self, pet_id, body, options)
+        PetApi::set_pet_avatar_jpeg(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
 
     fn set_pet_avatar_jpeg_with_http_info(
@@ -15526,8 +16631,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::set_pet_avatar_jpeg_with_http_info(self, pet_id, body, options)
+        PetApi::set_pet_avatar_jpeg_with_http_info(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
 
     fn set_pet_avatar_jpeg_as_request(
@@ -15535,16 +16647,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::set_pet_avatar_jpeg_as_request(self, pet_id, body, options)
+        PetApi::set_pet_avatar_jpeg_as_request(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
     fn set_pet_avatar_png(
         &self,
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::set_pet_avatar_png(self, pet_id, body, options)
+        PetApi::set_pet_avatar_png(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
 
     fn set_pet_avatar_png_with_http_info(
@@ -15552,8 +16678,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::set_pet_avatar_png_with_http_info(self, pet_id, body, options)
+        PetApi::set_pet_avatar_png_with_http_info(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
 
     fn set_pet_avatar_png_as_request(
@@ -15561,16 +16694,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::set_pet_avatar_png_as_request(self, pet_id, body, options)
+        PetApi::set_pet_avatar_png_as_request(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
     fn set_pet_avatar_thumbnail(
         &self,
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::set_pet_avatar_thumbnail(self, pet_id, set_pet_avatar_thumbnail_request, options)
+        PetApi::set_pet_avatar_thumbnail(
+            self,
+            pet_id,
+            set_pet_avatar_thumbnail_request,
+            options,
+
+        )
     }
 
     fn set_pet_avatar_thumbnail_with_http_info(
@@ -15578,12 +16725,14 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
         PetApi::set_pet_avatar_thumbnail_with_http_info(
             self,
             pet_id,
             set_pet_avatar_thumbnail_request,
             options,
+
         )
     }
 
@@ -15592,52 +16741,85 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
         PetApi::set_pet_avatar_thumbnail_as_request(
             self,
             pet_id,
             set_pet_avatar_thumbnail_request,
             options,
+
         )
     }
     fn set_pet_preferences(
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>> {
-        PetApi::set_pet_preferences(self, pet_id, options)
+        PetApi::set_pet_preferences(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn set_pet_preferences_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>> {
-        PetApi::set_pet_preferences_with_http_info(self, pet_id, options)
+        PetApi::set_pet_preferences_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn set_pet_preferences_as_request(
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::set_pet_preferences_as_request(self, pet_id, options)
+        PetApi::set_pet_preferences_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn set_pet_preferences_with_streaming_response(
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::set_pet_preferences_with_streaming_response(self, pet_id, options)
+        PetApi::set_pet_preferences_with_streaming_response(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn update_pet(
         &self,
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<Pet, crate::Error>> {
-        PetApi::update_pet(self, pet_id, pet, options)
+        PetApi::update_pet(
+            self,
+            pet_id,
+            pet,
+            options,
+
+        )
     }
 
     fn update_pet_with_http_info(
@@ -15645,8 +16827,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, crate::Error>> {
-        PetApi::update_pet_with_http_info(self, pet_id, pet, options)
+        PetApi::update_pet_with_http_info(
+            self,
+            pet_id,
+            pet,
+            options,
+
+        )
     }
 
     fn update_pet_as_request(
@@ -15654,8 +16843,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::update_pet_as_request(self, pet_id, pet, options)
+        PetApi::update_pet_as_request(
+            self,
+            pet_id,
+            pet,
+            options,
+
+        )
     }
 
     fn update_pet_with_streaming_response(
@@ -15663,16 +16859,30 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::update_pet_with_streaming_response(self, pet_id, pet, options)
+        PetApi::update_pet_with_streaming_response(
+            self,
+            pet_id,
+            pet,
+            options,
+
+        )
     }
     fn update_pet_profile(
         &self,
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        PetApi::update_pet_profile(self, pet_id, pet_profile_update, options)
+        PetApi::update_pet_profile(
+            self,
+            pet_id,
+            pet_profile_update,
+            options,
+
+        )
     }
 
     fn update_pet_profile_with_http_info(
@@ -15680,8 +16890,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        PetApi::update_pet_profile_with_http_info(self, pet_id, pet_profile_update, options)
+        PetApi::update_pet_profile_with_http_info(
+            self,
+            pet_id,
+            pet_profile_update,
+            options,
+
+        )
     }
 
     fn update_pet_profile_as_request(
@@ -15689,78 +16906,140 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::update_pet_profile_as_request(self, pet_id, pet_profile_update, options)
+        PetApi::update_pet_profile_as_request(
+            self,
+            pet_id,
+            pet_profile_update,
+            options,
+
+        )
     }
     fn upload_pet_certificate(
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>> {
-        PetApi::upload_pet_certificate(self, pet_id, options)
+        PetApi::upload_pet_certificate(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn upload_pet_certificate_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>> {
-        PetApi::upload_pet_certificate_with_http_info(self, pet_id, options)
+        PetApi::upload_pet_certificate_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn upload_pet_certificate_as_request(
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::upload_pet_certificate_as_request(self, pet_id, options)
+        PetApi::upload_pet_certificate_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn upload_pet_certificate_with_streaming_response(
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::upload_pet_certificate_with_streaming_response(self, pet_id, options)
+        PetApi::upload_pet_certificate_with_streaming_response(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn upload_pet_document(
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>> {
-        PetApi::upload_pet_document(self, pet_id, options)
+        PetApi::upload_pet_document(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn upload_pet_document_with_http_info(
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>> {
-        PetApi::upload_pet_document_with_http_info(self, pet_id, options)
+        PetApi::upload_pet_document_with_http_info(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn upload_pet_document_as_request(
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::upload_pet_document_as_request(self, pet_id, options)
+        PetApi::upload_pet_document_as_request(
+            self,
+            pet_id,
+            options,
+
+        )
     }
 
     fn upload_pet_document_with_streaming_response(
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::upload_pet_document_with_streaming_response(self, pet_id, options)
+        PetApi::upload_pet_document_with_streaming_response(
+            self,
+            pet_id,
+            options,
+
+        )
     }
     fn upload_pet_document_octet(
         &self,
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>> {
-        PetApi::upload_pet_document_octet(self, pet_id, body, options)
+        PetApi::upload_pet_document_octet(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
 
     fn upload_pet_document_octet_with_http_info(
@@ -15768,8 +17047,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>> {
-        PetApi::upload_pet_document_octet_with_http_info(self, pet_id, body, options)
+        PetApi::upload_pet_document_octet_with_http_info(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
 
     fn upload_pet_document_octet_as_request(
@@ -15777,8 +17063,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::upload_pet_document_octet_as_request(self, pet_id, body, options)
+        PetApi::upload_pet_document_octet_as_request(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
 
     fn upload_pet_document_octet_with_streaming_response(
@@ -15786,8 +17079,15 @@ impl PetApiTrait for PetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        PetApi::upload_pet_document_octet_with_streaming_response(self, pet_id, body, options)
+        PetApi::upload_pet_document_octet_with_streaming_response(
+            self,
+            pet_id,
+            body,
+            options,
+
+        )
     }
     fn upload_pet_scan(
         &self,
@@ -15797,7 +17097,14 @@ impl PetApiTrait for PetApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<ByteStream, crate::Error>> {
-        PetApi::upload_pet_scan(self, pet_id, body, options, request_content_type)
+        PetApi::upload_pet_scan(
+            self,
+            pet_id,
+            body,
+            options,
+
+            request_content_type,
+        )
     }
 
     fn upload_pet_scan_with_http_info(
@@ -15808,7 +17115,14 @@ impl PetApiTrait for PetApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, crate::Error>> {
-        PetApi::upload_pet_scan_with_http_info(self, pet_id, body, options, request_content_type)
+        PetApi::upload_pet_scan_with_http_info(
+            self,
+            pet_id,
+            body,
+            options,
+
+            request_content_type,
+        )
     }
 
     fn upload_pet_scan_as_request(
@@ -15819,6 +17133,13 @@ impl PetApiTrait for PetApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        PetApi::upload_pet_scan_as_request(self, pet_id, body, options, request_content_type)
+        PetApi::upload_pet_scan_as_request(
+            self,
+            pet_id,
+            body,
+            options,
+
+            request_content_type,
+        )
     }
 }

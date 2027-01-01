@@ -9,42 +9,43 @@
 
 from __future__ import annotations
 
-from enum import Enum
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Int64
+from petstore_client._types import OffsetDateTime
+from pydantic import StrictBool
+from pydantic import StrictStr
 from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictBool, StrictStr
-
-from petstore_client._types import ApiModel, Int64, OffsetDateTime, hash_model
-
+from decimal import Decimal
+from enum import Enum
 
 class UploadPetDocumentRequestDocumentTypeEnum(str, Enum):
     """UploadPetDocumentRequest - documentType"""
 
-    HEALTH_CERTIFICATE = "health_certificate"
-    VACCINATION_RECORD = "vaccination_record"
-    MICROCHIP_RECORD = "microchip_record"
+    HEALTH_CERTIFICATE = 'health_certificate'
+    VACCINATION_RECORD = 'vaccination_record'
+    MICROCHIP_RECORD = 'microchip_record'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class UploadPetDocumentRequest(ApiModel):
     """
     UploadPetDocumentRequest
     """
 
-    file: bytes = Field(alias="file")
-    document_type: Optional[UploadPetDocumentRequestDocumentTypeEnum] = Field(
-        default=None, alias="documentType"
-    )
-    notes: Optional[StrictStr] = Field(default=None, alias="notes")
-    is_primary: Optional[StrictBool] = Field(default=None, alias="isPrimary")
-    page_count: Optional[Int64] = Field(default=None, alias="pageCount")
-    taken_at: Optional[OffsetDateTime] = Field(default=None, alias="takenAt")
-    swatch: Optional[Swatch] = Field(
-        default_factory=lambda: Swatch.GREEN, alias="swatch"
-    )
+    file: bytes = Field(alias='file')
+    document_type: Optional[UploadPetDocumentRequestDocumentTypeEnum] = Field(default=None, alias='documentType')
+    notes: Optional[StrictStr] = Field(default=None, alias='notes')
+    is_primary: Optional[StrictBool] = Field(default=None, alias='isPrimary')
+    page_count: Optional[Int64] = Field(default=None, alias='pageCount')
+    taken_at: Optional[OffsetDateTime] = Field(default=None, alias='takenAt')
+    swatch: Optional[Swatch] = Field(default_factory=lambda: Swatch.GREEN, alias='swatch')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -59,35 +60,30 @@ class UploadPetDocumentRequest(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 _UploadPetDocumentRequestDictRequired = typing.TypedDict(
-    "_UploadPetDocumentRequestDictRequired",
+    '_UploadPetDocumentRequestDictRequired',
     {
-        "file": "bytes",
+        'file': 'bytes',
     },
 )
 
 _UploadPetDocumentRequestDictOptional = typing.TypedDict(
-    "_UploadPetDocumentRequestDictOptional",
+    '_UploadPetDocumentRequestDictOptional',
     {
-        "documentType": "Optional[UploadPetDocumentRequestDocumentTypeEnum]",
-        "notes": "Optional[StrictStr]",
-        "isPrimary": "Optional[StrictBool]",
-        "pageCount": "Optional[Int64]",
-        "takenAt": "Optional[OffsetDateTime]",
-        "swatch": "Optional[Swatch]",
+        'documentType': 'Optional[UploadPetDocumentRequestDocumentTypeEnum]',
+        'notes': 'Optional[StrictStr]',
+        'isPrimary': 'Optional[StrictBool]',
+        'pageCount': 'Optional[Int64]',
+        'takenAt': 'Optional[OffsetDateTime]',
+        'swatch': 'Optional[Swatch]',
     },
     total=False,
 )
 
-
-class UploadPetDocumentRequestDict(
-    _UploadPetDocumentRequestDictRequired, _UploadPetDocumentRequestDictOptional
-):
+class UploadPetDocumentRequestDict(_UploadPetDocumentRequestDictRequired, _UploadPetDocumentRequestDictOptional):
     """The dict form of :class:`UploadPetDocumentRequest`."""
-
 
 from petstore_client.models.swatch import Swatch
 

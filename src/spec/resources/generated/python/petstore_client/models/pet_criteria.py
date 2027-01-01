@@ -9,20 +9,25 @@
 
 from __future__ import annotations
 
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Int32
+from pydantic import StrictStr
 from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
-from petstore_client._types import ApiModel, Int32, hash_model
-
+from decimal import Decimal
+from enum import Enum
 
 class PetCriteria(ApiModel):
     """
     PetCriteria
     """
 
-    breed: Optional[StrictStr] = Field(default=None, alias="breed")
-    min_age: Optional[Int32] = Field(default=None, alias="min_age")
+    breed: Optional[StrictStr] = Field(default=None, alias='breed')
+    min_age: Optional[Int32] = Field(default=None, alias='min_age')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -37,14 +42,13 @@ class PetCriteria(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 PetCriteriaDict = typing.TypedDict(
-    "PetCriteriaDict",
+    'PetCriteriaDict',
     {
-        "breed": "Optional[StrictStr]",
-        "min_age": "Optional[Int32]",
+        'breed': 'Optional[StrictStr]',
+        'min_age': 'Optional[Int32]',
     },
     total=False,
 )

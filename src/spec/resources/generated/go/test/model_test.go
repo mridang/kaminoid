@@ -13,12 +13,12 @@ package petstore_test
 
 import (
 	"encoding/json"
+	"petstore/pkg/models"
+	"petstore/pkg/secret"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"math"
-	"petstore/pkg/models"
-	"petstore/pkg/secret"
 	"reflect"
 	"strings"
 	"testing"
@@ -390,7 +390,7 @@ func TestModel_APasswordFormatPropertyIsMaskedInToStringAndKeptOnTheWire(t *test
 func TestModel_AModelsStringFormShowsTheContentsOfItsListMapAndByteFields(t *testing.T) {
 	t.Parallel()
 	seal := []byte{0x01, 0x02, 0x03}
-	shards := [][]byte{{0x04, 0x05}}
+	shards := [][]byte{ {0x04, 0x05}}
 	labels := map[string][]byte{"first": {0x07, 0x08}}
 	vault := models.BinaryVault{Seal: &seal, Shards: &shards, Labels: &labels}
 	text := vault.String()

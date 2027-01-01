@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class WarehouseStockEntryCafe {
   final String? label;
 
-  const WarehouseStockEntryCafe({this.label});
+  const WarehouseStockEntryCafe({
+    this.label,
+  });
 
   /// Creates a [WarehouseStockEntryCafe] from a JSON map.
   factory WarehouseStockEntryCafe.fromJson(Map<String, dynamic> json) {
     try {
-      return WarehouseStockEntryCafe(
-        label: decodeAt('label', () => json['label'] as String?),
-      );
+    return WarehouseStockEntryCafe(
+      label: decodeAt('label', () => json['label'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('WarehouseStockEntryCafe', e);
     }
@@ -40,8 +42,12 @@ class WarehouseStockEntryCafe {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  WarehouseStockEntryCafe copyWith({Object? label = copyUnset}) {
-    return WarehouseStockEntryCafe(label: copyField<String>(label, this.label));
+  WarehouseStockEntryCafe copyWith({
+    Object? label = copyUnset,
+  }) {
+    return WarehouseStockEntryCafe(
+      label: copyField<String>(label, this.label),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -51,7 +57,8 @@ class WarehouseStockEntryCafe {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is WarehouseStockEntryCafe && label == other.label;
+    return other is WarehouseStockEntryCafe &&
+        label == other.label;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

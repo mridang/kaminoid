@@ -28,7 +28,6 @@ _REQUIRED_TEST_DISTRIBUTIONS = {
     "testcontainers": "testcontainers",
 }
 
-
 def _is_installed(module):
     # find_spec imports the parent package of a dotted name, so it raises
     # rather than returning None when the parent is the part that is missing.
@@ -36,7 +35,6 @@ def _is_installed(module):
         return importlib.util.find_spec(module) is not None
     except (ImportError, ValueError):
         return False
-
 
 def _assert_test_dependencies_installed():
     missing = sorted(
@@ -54,14 +52,12 @@ def _assert_test_dependencies_installed():
             "and reinstall."
         )
 
-
 _assert_test_dependencies_installed()
 
 # CHASM_HTTP_URL and PROXY_URL point at instances that are already running;
 # the fixtures below then start nothing and read the addresses from the
 # environment.
 _EXTERNAL = bool(os.environ.get("CHASM_HTTP_URL") and os.environ.get("PROXY_URL"))
-
 
 @pytest.fixture(scope="session")
 def chasm_container(proxy_network):
@@ -74,9 +70,7 @@ def chasm_container(proxy_network):
     host_app_path = os.environ.get("HOST_APP_PATH", os.getcwd())
     spec_path = os.path.join(host_app_path, "test", "fixtures", "openapi.yaml")
     cert_path = os.path.join(host_app_path, "test", "fixtures", "certs", "server.pem")
-    key_path = os.path.join(
-        host_app_path, "test", "fixtures", "certs", "server-key.pem"
-    )
+    key_path = os.path.join(host_app_path, "test", "fixtures", "certs", "server-key.pem")
 
     container = (
         DockerContainer("mridang/chasm:1.3.0")
@@ -95,7 +89,6 @@ def chasm_container(proxy_network):
     yield container
     container.stop()
 
-
 @pytest.fixture(scope="session")
 def api_base_url(chasm_container):
     if _EXTERNAL:
@@ -103,7 +96,6 @@ def api_base_url(chasm_container):
     host = chasm_container.get_container_host_ip()
     port = chasm_container.get_exposed_port(4010)
     return f"http://{host}:{port}"
-
 
 @pytest.fixture(scope="session")
 def chasm_http_url(chasm_container):
@@ -113,7 +105,6 @@ def chasm_http_url(chasm_container):
     port = chasm_container.get_exposed_port(4010)
     return f"http://{host}:{port}"
 
-
 @pytest.fixture(scope="session")
 def chasm_https_url(chasm_container):
     if _EXTERNAL:
@@ -122,16 +113,13 @@ def chasm_https_url(chasm_container):
     port = chasm_container.get_exposed_port(8443)
     return f"https://{host}:{port}"
 
-
 @pytest.fixture(scope="session")
 def chasm_internal_http_url():
     return "http://chasm:4010"
 
-
 @pytest.fixture(scope="session")
 def chasm_internal_https_url():
     return "https://chasm:8443"
-
 
 @pytest.fixture(scope="session")
 def proxy_network():
@@ -147,22 +135,16 @@ def proxy_network():
     yield network
     network.remove()
 
-
 @pytest.fixture(scope="session")
 def squid_container(proxy_network):
     if _EXTERNAL:
         yield None
         return
     from testcontainers.core.container import DockerContainer
-    from testcontainers.core.wait_strategies import (
-        CompositeWaitStrategy,
-        HttpWaitStrategy,
-    )
+    from testcontainers.core.wait_strategies import CompositeWaitStrategy, HttpWaitStrategy
 
     host_app_path = os.environ.get("HOST_APP_PATH", os.getcwd())
-    squid_conf_path = os.path.join(
-        host_app_path, "test", "fixtures", "proxy", "squid.conf"
-    )
+    squid_conf_path = os.path.join(host_app_path, "test", "fixtures", "proxy", "squid.conf")
 
     # ubuntu/squid declares VOLUME /var/log/squid and VOLUME /var/spool/squid,
     # so every proxy container Docker creates leaves two anonymous volumes
@@ -189,7 +171,6 @@ def squid_container(proxy_network):
     yield container
     container.stop()
 
-
 @pytest.fixture(scope="session")
 def h2front_container(chasm_container, proxy_network):
     """The nginx front of the mock server that speaks HTTP/2 (fixtures/http2/nginx.conf)."""
@@ -209,29 +190,19 @@ def h2front_container(chasm_container, proxy_network):
         DockerContainer("nginx:1.29-alpine")
         .with_exposed_ports(8443, 8444, 8080)
         .with_volume_mapping(
-            os.path.join(fixtures, "http2", "nginx.conf"),
-            "/etc/nginx/conf.d/default.conf",
-            "ro",
+            os.path.join(fixtures, "http2", "nginx.conf"), "/etc/nginx/conf.d/default.conf", "ro"
         )
-        .with_volume_mapping(
-            os.path.join(fixtures, "certs", "server.pem"), "/certs/cert.pem", "ro"
-        )
-        .with_volume_mapping(
-            os.path.join(fixtures, "certs", "server-key.pem"), "/certs/key.pem", "ro"
-        )
-        .with_kwargs(
-            network=proxy_network.name, networking_config={proxy_network.name: alias}
-        )
+        .with_volume_mapping(os.path.join(fixtures, "certs", "server.pem"), "/certs/cert.pem", "ro")
+        .with_volume_mapping(os.path.join(fixtures, "certs", "server-key.pem"), "/certs/key.pem", "ro")
+        .with_kwargs(network=proxy_network.name, networking_config={proxy_network.name: alias})
         .waiting_for(LogMessageWaitStrategy("start worker process"))
     )
     container.start()
     yield container
     container.stop()
 
-
 def _front_url(container, scheme, port):
     return f"{scheme}://{container.get_container_host_ip()}:{container.get_exposed_port(port)}"
-
 
 @pytest.fixture(scope="session")
 def http2_url(h2front_container):
@@ -240,14 +211,12 @@ def http2_url(h2front_container):
         return os.environ["HTTP2_URL"]
     return _front_url(h2front_container, "https", 8443)
 
-
 @pytest.fixture(scope="session")
 def http1_tls_url(h2front_container):
     """A TLS URL of the front that offers http/1.1 only."""
     if _EXTERNAL:
         return os.environ["HTTP1_TLS_URL"]
     return _front_url(h2front_container, "https", 8444)
-
 
 @pytest.fixture(scope="session")
 def http2_plain_url(h2front_container):
@@ -256,14 +225,12 @@ def http2_plain_url(h2front_container):
         return os.environ["HTTP2_PLAIN_URL"]
     return _front_url(h2front_container, "http", 8080)
 
-
 @pytest.fixture(scope="session")
 def http2_internal_url(h2front_container):
     """The front as another container of the network reaches it."""
     if _EXTERNAL:
         return os.environ["HTTP2_INTERNAL_URL"]
     return "https://h2front:8443"
-
 
 @pytest.fixture(scope="session")
 def proxy_url(squid_container):
@@ -272,7 +239,6 @@ def proxy_url(squid_container):
     host = squid_container.get_container_host_ip()
     port = squid_container.get_exposed_port(3128)
     return f"http://{host}:{port}"
-
 
 @pytest.fixture(scope="session")
 def proxy_auth_host_port(squid_container):
@@ -283,11 +249,9 @@ def proxy_auth_host_port(squid_container):
     port = squid_container.get_exposed_port(3129)
     return f"{host}:{port}"
 
-
 @pytest.fixture(scope="session")
 def ca_cert_path():
     return os.path.join(os.getcwd(), "test", "fixtures", "certs", "ca.pem")
-
 
 @pytest.fixture
 def system_root_pem():
@@ -300,13 +264,10 @@ def system_root_pem():
         pytest.skip("no system trust bundle file on this platform")
     with open(cafile) as handle:
         block = re.search(
-            r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",
-            handle.read(),
-            re.S,
+            r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", handle.read(), re.S
         )
     assert block is not None, "the system trust bundle holds no certificate"
     return block.group(0) + "\n"
-
 
 @pytest.fixture
 def refused_url():
@@ -315,7 +276,6 @@ def refused_url():
     with socket.socket() as bound:
         bound.bind(("127.0.0.1", 0))
         yield f"http://127.0.0.1:{bound.getsockname()[1]}"
-
 
 class _MountedRequest(BaseHTTPRequestHandler):
     """A request to the shared server, handed to the handler mounted under its first path segment."""
@@ -332,7 +292,6 @@ class _MountedRequest(BaseHTTPRequestHandler):
         self.path = "/" + rest
         self.__class__ = handler
         return True
-
 
 class _SharedServer(ThreadingHTTPServer):
     """The HTTP server the tests share. Each test mounts its handler under a path of its own,
@@ -352,7 +311,6 @@ class _SharedServer(ThreadingHTTPServer):
         self.handlers[name] = handler
         return f"http://127.0.0.1:{self.server_address[1]}/{name}"
 
-
 @pytest.fixture(scope="session")
 def shared_server():
     with _SharedServer() as server:
@@ -360,13 +318,11 @@ def shared_server():
         yield server
         server.shutdown()
 
-
 @pytest.fixture
 def mount(shared_server):
     """Serves a request handler class on the shared server until the test ends and returns its URL."""
     yield shared_server.mount
     shared_server.handlers.clear()
-
 
 @pytest.fixture
 def own_server():
@@ -383,7 +339,6 @@ def own_server():
     for server in servers:
         server.shutdown()
         server.server_close()
-
 
 class RawConnection:
     """One accepted connection of a :class:`RawServer`, handed to the script.
@@ -445,9 +400,7 @@ class RawConnection:
 
     def reset(self):
         """Make the close of the socket reset the connection instead of ending it cleanly."""
-        self.sock.setsockopt(
-            socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
-        )
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
 
     def hold(self):
         """Wait until the test releases the server; False when that took too long."""
@@ -461,7 +414,6 @@ class RawConnection:
                 time.sleep(pause)
         except OSError:
             self.server.client_gone.set()
-
 
 class RawServer:
     """An in-process HTTP/1.1 server on a raw socket that runs ``script(connection)``
@@ -532,7 +484,6 @@ class RawServer:
             except OSError:
                 pass
 
-
 class FakeClock:
     """A hand-written clock that stands still until a test moves it.
 
@@ -556,9 +507,7 @@ class FakeClock:
         self._wall_step += seconds
 
     def now(self) -> datetime.datetime:
-        return datetime.datetime.fromtimestamp(
-            self._seconds + self._wall_step, datetime.timezone.utc
-        )
+        return datetime.datetime.fromtimestamp(self._seconds + self._wall_step, datetime.timezone.utc)
 
     def monotonic(self) -> float:
         return self._seconds
@@ -570,12 +519,10 @@ class FakeClock:
     async def asleep(self, seconds: float) -> None:
         self.sleep(seconds)
 
-
 @pytest.fixture
 def fake_clock() -> FakeClock:
     """A :class:`FakeClock` starting at a fixed epoch second."""
     return FakeClock()
-
 
 @pytest.fixture
 def raw_server():
@@ -590,7 +537,6 @@ def raw_server():
     yield start
     for server in servers:
         server.close()
-
 
 class Environment:
     """Environment variables set for one test, put back as they were at teardown."""
@@ -617,7 +563,6 @@ class Environment:
     def _remember(self, name):
         if name not in self._previous:
             self._previous[name] = os.environ.get(name)
-
 
 @pytest.fixture
 def environment():

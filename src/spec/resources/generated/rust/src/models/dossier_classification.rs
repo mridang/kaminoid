@@ -39,9 +39,7 @@ impl<'de> serde::Deserialize<'de> for DossierClassificationTemplateEnum {
         match value.as_str() {
             "confidential" => Ok(DossierClassificationTemplateEnum::Confidential),
             "open" => Ok(DossierClassificationTemplateEnum::Open),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum DossierClassificationTemplateEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DossierClassificationTemplateEnum"))),
         }
     }
 }
@@ -56,7 +54,9 @@ pub struct DossierClassification {
 impl DossierClassification {
     /// Creates a new DossierClassification instance with required parameters.
     pub fn new() -> Self {
-        Self { template: None }
+        Self {
+            template: None,
+        }
     }
 
     /// Returns this value with `template` replaced, every other field kept.

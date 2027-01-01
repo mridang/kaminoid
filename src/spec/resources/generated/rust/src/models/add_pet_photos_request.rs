@@ -22,8 +22,11 @@ pub struct AddPetPhotosRequest {
 
 impl AddPetPhotosRequest {
     /// Creates a new AddPetPhotosRequest instance with required parameters.
-    pub fn new(files: Vec<Vec<u8>>, metadata: PhotoMetadata) -> Self {
-        Self { files, metadata }
+    pub fn new(files: Vec<Vec<u8>>, metadata: PhotoMetadata, ) -> Self {
+        Self {
+            files,
+            metadata,
+        }
     }
 
     /// Returns this value with `files` replaced, every other field kept.

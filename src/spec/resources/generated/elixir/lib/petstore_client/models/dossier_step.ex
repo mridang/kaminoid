@@ -18,13 +18,13 @@ defmodule PetstoreClient.Models.DossierStep do
     @moduledoc "Allowed values of DossierStep.effect"
 
     @typedoc "One of the allowed enum atoms for DossierStep.effect."
-    @type t :: :attach | :detach
+    @type t :: :"attach" | :"detach"
 
     @doc "Represents the value \"attach\"."
-    def attach, do: :attach
+    def attach, do: :"attach"
 
     @doc "Represents the value \"detach\"."
-    def detach, do: :detach
+    def detach, do: :"detach"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -34,8 +34,8 @@ defmodule PetstoreClient.Models.DossierStep do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:attach), do: "attach"
-    def value(:detach), do: "detach"
+    def value(:"attach"), do: "attach"
+    def value(:"detach"), do: "detach"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -43,8 +43,8 @@ defmodule PetstoreClient.Models.DossierStep do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("attach"), do: :attach
-    def from_value("detach"), do: :detach
+    def from_value("attach"), do: :"attach"
+    def from_value("detach"), do: :"detach"
     def from_value(value), do: {:error, value}
   end
 
@@ -166,4 +166,5 @@ defmodule PetstoreClient.Models.DossierStep do
       mode: "DossierMode"
     }
   end
+
 end

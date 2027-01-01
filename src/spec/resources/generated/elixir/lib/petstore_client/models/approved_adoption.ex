@@ -109,4 +109,5 @@ defmodule PetstoreClient.Models.ApprovedAdoption do
       outcome: "String.t()"
     }
   end
+
 end

@@ -37,9 +37,7 @@ thread_local! {
 pub(crate) fn tracking<T>(decode: impl FnOnce() -> T) -> (T, String) {
     FAILED_AT.with(|path| *path.borrow_mut() = Some(Vec::new()));
     let result = decode();
-    let steps = FAILED_AT
-        .with(|path| path.borrow_mut().take())
-        .unwrap_or_default();
+    let steps = FAILED_AT.with(|path| path.borrow_mut().take()).unwrap_or_default();
     (result, suffix(&steps))
 }
 
@@ -155,11 +153,7 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Tracked<'_, D> {
     }
 
     fn deserialize_f32<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, D::Error> {
-        self.inner.deserialize_f32(Watched {
-            inner: visitor,
-            key: self.key,
-            narrow: true,
-        })
+        self.inner.deserialize_f32(Watched { inner: visitor, key: self.key, narrow: true })
     }
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
@@ -172,14 +166,8 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Tracked<'_, D> {
         if name == crate::object_serializer::RAW_TEXT_TOKEN {
             return self.inner.deserialize_newtype_struct(name, visitor);
         }
-        self.inner.deserialize_newtype_struct(
-            name,
-            Watched {
-                inner: visitor,
-                key: self.key,
-                narrow: false,
-            },
-        )
+        self.inner
+            .deserialize_newtype_struct(name, Watched { inner: visitor, key: self.key, narrow: false })
     }
 
     fn is_human_readable(&self) -> bool {
@@ -274,34 +262,19 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for Watched<'_, V> {
     }
 
     fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<V::Value, D::Error> {
-        self.inner.visit_some(Tracked {
-            inner: deserializer,
-            key: self.key,
-        })
+        self.inner.visit_some(Tracked { inner: deserializer, key: self.key })
     }
 
-    fn visit_newtype_struct<D: Deserializer<'de>>(
-        self,
-        deserializer: D,
-    ) -> Result<V::Value, D::Error> {
-        self.inner.visit_newtype_struct(Tracked {
-            inner: deserializer,
-            key: self.key,
-        })
+    fn visit_newtype_struct<D: Deserializer<'de>>(self, deserializer: D) -> Result<V::Value, D::Error> {
+        self.inner.visit_newtype_struct(Tracked { inner: deserializer, key: self.key })
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, items: A) -> Result<V::Value, A::Error> {
-        self.inner.visit_seq(Items {
-            inner: items,
-            index: 0,
-        })
+        self.inner.visit_seq(Items { inner: items, index: 0 })
     }
 
     fn visit_map<A: MapAccess<'de>>(self, entries: A) -> Result<V::Value, A::Error> {
-        self.inner.visit_map(Entries {
-            inner: entries,
-            key: String::new(),
-        })
+        self.inner.visit_map(Entries { inner: entries, key: String::new() })
     }
 
     fn visit_enum<A: EnumAccess<'de>>(self, data: A) -> Result<V::Value, A::Error> {
@@ -319,10 +292,7 @@ impl<'de, S: DeserializeSeed<'de>> DeserializeSeed<'de> for Seed<'_, S> {
     type Value = S::Value;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<S::Value, D::Error> {
-        self.inner.deserialize(Tracked {
-            inner: deserializer,
-            key: self.key,
-        })
+        self.inner.deserialize(Tracked { inner: deserializer, key: self.key })
     }
 }
 
@@ -335,17 +305,11 @@ struct Items<A> {
 impl<'de, A: SeqAccess<'de>> SeqAccess<'de> for Items<A> {
     type Error = A::Error;
 
-    fn next_element_seed<S: DeserializeSeed<'de>>(
-        &mut self,
-        seed: S,
-    ) -> Result<Option<S::Value>, A::Error> {
+    fn next_element_seed<S: DeserializeSeed<'de>>(&mut self, seed: S) -> Result<Option<S::Value>, A::Error> {
         let index = self.index;
         self.index += 1;
         self.inner
-            .next_element_seed(Seed {
-                inner: seed,
-                key: None,
-            })
+            .next_element_seed(Seed { inner: seed, key: None })
             .inspect_err(|_| record(|| Segment::Index(index)))
     }
 
@@ -367,22 +331,13 @@ struct Entries<A> {
 impl<'de, A: MapAccess<'de>> MapAccess<'de> for Entries<A> {
     type Error = A::Error;
 
-    fn next_key_seed<S: DeserializeSeed<'de>>(
-        &mut self,
-        seed: S,
-    ) -> Result<Option<S::Value>, A::Error> {
-        self.inner.next_key_seed(Seed {
-            inner: seed,
-            key: Some(&mut self.key),
-        })
+    fn next_key_seed<S: DeserializeSeed<'de>>(&mut self, seed: S) -> Result<Option<S::Value>, A::Error> {
+        self.inner.next_key_seed(Seed { inner: seed, key: Some(&mut self.key) })
     }
 
     fn next_value_seed<S: DeserializeSeed<'de>>(&mut self, seed: S) -> Result<S::Value, A::Error> {
         self.inner
-            .next_value_seed(Seed {
-                inner: seed,
-                key: None,
-            })
+            .next_value_seed(Seed { inner: seed, key: None })
             .inspect_err(|_| record(|| Segment::Name(self.key.clone())))
     }
 

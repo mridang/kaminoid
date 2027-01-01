@@ -57,21 +57,11 @@ public class OAuth2PasswordAuthenticator
         ClientAuthMethod clientAuthMethod = ClientAuthMethod.Body
     )
     {
-        foreach (
-            var (credential, value) in new[]
-            {
-                ("client id", clientId),
-                ("client secret", clientSecret.Expose()),
-                ("username", username),
-                ("password", password.Expose()),
-            }
-        )
+        foreach (var (credential, value) in new[] { ("client id", clientId), ("client secret", clientSecret.Expose()), ("username", username), ("password", password.Expose()) })
         {
             if (value.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
             {
-                throw new ArgumentException(
-                    $"OAuth2 {credential} must not contain CR, LF, or NUL characters"
-                );
+                throw new ArgumentException($"OAuth2 {credential} must not contain CR, LF, or NUL characters");
             }
         }
         _host = host;
@@ -88,24 +78,11 @@ public class OAuth2PasswordAuthenticator
     /// <inheritdoc/>
     public IHttpAwareAuthenticator WithScopes(IReadOnlyList<string> scopes)
     {
-        if (
-            scopes.Count == 0
-            || new HashSet<string>(scopes, StringComparer.Ordinal).SetEquals(_scopes)
-        )
+        if (scopes.Count == 0 || new HashSet<string>(scopes, StringComparer.Ordinal).SetEquals(_scopes))
         {
             return this;
         }
-        return new OAuth2PasswordAuthenticator(
-            _host,
-            _clientId,
-            _clientSecret,
-            _tokenUrl,
-            _username,
-            _password,
-            [.. scopes],
-            _refreshUrl,
-            _clientAuthMethod
-        )
+        return new OAuth2PasswordAuthenticator(_host, _clientId, _clientSecret, _tokenUrl, _username, _password, [.. scopes], _refreshUrl, _clientAuthMethod)
         {
             _tokenManager = _tokenManager.ForScopes(scopes),
             ChallengeResponder = ChallengeResponder,
@@ -136,9 +113,7 @@ public class OAuth2PasswordAuthenticator
     /// it. It must not call the authenticator.
     /// </summary>
     /// <param name="listener">The function, or null to remove it.</param>
-    public void SetTokenListener(
-        Func<OAuth2Token, CancellationToken, global::System.Threading.Tasks.Task>? listener
-    )
+    public void SetTokenListener(Func<OAuth2Token, CancellationToken, global::System.Threading.Tasks.Task>? listener)
     {
         _tokenManager.SetTokenListener(listener);
     }
@@ -172,10 +147,7 @@ public class OAuth2PasswordAuthenticator
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <exception cref="PetstoreClient.Errors.OAuth2ServerException">The server refused.</exception>
     /// <exception cref="ArgumentException">No revocation URL is given or set; nothing is sent.</exception>
-    public global::System.Threading.Tasks.Task RevokeTokenAsync(
-        Uri? revocationUrl = null,
-        CancellationToken cancellationToken = default
-    )
+    public global::System.Threading.Tasks.Task RevokeTokenAsync(Uri? revocationUrl = null, CancellationToken cancellationToken = default)
     {
         return _tokenManager.RevokeTokenAsync(
             revocationUrl,
@@ -228,9 +200,7 @@ public class OAuth2PasswordAuthenticator
     }
 
     /// <inheritdoc/>
-    public override async global::System.Threading.Tasks.Task<
-        Dictionary<string, string>
-    > GetAuthHeadersAsync(CancellationToken cancellationToken)
+    public override async global::System.Threading.Tasks.Task<Dictionary<string, string>> GetAuthHeadersAsync(CancellationToken cancellationToken)
     {
         /* Always hand the manager the password grant: when it holds a refresh
          * token it runs the refresh_token grant at the refresh URL itself,
@@ -238,11 +208,7 @@ public class OAuth2PasswordAuthenticator
          * 3.2.1: client_id/client_secret in BODY mode, the Basic header
          * otherwise), and falls back to re-running this password grant at the
          * token URL when the refresh is rejected. */
-        Dictionary<string, string> parameters = ClientCredentials.Parameters(
-            _clientAuthMethod,
-            _clientId,
-            _clientSecret
-        );
+        Dictionary<string, string> parameters = ClientCredentials.Parameters(_clientAuthMethod, _clientId, _clientSecret);
         parameters["grant_type"] = "password";
         parameters["username"] = _username;
         parameters["password"] = _password.Expose();
@@ -250,19 +216,9 @@ public class OAuth2PasswordAuthenticator
         {
             parameters["scope"] = string.Join(" ", _scopes);
         }
-        Dictionary<string, string>? extraHeaders = ClientCredentials.Headers(
-            _clientAuthMethod,
-            _clientId,
-            _clientSecret
-        );
+        Dictionary<string, string>? extraHeaders = ClientCredentials.Headers(_clientAuthMethod, _clientId, _clientSecret);
         string token = await _tokenManager
-            .GetAccessTokenAsync(
-                _tokenUrl,
-                parameters,
-                extraHeaders,
-                _refreshUrl,
-                cancellationToken
-            )
+            .GetAccessTokenAsync(_tokenUrl, parameters, extraHeaders, _refreshUrl, cancellationToken)
             .ConfigureAwait(false);
         return new() { ["Authorization"] = "Bearer " + token };
     }

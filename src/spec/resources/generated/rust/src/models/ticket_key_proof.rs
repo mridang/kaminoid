@@ -30,7 +30,7 @@ pub struct TicketKeyProof {
 
 impl TicketKeyProof {
     /// Creates a new TicketKeyProof instance with required parameters.
-    pub fn new(signature: String) -> Self {
+    pub fn new(signature: String, ) -> Self {
         Self {
             /* Auto-set discriminator from oneOf mapping. */
             method: "key".to_string(),

@@ -17,12 +17,12 @@ defmodule PetstoreClient.Models.TicketMood do
   """
 
   @typedoc "One of the allowed enum atoms for TicketMood."
-  @type t :: :calm | :urgent
+  @type t :: :"calm" | :"urgent"
   @doc "Represents the value \"calm\"."
-  def calm, do: :calm
+  def calm, do: :"calm"
 
   @doc "Represents the value \"urgent\"."
-  def urgent, do: :urgent
+  def urgent, do: :"urgent"
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -32,8 +32,8 @@ defmodule PetstoreClient.Models.TicketMood do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:calm), do: "calm"
-  def value(:urgent), do: "urgent"
+  def value(:"calm"), do: "calm"
+  def value(:"urgent"), do: "urgent"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -45,7 +45,7 @@ defmodule PetstoreClient.Models.TicketMood do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("calm"), do: :calm
-  def from_value("urgent"), do: :urgent
+  def from_value("calm"), do: :"calm"
+  def from_value("urgent"), do: :"urgent"
   def from_value(value), do: {:error, value}
 end

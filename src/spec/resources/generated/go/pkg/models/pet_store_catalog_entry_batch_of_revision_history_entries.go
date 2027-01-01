@@ -49,7 +49,8 @@ func (o PetStoreCatalogEntryBatchOfRevisionHistoryEntries) WithoutEntries() PetS
 
 // NewPetStoreCatalogEntryBatchOfRevisionHistoryEntries creates a new PetStoreCatalogEntryBatchOfRevisionHistoryEntries instance.
 func NewPetStoreCatalogEntryBatchOfRevisionHistoryEntries() *PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
-	return &PetStoreCatalogEntryBatchOfRevisionHistoryEntries{}
+	return &PetStoreCatalogEntryBatchOfRevisionHistoryEntries{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

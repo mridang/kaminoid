@@ -2,6 +2,9 @@
 
 package options
 
+import (
+)
+
 // WatchOrdersOptions carries the parameters for the WatchOrders operation.
 type WatchOrdersOptions struct {
 	Status *string

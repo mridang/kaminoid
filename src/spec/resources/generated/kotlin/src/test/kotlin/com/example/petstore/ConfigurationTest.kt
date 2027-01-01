@@ -17,15 +17,14 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ConfigurationTest {
+
     @Test
     @Tag("config026")
     @DisplayName("a configuration built through the builder returns the base URL set on the builder")
     fun aConfigurationBuiltThroughTheBuilderReturnsTheBaseURLSetOnTheBuilder() {
-        val config =
-            Configuration
-                .builder()
-                .baseUrl("https://api.example.com/v2")
-                .build()
+        val config = Configuration.builder()
+            .baseUrl("https://api.example.com/v2")
+            .build()
 
         assertEquals("https://api.example.com/v2", config.baseUrl)
     }
@@ -33,6 +32,7 @@ class ConfigurationTest {
     @Nested
     @DisplayName("defaults")
     inner class Defaults {
+
         @Test
         @Tag("config018")
         @DisplayName("a default constructed or built configuration uses the base URL from the spec")
@@ -45,11 +45,9 @@ class ConfigurationTest {
         @Tag("config022")
         @DisplayName("mutating the returned default headers does not change the configuration")
         fun mutatingReturnedHeadersLeavesTheConfigurationUnchanged() {
-            val config =
-                Configuration
-                    .builder()
-                    .defaultHeader("X-Key", "value")
-                    .build()
+            val config = Configuration.builder()
+                .defaultHeader("X-Key", "value")
+                .build()
             val returned = config.defaultHeaders as MutableMap<String, String>
             assertThrows(UnsupportedOperationException::class.java) { returned["X-New"] = "value" }
             assertFalse(config.defaultHeaders.containsKey("X-New"))
@@ -60,36 +58,26 @@ class ConfigurationTest {
         @Tag("config021")
         @DisplayName("a server URL template resolves its variables to their defaults")
         fun serverUrlTemplateResolvesVariablesToDefaults() {
-            val server =
-                ServerConfiguration(
-                    "https://{env}.example.com/api/{version}",
-                    null,
-                    mapOf(
-                        "env" to ServerVariable("api", null, listOf("api", "staging")),
-                        "version" to ServerVariable("v3", null, listOf("v2", "v3")),
-                    ),
+            val server = ServerConfiguration(
+                "https://{env}.example.com/api/{version}",
+                null,
+                mapOf(
+                    "env" to ServerVariable("api", null, listOf("api", "staging")),
+                    "version" to ServerVariable("v3", null, listOf("v2", "v3"))
                 )
-            assertEquals("https://api.example.com/api/v3", server.getUrl())
-            assertEquals(
-                "https://api.example.com/api/v3",
-                Configuration
-                    .builder()
-                    .server(server)
-                    .build()
-                    .baseUrl,
             )
+            assertEquals("https://api.example.com/api/v3", server.getUrl())
+            assertEquals("https://api.example.com/api/v3", Configuration.builder().server(server).build().baseUrl)
         }
 
         @Test
         @Tag("config017")
         @DisplayName("a built configuration cannot be modified")
         fun defaultHeadersAreUnmodifiable() {
-            val config =
-                Configuration
-                    .builder()
-                    .defaultHeader("X-Key", "value")
-                    .defaultHeader("X-Other", "other")
-                    .build()
+            val config = Configuration.builder()
+                .defaultHeader("X-Key", "value")
+                .defaultHeader("X-Other", "other")
+                .build()
             assertThrows(UnsupportedOperationException::class.java) {
                 (config.defaultHeaders as MutableMap<String, String>)["X-New"] = "value"
             }
@@ -108,13 +96,11 @@ class ConfigurationTest {
         @Tag("config010")
         @DisplayName("the builder carries every field it was given onto the built object")
         fun builderSetsEveryField() {
-            val config =
-                Configuration
-                    .builder()
-                    .baseUrl("https://api.example.com")
-                    .defaultHeader("X-Trace", "trace-1")
-                    .defaultHeaders(mapOf("X-Tenant" to "tenant-1"))
-                    .build()
+            val config = Configuration.builder()
+                .baseUrl("https://api.example.com")
+                .defaultHeader("X-Trace", "trace-1")
+                .defaultHeaders(mapOf("X-Tenant" to "tenant-1"))
+                .build()
             assertEquals("https://api.example.com", config.baseUrl)
             assertEquals(mapOf("X-Trace" to "trace-1", "X-Tenant" to "tenant-1"), config.defaultHeaders)
         }
@@ -123,6 +109,7 @@ class ConfigurationTest {
     @Nested
     @DisplayName("builder factory")
     inner class BuilderFactory {
+
         @Test
         @Tag("config007")
         @DisplayName("builder returns configuration builder instance")
@@ -136,34 +123,33 @@ class ConfigurationTest {
     @Nested
     @DisplayName("baseUrl")
     inner class BaseUrl {
+
         @Test
         @Tag("config011")
         @DisplayName("the base URL that is set is read back")
         fun builderSetsCustomBaseUrl() {
-            val config =
-                Configuration
-                    .builder()
-                    .baseUrl("https://custom.example.com")
-                    .build()
+            val config = Configuration.builder()
+                .baseUrl("https://custom.example.com")
+                .build()
             assertEquals("https://custom.example.com", config.baseUrl)
         }
+
     }
 
     @Nested
     @DisplayName("defaultHeader")
     inner class DefaultHeader {
+
         @Test
         @Tag("config013")
         @DisplayName("builder sets single default header")
         fun builderSetsSingleDefaultHeader() {
-            val config =
-                Configuration
-                    .builder()
-                    .defaultHeader("Authorization", "Bearer token123")
-                    .build()
+            val config = Configuration.builder()
+                .defaultHeader("Authorization", "Bearer token123")
+                .build()
             assertEquals(
                 mapOf("Authorization" to "Bearer token123"),
-                config.defaultHeaders,
+                config.defaultHeaders
             )
         }
 
@@ -171,12 +157,10 @@ class ConfigurationTest {
         @Tag("config002")
         @DisplayName("builder accumulates headers")
         fun builderAccumulatesMultipleHeaders() {
-            val config =
-                Configuration
-                    .builder()
-                    .defaultHeader("X-First", "one")
-                    .defaultHeader("X-Second", "two")
-                    .build()
+            val config = Configuration.builder()
+                .defaultHeader("X-First", "one")
+                .defaultHeader("X-Second", "two")
+                .build()
             assertEquals(2, config.defaultHeaders.size)
             assertEquals("one", config.defaultHeaders["X-First"])
             assertEquals("two", config.defaultHeaders["X-Second"])
@@ -186,19 +170,19 @@ class ConfigurationTest {
     @Nested
     @DisplayName("defaultHeaders")
     inner class DefaultHeaders {
+
         @Test
         @Tag("config012")
         @DisplayName("builder sets multiple default headers")
         fun builderSetsMultipleHeadersFromMap() {
-            val config =
-                Configuration
-                    .builder()
-                    .defaultHeaders(
-                        mapOf(
-                            "Authorization" to "Bearer token123",
-                            "X-Custom" to "value",
-                        ),
-                    ).build()
+            val config = Configuration.builder()
+                .defaultHeaders(
+                    mapOf(
+                        "Authorization" to "Bearer token123",
+                        "X-Custom" to "value"
+                    )
+                )
+                .build()
             assertEquals("Bearer token123", config.defaultHeaders["Authorization"])
             assertEquals("value", config.defaultHeaders["X-Custom"])
         }
@@ -207,13 +191,11 @@ class ConfigurationTest {
         @Tag("config004")
         @DisplayName("builder merges single and bulk headers")
         fun builderMergesSingleAndBulkHeaders() {
-            val config =
-                Configuration
-                    .builder()
-                    .defaultHeader("X-First", "one")
-                    .defaultHeaders(mapOf("X-Second" to "two"))
-                    .defaultHeader("X-Third", "three")
-                    .build()
+            val config = Configuration.builder()
+                .defaultHeader("X-First", "one")
+                .defaultHeaders(mapOf("X-Second" to "two"))
+                .defaultHeader("X-Third", "three")
+                .build()
             assertEquals(3, config.defaultHeaders.size)
             assertEquals("one", config.defaultHeaders["X-First"])
             assertEquals("two", config.defaultHeaders["X-Second"])
@@ -224,24 +206,22 @@ class ConfigurationTest {
     @Nested
     @DisplayName("server URL resolution")
     inner class ServerUrlResolution {
+
         @Test
         @Tag("config008")
         @DisplayName("builder server resolves url")
         fun serverConfigResolvesWithDefaults() {
-            val server =
-                ServerConfiguration(
-                    "https://{env}.example.com/api/{version}",
-                    "Test server",
-                    mapOf(
-                        "env" to ServerVariable("api", null, listOf("api", "staging")),
-                        "version" to ServerVariable("v3", null, listOf("v2", "v3")),
-                    ),
+            val server = ServerConfiguration(
+                "https://{env}.example.com/api/{version}",
+                "Test server",
+                mapOf(
+                    "env" to ServerVariable("api", null, listOf("api", "staging")),
+                    "version" to ServerVariable("v3", null, listOf("v2", "v3"))
                 )
-            val config =
-                Configuration
-                    .builder()
-                    .server(server)
-                    .build()
+            )
+            val config = Configuration.builder()
+                .server(server)
+                .build()
             assertEquals("https://api.example.com/api/v3", config.baseUrl)
         }
 
@@ -249,20 +229,17 @@ class ConfigurationTest {
         @Tag("config009")
         @DisplayName("builder server with variable overrides")
         fun serverConfigResolvesWithOverrides() {
-            val server =
-                ServerConfiguration(
-                    "https://{env}.example.com/api/{version}",
-                    null,
-                    mapOf(
-                        "env" to ServerVariable("api", null, listOf("api", "staging")),
-                        "version" to ServerVariable("v3", null, listOf("v2", "v3")),
-                    ),
+            val server = ServerConfiguration(
+                "https://{env}.example.com/api/{version}",
+                null,
+                mapOf(
+                    "env" to ServerVariable("api", null, listOf("api", "staging")),
+                    "version" to ServerVariable("v3", null, listOf("v2", "v3"))
                 )
-            val config =
-                Configuration
-                    .builder()
-                    .server(server, mapOf("env" to "staging", "version" to "v2"))
-                    .build()
+            )
+            val config = Configuration.builder()
+                .server(server, mapOf("env" to "staging", "version" to "v2"))
+                .build()
             assertEquals("https://staging.example.com/api/v2", config.baseUrl)
         }
 
@@ -270,15 +247,13 @@ class ConfigurationTest {
         @Tag("config016")
         @DisplayName("a server variable value outside its enum is refused")
         fun invalidEnumValueThrows() {
-            val server =
-                ServerConfiguration(
-                    "https://{env}.example.com",
-                    null,
-                    mapOf("env" to ServerVariable("api", null, listOf("api", "staging"))),
-                )
+            val server = ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("api", null, listOf("api", "staging")))
+            )
             assertThrows(IllegalArgumentException::class.java) {
-                Configuration
-                    .builder()
+                Configuration.builder()
                     .server(server, mapOf("env" to "invalid"))
                     .build()
             }
@@ -288,18 +263,15 @@ class ConfigurationTest {
         @Tag("config001")
         @DisplayName("a base URL set on the builder takes precedence over a chosen server")
         fun baseUrlOverridesServerUrl() {
-            val server =
-                ServerConfiguration(
-                    "https://api.example.com",
-                    null,
-                    emptyMap(),
-                )
-            val config =
-                Configuration
-                    .builder()
-                    .server(server)
-                    .baseUrl("https://override.example.com")
-                    .build()
+            val server = ServerConfiguration(
+                "https://api.example.com",
+                null,
+                emptyMap()
+            )
+            val config = Configuration.builder()
+                .server(server)
+                .baseUrl("https://override.example.com")
+                .build()
             assertEquals("https://override.example.com", config.baseUrl)
         }
     }
@@ -307,6 +279,7 @@ class ConfigurationTest {
     @Nested
     @DisplayName("defaultConfiguration")
     inner class DefaultFactory {
+
         @Test
         @Tag("config019")
         @DisplayName("the default configuration factory returns the spec base URL")
@@ -352,6 +325,7 @@ class ConfigurationTest {
     @Nested
     @DisplayName("copy isolation")
     inner class CopyIsolation {
+
         @Test
         @Tag("config006")
         @DisplayName("two objects built from one builder are separate instances")
@@ -367,17 +341,16 @@ class ConfigurationTest {
     @Nested
     @DisplayName("string forms")
     inner class StringForms {
+
         @Test
         @Tag("config015")
         @DisplayName("inspect masks sensitive default headers")
         fun toStringMasksSensitiveDefaultHeaders() {
-            val config =
-                Configuration
-                    .builder()
-                    .baseUrl("https://example.com")
-                    .defaultHeader("Authorization", "Bearer s3cret")
-                    .defaultHeader("X-Trace", "visible")
-                    .build()
+            val config = Configuration.builder()
+                .baseUrl("https://example.com")
+                .defaultHeader("Authorization", "Bearer s3cret")
+                .defaultHeader("X-Trace", "visible")
+                .build()
 
             val text = config.toString()
 
@@ -390,17 +363,16 @@ class ConfigurationTest {
     @Nested
     @DisplayName("builder chaining")
     inner class BuilderChaining {
+
         @Test
         @Tag("config020")
         @DisplayName("a configuration builder chain sets the base URL and default headers in one configuration")
         fun builderChainSetsBaseUrlAndHeadersTogether() {
-            val config =
-                Configuration
-                    .builder()
-                    .baseUrl("https://chain.example.com")
-                    .defaultHeader("X-Key", "value")
-                    .defaultHeaders(mapOf("X-Other" to "other"))
-                    .build()
+            val config = Configuration.builder()
+                .baseUrl("https://chain.example.com")
+                .defaultHeader("X-Key", "value")
+                .defaultHeaders(mapOf("X-Other" to "other"))
+                .build()
             assertEquals("https://chain.example.com", config.baseUrl)
             assertEquals(mapOf("X-Key" to "value", "X-Other" to "other"), config.defaultHeaders)
         }
@@ -422,6 +394,7 @@ class ConfigurationTest {
     @Nested
     @DisplayName("call hook")
     inner class CallHookWiring {
+
         @Test
         @Tag("langkotlin021")
         @DisplayName("a hook set on the configuration is installed on the client the configuration builds")
@@ -429,14 +402,7 @@ class ConfigurationTest {
             val hook = CallHook { _, _ -> null }
             val config = Configuration.builder().callHook(hook).build()
             assertSame(hook, config.callHook)
-            assertNull(
-                Configuration
-                    .builder()
-                    .callHook(hook)
-                    .callHook(null)
-                    .build()
-                    .callHook,
-            )
+            assertNull(Configuration.builder().callHook(hook).callHook(null).build().callHook)
             assertNull(Configuration.defaultConfiguration().callHook)
         }
 
@@ -444,37 +410,25 @@ class ConfigurationTest {
         @Tag("hooks022")
         @DisplayName("the string form of a configuration does not print the call hook")
         fun theStringFormOfAConfigurationDoesNotPrintTheCallHook() {
-            val hook =
-                object : CallHook {
-                    override fun start(
-                        info: CallInfo,
-                        headers: MutableMap<String, String>,
-                    ): CallObserver? = null
+            val hook = object : CallHook {
+                override fun start(info: CallInfo, headers: MutableMap<String, String>): CallObserver? = null
 
-                    override fun toString(): String = "the-hook-secret"
-                }
-            val shown =
-                Configuration
-                    .builder()
-                    .callHook(hook)
-                    .build()
-                    .toString()
+                override fun toString(): String = "the-hook-secret"
+            }
+            val shown = Configuration.builder().callHook(hook).build().toString()
             assertFalse(shown.contains("the-hook-secret"), shown)
         }
     }
-
     @Test
     @Tag("misc136")
     @DisplayName("the configurations debug text shows the base URL and the non sensitive default headers")
     fun theConfigurationsDebugTextShowsTheBaseURLAndTheNonSensitiveDefaultHeaders() {
-        val text =
-            Configuration
-                .builder()
-                .baseUrl("http://localhost/api")
-                .defaultHeader("X-Trace", "on")
-                .defaultHeader("Authorization", "secret")
-                .build()
-                .toString()
+        val text = Configuration.builder()
+            .baseUrl("http://localhost/api")
+            .defaultHeader("X-Trace", "on")
+            .defaultHeader("Authorization", "secret")
+            .build()
+            .toString()
         assertTrue(text.contains("http://localhost/api") && text.contains("X-Trace=on"), text)
         assertFalse(text.contains("secret"), text)
     }
@@ -482,57 +436,48 @@ class ConfigurationTest {
     @Test
     @Tag("misc276")
     @DisplayName("the default configuration and builder both use the base URL declared in the specification")
-    fun theDefaultConfigurationAndBuilderBothUseTheBaseURLDeclaredInTheSpecification() =
-        runBlocking<Unit> {
-            assertEquals("/api/v3", Configuration.defaultConfiguration().baseUrl)
-            assertEquals("/api/v3", Configuration.builder().build().baseUrl)
-        }
+    fun theDefaultConfigurationAndBuilderBothUseTheBaseURLDeclaredInTheSpecification() = runBlocking<Unit> {
+        assertEquals("/api/v3", Configuration.defaultConfiguration().baseUrl)
+        assertEquals("/api/v3", Configuration.builder().build().baseUrl)
+    }
 
     @Test
     @Tag("misc277")
     @DisplayName("each call to the default configuration returns a distinct configuration object")
-    fun eachCallToTheDefaultConfigurationReturnsADistinctConfigurationObject() =
-        runBlocking<Unit> {
-            assertNotSame(Configuration.defaultConfiguration(), Configuration.defaultConfiguration())
-        }
+    fun eachCallToTheDefaultConfigurationReturnsADistinctConfigurationObject() = runBlocking<Unit> {
+        assertNotSame(Configuration.defaultConfiguration(), Configuration.defaultConfiguration())
+    }
 
     @Test
     @Tag("misc279")
     @DisplayName("changing the headers returned from a configuration does not change the headers it holds")
-    fun changingTheHeadersReturnedFromAConfigurationDoesNotChangeTheHeadersItHolds() =
-        runBlocking<Unit> {
-            val config = Configuration.builder().defaultHeader("X-Team", "alpha").build()
-            assertThrowsExactly(UnsupportedOperationException::class.java) {
-                (config.defaultHeaders as MutableMap<String, String>)["X-Team"] = "beta"
-            }
-            assertEquals("alpha", config.defaultHeaders["X-Team"])
+    fun changingTheHeadersReturnedFromAConfigurationDoesNotChangeTheHeadersItHolds() = runBlocking<Unit> {
+        val config = Configuration.builder().defaultHeader("X-Team", "alpha").build()
+        assertThrowsExactly(UnsupportedOperationException::class.java) {
+            (config.defaultHeaders as MutableMap<String, String>)["X-Team"] = "beta"
         }
-
+        assertEquals("alpha", config.defaultHeaders["X-Team"])
+    }
     @Test
     @Tag("options973")
     @DisplayName("the text form of a configuration masks a default query parameter whose name is sensitive")
     fun theTextFormOfAConfigurationMasksASensitiveDefaultQueryParameter() {
-        val text =
-            Configuration
-                .builder()
-                .defaultQueryParams(mapOf("tenant" to "shown-value", "api_key" to "hidden-value"))
-                .build()
-                .toString()
+        val text = Configuration.builder()
+            .defaultQueryParams(mapOf("tenant" to "shown-value", "api_key" to "hidden-value"))
+            .build()
+            .toString()
         assertTrue(text.contains("shown-value"), text)
         assertFalse(text.contains("hidden-value"), text)
     }
-
     @Test
     @Tag("misc180")
     @DisplayName("the inspect form shows the values of default headers whose names are not sensitive")
     fun theInspectFormShowsTheValuesOfDefaultHeadersWhoseNamesAreNotSensitive() {
-        val config =
-            Configuration
-                .builder()
-                .baseUrl("http://localhost")
-                .defaultHeader("X-Visible", "shown-value")
-                .defaultHeader("Authorization", "Bearer hidden-secret")
-                .build()
+        val config = Configuration.builder().baseUrl("http://localhost")
+            .defaultHeader("X-Visible", "shown-value")
+            .defaultHeader("Authorization", "Bearer hidden-secret")
+            .build()
         assertTrue(config.toString().contains("shown-value"), config.toString())
     }
+
 }

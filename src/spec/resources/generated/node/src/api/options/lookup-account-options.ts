@@ -1,4 +1,4 @@
-import type { SecretString } from "../../secret-string.js";
+import type { SecretString } from '../../secret-string.js';
 /**
  * Options for the lookupAccount operation.
  */

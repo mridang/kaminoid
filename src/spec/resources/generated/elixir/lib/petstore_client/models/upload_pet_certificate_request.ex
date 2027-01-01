@@ -96,4 +96,5 @@ defmodule PetstoreClient.Models.UploadPetCertificateRequest do
       file: "binary()"
     }
   end
+
 end

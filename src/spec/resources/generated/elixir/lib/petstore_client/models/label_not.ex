@@ -96,4 +96,5 @@ defmodule PetstoreClient.Models.LabelNot do
       _not: "LabelFilter"
     }
   end
+
 end

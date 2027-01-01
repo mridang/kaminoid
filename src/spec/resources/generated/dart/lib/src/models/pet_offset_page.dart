@@ -20,23 +20,18 @@ class PetOffsetPage {
   /// Whether a further page follows
   final bool? hasMore;
 
-  const PetOffsetPage({this.items, this.hasMore});
+  const PetOffsetPage({
+    this.items,
+    this.hasMore,
+  });
 
   /// Creates a [PetOffsetPage] from a JSON map.
   factory PetOffsetPage.fromJson(Map<String, dynamic> json) {
     try {
-      return PetOffsetPage(
-        items: decodeAt(
-          'items',
-          () => json['items'] != null
-              ? deserializeArray(
-                  json['items'] as List,
-                  (Object? e) => Pet.fromJson(e as Map<String, dynamic>),
-                )
-              : null,
-        ),
-        hasMore: decodeAt('has_more', () => json['has_more'] as bool?),
-      );
+    return PetOffsetPage(
+      items: decodeAt('items', () => json['items'] != null ? deserializeArray(json['items'] as List, (Object? e) => Pet.fromJson(e as Map<String, dynamic>)) : null),
+      hasMore: decodeAt('has_more', () => json['has_more'] as bool?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PetOffsetPage', e);
     }
@@ -87,8 +82,7 @@ class PetOffsetPage {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([const DeepCollectionEquality().hash(items), hasMore]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(items), hasMore]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

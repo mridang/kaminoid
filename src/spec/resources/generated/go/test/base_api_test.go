@@ -12,8 +12,8 @@
 package petstore_test
 
 import (
-	"bytes"
 	"context"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,7 +37,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"petstore/internal/digestseam"
-	petstore "petstore/pkg"
+	"petstore/pkg"
 	"petstore/pkg/auth"
 	"petstore/pkg/auth/oauth"
 	apierrors "petstore/pkg/errors"
@@ -141,9 +141,7 @@ func TestBaseApi_BaseErrorDispatch(t *testing.T) {
 			// Use the DefaultApiClient directly to call chasm status endpoints
 			client := petstore.NewDefaultApiClient(nil)
 			resp, err := client.SendRequest("GET", chasmHTTPURL+"/test/status/"+strings.TrimSpace(
-				func() string {
-					return strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(tc.errType, "BadRequestException", "400"), "UnauthorizedException", "401"), "ForbiddenException", "403"), "NotFoundException", "404"), "ConflictException", "409"), "UnprocessableEntityException", "422"), "InternalServerErrorException", "500"), "BadGatewayException", "502")
-				}()),
+				func() string { return strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(tc.errType, "BadRequestException", "400"), "UnauthorizedException", "401"), "ForbiddenException", "403"), "NotFoundException", "404"), "ConflictException", "409"), "UnprocessableEntityException", "422"), "InternalServerErrorException", "500"), "BadGatewayException", "502") }()),
 				map[string]string{}, nil)
 
 			// The raw client returns the response; BaseApi would dispatch the error
@@ -2592,7 +2590,7 @@ func TestBaseApi_SearchStoreSendsTheContentHeaderXFilterAsTheObjectSerializerJSO
 // oauthReplayServer is an API that accepts one access token and a token endpoint
 // that issues tok1, tok2, ...; it counts the calls to each.
 type oauthReplayServer struct {
-	URL       string
+	URL string
 	apiHits   atomic.Int32
 	tokenHits atomic.Int32
 	mu        sync.Mutex
@@ -2989,7 +2987,7 @@ type scriptedReply struct {
 // scriptedServer answers its requests from a script (the last reply repeats) and
 // records the Authorization header of each.
 type scriptedServer struct {
-	URL  string
+	URL string
 	mu   sync.Mutex
 	auth []string
 	hook []string // the X-Hook header of each request, in order
@@ -5119,9 +5117,7 @@ func TestBaseApi_HeadersFromAReceivedResponseAreCopiedOntoTheErrorRaisedForThatR
 	api := retryApi(t, &scriptedServer{URL: server.URL}, func(b *petstore.TransportOptionsBuilder) { b.MaxRetries(0) }, nil)
 
 	err := addPetCall(api)
-	headered, ok := err.(interface {
-		ResponseHeaders() petstore.ResponseHeaders
-	})
+	headered, ok := err.(interface{ ResponseHeaders() petstore.ResponseHeaders })
 	if !ok {
 		t.Fatalf("expected the error to carry the response headers, got %T", err)
 	}

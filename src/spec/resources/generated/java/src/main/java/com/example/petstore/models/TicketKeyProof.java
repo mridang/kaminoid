@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,14 +13,19 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** TicketKeyProof. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = TicketKeyProof.Builder.class)
 public class TicketKeyProof {
 
-  /** The {@code method} property. */
+  /**
+   * The {@code method} property.
+   */
   @JsonProperty("method")
   public final String method;
 
-  /** The {@code signature} property. */
+  /**
+   * The {@code signature} property.
+   */
   @JsonProperty("signature")
   public final String signature;
 
@@ -39,8 +43,10 @@ public class TicketKeyProof {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private TicketKeyProof(Builder builder) {
     builder.requireNullableProperties();
-    this.method = java.util.Objects.requireNonNull(builder.method, "method is required");
-    this.signature = java.util.Objects.requireNonNull(builder.signature, "signature is required");
+    this.method =
+        java.util.Objects.requireNonNull(builder.method, "method is required");
+    this.signature =
+        java.util.Objects.requireNonNull(builder.signature, "signature is required");
   }
 
   /**
@@ -53,8 +59,8 @@ public class TicketKeyProof {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -86,8 +92,7 @@ public class TicketKeyProof {
      * @return this builder
      */
     @JsonProperty("method")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder method(String method) {
       this.method = method;
       return this;
@@ -100,15 +105,15 @@ public class TicketKeyProof {
      * @return this builder
      */
     @JsonProperty("signature")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder signature(String signature) {
       this.signature = signature;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -135,8 +140,7 @@ public class TicketKeyProof {
     if (!(o instanceof TicketKeyProof other)) {
       return false;
     }
-    return java.util.Objects.equals(this.method, other.method)
-        && java.util.Objects.equals(this.signature, other.signature);
+    return java.util.Objects.equals(this.method, other.method) && java.util.Objects.equals(this.signature, other.signature);
   }
 
   @Override

@@ -38,8 +38,7 @@ class ReserveStockResponse {
   }
 
   /// Wraps a [ReservationReceipt] as this union.
-  const ReserveStockResponse.reservationReceipt(ReservationReceipt value)
-    : _value = value;
+  const ReserveStockResponse.reservationReceipt(ReservationReceipt value) : _value = value;
 
   /// Whether this union holds a [ReservationReceipt].
   bool get isReservationReceipt => _value is ReservationReceipt;
@@ -66,9 +65,7 @@ class ReserveStockResponse {
     if (asReservationReceipt case final value?) {
       return onReservationReceipt(value);
     }
-    throw StateError(
-      'The ReserveStockResponse union holds no declared variant',
-    );
+    throw StateError('The ReserveStockResponse union holds no declared variant');
   }
 
   /// Converts this union type to a JSON value. A held value that is not one
@@ -76,9 +73,7 @@ class ReserveStockResponse {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize ReserveStockResponse: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize ReserveStockResponse: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is Reservation || v is ReservationReceipt || false)) {
@@ -96,9 +91,7 @@ class ReserveStockResponse {
   /// Creates a [ReserveStockResponse] from a JSON value.
   factory ReserveStockResponse.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for ReserveStockResponse',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for ReserveStockResponse');
     }
     try {
       return ReserveStockResponse(Reservation.fromJson(json));
@@ -110,9 +103,7 @@ class ReserveStockResponse {
        matched the wire shape. Throw a SerializationException (the same family
        as the discriminator no-match above) so the caller sees a wire-shape
        failure instead of a silently-empty union. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for ReserveStockResponse',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for ReserveStockResponse');
   }
 
   /// Value equality on the held variant, element-wise for lists and bytes, so

@@ -13,12 +13,16 @@ import '../object_serializer.dart';
 class Platform {
   final String? name;
 
-  const Platform({this.name});
+  const Platform({
+    this.name,
+  });
 
   /// Creates a [Platform] from a JSON map.
   factory Platform.fromJson(Map<String, dynamic> json) {
     try {
-      return Platform(name: decodeAt('name', () => json['name'] as String?));
+    return Platform(
+      name: decodeAt('name', () => json['name'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Platform', e);
     }
@@ -38,8 +42,12 @@ class Platform {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Platform copyWith({Object? name = copyUnset}) {
-    return Platform(name: copyField<String>(name, this.name));
+  Platform copyWith({
+    Object? name = copyUnset,
+  }) {
+    return Platform(
+      name: copyField<String>(name, this.name),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -49,7 +57,8 @@ class Platform {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Platform && name == other.name;
+    return other is Platform &&
+        name == other.name;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

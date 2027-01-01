@@ -24,26 +24,20 @@ class DossierRemainder {
 
   final Uint8List? seal;
 
-  const DossierRemainder({this.other, this.form, this.seal});
+  const DossierRemainder({
+    this.other,
+    this.form,
+    this.seal,
+  });
 
   /// Creates a [DossierRemainder] from a JSON map.
   factory DossierRemainder.fromJson(Map<String, dynamic> json) {
     try {
-      return DossierRemainder(
-        other: decodeAt('other', () => json['other'] as String?),
-        form: decodeAt(
-          'form',
-          () => json['form'] != null
-              ? DossierFormType.fromJson(json['form'] as String)
-              : null,
-        ),
-        seal: decodeAt(
-          'seal',
-          () => json['seal'] != null
-              ? decodeBase64(json['seal'] as String)
-              : null,
-        ),
-      );
+    return DossierRemainder(
+      other: decodeAt('other', () => json['other'] as String?),
+      form: decodeAt('form', () => json['form'] != null ? DossierFormType.fromJson(json['form'] as String) : null),
+      seal: decodeAt('seal', () => json['seal'] != null ? decodeBase64(json['seal'] as String) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierRemainder', e);
     }
@@ -100,14 +94,12 @@ class DossierRemainder {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([other, form, const DeepCollectionEquality().hash(seal)]);
+  int get hashCode => Object.hashAll([other, form, const DeepCollectionEquality().hash(seal)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'DossierRemainder(other: $other, form: $form, seal: $seal)';
+  String toString() => 'DossierRemainder(other: $other, form: $form, seal: $seal)';
 }

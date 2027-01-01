@@ -25,12 +25,7 @@ defmodule PetstoreClient.Auth.ApiKeySchemeAuthenticator do
   Creates an authenticator for the `api_key` security scheme.
   """
   def new(host, api_key \\ nil) do
-    api_key =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        api_key,
-        "API_KEY",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY"
-      )
+    api_key = PetstoreClient.Auth.BaseAuthenticator.credential(api_key, "API_KEY", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY")
 
     PetstoreClient.Auth.ApiKeyAuthenticator.new(host, "X-Legacy'n&Key", api_key, :header)
   end

@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,16 +13,20 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** ParcelListParcelsItem. */
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-    builder = ParcelListParcelsItem.Builder.class)
+
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = ParcelListParcelsItem.Builder.class)
 public class ParcelListParcelsItem {
 
-  /** The {@code id} property. */
+  /**
+   * The {@code id} property.
+   */
   @JsonProperty("id")
   @Nullable
   public final String id;
 
-  /** The {@code weight} property. */
+  /**
+   * The {@code weight} property.
+   */
   @JsonProperty("weight")
   @Nullable
   public final Long weight;
@@ -38,8 +41,10 @@ public class ParcelListParcelsItem {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private ParcelListParcelsItem(Builder builder) {
     builder.requireNullableProperties();
-    this.id = builder.id;
-    this.weight = builder.weight;
+    this.id =
+        builder.id;
+    this.weight =
+        builder.weight;
   }
 
   /**
@@ -52,8 +57,8 @@ public class ParcelListParcelsItem {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -103,7 +108,8 @@ public class ParcelListParcelsItem {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -130,8 +136,7 @@ public class ParcelListParcelsItem {
     if (!(o instanceof ParcelListParcelsItem other)) {
       return false;
     }
-    return java.util.Objects.equals(this.id, other.id)
-        && java.util.Objects.equals(this.weight, other.weight);
+    return java.util.Objects.equals(this.id, other.id) && java.util.Objects.equals(this.weight, other.weight);
   }
 
   @Override

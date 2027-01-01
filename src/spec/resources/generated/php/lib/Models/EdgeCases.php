@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -13,7 +11,6 @@
  */
 
 declare(strict_types=1);
-
 namespace PetstoreClient\Models;
 
 use PetstoreClient\SecretString;
@@ -22,7 +19,7 @@ use Symfony\Component\Serializer\Attribute\SerializedName;
 /**
  * Edge-case property shapes mirrored from real protobuf-derived specs.
  */
-class EdgeCases implements \Ds\Hashable, \Stringable
+class EdgeCases implements \Ds\Hashable
 {
     #[SerializedName('freeFormAny')]
     public readonly mixed $freeFormAny;
@@ -302,7 +299,6 @@ class EdgeCases implements \Ds\Hashable, \Stringable
     /**
      * The constructor arguments of this model by name, which every copy spreads.
      *
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @return array{freeFormAny: mixed, favoriteColor: ?\PetstoreClient\Models\Color, permissionsNote: ?string, and: ?bool, or: ?bool, not: ?bool, class: ?string, return: ?string, retryAfter: ?\DateInterval, expiresAt: ?\DateTime, n2fa: ?bool, separator: ?\PetstoreClient\Models\Separator, null: ?string, true: ?bool, false: ?bool, lastError: ?\PetstoreClient\Models\Error, outcome: ?\PetstoreClient\Models\Result, cutoff: ?\DateTimeImmutable, phase: ?EdgeCasesPhaseEnum, slug: ?string}
      */
     private function values(): array
@@ -354,7 +350,7 @@ class EdgeCases implements \Ds\Hashable, \Stringable
     public function equals(mixed $other): bool
     {
         return is_object($other)
-            && $other::class === static::class
+            && $other::class === $this::class
             && \PetstoreClient\ObjectSerializer::valuesEqual(get_object_vars($this), get_object_vars($other));
     }
 
@@ -364,7 +360,7 @@ class EdgeCases implements \Ds\Hashable, \Stringable
      */
     public function hash(): mixed
     {
-        $parts = [static::class];
+        $parts = [$this::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -373,4 +369,5 @@ class EdgeCases implements \Ds\Hashable, \Stringable
 
         return md5(implode("\0", $parts));
     }
+
 }

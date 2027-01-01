@@ -27,7 +27,8 @@ defmodule PetstoreClient.Models.AliasContainers do
           bags_or_none: [%{String.t() => any()}] | nil
         }
 
-  @enforce_keys []
+  @enforce_keys [
+  ]
   defstruct [
     :ids,
     :unique_ids,
@@ -139,4 +140,5 @@ defmodule PetstoreClient.Models.AliasContainers do
       bags_or_none: "[%{String.t() => any()}]"
     }
   end
+
 end

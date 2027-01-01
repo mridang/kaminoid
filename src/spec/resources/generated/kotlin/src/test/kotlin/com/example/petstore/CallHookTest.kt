@@ -19,12 +19,10 @@ import org.slf4j.helpers.LegacyAbstractLogger
 import org.slf4j.spi.LoggingEventAware
 
 class CallHookTest {
+
     private val info = CallInfo("getItem", "GET", "/items/{id}", "http://localhost/items/7", "localhost")
 
-    private fun recording(
-        name: String,
-        log: MutableList<String>,
-    ): CallHook =
+    private fun recording(name: String, log: MutableList<String>): CallHook =
         CallHook { _, _ ->
             log.add("start $name")
             CallObserver { log.add("finish $name") }
@@ -35,23 +33,14 @@ class CallHookTest {
     @DisplayName("chained hooks start in order finish their observers in reverse and skip a no op hook")
     fun chainOrdersStartAndFinish() {
         val log = mutableListOf<String>()
-        val silent =
-            CallHook { _, _ ->
-                log.add("start silent")
-                null
-            }
+        val silent = CallHook { _, _ ->
+            log.add("start silent")
+            null
+        }
 
         val chained = CallHook.chain(recording("a", log), silent, recording("b", log))
         val observer = chained.start(info, mutableMapOf())
-        observer!!.finish(
-            CallOutcome(
-                200,
-                com.example.petstore.ResponseHeaders
-                    .of(emptyMap()),
-                null,
-                java.time.Duration.ZERO,
-            ),
-        )
+        observer!!.finish(CallOutcome(200, com.example.petstore.ResponseHeaders.of(emptyMap()), null, java.time.Duration.ZERO))
 
         assertEquals(listOf("start a", "start silent", "start b", "finish b", "finish a"), log)
         assertNull(CallHook.chain(silent).start(info, mutableMapOf()))
@@ -86,9 +75,7 @@ class CallHookTest {
         val log = mutableListOf<String>()
         val failing = CallHook { _, _ -> CallObserver { throw IllegalStateException("observer") } }
 
-        CallHook
-            .chain(recording("a", log), failing)
-            .start(info, mutableMapOf())!!
+        CallHook.chain(recording("a", log), failing).start(info, mutableMapOf())!!
             .finish(CallOutcome(0, null, null, java.time.Duration.ZERO))
 
         assertEquals(listOf("start a", "finish a"), log)
@@ -98,17 +85,15 @@ class CallHookTest {
     @Tag("hooks024")
     @DisplayName("a hook sees the headers as edited by the hooks before it")
     fun aHookSeesTheHeadersAsEditedByTheHooksBeforeIt() {
-        val first =
-            CallHook { _, headers ->
-                headers["X-Step"] = "one"
-                null
-            }
+        val first = CallHook { _, headers ->
+            headers["X-Step"] = "one"
+            null
+        }
         var seen: String? = null
-        val second =
-            CallHook { _, headers ->
-                seen = headers["X-Step"]
-                null
-            }
+        val second = CallHook { _, headers ->
+            seen = headers["X-Step"]
+            null
+        }
 
         CallHook.chain(first, second).start(info, mutableMapOf())
 
@@ -116,10 +101,7 @@ class CallHookTest {
     }
 
     /** A SLF4J logger that keeps the events it is given. */
-    private class RecordingLogger(
-        private val lowest: Level,
-    ) : LegacyAbstractLogger(),
-        LoggingEventAware {
+    private class RecordingLogger(private val lowest: Level) : LegacyAbstractLogger(), LoggingEventAware {
         val events = mutableListOf<LoggingEvent>()
 
         /** Each event as its pairs, in the order given. */
@@ -188,13 +170,7 @@ class CallHookTest {
         val logger = logged(Level.DEBUG)
 
         assertEquals(listOf(Level.DEBUG), logger.events.map { it.level })
-        assertEquals(
-            "operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id",
-            logger.records
-                .single()
-                .keys
-                .joinToString(","),
-        )
+        assertEquals("operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id", logger.records.single().keys.joinToString(","))
     }
 
     @Test

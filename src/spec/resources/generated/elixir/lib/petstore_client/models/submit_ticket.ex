@@ -16,7 +16,7 @@ defmodule PetstoreClient.Models.SubmitTicket do
 
   @type t :: %__MODULE__{
           subject: String.t(),
-          reply_channels: [:text | :audio] | nil
+          reply_channels: [:"text" | :"audio"] | nil
         }
 
   @enforce_keys [
@@ -101,4 +101,5 @@ defmodule PetstoreClient.Models.SubmitTicket do
       reply_channels: "[Enum<text=text,audio=audio>]"
     }
   end
+
 end

@@ -15,7 +15,9 @@ import 'adoption_result.dart';
 class AdoptionOutcome {
   final AdoptionResult result;
 
-  const AdoptionOutcome({required this.result});
+  const AdoptionOutcome({
+    required this.result,
+  });
 
   /// Creates a [AdoptionOutcome] from a JSON map.
   factory AdoptionOutcome.fromJson(Map<String, dynamic> json) {
@@ -28,12 +30,9 @@ class AdoptionOutcome {
       throw missingField(json, 'result', 'AdoptionOutcome');
     }
     try {
-      return AdoptionOutcome(
-        result: decodeAt(
-          'result',
-          () => AdoptionResult.fromJson(json['result']),
-        ),
-      );
+    return AdoptionOutcome(
+      result: decodeAt('result', () => AdoptionResult.fromJson(json['result'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('AdoptionOutcome', e);
     }
@@ -51,8 +50,12 @@ class AdoptionOutcome {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  AdoptionOutcome copyWith({AdoptionResult? result}) {
-    return AdoptionOutcome(result: result ?? this.result);
+  AdoptionOutcome copyWith({
+    AdoptionResult? result,
+  }) {
+    return AdoptionOutcome(
+      result: result ?? this.result,
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -62,7 +65,8 @@ class AdoptionOutcome {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is AdoptionOutcome && result == other.result;
+    return other is AdoptionOutcome &&
+        result == other.result;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

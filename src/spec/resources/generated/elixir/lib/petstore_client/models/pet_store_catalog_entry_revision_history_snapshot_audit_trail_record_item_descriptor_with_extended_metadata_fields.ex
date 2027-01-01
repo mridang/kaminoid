@@ -97,4 +97,5 @@ defmodule PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAudit
       note: "String.t()"
     }
   end
+
 end

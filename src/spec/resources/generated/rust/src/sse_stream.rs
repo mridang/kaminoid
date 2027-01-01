@@ -22,12 +22,12 @@ use futures_util::StreamExt as _;
 use crate::api_http_response::ResponseHeaders;
 use crate::api_stream_response::{ApiStreamResponse, BodyStream};
 use crate::clock::Clock;
-use crate::errors::api_error_of;
 use crate::errors::api_exception::{ApiException, TransportFailure};
 use crate::errors::network_exception::NetworkException;
 use crate::errors::network_timeout_exception::NetworkTimeoutException;
 use crate::errors::serialization_exception::SerializationException;
 use crate::errors::stream_exception::StreamException;
+use crate::errors::api_error_of;
 use crate::event_stream::{RawEvent, SseParser};
 use crate::server_sent_event::ServerSentEvent;
 use crate::stream_options::StreamOptions;
@@ -38,14 +38,11 @@ type Failure = Box<dyn std::error::Error + Send + Sync>;
 /// for none), and returns the response with its body not read yet or the error
 /// of a failed status. The operation builds it so that every connection is a new
 /// call: the headers and the credential are built again.
-pub(crate) type EventOpener = Box<
-    dyn FnMut(String) -> Pin<Box<dyn Future<Output = Result<ApiStreamResponse, Failure>> + Send>>
-        + Send,
->;
+pub(crate) type EventOpener =
+    Box<dyn FnMut(String) -> Pin<Box<dyn Future<Output = Result<ApiStreamResponse, Failure>> + Send>> + Send>;
 
 /// Decodes the `data` field of an event.
-pub(crate) type DataDecoder<T> =
-    Box<dyn Fn(&str) -> Result<T, SerializationException> + Send + Sync>;
+pub(crate) type DataDecoder<T> = Box<dyn Fn(&str) -> Result<T, SerializationException> + Send + Sync>;
 
 const MAX_RECONNECT_DELAY: Duration = Duration::from_secs(30);
 
@@ -150,13 +147,9 @@ impl<T: Send + 'static> SseStream<T> {
             max_reconnects: if single_use_body {
                 0
             } else {
-                given
-                    .get_max_reconnects()
-                    .unwrap_or(if has_body { 0 } else { 5 })
+                given.get_max_reconnects().unwrap_or(if has_body { 0 } else { 5 })
             },
-            reconnect_delay: given
-                .get_reconnect_delay()
-                .unwrap_or(Duration::from_secs(1)),
+            reconnect_delay: given.get_reconnect_delay().unwrap_or(Duration::from_secs(1)),
             clock,
             jitter,
             max_event_bytes,
@@ -195,18 +188,12 @@ impl<T: Send + 'static> SseStream<T> {
 
     /// Returns the lower-cased headers of the current connection.
     pub fn headers(&self) -> ResponseHeaders {
-        self.info
-            .lock()
-            .map(|info| info.headers.clone())
-            .unwrap_or_default()
+        self.info.lock().map(|info| info.headers.clone()).unwrap_or_default()
     }
 
     /// The last event id the stream has seen; empty when it has none.
     pub fn last_event_id(&self) -> String {
-        self.info
-            .lock()
-            .map(|info| info.last_event_id.clone())
-            .unwrap_or_default()
+        self.info.lock().map(|info| info.last_event_id.clone()).unwrap_or_default()
     }
 
     /// Aborts the connection and ends the stream; the next read finds it ended.
@@ -261,17 +248,9 @@ impl<T> Engine<T> {
         let (status, headers, body) = response.into_parts();
         if status != 204 {
             let content_type = headers.get("content-type").unwrap_or_default();
-            if !content_type
-                .to_ascii_lowercase()
-                .starts_with("text/event-stream")
-            {
+            if !content_type.to_ascii_lowercase().starts_with("text/event-stream") {
                 drop(body);
-                let bare = content_type
-                    .split(';')
-                    .next()
-                    .unwrap_or("")
-                    .trim()
-                    .to_string();
+                let bare = content_type.split(';').next().unwrap_or("").trim().to_string();
                 return Err(Box::new(
                     SerializationException::new(
                         format!(
@@ -327,12 +306,9 @@ impl<T> Engine<T> {
             if let Some(message) = self.too_long.take() {
                 self.finish();
                 return Some(Err(Box::new(
-                    SerializationException::new(
-                        format!("An event of the stream is too long: {}", message),
-                        None,
-                    )
-                    .with_response(self.status_code, &self.headers, "")
-                    .with_request(&self.method, &self.path),
+                    SerializationException::new(format!("An event of the stream is too long: {}", message), None)
+                        .with_response(self.status_code, &self.headers, "")
+                        .with_request(&self.method, &self.path),
                 )));
             }
             let Some(body) = self.body.as_mut() else {
@@ -409,9 +385,7 @@ impl<T> Engine<T> {
         if let Ok(mut info) = self.info.lock() {
             info.delivered += 1;
         }
-        Delivered::Item(ServerSentEvent::new(
-            raw.id, raw.event, data, raw.retry, raw.data,
-        ))
+        Delivered::Item(ServerSentEvent::new(raw.id, raw.event, data, raw.retry, raw.data))
     }
 
     /// Re-establishes the connection after it was lost. `failure` is why it was
@@ -447,9 +421,7 @@ impl<T> Engine<T> {
             match self.connect().await {
                 Ok(()) => return Ok(self.body.is_some()),
                 Err(failure) => {
-                    if is_connection_failure(failure.as_ref())
-                        || is_retryable_status(failure.as_ref())
-                    {
+                    if is_connection_failure(failure.as_ref()) || is_retryable_status(failure.as_ref()) {
                         cause = Some(failure);
                     } else {
                         return Err(failure);
@@ -470,9 +442,7 @@ impl<T> Engine<T> {
             Arc::new(cause),
         );
         match NetworkException::try_from(api_error) {
-            Ok(network) => {
-                Box::new(StreamException::from(network).with_request(&self.method, &self.path))
-            }
+            Ok(network) => Box::new(StreamException::from(network).with_request(&self.method, &self.path)),
             Err(other) => Box::new(other),
         }
     }
@@ -481,9 +451,7 @@ impl<T> Engine<T> {
 /// Whether an error is a lost connection: a failure of the transport, a failure
 /// of the body or a stall past the idle timeout.
 fn is_connection_failure(failure: &(dyn std::error::Error + Send + Sync + 'static)) -> bool {
-    failure.is::<NetworkException>()
-        || failure.is::<StreamException>()
-        || failure.is::<NetworkTimeoutException>()
+    failure.is::<NetworkException>() || failure.is::<StreamException>() || failure.is::<NetworkTimeoutException>()
 }
 
 /// Whether an error is a status a reconnect may get over: 408, 429 or 5xx.
@@ -507,7 +475,9 @@ fn retry_after_of(
     if !matches!(api_error.status_code(), 429 | 502 | 503 | 504) {
         return None;
     }
-    let value = api_error.response_headers()?.get("retry-after")?;
+    let value = api_error
+        .response_headers()?
+        .get("retry-after")?;
     crate::api::base_api::parse_retry_after(&value, now)
 }
 
@@ -563,23 +533,12 @@ mod tests {
 
     fn lost() -> Failure {
         let cause = std::io::Error::new(std::io::ErrorKind::ConnectionReset, "reset");
-        let api_error = ApiException::transport(
-            TransportFailure::Network,
-            "reset".to_string(),
-            Arc::new(cause),
-        );
-        Box::new(StreamException::from(
-            NetworkException::try_from(api_error).expect("a network error"),
-        ))
+        let api_error = ApiException::transport(TransportFailure::Network, "reset".to_string(), Arc::new(cause));
+        Box::new(StreamException::from(NetworkException::try_from(api_error).expect("a network error")))
     }
 
     fn missing() -> Failure {
-        Box::new(ApiException::new(
-            404,
-            "missing".to_string(),
-            None,
-            Some("{}".to_string()),
-        ))
+        Box::new(ApiException::new(404, "missing".to_string(), None, Some("{}".to_string())))
     }
 
     /* Opens an event stream whose n-th connection (from 1) is the n-th entry; the
@@ -595,12 +554,7 @@ mod tests {
             };
             let next = connections[index].clone();
             Box::pin(async move {
-                let stream_headers = || {
-                    ResponseHeaders::from(HashMap::from([(
-                        "content-type".to_string(),
-                        "text/event-stream".to_string(),
-                    )]))
-                };
+                let stream_headers = || ResponseHeaders::from(HashMap::from([("content-type".to_string(), "text/event-stream".to_string())]));
                 match next {
                     Connection::Text(text) => Ok(ApiStreamResponse::new(
                         200,
@@ -614,10 +568,7 @@ mod tests {
                     )),
                     Connection::Other(status, content_type) => Ok(ApiStreamResponse::new(
                         status,
-                        ResponseHeaders::from(HashMap::from([(
-                            "content-type".to_string(),
-                            content_type.to_string(),
-                        )])),
+                        ResponseHeaders::from(HashMap::from([("content-type".to_string(), content_type.to_string())])),
                         futures_util::stream::iter(Vec::new()),
                     )),
                     Connection::Failure(make) => Err(make()),
@@ -657,20 +608,9 @@ mod tests {
     }
 
     async fn sse(opener: EventOpener, options: StreamOptions) -> SseStream<String> {
-        SseStream::open(
-            opener,
-            text_decoder(),
-            None,
-            Some(&options),
-            false,
-            false,
-            "GET",
-            "/events",
-            test_clock(),
-            false,
-        )
-        .await
-        .expect("the first connection opens")
+        SseStream::open(opener, text_decoder(), None, Some(&options), false, false, "GET", "/events", test_clock(), false)
+            .await
+            .expect("the first connection opens")
     }
 
     async fn data_of(mut stream: SseStream<String>) -> Result<Vec<String>, Failure> {
@@ -683,95 +623,41 @@ mod tests {
 
     #[tokio::test]
     /* bhv: streaming005 */
-    async fn a_line_or_event_longer_than_the_limit_raises_a_serialization_error_and_ends_the_stream(
-    ) {
+    async fn a_line_or_event_longer_than_the_limit_raises_a_serialization_error_and_ends_the_stream() {
         let source = ByteStream::new(
             200,
             ResponseHeaders::default(),
-            Box::pin(futures_util::stream::iter(vec![Ok(Bytes::from(format!(
-                "ok\n{}\nlater\n",
-                "x".repeat(50)
-            )))])),
+            Box::pin(futures_util::stream::iter(vec![Ok(Bytes::from(format!("ok\n{}\nlater\n", "x".repeat(50))))])),
         );
-        let mut lines = JsonLinesStream::new(
-            source,
-            Box::new(|line| Ok(line.to_string())),
-            10,
-            "GET",
-            "/items",
-        );
+        let mut lines = JsonLinesStream::new(source, Box::new(|line| Ok(line.to_string())), 10, "GET", "/items");
         assert_eq!("ok", lines.next().await.expect("item").expect("decoded"));
-        let failure = lines
-            .next()
-            .await
-            .expect("the failure")
-            .expect_err("line 2 is too long");
+        let failure = lines.next().await.expect("the failure").expect_err("line 2 is too long");
         assert!(failure.is::<SerializationException>());
-        assert!(
-            failure.to_string().contains(
-                "Line 2 of the JSON Lines response is too long: A line is longer than 10 bytes"
-            ),
-            "{}",
-            failure
-        );
+        assert!(failure.to_string().contains("Line 2 of the JSON Lines response is too long: A line is longer than 10 bytes"), "{}", failure);
         assert!(lines.next().await.is_none());
 
-        let (opener, _) = script(vec![Connection::Text(
-            "data: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n\n",
-        )]);
+        let (opener, _) = script(vec![Connection::Text("data: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n\n")]);
         let options = StreamOptions::new().max_event_bytes(10);
         let mut events = sse(opener, options).await;
-        let failure = events
-            .next()
-            .await
-            .expect("the failure")
-            .expect_err("the event is too long");
+        let failure = events.next().await.expect("the failure").expect_err("the event is too long");
         assert!(failure.is::<SerializationException>());
-        assert!(
-            failure
-                .to_string()
-                .contains("An event of the stream is too long: A line is longer than 10 bytes"),
-            "{}",
-            failure
-        );
+        assert!(failure.to_string().contains("An event of the stream is too long: A line is longer than 10 bytes"), "{}", failure);
         assert!(events.next().await.is_none());
     }
 
     #[tokio::test]
     /* bhv: sse005 */
-    async fn an_sse_data_payload_that_does_not_decode_raises_a_serialization_error_and_ends_the_stream(
-    ) {
-        let (opener, _) = script(vec![Connection::Text(
-            "data: 1\n\ndata: oops\n\ndata: 3\n\n",
-        )]);
+    async fn an_sse_data_payload_that_does_not_decode_raises_a_serialization_error_and_ends_the_stream() {
+        let (opener, _) = script(vec![Connection::Text("data: 1\n\ndata: oops\n\ndata: 3\n\n")]);
         let decoder: DataDecoder<i64> = Box::new(|data| {
-            data.parse::<i64>().map_err(|e| {
-                SerializationException::new("not a number".to_string(), Some(Box::new(e)))
-            })
+            data.parse::<i64>()
+                .map_err(|e| SerializationException::new("not a number".to_string(), Some(Box::new(e))))
         });
-        let mut stream = SseStream::open(
-            opener,
-            decoder,
-            None,
-            Some(&fast()),
-            false,
-            false,
-            "GET",
-            "/events",
-            test_clock(),
-            false,
-        )
-        .await
-        .expect("opens");
-        assert_eq!(
-            1,
-            stream.next().await.expect("event").expect("decoded").data
-        );
-        let failure = stream
-            .next()
+        let mut stream = SseStream::open(opener, decoder, None, Some(&fast()), false, false, "GET", "/events", test_clock(), false)
             .await
-            .expect("the failure")
-            .expect_err("oops does not decode");
+            .expect("opens");
+        assert_eq!(1, stream.next().await.expect("event").expect("decoded").data);
+        let failure = stream.next().await.expect("the failure").expect_err("oops does not decode");
         assert!(failure.is::<SerializationException>());
         assert!(stream.next().await.is_none());
     }
@@ -780,26 +666,11 @@ mod tests {
     /* bhv: sse008 */
     fn an_sse_reconnect_waits_the_server_retry_value_else_a_delay_that_doubles_up_to_a_cap() {
         let second = Duration::from_secs(1);
-        assert_eq!(
-            Duration::from_millis(250),
-            reconnect_wait(3, second, Some(250), None, 0.0)
-        );
-        assert_eq!(
-            Duration::from_millis(1000),
-            reconnect_wait(1, second, None, None, 0.0)
-        );
-        assert_eq!(
-            Duration::from_millis(2000),
-            reconnect_wait(2, second, None, None, 0.0)
-        );
-        assert_eq!(
-            Duration::from_millis(4000),
-            reconnect_wait(3, second, None, None, 0.0)
-        );
-        assert_eq!(
-            Duration::from_millis(30_000),
-            reconnect_wait(10, second, None, None, 0.0)
-        );
+        assert_eq!(Duration::from_millis(250), reconnect_wait(3, second, Some(250), None, 0.0));
+        assert_eq!(Duration::from_millis(1000), reconnect_wait(1, second, None, None, 0.0));
+        assert_eq!(Duration::from_millis(2000), reconnect_wait(2, second, None, None, 0.0));
+        assert_eq!(Duration::from_millis(4000), reconnect_wait(3, second, None, None, 0.0));
+        assert_eq!(Duration::from_millis(30_000), reconnect_wait(10, second, None, None, 0.0));
         assert_eq!(
             Duration::from_millis(750),
             reconnect_wait(1, second, None, None, 1.0),
@@ -814,18 +685,11 @@ mod tests {
 
     #[tokio::test]
     /* bhv: sse009 */
-    async fn an_sse_get_stream_stops_after_five_consecutive_failed_reconnects_by_default_and_raises_the_last_failure(
-    ) {
+    async fn an_sse_get_stream_stops_after_five_consecutive_failed_reconnects_by_default_and_raises_the_last_failure() {
         let (opener, ids) = script(vec![Connection::Text("")]);
-        let failure = data_of(sse(opener, fast()).await)
-            .await
-            .expect_err("the feed never comes back");
+        let failure = data_of(sse(opener, fast()).await).await.expect_err("the feed never comes back");
         assert!(failure.is::<StreamException>());
-        assert_eq!(
-            6,
-            ids.lock().expect("ids").len(),
-            "one request and five reconnects"
-        );
+        assert_eq!(6, ids.lock().expect("ids").len(), "one request and five reconnects");
     }
 
     #[tokio::test]
@@ -846,49 +710,24 @@ mod tests {
             }
         };
         assert!(failure.is::<StreamException>());
-        assert_eq!(
-            vec!["a", "b", "c"],
-            seen,
-            "three events survived a limit of one reconnect"
-        );
+        assert_eq!(vec!["a", "b", "c"], seen, "three events survived a limit of one reconnect");
     }
 
     #[tokio::test]
     /* bhv: sse011 */
-    async fn an_sse_stream_does_not_reconnect_after_a_204_a_4xx_status_or_a_response_that_is_not_text_event_stream(
-    ) {
+    async fn an_sse_stream_does_not_reconnect_after_a_204_a_4xx_status_or_a_response_that_is_not_text_event_stream() {
         let (none, ids) = script(vec![Connection::NoContent]);
-        assert_eq!(
-            Vec::<String>::new(),
-            data_of(sse(none, fast()).await).await.expect("ends")
-        );
+        assert_eq!(Vec::<String>::new(), data_of(sse(none, fast()).await).await.expect("ends"));
         assert_eq!(1, ids.lock().expect("ids").len());
 
-        let (refused, _) = script(vec![
-            Connection::Text("data: a\n\n"),
-            Connection::Failure(missing),
-        ]);
-        let failure = data_of(sse(refused, fast()).await)
-            .await
-            .expect_err("a 404 is raised");
-        assert_eq!(
-            Some(404),
-            api_error_of(failure.as_ref()).map(|e| e.status_code())
-        );
+        let (refused, _) = script(vec![Connection::Text("data: a\n\n"), Connection::Failure(missing)]);
+        let failure = data_of(sse(refused, fast()).await).await.expect_err("a 404 is raised");
+        assert_eq!(Some(404), api_error_of(failure.as_ref()).map(|e| e.status_code()));
 
-        let (wrong, ids) = script(vec![
-            Connection::Text("data: a\n\n"),
-            Connection::Other(200, "text/html"),
-        ]);
-        let failure = data_of(sse(wrong, fast()).await)
-            .await
-            .expect_err("html is refused");
+        let (wrong, ids) = script(vec![Connection::Text("data: a\n\n"), Connection::Other(200, "text/html")]);
+        let failure = data_of(sse(wrong, fast()).await).await.expect_err("html is refused");
         assert!(failure.is::<SerializationException>());
-        assert_eq!(
-            2,
-            ids.lock().expect("ids").len(),
-            "asked once more, then refused the answer"
-        );
+        assert_eq!(2, ids.lock().expect("ids").len(), "asked once more, then refused the answer");
     }
 
     #[tokio::test]
@@ -897,27 +736,14 @@ mod tests {
         for value in [-2, -5] {
             let (opener, ids) = script(vec![Connection::Text("data: a\n\n")]);
             let options = StreamOptions::new().max_reconnects(value);
-            let opened = SseStream::open(
-                opener,
-                text_decoder(),
-                None,
-                Some(&options),
-                false,
-                false,
-                "GET",
-                "/events",
-                test_clock(),
-                false,
-            )
-            .await;
+            let opened =
+                SseStream::open(opener, text_decoder(), None, Some(&options), false, false, "GET", "/events", test_clock(), false)
+                    .await;
             let Err(refusal) = opened else {
                 panic!("the setting is refused");
             };
             assert!(refusal.is::<crate::errors::ConfigurationException>());
-            assert_eq!(
-                format!("Invalid maxReconnects: must be -1 or more (got {value})"),
-                refusal.to_string()
-            );
+            assert_eq!(format!("Invalid maxReconnects: must be -1 or more (got {value})"), refusal.to_string());
             assert!(ids.lock().expect("ids").is_empty());
         }
     }
@@ -928,27 +754,14 @@ mod tests {
         for value in [0_usize] {
             let (opener, ids) = script(vec![Connection::Text("data: a\n\n")]);
             let options = StreamOptions::new().max_event_bytes(value);
-            let opened = SseStream::open(
-                opener,
-                text_decoder(),
-                None,
-                Some(&options),
-                false,
-                false,
-                "GET",
-                "/events",
-                test_clock(),
-                false,
-            )
-            .await;
+            let opened =
+                SseStream::open(opener, text_decoder(), None, Some(&options), false, false, "GET", "/events", test_clock(), false)
+                    .await;
             let Err(refusal) = opened else {
                 panic!("the setting is refused");
             };
             assert!(refusal.is::<crate::errors::ConfigurationException>());
-            assert_eq!(
-                format!("Invalid maxEventBytes: must be positive (got {value})"),
-                refusal.to_string()
-            );
+            assert_eq!(format!("Invalid maxEventBytes: must be positive (got {value})"), refusal.to_string());
             assert!(ids.lock().expect("ids").is_empty());
         }
     }
@@ -975,16 +788,8 @@ mod tests {
     }
 
     fn busy(retry_after: &str) -> Failure {
-        let headers = ResponseHeaders::from(HashMap::from([(
-            "retry-after".to_string(),
-            retry_after.to_string(),
-        )]));
-        Box::new(ApiException::new(
-            503,
-            "busy".to_string(),
-            Some(headers),
-            Some("{}".to_string()),
-        ))
+        let headers = ResponseHeaders::from(HashMap::from([("retry-after".to_string(), retry_after.to_string())]));
+        Box::new(ApiException::new(503, "busy".to_string(), Some(headers), Some("{}".to_string())))
     }
 
     #[tokio::test]
@@ -996,56 +801,25 @@ mod tests {
             (|| busy("1e1"), 3),
         ];
         for (failure, millis) in rows {
-            let (opener, _) = script(vec![
-                Connection::Text("data: a\n\n"),
-                Connection::Failure(failure),
-                Connection::NoContent,
-            ]);
+            let (opener, _) =
+                script(vec![Connection::Text("data: a\n\n"), Connection::Failure(failure), Connection::NoContent]);
             let clock = Arc::new(WaitCountingClock::default());
-            let stream = SseStream::open(
-                opener,
-                text_decoder(),
-                None,
-                Some(&fast()),
-                false,
-                false,
-                "GET",
-                "/events",
-                clock.clone(),
-                false,
-            )
-            .await
-            .expect("opens");
+            let stream =
+                SseStream::open(opener, text_decoder(), None, Some(&fast()), false, false, "GET", "/events", clock.clone(), false)
+                    .await
+                    .expect("opens");
             assert_eq!(vec!["a"], data_of(stream).await.expect("ends"));
-            assert_eq!(
-                Duration::from_millis(millis),
-                *clock.waited.lock().expect("waited")
-            );
+            assert_eq!(Duration::from_millis(millis), *clock.waited.lock().expect("waited"));
         }
     }
 
     #[tokio::test]
     /* bhv: sse016 */
-    async fn an_sse_request_with_a_body_is_reconnected_only_when_reconnect_is_on_never_a_single_use_body(
-    ) {
-        let (off, ids) = script(vec![
-            Connection::Text("data: a\n\n"),
-            Connection::Text("data: b\n\n"),
-        ]);
-        let stream = SseStream::open(
-            off,
-            text_decoder(),
-            None,
-            Some(&fast()),
-            true,
-            false,
-            "POST",
-            "/events",
-            test_clock(),
-            false,
-        )
-        .await
-        .expect("opens");
+    async fn an_sse_request_with_a_body_is_reconnected_only_when_reconnect_is_on_never_a_single_use_body() {
+        let (off, ids) = script(vec![Connection::Text("data: a\n\n"), Connection::Text("data: b\n\n")]);
+        let stream = SseStream::open(off, text_decoder(), None, Some(&fast()), true, false, "POST", "/events", test_clock(), false)
+            .await
+            .expect("opens");
         assert_eq!(vec!["a"], data_of(stream).await.expect("ends"));
         assert_eq!(1, ids.lock().expect("ids").len());
 
@@ -1055,20 +829,9 @@ mod tests {
             Connection::NoContent,
         ]);
         let options = fast().max_reconnects(2);
-        let stream = SseStream::open(
-            on,
-            text_decoder(),
-            None,
-            Some(&options),
-            true,
-            false,
-            "POST",
-            "/events",
-            test_clock(),
-            false,
-        )
-        .await
-        .expect("opens");
+        let stream = SseStream::open(on, text_decoder(), None, Some(&options), true, false, "POST", "/events", test_clock(), false)
+            .await
+            .expect("opens");
         assert_eq!(vec!["a", "b"], data_of(stream).await.expect("ends"));
 
         let (single, ids) = script(vec![
@@ -1077,26 +840,11 @@ mod tests {
             Connection::NoContent,
         ]);
         let options = fast().max_reconnects(2);
-        let stream = SseStream::open(
-            single,
-            text_decoder(),
-            None,
-            Some(&options),
-            true,
-            true,
-            "POST",
-            "/events",
-            test_clock(),
-            false,
-        )
-        .await
-        .expect("opens");
+        let stream = SseStream::open(single, text_decoder(), None, Some(&options), true, true, "POST", "/events", test_clock(), false)
+            .await
+            .expect("opens");
         assert_eq!(vec!["a"], data_of(stream).await.expect("ends"));
-        assert_eq!(
-            1,
-            ids.lock().expect("ids").len(),
-            "a single use body is never reconnected"
-        );
+        assert_eq!(1, ids.lock().expect("ids").len(), "a single use body is never reconnected");
     }
 
     #[tokio::test]
@@ -1107,22 +855,14 @@ mod tests {
             Connection::Text("data: b\nid: 3\n\n"),
             Connection::NoContent,
         ]);
-        assert_eq!(
-            vec!["a", "b"],
-            data_of(sse(opener, fast()).await).await.expect("ends")
-        );
-        assert_eq!(
-            vec!["".to_string(), "2".to_string()],
-            ids.lock().expect("ids")[..2]
-        );
+        assert_eq!(vec!["a", "b"], data_of(sse(opener, fast()).await).await.expect("ends"));
+        assert_eq!(vec!["".to_string(), "2".to_string()], ids.lock().expect("ids")[..2]);
     }
 
     #[tokio::test]
     /* bhv: sse021 */
     async fn the_configured_sse_terminator_ends_the_stream_and_is_not_delivered() {
-        let (opener, _) = script(vec![Connection::Text(
-            "data: a\n\ndata: [DONE]\n\ndata: b\n\n",
-        )]);
+        let (opener, _) = script(vec![Connection::Text("data: a\n\ndata: [DONE]\n\ndata: b\n\n")]);
         let stream = SseStream::open(
             opener,
             text_decoder(),
@@ -1142,34 +882,18 @@ mod tests {
 
     #[tokio::test]
     /* bhv: sse022 */
-    async fn an_sse_error_event_raises_the_api_error_with_the_status_and_data_and_is_not_reconnected(
-    ) {
+    async fn an_sse_error_event_raises_the_api_error_with_the_status_and_data_and_is_not_reconnected() {
         let (opener, ids) = script(vec![
-            Connection::Text(
-                "event: update\ndata: fine\n\nevent: error\ndata: {\"why\":\"bad\"}\n\n",
-            ),
+            Connection::Text("event: update\ndata: fine\n\nevent: error\ndata: {\"why\":\"bad\"}\n\n"),
             Connection::Text("data: again\n\n"),
         ]);
         let mut stream = sse(opener, fast()).await;
-        assert_eq!(
-            "update",
-            stream.next().await.expect("event").expect("an item").event
-        );
-        let failure = stream
-            .next()
-            .await
-            .expect("the failure")
-            .expect_err("the error event");
-        let api_error = failure
-            .downcast_ref::<ApiException>()
-            .expect("an api error");
+        assert_eq!("update", stream.next().await.expect("event").expect("an item").event);
+        let failure = stream.next().await.expect("the failure").expect_err("the error event");
+        let api_error = failure.downcast_ref::<ApiException>().expect("an api error");
         assert_eq!(200, api_error.status_code());
         assert_eq!(Some("{\"why\":\"bad\"}"), api_error.response_body());
-        assert_eq!(
-            1,
-            ids.lock().expect("ids").len(),
-            "an error event is not reconnected"
-        );
+        assert_eq!(1, ids.lock().expect("ids").len(), "an error event is not reconnected");
         assert!(stream.next().await.is_none());
     }
 }

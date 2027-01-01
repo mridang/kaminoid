@@ -49,7 +49,8 @@ func (o ModelDefault) WithoutKind() ModelDefault {
 
 // NewModelDefault creates a new ModelDefault instance.
 func NewModelDefault() *ModelDefault {
-	return &ModelDefault{}
+	return &ModelDefault{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

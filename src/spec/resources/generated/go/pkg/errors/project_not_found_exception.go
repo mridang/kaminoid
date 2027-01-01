@@ -64,7 +64,7 @@ func buildProjectNotFoundException(method, path string, statusCode int, headers 
 		return statusFallback(method, path, statusCode, headers, body, messageField, description, nil)
 	}
 	parent.errorBody = &decoded
-	typed := &ProjectNotFoundException{NotFoundException: *parent, body: &decoded}
+	typed := &ProjectNotFoundException{ NotFoundException: *parent, body: &decoded}
 	typed.AttachRequest(method, path)
 	return typed
 }

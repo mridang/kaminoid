@@ -2,6 +2,9 @@
 
 package options
 
+import (
+)
+
 // GetPetByNoteOptions carries the parameters for the GetPetByNote operation.
 type GetPetByNoteOptions struct {
 	Note *string

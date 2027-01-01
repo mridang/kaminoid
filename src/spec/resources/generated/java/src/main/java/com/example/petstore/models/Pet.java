@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -21,11 +20,11 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 /**
- * A pet in the store. # A line that starts with a hash mark, which a comment reads as a marker. A
- * line that closes *_/ early, and one that holds """ triple quotes.
+ * A pet in the store. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
  *
  * @see <a href="https://example.com/docs/pet">Learn more about the Pet model</a>
  */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Pet.Builder.class)
 public class Pet {
 
@@ -101,24 +100,29 @@ public class Pet {
   public final Long microchipId;
 
   /**
-   * The pet's name. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
+   * The pet's name. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
    *
    * <p>Example: {@code doggie}
    */
   @JsonProperty("name")
   public final String name;
 
-  /** The {@code category} property. */
+  /**
+   * The {@code category} property.
+   */
   @JsonProperty("category")
   @Nullable
   public final Category category;
 
-  /** The {@code photoUrls} property. */
+  /**
+   * The {@code photoUrls} property.
+   */
   @JsonProperty("photoUrls")
   public final Set<String> photoUrls;
 
-  /** The {@code tags} property. */
+  /**
+   * The {@code tags} property.
+   */
   @JsonProperty("tags")
   @Nullable
   public final List<Tag> tags;
@@ -133,7 +137,9 @@ public class Pet {
   @Nullable
   public final StatusEnum status;
 
-  /** The {@code location} property. */
+  /**
+   * The {@code location} property.
+   */
   @JsonProperty("location")
   @Nullable
   public final GeoPoint location;
@@ -207,26 +213,34 @@ public class Pet {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Pet(Builder builder) {
     builder.requireNullableProperties();
-    this.id = builder.id;
-    this.microchipId = builder.microchipId;
-    this.name = java.util.Objects.requireNonNull(builder.name, "name is required");
-    this.category = builder.category;
+    this.id =
+        builder.id;
+    this.microchipId =
+        builder.microchipId;
+    this.name =
+        java.util.Objects.requireNonNull(builder.name, "name is required");
+    this.category =
+        builder.category;
     this.photoUrls =
-        java.util.Collections.unmodifiableSet(
-            new java.util.LinkedHashSet<>(
-                java.util.Objects.requireNonNull(builder.photoUrls, "photoUrls is required")));
+        java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(java.util.Objects.requireNonNull(builder.photoUrls, "photoUrls is required")));
     this.tags =
-        builder.tags == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
-    this.status = builder.status;
-    this.location = builder.location;
-    this.homepageUrl = builder.homepageUrl;
-    this.thumbnailRef = builder.thumbnailRef;
-    this.linkTemplate = builder.linkTemplate;
-    this.ownerEmail = builder.ownerEmail;
-    this.weightKg = builder.weightKg;
-    this.nickname = builder.nickname;
+        builder.tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
+    this.status =
+        builder.status;
+    this.location =
+        builder.location;
+    this.homepageUrl =
+        builder.homepageUrl;
+    this.thumbnailRef =
+        builder.thumbnailRef;
+    this.linkTemplate =
+        builder.linkTemplate;
+    this.ownerEmail =
+        builder.ownerEmail;
+    this.weightKg =
+        builder.weightKg;
+    this.nickname =
+        builder.nickname;
   }
 
   /**
@@ -239,8 +253,8 @@ public class Pet {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -320,8 +334,7 @@ public class Pet {
      * @return this builder
      */
     @JsonProperty("name")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder name(String name) {
       this.name = name;
       return this;
@@ -346,13 +359,9 @@ public class Pet {
      * @return this builder
      */
     @JsonProperty("photoUrls")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder photoUrls(Set<String> photoUrls) {
-      this.photoUrls =
-          photoUrls == null
-              ? null
-              : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(photoUrls));
+      this.photoUrls = photoUrls == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(photoUrls));
       return this;
     }
 
@@ -364,10 +373,7 @@ public class Pet {
      */
     @JsonProperty("tags")
     public Builder tags(@Nullable List<Tag> tags) {
-      this.tags =
-          tags == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
+      this.tags = tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
       return this;
     }
 
@@ -470,7 +476,8 @@ public class Pet {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -497,39 +504,12 @@ public class Pet {
     if (!(o instanceof Pet other)) {
       return false;
     }
-    return java.util.Objects.equals(this.id, other.id)
-        && java.util.Objects.equals(this.microchipId, other.microchipId)
-        && java.util.Objects.equals(this.name, other.name)
-        && java.util.Objects.equals(this.category, other.category)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.photoUrls, other.photoUrls)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags)
-        && java.util.Objects.equals(this.status, other.status)
-        && java.util.Objects.equals(this.location, other.location)
-        && java.util.Objects.equals(this.homepageUrl, other.homepageUrl)
-        && java.util.Objects.equals(this.thumbnailRef, other.thumbnailRef)
-        && java.util.Objects.equals(this.linkTemplate, other.linkTemplate)
-        && java.util.Objects.equals(this.ownerEmail, other.ownerEmail)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.weightKg, other.weightKg)
-        && java.util.Objects.equals(this.nickname, other.nickname);
+    return java.util.Objects.equals(this.id, other.id) && java.util.Objects.equals(this.microchipId, other.microchipId) && java.util.Objects.equals(this.name, other.name) && java.util.Objects.equals(this.category, other.category) && com.example.petstore.ObjectSerializer.structuralEquals(this.photoUrls, other.photoUrls) && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags) && java.util.Objects.equals(this.status, other.status) && java.util.Objects.equals(this.location, other.location) && java.util.Objects.equals(this.homepageUrl, other.homepageUrl) && java.util.Objects.equals(this.thumbnailRef, other.thumbnailRef) && java.util.Objects.equals(this.linkTemplate, other.linkTemplate) && java.util.Objects.equals(this.ownerEmail, other.ownerEmail) && com.example.petstore.ObjectSerializer.structuralEquals(this.weightKg, other.weightKg) && java.util.Objects.equals(this.nickname, other.nickname);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        id,
-        microchipId,
-        name,
-        category,
-        com.example.petstore.ObjectSerializer.structuralHashCode(photoUrls),
-        com.example.petstore.ObjectSerializer.structuralHashCode(tags),
-        status,
-        location,
-        homepageUrl,
-        thumbnailRef,
-        linkTemplate,
-        ownerEmail,
-        com.example.petstore.ObjectSerializer.structuralHashCode(weightKg),
-        nickname);
+    return java.util.Objects.hash(id, microchipId, name, category, com.example.petstore.ObjectSerializer.structuralHashCode(photoUrls), com.example.petstore.ObjectSerializer.structuralHashCode(tags), status, location, homepageUrl, thumbnailRef, linkTemplate, ownerEmail, com.example.petstore.ObjectSerializer.structuralHashCode(weightKg), nickname);
   }
 
   @Override
@@ -540,8 +520,7 @@ public class Pet {
     sb.append(", microchipId=").append(microchipId);
     sb.append(", name=").append(name);
     sb.append(", category=").append(category);
-    sb.append(", photoUrls=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(photoUrls));
+    sb.append(", photoUrls=").append(com.example.petstore.ObjectSerializer.structuralToString(photoUrls));
     sb.append(", tags=").append(com.example.petstore.ObjectSerializer.structuralToString(tags));
     sb.append(", status=").append(status);
     sb.append(", location=").append(location);

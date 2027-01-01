@@ -34,7 +34,7 @@ import (
 type PetProfileUpdateTemperamentEnum string
 
 const (
-	PetProfileUpdateTemperamentEnumCalm    PetProfileUpdateTemperamentEnum = "calm"
+	PetProfileUpdateTemperamentEnumCalm PetProfileUpdateTemperamentEnum = "calm"
 	PetProfileUpdateTemperamentEnumPlayful PetProfileUpdateTemperamentEnum = "playful"
 )
 
@@ -91,23 +91,23 @@ func (v PetProfileUpdateTemperamentEnum) MarshalJSON() ([]byte, error) {
 }
 
 type PetProfileUpdate struct {
-	Nickname    Nullable[string]                          `json:"nickname,omitzero"`
-	Weight      Nullable[float64]                         `json:"weight,omitzero"`
-	Birthday    Nullable[civil.Date]                      `json:"birthday,omitzero"`
-	CheckedAt   Nullable[DateTime]                        `json:"checkedAt,omitzero"`
+	Nickname Nullable[string] `json:"nickname,omitzero"`
+	Weight Nullable[float64] `json:"weight,omitzero"`
+	Birthday Nullable[civil.Date] `json:"birthday,omitzero"`
+	CheckedAt Nullable[DateTime] `json:"checkedAt,omitzero"`
 	Temperament Nullable[PetProfileUpdateTemperamentEnum] `json:"temperament,omitzero"`
-	Aliases     Nullable[[]string]                        `json:"aliases,omitzero"`
-	AccessCode  Nullable[secret.SecretString]             `json:"accessCode,omitzero"`
-	TrackerId   Nullable[uuid.UUID]                       `json:"trackerId,omitzero"`
-	InsuredFor  Nullable[decimal.Decimal]                 `json:"insuredFor,omitzero"`
-	WalkTime    Nullable[time.Duration]                   `json:"walkTime,omitzero"`
-	PawPrint    Nullable[[]byte]                          `json:"pawPrint,omitzero"`
-	Motto       Nullable[string]                          `json:"motto,omitzero"`
-	Keeper      Nullable[PetKeeperUpdate]                 `json:"keeper,omitzero"`
-	Listed      *bool                                     `json:"listed,omitempty"`
-	Treat       Nullable[PetTreatUpdate]                  `json:"treat,omitzero"`
-	Notes       Nullable[any]                             `json:"notes,omitzero"`
-	Kennel      *PetKennelUpdate                          `json:"kennel,omitempty"`
+	Aliases Nullable[[]string] `json:"aliases,omitzero"`
+	AccessCode Nullable[secret.SecretString] `json:"accessCode,omitzero"`
+	TrackerId Nullable[uuid.UUID] `json:"trackerId,omitzero"`
+	InsuredFor Nullable[decimal.Decimal] `json:"insuredFor,omitzero"`
+	WalkTime Nullable[time.Duration] `json:"walkTime,omitzero"`
+	PawPrint Nullable[[]byte] `json:"pawPrint,omitzero"`
+	Motto Nullable[string] `json:"motto,omitzero"`
+	Keeper Nullable[PetKeeperUpdate] `json:"keeper,omitzero"`
+	Listed *bool `json:"listed,omitempty"`
+	Treat Nullable[PetTreatUpdate] `json:"treat,omitzero"`
+	Notes Nullable[any] `json:"notes,omitzero"`
+	Kennel *PetKennelUpdate `json:"kennel,omitempty"`
 }
 
 // Equal reports whether this PetProfileUpdate is value-equal to other.
@@ -335,7 +335,8 @@ func (o PetProfileUpdate) WithoutKennel() PetProfileUpdate {
 
 // NewPetProfileUpdate creates a new PetProfileUpdate instance.
 func NewPetProfileUpdate() *PetProfileUpdate {
-	return &PetProfileUpdate{}
+	return &PetProfileUpdate{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

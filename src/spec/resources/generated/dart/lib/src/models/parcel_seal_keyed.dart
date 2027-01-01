@@ -15,7 +15,10 @@ class ParcelSealKeyed {
 
   final String key;
 
-  const ParcelSealKeyed({this.kind = 'keyed', required this.key});
+  const ParcelSealKeyed({
+    this.kind = 'keyed',
+    required this.key,
+  });
 
   /// Creates a [ParcelSealKeyed] from a JSON map.
   factory ParcelSealKeyed.fromJson(Map<String, dynamic> json) {
@@ -43,10 +46,10 @@ class ParcelSealKeyed {
       throw missingField(json, 'key', 'ParcelSealKeyed');
     }
     try {
-      return ParcelSealKeyed(
-        kind: decodeAt('kind', () => json['kind'] as String),
-        key: decodeAt('key', () => json['key'] as String),
-      );
+    return ParcelSealKeyed(
+      kind: decodeAt('kind', () => json['kind'] as String),
+      key: decodeAt('key', () => json['key'] as String),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ParcelSealKeyed', e);
     }
@@ -65,8 +68,14 @@ class ParcelSealKeyed {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  ParcelSealKeyed copyWith({String? kind, String? key}) {
-    return ParcelSealKeyed(kind: kind ?? this.kind, key: key ?? this.key);
+  ParcelSealKeyed copyWith({
+    String? kind,
+    String? key,
+  }) {
+    return ParcelSealKeyed(
+      kind: kind ?? this.kind,
+      key: key ?? this.key,
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -76,7 +85,9 @@ class ParcelSealKeyed {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ParcelSealKeyed && kind == other.kind && key == other.key;
+    return other is ParcelSealKeyed &&
+        kind == other.kind &&
+        key == other.key;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

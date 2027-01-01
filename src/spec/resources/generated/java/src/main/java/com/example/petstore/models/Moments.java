@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,17 +14,21 @@ import java.time.OffsetDateTime;
 import javax.annotation.Nullable;
 
 /** Moments. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Moments.Builder.class)
 public class Moments {
 
-  /** The {@code label} property. */
+  /**
+   * The {@code label} property.
+   */
   @JsonProperty("label")
   @Nullable
   public final String label;
 
   /* Wire names of the declared properties; an additional property with one of
    * these keys is never serialised (the declared property wins). */
-  private static final java.util.Set<String> DECLARED_PROPERTY_NAMES = java.util.Set.of("label");
+  private static final java.util.Set<String> DECLARED_PROPERTY_NAMES =
+      java.util.Set.of("label");
 
   /* Not a property itself: the entries are written flat by the any-getter. */
   @com.fasterxml.jackson.annotation.JsonIgnore
@@ -42,8 +45,7 @@ public class Moments {
      * declared value wins and the serialised object never carries a duplicate
      * key. The copy is unmodifiable so callers cannot mutate internal state
      * through the accessor (SpotBugs EI_EXPOSE_REP-clean without a suppression). */
-    java.util.Map<String, OffsetDateTime> extras =
-        new java.util.LinkedHashMap<>(this.additionalProperties);
+    java.util.Map<String, OffsetDateTime> extras = new java.util.LinkedHashMap<>(this.additionalProperties);
     extras.keySet().removeAll(DECLARED_PROPERTY_NAMES);
     return java.util.Collections.unmodifiableMap(extras);
   }
@@ -58,7 +60,8 @@ public class Moments {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Moments(Builder builder) {
     builder.requireNullableProperties();
-    this.label = builder.label;
+    this.label =
+        builder.label;
     this.additionalProperties = new java.util.LinkedHashMap<>(builder.additionalProperties);
   }
 
@@ -72,8 +75,8 @@ public class Moments {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -94,8 +97,7 @@ public class Moments {
       creatorVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
   public static final class Builder {
     @Nullable private String label;
-    private final java.util.Map<String, OffsetDateTime> additionalProperties =
-        new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, OffsetDateTime> additionalProperties = new java.util.LinkedHashMap<>();
 
     private Builder() {}
 
@@ -117,16 +119,15 @@ public class Moments {
      * @param additionalProperties the additional properties, keyed by property name
      * @return this builder
      */
-    public Builder additionalProperties(
-        java.util.Map<String, OffsetDateTime> additionalProperties) {
+    public Builder additionalProperties(java.util.Map<String, OffsetDateTime> additionalProperties) {
       this.additionalProperties.clear();
       this.additionalProperties.putAll(additionalProperties);
       return this;
     }
 
     /**
-     * Adds one additional, undeclared property; deserialization uses it for every key the schema
-     * does not declare.
+     * Adds one additional, undeclared property; deserialization uses it for every key the
+     * schema does not declare.
      *
      * @param key the property name
      * @param value the property value
@@ -146,8 +147,7 @@ public class Moments {
      * @param additionalProperties the properties to add, keyed by property name
      * @return this builder
      */
-    public Builder putAllAdditionalProperties(
-        java.util.Map<String, OffsetDateTime> additionalProperties) {
+    public Builder putAllAdditionalProperties(java.util.Map<String, OffsetDateTime> additionalProperties) {
       this.additionalProperties.putAll(additionalProperties);
       return this;
     }
@@ -164,7 +164,8 @@ public class Moments {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -193,14 +194,12 @@ public class Moments {
       return false;
     }
     return java.util.Objects.equals(this.label, other.label)
-        && com.example.petstore.ObjectSerializer.structuralEquals(
-            this.additionalProperties, other.additionalProperties);
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.additionalProperties, other.additionalProperties);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        label, com.example.petstore.ObjectSerializer.structuralHashCode(additionalProperties));
+    return java.util.Objects.hash(label, com.example.petstore.ObjectSerializer.structuralHashCode(additionalProperties));
   }
 
   @Override
@@ -208,8 +207,7 @@ public class Moments {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("label=").append(label);
-    sb.append(", additionalProperties=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(additionalProperties));
+    sb.append(", additionalProperties=").append(com.example.petstore.ObjectSerializer.structuralToString(additionalProperties));
     sb.append("}");
     return sb.toString();
   }

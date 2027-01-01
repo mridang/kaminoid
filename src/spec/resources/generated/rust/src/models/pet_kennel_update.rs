@@ -24,19 +24,9 @@ pub struct PetKennelUpdate {
      * can read it without unwrapping. */
     #[serde(rename = "kind", default = "default_kind")]
     pub kind: String,
-    #[serde(
-        rename = "address",
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::object_serializer::three_state::deserialize"
-    )]
+    #[serde(rename = "address", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::object_serializer::three_state::deserialize")]
     pub address: Option<Option<String>>,
-    #[serde(
-        rename = "doors",
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::object_serializer::three_state::deserialize"
-    )]
+    #[serde(rename = "doors", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::object_serializer::three_state::deserialize")]
     pub doors: Option<Option<i32>>,
 }
 

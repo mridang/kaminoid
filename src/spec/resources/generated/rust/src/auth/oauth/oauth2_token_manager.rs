@@ -117,11 +117,7 @@ struct TokenManagerInner {
 impl TokenManagerInner {
     /// The access token, while there is one that has not expired.
     fn live_access_token(&self, clock: &dyn Clock) -> Option<String> {
-        if self.access_token.is_empty()
-            || self
-                .token_expiry
-                .is_some_and(|expiry| expiry.has_passed(clock))
-        {
+        if self.access_token.is_empty() || self.token_expiry.is_some_and(|expiry| expiry.has_passed(clock)) {
             return None;
         }
         Some(self.access_token.clone())
@@ -130,9 +126,8 @@ impl TokenManagerInner {
 
 /// A check of the `id_token` of a code exchange, run before the session is
 /// committed. OpenID Connect uses it to validate the id_token claims.
-pub(crate) type IdTokenCheck<'a> = &'a (dyn Fn(Option<&str>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
-         + Send
-         + Sync);
+pub(crate) type IdTokenCheck<'a> =
+    &'a (dyn Fn(Option<&str>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + Send + Sync);
 
 impl Default for OAuth2TokenManager {
     fn default() -> Self {
@@ -206,12 +201,7 @@ impl OAuth2TokenManager {
             .lock()
             .unwrap()
             .entry(set.join(" "))
-            .or_insert_with(|| {
-                Arc::new(OAuth2TokenManager::with_settings(
-                    set,
-                    self.settings.clone(),
-                ))
-            })
+            .or_insert_with(|| Arc::new(OAuth2TokenManager::with_settings(set, self.settings.clone())))
             .clone();
         if let Some(client) = self.api_client.read().unwrap().clone() {
             manager.set_api_client(client);
@@ -256,13 +246,8 @@ impl OAuth2TokenManager {
     async fn restore_session(&self, token: OAuth2Token) {
         let mut inner = self.inner.lock().await;
         inner.access_token = token.access_token.expose().to_string();
-        inner.refresh_token = token
-            .refresh_token
-            .map(|secret| secret.expose().to_string())
-            .unwrap_or_default();
-        inner.token_expiry = token
-            .expires_at
-            .map(|expiry| TokenExpiry::restored(expiry, self.clock().as_ref()));
+        inner.refresh_token = token.refresh_token.map(|secret| secret.expose().to_string()).unwrap_or_default();
+        inner.token_expiry = token.expires_at.map(|expiry| TokenExpiry::restored(expiry, self.clock().as_ref()));
         inner.revoked = false;
         self.exchanged.store(true, Ordering::SeqCst);
     }
@@ -287,18 +272,14 @@ impl OAuth2TokenManager {
         let revocation_url = revocation_url
             .filter(|url| !url.is_empty())
             .map(str::to_string)
-            .or_else(|| {
-                Some(self.settings.lock().unwrap().revocation_url.clone())
-                    .filter(|url| !url.is_empty())
-            })
+            .or_else(|| Some(self.settings.lock().unwrap().revocation_url.clone()).filter(|url| !url.is_empty()))
             .ok_or_else(|| {
                 Box::new(ConfigurationException::InvalidArgument(
                     "No revocation URL is configured; pass one when revoking the token".to_string(),
                 )) as Box<dyn std::error::Error + Send + Sync>
             })?;
         let revocation_url = revocation_url.as_str();
-        self.revoke_session(revocation_url, params, extra_headers)
-            .await?;
+        self.revoke_session(revocation_url, params, extra_headers).await?;
         let scoped: Vec<Arc<OAuth2TokenManager>> =
             self.scoped.lock().unwrap().values().cloned().collect();
         let client = self.api_client.read().unwrap().clone();
@@ -306,9 +287,7 @@ impl OAuth2TokenManager {
             if let Some(client) = &client {
                 manager.ensure_api_client(client.clone());
             }
-            manager
-                .revoke_session(revocation_url, params, extra_headers)
-                .await?;
+            manager.revoke_session(revocation_url, params, extra_headers).await?;
         }
         Ok(())
     }
@@ -342,22 +321,15 @@ impl OAuth2TokenManager {
 
     /// Hands the session to the listener. The caller holds the session lock, so
     /// the listener sees the tokens in the order they were obtained.
-    async fn notify(
-        &self,
-        inner: &TokenManagerInner,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    async fn notify(&self, inner: &TokenManagerInner) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(listener) = self.settings.lock().unwrap().listener.clone() else {
             return Ok(());
         };
         let clock = self.clock();
         listener(OAuth2Token {
             access_token: SecretString::new(inner.access_token.as_str()),
-            refresh_token: Some(inner.refresh_token.as_str())
-                .filter(|token| !token.is_empty())
-                .map(SecretString::new),
-            expires_at: inner
-                .token_expiry
-                .map(|expiry| expiry.wall_time(clock.as_ref())),
+            refresh_token: Some(inner.refresh_token.as_str()).filter(|token| !token.is_empty()).map(SecretString::new),
+            expires_at: inner.token_expiry.map(|expiry| expiry.wall_time(clock.as_ref())),
             scopes: self.scopes.clone(),
         })
         .await
@@ -442,8 +414,7 @@ impl OAuth2TokenManager {
         token_url: &str,
         params: &HashMap<String, String>,
     ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-        self.get_access_token_with_headers(token_url, params, &HashMap::new())
-            .await
+        self.get_access_token_with_headers(token_url, params, &HashMap::new()).await
     }
 
     /// Returns a valid access token, fetching or refreshing as necessary, with
@@ -495,13 +466,7 @@ impl OAuth2TokenManager {
         }
 
         let token = self
-            .request_token(
-                &mut inner,
-                token_url,
-                refresh_url.unwrap_or(token_url),
-                params,
-                extra_headers,
-            )
+            .request_token(&mut inner, token_url, refresh_url.unwrap_or(token_url), params, extra_headers)
             .await?;
         self.notify(&inner).await?;
         Ok(token)
@@ -552,12 +517,9 @@ impl OAuth2TokenManager {
                     "The access token has expired and no refresh token is held".to_string(),
                 )));
             }
-            return self
-                .fetch_token_locked(inner, token_url, &current, extra_headers)
-                .await;
+            return self.fetch_token_locked(inner, token_url, &current, extra_headers).await;
         }
-        self.fetch_token_locked(inner, token_url, params, extra_headers)
-            .await
+        self.fetch_token_locked(inner, token_url, params, extra_headers).await
     }
 
     /// Exchanges an authorization code: POSTs `params` verbatim to `token_url`
@@ -573,8 +535,7 @@ impl OAuth2TokenManager {
         params: &HashMap<String, String>,
         extra_headers: &HashMap<String, String>,
     ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-        self.exchange_checked(token_url, params, extra_headers, None)
-            .await
+        self.exchange_checked(token_url, params, extra_headers, None).await
     }
 
     /// [`Self::exchange`] with a check of the response's `id_token` (None when
@@ -592,9 +553,7 @@ impl OAuth2TokenManager {
         /* The new session is built apart, so a failure, or a caller that drops
          * the call, leaves the previous one as it is. */
         let mut session = TokenManagerInner::default();
-        let token = self
-            .fetch_token_locked(&mut session, token_url, params, extra_headers)
-            .await?;
+        let token = self.fetch_token_locked(&mut session, token_url, params, extra_headers).await?;
         if let Some(check) = id_token_check {
             check(session.last_id_token.as_deref())?;
         }
@@ -629,19 +588,14 @@ impl OAuth2TokenManager {
         extra_headers: &HashMap<String, String>,
     ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         let mut form = self.settings.lock().unwrap().params.clone();
-        form.extend(
-            params
-                .iter()
-                .map(|(name, value)| (name.clone(), value.clone())),
-        );
+        form.extend(params.iter().map(|(name, value)| (name.clone(), value.clone())));
         let body = self.post_form(token_url, &form, extra_headers).await?;
 
         /* A 2xx answer the SDK cannot use is an OAuth2TokenException, never a
          * leaked serde_json::Error. */
         let parsed: serde_json::Value = serde_json::from_str(&body).map_err(|_| {
-            Box::new(OAuth2TokenException::new(
-                "Token response is not valid JSON".to_string(),
-            )) as Box<dyn std::error::Error + Send + Sync>
+            Box::new(OAuth2TokenException::new("Token response is not valid JSON".to_string()))
+                as Box<dyn std::error::Error + Send + Sync>
         })?;
         if !parsed.is_object() {
             return Err(Box::new(OAuth2TokenException::new(
@@ -703,9 +657,7 @@ impl OAuth2TokenManager {
                     /* One margin, min(60 s, half the lifetime rounded up): a 60 s
                      * token is served for 30 s, a 1 s token is never reused. */
                     let lifetime = Duration::from_secs(expires_in);
-                    let margin = Duration::from_secs(
-                        EXPIRY_SAFETY_MARGIN_SECONDS.min(expires_in.div_ceil(2)),
-                    );
+                    let margin = Duration::from_secs(EXPIRY_SAFETY_MARGIN_SECONDS.min(expires_in.div_ceil(2)));
                     inner.token_expiry = Some(TokenExpiry(clock.instant() + (lifetime - margin)));
                 } else {
                     inner.token_expiry = Some(TokenExpiry(clock.instant()));
@@ -779,18 +731,13 @@ pub(crate) fn parse_seconds(value: Option<&serde_json::Value>) -> Option<u64> {
         return if n < 0 { None } else { Some(n as u64) };
     }
     if let Some(f) = value.as_f64() {
-        return if f.is_finite() && f >= 0.0 {
-            Some(f.floor() as u64)
-        } else {
-            None
-        };
+        return if f.is_finite() && f >= 0.0 { Some(f.floor() as u64) } else { None };
     }
     if let Some(s) = value.as_str() {
         /* Only ASCII whitespace pads the value, and only a plain decimal
          * (digits with at most one dot) is a lifetime: `1e3`, `0x10` and `NaN`
          * are not, so the token is not cached. */
-        let trimmed =
-            s.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c' | '\x0b'));
+        let trimmed = s.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c' | '\x0b'));
         if is_plain_decimal(trimmed) {
             if let Ok(f) = trimmed.parse::<f64>() {
                 if f.is_finite() && f >= 0.0 {
@@ -842,11 +789,7 @@ mod expires_in_tests {
     /* bhv: langrust097 */
     fn a_lifetime_string_is_digits_with_an_optional_fraction_and_nothing_else() {
         for text in ["3600.", ".5", "1e3", "-1", "0x10", "NaN", ""] {
-            assert_eq!(
-                parse_expires_in(Some(&serde_json::json!(text))),
-                0,
-                "{text}"
-            );
+            assert_eq!(parse_expires_in(Some(&serde_json::json!(text))), 0, "{text}");
         }
         assert_eq!(parse_expires_in(Some(&serde_json::json!("3600"))), 3600);
         assert_eq!(parse_expires_in(Some(&serde_json::json!("3600.5"))), 3600);

@@ -10,5 +10,5 @@
 export type LetterRoute = [string, number];
 /* What ObjectSerializer.deserialize takes to decode the tuple: a tuple has no class. */
 export const LetterRoute = {
-  TUPLE_ITEMS: ["string", "number"],
+  TUPLE_ITEMS: ['string', 'number'],
 } as unknown as new () => LetterRoute;

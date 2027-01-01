@@ -13,7 +13,8 @@ import '../object_serializer.dart';
 /// Typed enum for StampedRecord.object.
 enum StampedRecordObjectEnum {
   /// Represents the value 'stamp'.
-  stamp('stamp');
+  stamp('stamp'),
+  ;
 
   final String value;
   const StampedRecordObjectEnum(this.value);
@@ -22,9 +23,7 @@ enum StampedRecordObjectEnum {
   static StampedRecordObjectEnum fromJson(String value) {
     return StampedRecordObjectEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum StampedRecordObjectEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum StampedRecordObjectEnum"),
     );
   }
 
@@ -40,7 +39,10 @@ class StampedRecord {
 
   final StampedRecordObjectEnum object;
 
-  const StampedRecord({this.id, this.object = StampedRecordObjectEnum.stamp});
+  const StampedRecord({
+    this.id,
+    this.object = StampedRecordObjectEnum.stamp,
+  });
 
   /// Creates a [StampedRecord] from a JSON map.
   factory StampedRecord.fromJson(Map<String, dynamic> json) {
@@ -53,13 +55,10 @@ class StampedRecord {
       throw missingField(json, 'object', 'StampedRecord');
     }
     try {
-      return StampedRecord(
-        id: decodeAt('id', () => json['id'] as String?),
-        object: decodeAt(
-          'object',
-          () => StampedRecordObjectEnum.fromJson(json['object'] as String),
-        ),
-      );
+    return StampedRecord(
+      id: decodeAt('id', () => json['id'] as String?),
+      object: decodeAt('object', () => StampedRecordObjectEnum.fromJson(json['object'] as String)),
+    );
     } on TypeError catch (e) {
       throw invalidValue('StampedRecord', e);
     }
@@ -97,7 +96,9 @@ class StampedRecord {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is StampedRecord && id == other.id && object == other.object;
+    return other is StampedRecord &&
+        id == other.id &&
+        object == other.object;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

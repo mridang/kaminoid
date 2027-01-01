@@ -9,67 +9,46 @@
 
 from __future__ import annotations
 
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._duration import ProtobufDuration
+from petstore_client._types import Base64Bytes
+from petstore_client._types import CalendarDate
+from petstore_client._types import CanonicalUuid
+from petstore_client._types import DecimalStr
+from petstore_client._types import Ipv4Address
+from petstore_client._types import Ipv6Address
+from petstore_client._types import JsonNumber
+from petstore_client._types import OffsetDateTime
+from petstore_client._types import TimeOfDay
+from petstore_client._types import UrlStr
+from typing import Optional
 import datetime
 import ipaddress
 import uuid
 from decimal import Decimal
-from typing import Optional
-
-from pydantic import ConfigDict, Field
-
-from petstore_client._duration import ProtobufDuration
-from petstore_client._types import (
-    ApiModel,
-    Base64Bytes,
-    CalendarDate,
-    CanonicalUuid,
-    DecimalStr,
-    Ipv4Address,
-    Ipv6Address,
-    JsonNumber,
-    OffsetDateTime,
-    TimeOfDay,
-    UrlStr,
-    hash_model,
-)
-
+from enum import Enum
 
 class FormatDefaults(ApiModel):
     """
     FormatDefaults
     """
 
-    identifier: Optional[CanonicalUuid] = Field(
-        default=uuid.UUID("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f"), alias="identifier"
-    )
-    homepage: Optional[UrlStr] = Field(
-        default="https://example.com/start", alias="homepage"
-    )
-    alarm: Optional[TimeOfDay] = Field(
-        default=datetime.time.fromisoformat("08:30:15"), alias="alarm"
-    )
-    interval: Optional[ProtobufDuration] = Field(
-        default=datetime.timedelta(microseconds=5400000000), alias="interval"
-    )
-    token: Optional[Base64Bytes] = Field(default=b"\x68\x65\x6c\x6c\x6f", alias="token")
-    gateway: Optional[Ipv4Address] = Field(
-        default=ipaddress.IPv4Address("192.0.2.1"), alias="gateway"
-    )
-    relay: Optional[Ipv6Address] = Field(
-        default=ipaddress.IPv6Address("2001:db8::1"), alias="relay"
-    )
-    fee: Optional[JsonNumber] = Field(default=Decimal("12.5"), alias="fee")
-    total: Optional[DecimalStr] = Field(default=Decimal("7.25"), alias="total")
-    created_on: Optional[CalendarDate] = Field(
-        default_factory=lambda: datetime.date.fromisoformat("2024-01-02"),
-        alias="createdOn",
-    )
-    created_at: Optional[OffsetDateTime] = Field(
-        default_factory=lambda: datetime.datetime.fromisoformat(
-            "2024-01-02T03:04:05.000+00:00"
-        ),
-        alias="createdAt",
-    )
+    identifier: Optional[CanonicalUuid] = Field(default=uuid.UUID('3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f'), alias='identifier')
+    homepage: Optional[UrlStr] = Field(default='https://example.com/start', alias='homepage')
+    alarm: Optional[TimeOfDay] = Field(default=datetime.time.fromisoformat('08:30:15'), alias='alarm')
+    interval: Optional[ProtobufDuration] = Field(default=datetime.timedelta(microseconds=5400000000), alias='interval')
+    token: Optional[Base64Bytes] = Field(default=b'\x68\x65\x6c\x6c\x6f', alias='token')
+    gateway: Optional[Ipv4Address] = Field(default=ipaddress.IPv4Address('192.0.2.1'), alias='gateway')
+    relay: Optional[Ipv6Address] = Field(default=ipaddress.IPv6Address('2001:db8::1'), alias='relay')
+    fee: Optional[JsonNumber] = Field(default=Decimal("12.5"), alias='fee')
+    total: Optional[DecimalStr] = Field(default=Decimal("7.25"), alias='total')
+    created_on: Optional[CalendarDate] = Field(default_factory=lambda: datetime.date.fromisoformat("2024-01-02"), alias='createdOn')
+    created_at: Optional[OffsetDateTime] = Field(default_factory=lambda: datetime.datetime.fromisoformat("2024-01-02T03:04:05.000+00:00"), alias='createdAt')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -84,23 +63,22 @@ class FormatDefaults(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 FormatDefaultsDict = typing.TypedDict(
-    "FormatDefaultsDict",
+    'FormatDefaultsDict',
     {
-        "identifier": "Optional[CanonicalUuid]",
-        "homepage": "Optional[UrlStr]",
-        "alarm": "Optional[TimeOfDay]",
-        "interval": "Optional[ProtobufDuration]",
-        "token": "Optional[Base64Bytes]",
-        "gateway": "Optional[Ipv4Address]",
-        "relay": "Optional[Ipv6Address]",
-        "fee": "Optional[JsonNumber]",
-        "total": "Optional[DecimalStr]",
-        "createdOn": "Optional[CalendarDate]",
-        "createdAt": "Optional[OffsetDateTime]",
+        'identifier': 'Optional[CanonicalUuid]',
+        'homepage': 'Optional[UrlStr]',
+        'alarm': 'Optional[TimeOfDay]',
+        'interval': 'Optional[ProtobufDuration]',
+        'token': 'Optional[Base64Bytes]',
+        'gateway': 'Optional[Ipv4Address]',
+        'relay': 'Optional[Ipv6Address]',
+        'fee': 'Optional[JsonNumber]',
+        'total': 'Optional[DecimalStr]',
+        'createdOn': 'Optional[CalendarDate]',
+        'createdAt': 'Optional[OffsetDateTime]',
     },
     total=False,
 )

@@ -57,7 +57,7 @@ defmodule PetstoreClient.Http2Connection do
   defp start(key, index, origin, options) do
     case DynamicSupervisor.start_child(
            Req.FinchSupervisor,
-           {__MODULE__, {{key, index}, origin, options}}
+           {__MODULE__, { {key, index}, origin, options}}
          ) do
       {:ok, pid} -> pid
       {:error, {:already_started, pid}} -> pid
@@ -300,7 +300,7 @@ defmodule PetstoreClient.Http2Connection do
 
   defp end_body(state, ref) do
     request = state.requests[ref]
-    _ = send(request.pid, {{:upload, request.tag}, :stop})
+    _ = send(request.pid, { {:upload, request.tag}, :stop})
     state = put_in(state, [:requests, ref], %{request | pending: nil, sending?: false})
 
     # The stream may be over already, when the whole response came at once: it
@@ -346,7 +346,7 @@ defmodule PetstoreClient.Http2Connection do
 
       {:ok, conn} ->
         request = state.requests[ref]
-        _ = send(request.pid, {{:upload, request.tag}, :progress})
+        _ = send(request.pid, { {:upload, request.tag}, :progress})
         write(put_in(%{state | conn: conn}, [:requests, ref, :pending], rest), ref)
 
       {:error, conn, error} ->
@@ -356,7 +356,7 @@ defmodule PetstoreClient.Http2Connection do
 
   defp sent(state, ref, sending?) do
     request = state.requests[ref]
-    _ = send(request.pid, {{:upload, request.tag}, :sent})
+    _ = send(request.pid, { {:upload, request.tag}, :sent})
     put_in(state, [:requests, ref], %{request | pending: nil, sending?: sending?})
   end
 
@@ -378,7 +378,7 @@ defmodule PetstoreClient.Http2Connection do
   defp forget(state, ref) do
     {request, requests} = Map.pop(state.requests, ref)
     _ = Process.demonitor(request.monitor, [:flush])
-    _ = if request.sending?, do: send(request.pid, {{:upload, request.tag}, :stop})
+    _ = if request.sending?, do: send(request.pid, { {:upload, request.tag}, :stop})
     %{state | requests: requests, tags: Map.delete(state.tags, request.tag)}
   end
 

@@ -24,11 +24,7 @@ pub struct AllowanceTier {
     pub note: Option<String>,
     #[serde(rename = "tags", skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
-    #[serde(
-        rename = "extras",
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::object_serializer::sorted_map::option"
-    )]
+    #[serde(rename = "extras", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
     pub extras: Option<std::collections::HashMap<String, String>>,
 }
 

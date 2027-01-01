@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.DossierStepGate do
       condition: "String.t()"
     }
   end
+
 end

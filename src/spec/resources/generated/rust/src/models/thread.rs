@@ -19,7 +19,9 @@ pub struct Thread {
 impl Thread {
     /// Creates a new Thread instance with required parameters.
     pub fn new() -> Self {
-        Self { topic: None }
+        Self {
+            topic: None,
+        }
     }
 
     /// Returns this value with `topic` replaced, every other field kept.

@@ -22,8 +22,11 @@ pub struct SetPetAvatarRequest {
 
 impl SetPetAvatarRequest {
     /// Creates a new SetPetAvatarRequest instance with required parameters.
-    pub fn new(data: Vec<u8>, mime_type: String) -> Self {
-        Self { data, mime_type }
+    pub fn new(data: Vec<u8>, mime_type: String, ) -> Self {
+        Self {
+            data,
+            mime_type,
+        }
     }
 
     /// Returns this value with `data` replaced, every other field kept.

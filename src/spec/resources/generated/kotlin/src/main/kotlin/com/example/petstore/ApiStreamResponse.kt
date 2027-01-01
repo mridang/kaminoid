@@ -44,6 +44,7 @@ class ApiStreamResponse(
     val headers: ResponseHeaders,
     val body: ApiStreamBody,
 ) : AutoCloseable {
+
     /**
      * Reads at most [maxBytes] of the body, closes it and returns the result as a buffered
      * response, so the same typed error as a buffered call can be raised from it. The body text is
@@ -74,9 +75,7 @@ class ApiStreamResponse(
             if (isTextContentType(contentType)) {
                 bytes.toString(charsetFor(contentType))
             } else {
-                java.util.Base64
-                    .getEncoder()
-                    .encodeToString(bytes)
+                java.util.Base64.getEncoder().encodeToString(bytes)
             }
         return ApiHttpResponse(statusCode, text, headers)
     }

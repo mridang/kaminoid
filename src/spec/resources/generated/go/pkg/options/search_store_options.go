@@ -9,8 +9,8 @@ import (
 // SearchStoreOptions carries the parameters for the SearchStore operation.
 type SearchStoreOptions struct {
 	/* Q JSON-encoded query parameter (OAS `content`, not `schema`) */
-	Q       *PhotoMetadata
-	Labels  *Set[string]
-	At      *string
+	Q *PhotoMetadata
+	Labels *Set[string]
+	At *string
 	XFilter *map[string]string
 }

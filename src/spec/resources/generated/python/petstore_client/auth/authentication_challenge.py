@@ -12,12 +12,9 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Dict, List, Mapping, Optional
 
-_LETTERS_AND_DIGITS = frozenset(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-)
+_LETTERS_AND_DIGITS = frozenset('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789')
 _TOKEN_CHARS = _LETTERS_AND_DIGITS | frozenset("!#$%&'*+-.^_`|~")
-_TOKEN68_CHARS = _LETTERS_AND_DIGITS | frozenset("-._~+/")
-
+_TOKEN68_CHARS = _LETTERS_AND_DIGITS | frozenset('-._~+/')
 
 @dataclass(frozen=True, repr=False)
 class AuthenticationChallenge:
@@ -56,10 +53,10 @@ class AuthenticationChallenge:
     """The whole header the challenge was read from."""
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "parameters", MappingProxyType(dict(self.parameters)))
+        object.__setattr__(self, 'parameters', MappingProxyType(dict(self.parameters)))
 
     @staticmethod
-    def parse(header: str) -> "List[AuthenticationChallenge]":
+    def parse(header: str) -> 'List[AuthenticationChallenge]':
         """Reads the challenges of a ``WWW-Authenticate`` header.
 
         Args:
@@ -75,7 +72,7 @@ class AuthenticationChallenge:
         scheme_may_start = True
         at = 0
         while at < length:
-            if header[at] == ",":
+            if header[at] == ',':
                 scheme_may_start = True
                 at += 1
                 continue
@@ -88,20 +85,12 @@ class AuthenticationChallenge:
                 continue
             name = header[at:name_end]
             after_name = _skip_spaces(header, name_end)
-            if after_name < length and header[after_name] == "=":
+            if after_name < length and header[after_name] == '=':
                 value_start = _skip_spaces(header, after_name + 1)
                 quoted = value_start < length and header[value_start] == '"'
-                value_end = (
-                    _end_of_quoted(header, value_start)
-                    if quoted
-                    else _end_of_bare_value(header, value_start)
-                )
+                value_end = _end_of_quoted(header, value_start) if quoted else _end_of_bare_value(header, value_start)
                 if scheme is not None:
-                    value = (
-                        _unquoted(header, value_start)
-                        if quoted
-                        else header[value_start:value_end]
-                    )
+                    value = _unquoted(header, value_start) if quoted else header[value_start:value_end]
                     parameters.setdefault(name.lower(), value)
                 scheme_may_start = False
                 at = value_end
@@ -121,65 +110,54 @@ class AuthenticationChallenge:
     def __repr__(self) -> str:
         """The scheme and the error only: the header is a sensitive one, so its text
         is never part of a log line by accident."""
-        return f"{type(self).__name__}(scheme={self.scheme!r}, error={self.error!r})"
+        return f'{type(self).__name__}(scheme={self.scheme!r}, error={self.error!r})'
 
-
-def _challenge(
-    scheme: str, parameters: Dict[str, str], raw_header: str
-) -> AuthenticationChallenge:
-    max_age = parameters.get("max_age")
+def _challenge(scheme: str, parameters: Dict[str, str], raw_header: str) -> AuthenticationChallenge:
+    max_age = parameters.get('max_age')
     return AuthenticationChallenge(
         scheme=scheme,
-        realm=parameters.get("realm"),
-        error=parameters.get("error"),
-        error_description=parameters.get("error_description"),
-        scope=parameters.get("scope"),
-        acr_values=parameters.get("acr_values"),
-        max_age=int(max_age)
-        if max_age is not None and re.fullmatch("[0-9]{1,9}", max_age)
-        else None,
+        realm=parameters.get('realm'),
+        error=parameters.get('error'),
+        error_description=parameters.get('error_description'),
+        scope=parameters.get('scope'),
+        acr_values=parameters.get('acr_values'),
+        max_age=int(max_age) if max_age is not None and re.fullmatch('[0-9]{1,9}', max_age) else None,
         parameters=parameters,
         raw_header=raw_header,
     )
 
-
-def _skip(text: str, at: int, chars: "frozenset[str]") -> int:
+def _skip(text: str, at: int, chars: 'frozenset[str]') -> int:
     """The first place from ``at`` on whose character is not one of ``chars``."""
     while at < len(text) and text[at] in chars:
         at += 1
     return at
 
-
 def _skip_spaces(text: str, at: int) -> int:
-    while at < len(text) and text[at] in " \t":
+    while at < len(text) and text[at] in ' \t':
         at += 1
     return at
-
 
 def _end_of_bare_value(text: str, at: int) -> int:
-    while at < len(text) and text[at] not in ", \t":
+    while at < len(text) and text[at] not in ', \t':
         at += 1
     return at
-
 
 def _end_of_quoted(text: str, start: int) -> int:
     """The place after the quoted text; the end of the header when the quote is never closed."""
     at = start + 1
     while at < len(text) and text[at] != '"':
-        at += 2 if text[at] == "\\" else 1
+        at += 2 if text[at] == '\\' else 1
     return min(at + 1, len(text))
-
 
 def _unquoted(text: str, start: int) -> str:
     value: List[str] = []
     at = start + 1
     while at < len(text) and text[at] != '"':
-        if text[at] == "\\" and at + 1 < len(text):
+        if text[at] == '\\' and at + 1 < len(text):
             at += 1
         value.append(text[at])
         at += 1
-    return "".join(value)
-
+    return ''.join(value)
 
 def _end_of_token68(text: str, start: int) -> int:
     """The place after the token68 of a scheme such as Negotiate, which only a comma or
@@ -187,7 +165,7 @@ def _end_of_token68(text: str, start: int) -> int:
     at = _skip(text, start, _TOKEN68_CHARS)
     if at == start:
         return start
-    while at < len(text) and text[at] == "=":
+    while at < len(text) and text[at] == '=':
         at += 1
     at = _skip_spaces(text, at)
-    return at if at == len(text) or text[at] == "," else start
+    return at if at == len(text) or text[at] == ',' else start

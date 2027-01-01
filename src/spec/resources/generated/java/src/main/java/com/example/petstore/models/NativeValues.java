@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -19,6 +18,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** NativeValues. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = NativeValues.Builder.class)
 public class NativeValues {
 
@@ -40,7 +40,9 @@ public class NativeValues {
   @Nullable
   public final String address6;
 
-  /** The {@code addresses} property. */
+  /**
+   * The {@code addresses} property.
+   */
   @JsonProperty("addresses")
   @Nullable
   public final List<String> addresses;
@@ -63,7 +65,9 @@ public class NativeValues {
   @Nullable
   public final BigDecimal amount;
 
-  /** The {@code amounts} property. */
+  /**
+   * The {@code amounts} property.
+   */
   @JsonProperty("amounts")
   @Nullable
   public final List<BigDecimal> amounts;
@@ -74,8 +78,7 @@ public class NativeValues {
    * <p>Example: {@code 12.50}
    */
   @JsonProperty("ledger")
-  @com.fasterxml.jackson.databind.annotation.JsonSerialize(
-      using = com.example.petstore.ObjectSerializer.StringDecimalSerializer.class)
+  @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.example.petstore.ObjectSerializer.StringDecimalSerializer.class)
   @Nullable
   public final BigDecimal ledger;
 
@@ -125,23 +128,28 @@ public class NativeValues {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private NativeValues(Builder builder) {
     builder.requireNullableProperties();
-    this.address4 = builder.address4;
-    this.address6 = builder.address6;
+    this.address4 =
+        builder.address4;
+    this.address6 =
+        builder.address6;
     this.addresses =
-        builder.addresses == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.addresses));
-    this.homepage = builder.homepage;
-    this.amount = builder.amount;
+        builder.addresses == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.addresses));
+    this.homepage =
+        builder.homepage;
+    this.amount =
+        builder.amount;
     this.amounts =
-        builder.amounts == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.amounts));
-    this.ledger = builder.ledger;
-    this.wait = builder.wait;
-    this.since = builder.since;
-    this.host = builder.host;
-    this.contact = builder.contact;
+        builder.amounts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.amounts));
+    this.ledger =
+        builder.ledger;
+    this.wait =
+        builder.wait;
+    this.since =
+        builder.since;
+    this.host =
+        builder.host;
+    this.contact =
+        builder.contact;
   }
 
   /**
@@ -154,8 +162,8 @@ public class NativeValues {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -205,8 +213,7 @@ public class NativeValues {
      * @return this builder
      */
     @JsonProperty("address4")
-    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-        using = com.example.petstore.ObjectSerializer.Ipv4StringDeserializer.class)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.petstore.ObjectSerializer.Ipv4StringDeserializer.class)
     public Builder address4(@Nullable String address4) {
       this.address4 = address4;
       return this;
@@ -219,8 +226,7 @@ public class NativeValues {
      * @return this builder
      */
     @JsonProperty("address6")
-    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-        using = com.example.petstore.ObjectSerializer.Ipv6StringDeserializer.class)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.petstore.ObjectSerializer.Ipv6StringDeserializer.class)
     public Builder address6(@Nullable String address6) {
       this.address6 = address6;
       return this;
@@ -233,13 +239,9 @@ public class NativeValues {
      * @return this builder
      */
     @JsonProperty("addresses")
-    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-        contentUsing = com.example.petstore.ObjectSerializer.Ipv6StringDeserializer.class)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(contentUsing = com.example.petstore.ObjectSerializer.Ipv6StringDeserializer.class)
     public Builder addresses(@Nullable List<String> addresses) {
-      this.addresses =
-          addresses == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(addresses));
+      this.addresses = addresses == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(addresses));
       return this;
     }
 
@@ -275,10 +277,7 @@ public class NativeValues {
      */
     @JsonProperty("amounts")
     public Builder amounts(@Nullable List<BigDecimal> amounts) {
-      this.amounts =
-          amounts == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(amounts));
+      this.amounts = amounts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(amounts));
       return this;
     }
 
@@ -289,8 +288,7 @@ public class NativeValues {
      * @return this builder
      */
     @JsonProperty("ledger")
-    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-        using = com.example.petstore.ObjectSerializer.StringDecimalDeserializer.class)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.petstore.ObjectSerializer.StringDecimalDeserializer.class)
     public Builder ledger(@Nullable BigDecimal ledger) {
       this.ledger = ledger;
       return this;
@@ -345,7 +343,8 @@ public class NativeValues {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -372,33 +371,12 @@ public class NativeValues {
     if (!(o instanceof NativeValues other)) {
       return false;
     }
-    return java.util.Objects.equals(this.address4, other.address4)
-        && java.util.Objects.equals(this.address6, other.address6)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.addresses, other.addresses)
-        && java.util.Objects.equals(this.homepage, other.homepage)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.amount, other.amount)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.amounts, other.amounts)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.ledger, other.ledger)
-        && java.util.Objects.equals(this.wait, other.wait)
-        && java.util.Objects.equals(this.since, other.since)
-        && java.util.Objects.equals(this.host, other.host)
-        && java.util.Objects.equals(this.contact, other.contact);
+    return java.util.Objects.equals(this.address4, other.address4) && java.util.Objects.equals(this.address6, other.address6) && com.example.petstore.ObjectSerializer.structuralEquals(this.addresses, other.addresses) && java.util.Objects.equals(this.homepage, other.homepage) && com.example.petstore.ObjectSerializer.structuralEquals(this.amount, other.amount) && com.example.petstore.ObjectSerializer.structuralEquals(this.amounts, other.amounts) && com.example.petstore.ObjectSerializer.structuralEquals(this.ledger, other.ledger) && java.util.Objects.equals(this.wait, other.wait) && java.util.Objects.equals(this.since, other.since) && java.util.Objects.equals(this.host, other.host) && java.util.Objects.equals(this.contact, other.contact);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        address4,
-        address6,
-        com.example.petstore.ObjectSerializer.structuralHashCode(addresses),
-        homepage,
-        com.example.petstore.ObjectSerializer.structuralHashCode(amount),
-        com.example.petstore.ObjectSerializer.structuralHashCode(amounts),
-        com.example.petstore.ObjectSerializer.structuralHashCode(ledger),
-        wait,
-        since,
-        host,
-        contact);
+    return java.util.Objects.hash(address4, address6, com.example.petstore.ObjectSerializer.structuralHashCode(addresses), homepage, com.example.petstore.ObjectSerializer.structuralHashCode(amount), com.example.petstore.ObjectSerializer.structuralHashCode(amounts), com.example.petstore.ObjectSerializer.structuralHashCode(ledger), wait, since, host, contact);
   }
 
   @Override
@@ -407,12 +385,10 @@ public class NativeValues {
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("address4=").append(address4);
     sb.append(", address6=").append(address6);
-    sb.append(", addresses=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(addresses));
+    sb.append(", addresses=").append(com.example.petstore.ObjectSerializer.structuralToString(addresses));
     sb.append(", homepage=").append(homepage);
     sb.append(", amount=").append(amount);
-    sb.append(", amounts=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(amounts));
+    sb.append(", amounts=").append(com.example.petstore.ObjectSerializer.structuralToString(amounts));
     sb.append(", ledger=").append(ledger);
     sb.append(", wait=").append(wait);
     sb.append(", since=").append(since);

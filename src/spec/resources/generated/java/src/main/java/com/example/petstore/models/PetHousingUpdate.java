@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -12,28 +11,31 @@ package com.example.petstore.models;
 
 import com.example.petstore.PatchValue;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import javax.annotation.Nullable;
 
 /** PetHousingUpdate. */
+
 @com.fasterxml.jackson.annotation.JsonTypeInfo(
     use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME,
     include = com.fasterxml.jackson.annotation.JsonTypeInfo.As.EXISTING_PROPERTY,
     property = "kind",
     visible = true)
 @com.fasterxml.jackson.annotation.JsonSubTypes({
-  @com.fasterxml.jackson.annotation.JsonSubTypes.Type(
-      value = PetKennelUpdate.class,
-      name = "kennel")
+  @com.fasterxml.jackson.annotation.JsonSubTypes.Type(value = PetKennelUpdate.class, name = "kennel")
 })
 public abstract class PetHousingUpdate {
 
-  /** The {@code kind} property. */
+  /**
+   * The {@code kind} property.
+   */
   @JsonProperty("kind")
   public final String kind;
 
-  /** The {@code address} property. */
+  /**
+   * The {@code address} property.
+   */
   @JsonProperty("address")
-  @com.fasterxml.jackson.annotation.JsonInclude(
-      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<String> address;
 
   /**
@@ -46,7 +48,8 @@ public abstract class PetHousingUpdate {
    * @param address the address property
    */
   protected PetHousingUpdate(String kind, PatchValue<String> address) {
-    this.kind = kind;
+    this.kind =
+        kind;
     this.address = address;
   }
 }

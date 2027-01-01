@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class ClientErrorModel {
   final String? reason;
 
-  const ClientErrorModel({this.reason});
+  const ClientErrorModel({
+    this.reason,
+  });
 
   /// Creates a [ClientErrorModel] from a JSON map.
   factory ClientErrorModel.fromJson(Map<String, dynamic> json) {
     try {
-      return ClientErrorModel(
-        reason: decodeAt('reason', () => json['reason'] as String?),
-      );
+    return ClientErrorModel(
+      reason: decodeAt('reason', () => json['reason'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ClientErrorModel', e);
     }
@@ -40,8 +42,12 @@ class ClientErrorModel {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  ClientErrorModel copyWith({Object? reason = copyUnset}) {
-    return ClientErrorModel(reason: copyField<String>(reason, this.reason));
+  ClientErrorModel copyWith({
+    Object? reason = copyUnset,
+  }) {
+    return ClientErrorModel(
+      reason: copyField<String>(reason, this.reason),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -51,7 +57,8 @@ class ClientErrorModel {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ClientErrorModel && reason == other.reason;
+    return other is ClientErrorModel &&
+        reason == other.reason;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

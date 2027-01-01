@@ -17,11 +17,7 @@ from petstore_client.object_serializer import as_model
 from pydantic import StrictStr
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Union
 from petstore_client.call_hook import RetryInfo
-from petstore_client.transport_options import (
-    _validated_call_headers,
-    _validated_omit_headers,
-)
-
+from petstore_client.transport_options import _validated_call_headers, _validated_omit_headers
 
 @dataclass(frozen=True)
 class SearchPetsByOwnerOptions:
@@ -76,15 +72,15 @@ class SearchPetsByOwnerOptions:
     """
 
     # Example for `owner`: Example
-    #
+    # 
     # >>> Ada
     owner: StrictStr
     # Example for `tags`: Example
-    #
+    # 
     # >>> ["red","blue"]
     tags: Optional[List[StrictStr]] = None
     # Example for `ids`: Example
-    #
+    # 
     # >>> [1,2,3]
     ids: Optional[List[Int64]] = None
     owners: Optional[typing.Sequence[Union[Tag, TagDict]]] = None
@@ -101,7 +97,7 @@ class SearchPetsByOwnerOptions:
     def __post_init__(self) -> None:
         object.__setattr__(
             self,
-            "headers",
+            'headers',
             _validated_call_headers(
                 self.timeout,
                 self.headers,
@@ -112,7 +108,5 @@ class SearchPetsByOwnerOptions:
                 self.should_retry,
             ),
         )
-        object.__setattr__(
-            self, "omit_headers", _validated_omit_headers(self.omit_headers)
-        )
-        object.__setattr__(self, "owners", as_model(List[Tag], self.owners))
+        object.__setattr__(self, 'omit_headers', _validated_omit_headers(self.omit_headers))
+        object.__setattr__(self, 'owners', as_model(List[Tag], self.owners))

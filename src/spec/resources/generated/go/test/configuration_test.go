@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	petstore "petstore/pkg"
+	"petstore/pkg"
 )
 
 // bhv: config014

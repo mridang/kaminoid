@@ -49,7 +49,8 @@ func (o DossierSigner) WithoutInitials() DossierSigner {
 
 // NewDossierSigner creates a new DossierSigner instance.
 func NewDossierSigner() *DossierSigner {
-	return &DossierSigner{}
+	return &DossierSigner{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

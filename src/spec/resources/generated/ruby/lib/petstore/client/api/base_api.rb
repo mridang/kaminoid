@@ -394,9 +394,9 @@ module Petstore::Client
         invoke_api_for_result(
           method, path, query_params, header_params, body,
           accepts, content_type, nil, auth, raw_body: raw_body, operation_id: operation_id,
-                                            request_options: request_options, error_schemas: error_schemas,
-                                            spec_operation_id: spec_operation_id, url_template: url_template, stream: true, max_retries: max_retries,
-                                            metadata: metadata
+          request_options: request_options, error_schemas: error_schemas,
+          spec_operation_id: spec_operation_id, url_template: url_template, stream: true, max_retries: max_retries,
+          metadata: metadata
         )
       end
 
@@ -432,9 +432,9 @@ module Petstore::Client
         source = invoke_api_for_result(
           method, path, query_params, header_params, body,
           accepts, content_type, nil, auth, raw_body: raw_body, operation_id: operation_id,
-                                            request_options: request_options, error_schemas: error_schemas,
-                                            spec_operation_id: spec_operation_id, url_template: url_template, stream: true,
-                                            idle_timeout: options.idle_timeout, max_retries: max_retries, metadata: metadata
+          request_options: request_options, error_schemas: error_schemas,
+          spec_operation_id: spec_operation_id, url_template: url_template, stream: true,
+          idle_timeout: options.idle_timeout, max_retries: max_retries, metadata: metadata
         ).data
         ::Petstore::Client::JsonLinesStream.new(
           source: source, decoder: stream_decoder(item_type), max_line_bytes: options.max_event_bytes || (1024 * 1024),
@@ -482,9 +482,9 @@ module Petstore::Client
           invoke_api_for_result(
             method, path, query_params.dup, headers, body,
             accepts, content_type, nil, auth, raw_body: raw_body, operation_id: operation_id,
-                                              request_options: request_options, error_schemas: error_schemas,
-                                              spec_operation_id: spec_operation_id, url_template: url_template, stream: true,
-                                              idle_timeout: options.idle_timeout, max_retries: max_retries, metadata: metadata
+            request_options: request_options, error_schemas: error_schemas,
+            spec_operation_id: spec_operation_id, url_template: url_template, stream: true,
+            idle_timeout: options.idle_timeout, max_retries: max_retries, metadata: metadata
           ).data
         end
         ::Petstore::Client::SseStream.open(
@@ -848,7 +848,9 @@ module Petstore::Client
       # The credentials to send now: those a challenge callback gave in place of
       # their authenticator.
       def current_credentials(configured)
-        return ::Petstore::Client::Auth::AllOfAuthenticator.of(configured.__send__(:parts).map { |part| current_credentials(part) }) if configured.is_a?(::Petstore::Client::Auth::AllOfAuthenticator)
+        if configured.is_a?(::Petstore::Client::Auth::AllOfAuthenticator)
+          return ::Petstore::Client::Auth::AllOfAuthenticator.of(configured.__send__(:parts).map { |part| current_credentials(part) })
+        end
 
         # @type var given: untyped
         given = challenge_responder_of(configured)&.given
@@ -929,9 +931,12 @@ module Petstore::Client
           cookie_str = cookies.map do |k, v|
             name = k.to_s
             value = v.to_s
-            raise ArgumentError, "Cookie name '#{name}' contains characters forbidden by RFC 6265" unless name.match?(/\A[A-Za-z0-9!#$%&'*+\-.^_`|~]+\z/)
-            raise ArgumentError, "Cookie value for '#{name}' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it" unless value.match?(/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/)
-
+            unless name.match?(/\A[A-Za-z0-9!#$%&'*+\-.^_`|~]+\z/)
+              raise ArgumentError, "Cookie name '#{name}' contains characters forbidden by RFC 6265"
+            end
+            unless value.match?(/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/)
+              raise ArgumentError, "Cookie value for '#{name}' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
+            end
             "#{name}=#{value}"
           end.join('; ')
           # A Cookie header is extended whatever its casing; an empty one holds no cookie.
@@ -993,7 +998,7 @@ module Petstore::Client
       # the client was built with.
       def call_info_of(method, url, spec_operation_id, url_template, metadata)
         bare = url.split(/[?#]/, 2).first.to_s
-        described = metadata ? metadata.to_h.slice(:tags, :summary, :deprecated, :security, :extensions) : {} # : Hash[Symbol, untyped]
+        described = metadata ? metadata.to_h.slice(:tags, :summary, :deprecated, :security, :extensions) : {} #: Hash[Symbol, untyped]
         ::Petstore::Client::CallInfo.new(
           operation_id: spec_operation_id,
           http_method: method.to_s.upcase,
@@ -1020,7 +1025,7 @@ module Petstore::Client
         status = error.respond_to?(:status_code) ? error.status_code.to_i : 0
         headers = status.positive? && error.respond_to?(:response_headers) ? error.response_headers : nil
         ::Petstore::Client::CallOutcome.new(status_code: status, headers: headers, error: error,
-                                            duration: call_duration(call_started_at), request_body_size: body_size)
+                                         duration: call_duration(call_started_at), request_body_size: body_size)
       end
 
       # The time from +call_started_at+, a reading of the client's clock taken
@@ -1043,7 +1048,9 @@ module Petstore::Client
       # Send one request. The SDK's own transport also gets +fresh_headers+, so
       # an automatic retry rebuilds the headers (and re-authenticates) first.
       def dispatch_request(method, url, headers, body, fresh_headers, call_options = {})
-        return @api_client.send_request(method, url, headers, body) unless @api_client.is_a?(::Petstore::Client::DefaultApiClient)
+        unless @api_client.is_a?(::Petstore::Client::DefaultApiClient)
+          return @api_client.send_request(method, url, headers, body)
+        end
 
         @api_client.send_request(method, url, headers, body, retry_headers: fresh_headers, **call_options)
       rescue ::Petstore::Client::Errors::ApiException => e
@@ -1082,7 +1089,9 @@ module Petstore::Client
                 "#{@api_client.class} cannot stream: it does not implement send_streaming, so an operation " \
                 'that returns a stream cannot be called through it'
         end
-        return @api_client.send_streaming(method, url, headers, body) unless @api_client.is_a?(::Petstore::Client::DefaultApiClient)
+        unless @api_client.is_a?(::Petstore::Client::DefaultApiClient)
+          return @api_client.send_streaming(method, url, headers, body)
+        end
 
         @api_client.send_streaming(method, url, headers, body, retry_headers: fresh_headers, **call_options)
       rescue ::Petstore::Client::Errors::ApiException => e
@@ -1253,7 +1262,9 @@ module Petstore::Client
         return call_options unless timeout
 
         elapsed_ms = ((::Petstore::Client.clock_of(@api_client).monotonic - started_at) * 1000).floor
-        raise ::Petstore::Client::Errors::NetworkTimeoutException.new(message: 'The call timed out before it was sent') if elapsed_ms >= timeout
+        if elapsed_ms >= timeout
+          raise ::Petstore::Client::Errors::NetworkTimeoutException.new(message: 'The call timed out before it was sent')
+        end
 
         call_options.merge(timeout: timeout - elapsed_ms)
       end
@@ -1271,7 +1282,9 @@ module Petstore::Client
       # Adds the headers of one call to +headers+; a name replaces one of the
       # same name whatever its casing (RFC 9110 section 5.1).
       def merge_call_headers(headers, extra)
-        raise ArgumentError, 'Invalid headers: must be a Hash of String names to String values' unless extra.is_a?(Hash) && extra.all? { |name, value| name.is_a?(String) && value.is_a?(String) }
+        unless extra.is_a?(Hash) && extra.all? { |name, value| name.is_a?(String) && value.is_a?(String) }
+          raise ArgumentError, 'Invalid headers: must be a Hash of String names to String values'
+        end
 
         extra.each { |name, value| replace_header(headers, name, value) }
       end
@@ -1379,7 +1392,9 @@ module Petstore::Client
                        ::Petstore::Client::ObjectSerializer.stringify(item)
                      end
               # A string that is not valid UTF-8 would be percent-encoded byte by byte, which sends different data.
-              raise ::Petstore::Client::Errors::SerializationException, 'A form field is not valid Unicode' unless text.to_s.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+              unless text.to_s.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+                raise ::Petstore::Client::Errors::SerializationException, 'A form field is not valid Unicode'
+              end
 
               [key.to_s, text, allow_reserved]
             end

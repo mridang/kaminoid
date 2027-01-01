@@ -36,9 +36,7 @@ class AuditShelvesResponse {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize AuditShelvesResponse: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize AuditShelvesResponse: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is List<ShelfSlot> || v is Map<String, Object> || false)) {
@@ -56,10 +54,7 @@ class AuditShelvesResponse {
   factory AuditShelvesResponse.fromJson(Object? json) {
     try {
       return AuditShelvesResponse(
-        ((Object? e) => deserializeArray(
-          e,
-          (Object? e) => ShelfSlot.fromJson(e as Map<String, dynamic>),
-        ))(json),
+        ((Object? e) => deserializeArray(e, (Object? e) => ShelfSlot.fromJson(e as Map<String, dynamic>)))(json),
       );
     } catch (_) {}
     try {
@@ -70,9 +65,7 @@ class AuditShelvesResponse {
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException rather than
        returning a silently-empty union that drops the payload. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for AuditShelvesResponse',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for AuditShelvesResponse');
   }
 
   /// Re-encodes a decoded value to its JSON wire form. Byte values are

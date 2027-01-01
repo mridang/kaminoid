@@ -20,7 +20,9 @@ pub struct AccessRefusalError {
 impl AccessRefusalError {
     /// Creates a new AccessRefusalError instance with required parameters.
     pub fn new() -> Self {
-        Self { code: None }
+        Self {
+            code: None,
+        }
     }
 
     /// Returns this value with `code` replaced, every other field kept.

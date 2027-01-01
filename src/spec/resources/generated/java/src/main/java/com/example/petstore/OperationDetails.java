@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -25,109 +24,109 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface OperationDetails {
 
-  /**
-   * The operation id exactly as written in the spec.
-   *
-   * @return the operation id exactly as written in the spec
-   */
-  String operationId();
-
-  /**
-   * The upper-case HTTP method.
-   *
-   * @return the upper-case HTTP method
-   */
-  String method();
-
-  /**
-   * The spec path template of the operation without the server base path.
-   *
-   * @return the spec path template of the operation without the server base path
-   */
-  String urlTemplate();
-
-  /**
-   * The tags of the operation, in document order.
-   *
-   * @return the tags of the operation, in document order
-   */
-  String[] tags();
-
-  /**
-   * The summary of the operation, empty when it has none.
-   *
-   * @return the summary of the operation, empty when it has none
-   */
-  String summary();
-
-  /**
-   * Whether the operation is deprecated.
-   *
-   * @return whether the operation is deprecated
-   */
-  boolean deprecated();
-
-  /**
-   * The security alternatives of the operation.
-   *
-   * @return the security alternatives of the operation
-   */
-  Alternative[] security();
-
-  /**
-   * The vendor extensions of the operation.
-   *
-   * @return the vendor extensions of the operation
-   */
-  Extension[] extensions();
-
-  /** One security alternative: the schemes that are needed together. */
-  @Retention(RetentionPolicy.RUNTIME)
-  @Target({})
-  @interface Alternative {
     /**
-     * The schemes of the alternative, empty when security is optional.
+     * The operation id exactly as written in the spec.
      *
-     * @return the schemes of the alternative, empty when security is optional
+     * @return the operation id exactly as written in the spec
      */
-    Requirement[] value();
-  }
-
-  /** One security scheme of an alternative. */
-  @Retention(RetentionPolicy.RUNTIME)
-  @Target({})
-  @interface Requirement {
-    /**
-     * The name of the scheme.
-     *
-     * @return the name of the scheme
-     */
-    String scheme();
+    String operationId();
 
     /**
-     * The scopes asked of it.
+     * The upper-case HTTP method.
      *
-     * @return the scopes asked of it
+     * @return the upper-case HTTP method
      */
-    String[] scopes();
-  }
-
-  /** One vendor extension. */
-  @Retention(RetentionPolicy.RUNTIME)
-  @Target({})
-  @interface Extension {
-    /**
-     * The name, which starts with {@code x-}.
-     *
-     * @return the name, which starts with {@code x-}
-     */
-    String name();
+    String method();
 
     /**
-     * The value as JSON text.
+     * The spec path template of the operation without the server base path.
      *
-     * @return the value as JSON text
+     * @return the spec path template of the operation without the server base path
      */
-    String value();
-  }
+    String urlTemplate();
+
+    /**
+     * The tags of the operation, in document order.
+     *
+     * @return the tags of the operation, in document order
+     */
+    String[] tags();
+
+    /**
+     * The summary of the operation, empty when it has none.
+     *
+     * @return the summary of the operation, empty when it has none
+     */
+    String summary();
+
+    /**
+     * Whether the operation is deprecated.
+     *
+     * @return whether the operation is deprecated
+     */
+    boolean deprecated();
+
+    /**
+     * The security alternatives of the operation.
+     *
+     * @return the security alternatives of the operation
+     */
+    Alternative[] security();
+
+    /**
+     * The vendor extensions of the operation.
+     *
+     * @return the vendor extensions of the operation
+     */
+    Extension[] extensions();
+
+    /** One security alternative: the schemes that are needed together. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target({})
+    @interface Alternative {
+        /**
+         * The schemes of the alternative, empty when security is optional.
+         *
+         * @return the schemes of the alternative, empty when security is optional
+         */
+        Requirement[] value();
+    }
+
+    /** One security scheme of an alternative. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target({})
+    @interface Requirement {
+        /**
+         * The name of the scheme.
+         *
+         * @return the name of the scheme
+         */
+        String scheme();
+
+        /**
+         * The scopes asked of it.
+         *
+         * @return the scopes asked of it
+         */
+        String[] scopes();
+    }
+
+    /** One vendor extension. */
+    @Retention(RetentionPolicy.RUNTIME)
+    @Target({})
+    @interface Extension {
+        /**
+         * The name, which starts with {@code x-}.
+         *
+         * @return the name, which starts with {@code x-}
+         */
+        String name();
+
+        /**
+         * The value as JSON text.
+         *
+         * @return the value as JSON text
+         */
+        String value();
+    }
 }

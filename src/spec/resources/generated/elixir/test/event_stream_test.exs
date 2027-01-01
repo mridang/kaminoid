@@ -41,12 +41,7 @@ defmodule PetstoreClient.EventStreamTest do
 
     opener = fn request_opts ->
       headers = Keyword.get(request_opts, :headers, %{})
-
-      number =
-        Agent.get_and_update(agent, fn ids ->
-          {length(ids) + 1, ids ++ [Map.get(headers, "Last-Event-ID", "")]}
-        end)
-
+      number = Agent.get_and_update(agent, fn ids -> {length(ids) + 1, ids ++ [Map.get(headers, "Last-Event-ID", "")]} end)
       connections |> Enum.at(min(number, length(connections)) - 1) |> answer()
     end
 
@@ -126,11 +121,7 @@ defmodule PetstoreClient.EventStreamTest do
       end
     end
 
-    stream =
-      "\x1e1\n\x1e2\n\x1enope\n\x1e4\n"
-      |> bytes()
-      |> JsonLinesStream.from_source(decoder, 1024, true)
-
+    stream = "\x1e1\n\x1e2\n\x1enope\n\x1e4\n" |> bytes() |> JsonLinesStream.from_source(decoder, 1024, true)
     parent = self()
 
     error =
@@ -152,8 +143,7 @@ defmodule PetstoreClient.EventStreamTest do
 
   @tag bhv: "streaming039"
   test "a multipart/mixed stream yields one decoded item per part and ignores the preamble and the epilogue" do
-    body =
-      "preamble\r\n--XYZ\r\nContent-Type: application/json\r\n\r\na\r\n--XYZ\r\n\r\nb\r\n--XYZ--\r\nepilogue\r\n"
+    body = "preamble\r\n--XYZ\r\nContent-Type: application/json\r\n\r\na\r\n--XYZ\r\n\r\nb\r\n--XYZ--\r\nepilogue\r\n"
 
     assert parts(body) == ["a", "b"]
   end
@@ -202,19 +192,13 @@ defmodule PetstoreClient.EventStreamTest do
 
   @tag bhv: "streaming044"
   test "a multipart/mixed response with no boundary is a serialization error" do
-    error =
-      assert_raise SerializationException, fn ->
-        parts("--XYZ\n\na\n--XYZ--\n", "multipart/mixed")
-      end
-
+    error = assert_raise SerializationException, fn -> parts("--XYZ\n\na\n--XYZ--\n", "multipart/mixed") end
     assert error.message =~ "no boundary"
   end
 
   @tag bhv: "streaming045"
   test "a JSON stream is read in the framing of its response content type" do
-    lines =
-      "1\n2\n" |> bytes("application/jsonl") |> JsonLinesStream.from_source(& &1, 1024, true)
-
+    lines = "1\n2\n" |> bytes("application/jsonl") |> JsonLinesStream.from_source(& &1, 1024, true)
     assert Enum.to_list(lines) == ["1", "2"]
     assert parts("\x1e1\n\x1e2\n", "application/json-seq; charset=utf-8") == ["1", "2"]
   end
@@ -247,9 +231,7 @@ defmodule PetstoreClient.EventStreamTest do
 
     assert_received {:record, %{"a" => 1}}
     refute_received {:record, _}
-
-    assert error.message ==
-             "Record 2 of the JSON sequence response does not decode: the item is null"
+    assert error.message == "Record 2 of the JSON sequence response does not decode: the item is null"
   end
 
   @tag bhv: "langelixir097"
@@ -261,34 +243,17 @@ defmodule PetstoreClient.EventStreamTest do
 
   @tag bhv: "streaming005"
   test "a line or event longer than the limit raises a serialization error and ends the stream" do
-    lines =
-      ("ok\n" <> String.duplicate("x", 50) <> "\nlater\n")
-      |> bytes()
-      |> JsonLinesStream.from_source(& &1, 10)
-
+    lines = "ok\n" <> String.duplicate("x", 50) <> "\nlater\n" |> bytes() |> JsonLinesStream.from_source(& &1, 10)
     parent = self()
 
-    too_long =
-      assert_raise SerializationException, fn ->
-        Enum.each(lines, fn item -> send(parent, {:line, item}) end)
-      end
-
-    assert Exception.message(too_long) =~
-             "Line 2 of the JSON Lines response is too long: A line is longer than 10 bytes"
-
+    too_long = assert_raise SerializationException, fn -> Enum.each(lines, fn item -> send(parent, {:line, item}) end) end
+    assert Exception.message(too_long) =~ "Line 2 of the JSON Lines response is too long: A line is longer than 10 bytes"
     assert_received {:line, "ok"}
     refute_received {:line, "later"}
 
-    {events, _agent} =
-      sse(["data: " <> String.duplicate("y", 50) <> "\n\n"],
-        reconnect_delay: 1,
-        max_event_bytes: 10
-      )
-
+    {events, _agent} = sse(["data: " <> String.duplicate("y", 50) <> "\n\n"], reconnect_delay: 1, max_event_bytes: 10)
     too_long = assert_raise SerializationException, fn -> Enum.to_list(events) end
-
-    assert Exception.message(too_long) =~
-             "An event of the stream is too long: A line is longer than 10 bytes"
+    assert Exception.message(too_long) =~ "An event of the stream is too long: A line is longer than 10 bytes"
   end
 
   @tag bhv: "sse001"
@@ -301,9 +266,7 @@ defmodule PetstoreClient.EventStreamTest do
 
     {stream, _agent} = sse(["id: 7\nevent: tick\nretry: 250\ndata: one\n\n"])
 
-    assert [%ServerSentEvent{id: "7", event: "tick", data: "one", retry: 250, raw: "one"}] =
-             Enum.take(stream, 1)
-
+    assert [%ServerSentEvent{id: "7", event: "tick", data: "one", retry: 250, raw: "one"}] = Enum.take(stream, 1)
     # An event prints its name and id, never its data.
     shown = inspect(%ServerSentEvent{id: "7", event: "tick", data: "secret", raw: "secret"})
     assert shown == ~s(#PetstoreClient.ServerSentEvent<event: "tick", id: "7">)
@@ -311,12 +274,7 @@ defmodule PetstoreClient.EventStreamTest do
 
   @tag bhv: "langelixir099"
   test "the text form of an event shows its name and id and never its data" do
-    event = %ServerSentEvent{
-      id: "7",
-      event: "tick",
-      data: "secret-payload",
-      raw: "secret-payload"
-    }
+    event = %ServerSentEvent{id: "7", event: "tick", data: "secret-payload", raw: "secret-payload"}
 
     text = inspect(event)
 
@@ -340,9 +298,7 @@ defmodule PetstoreClient.EventStreamTest do
 
     {parser, events} = EventStream.parse(EventStream.new_parser(1024), "data: a\r")
     {_parser, more} = EventStream.parse(parser, "\ndata: b\r\n\r\n")
-
-    assert events ++ more == [%{id: nil, event: "message", data: "a\nb", retry: nil}],
-           "a CRLF split across two chunks is one line end"
+    assert events ++ more == [%{id: nil, event: "message", data: "a\nb", retry: nil}], "a CRLF split across two chunks is one line end"
   end
 
   @tag bhv: "sse004"
@@ -362,15 +318,10 @@ defmodule PetstoreClient.EventStreamTest do
       end
     end
 
-    {stream, _agent} =
-      sse(["data: 1\n\ndata: oops\n\ndata: 3\n\n"], [reconnect_delay: 1], decoder: decoder)
-
+    {stream, _agent} = sse(["data: 1\n\ndata: oops\n\ndata: 3\n\n"], [reconnect_delay: 1], decoder: decoder)
     parent = self()
 
-    assert_raise SerializationException, fn ->
-      Enum.each(stream, fn event -> send(parent, {:data, event.data}) end)
-    end
-
+    assert_raise SerializationException, fn -> Enum.each(stream, fn event -> send(parent, {:data, event.data}) end) end
     assert_received {:data, 1}
     refute_received {:data, 3}
   end
@@ -396,18 +347,10 @@ defmodule PetstoreClient.EventStreamTest do
 
   @tag bhv: "sse010"
   test "an SSE reconnect counter resets after an event is received" do
-    {stream, _agent} =
-      sse(["data: a\n\n", "data: b\n\n", "data: c\n\n", ""],
-        reconnect_delay: 1,
-        max_reconnects: 1
-      )
-
+    {stream, _agent} = sse(["data: a\n\n", "data: b\n\n", "data: c\n\n", ""], reconnect_delay: 1, max_reconnects: 1)
     parent = self()
 
-    assert_raise StreamException, fn ->
-      Enum.each(stream, fn event -> send(parent, {:data, event.data}) end)
-    end
-
+    assert_raise StreamException, fn -> Enum.each(stream, fn event -> send(parent, {:data, event.data}) end) end
     assert_received {:data, "a"}
     assert_received {:data, "b"}
     assert_received {:data, "c"}
@@ -421,7 +364,7 @@ defmodule PetstoreClient.EventStreamTest do
 
     missing = ApiException.exception(message: "missing", status_code: 404, response_body: "{}")
     {refused, _agent} = sse(["data: a\n\n", missing])
-    assert %{status_code: 404} = assert_raise(ApiException, fn -> Enum.to_list(refused) end)
+    assert %{status_code: 404} = assert_raise ApiException, fn -> Enum.to_list(refused) end
 
     html = ByteStream.new(200, %{"content-type" => "text/html"}, [])
     html = %{html | request_path: "/items/events"}
@@ -471,22 +414,12 @@ defmodule PetstoreClient.EventStreamTest do
     for value <- [-2, -5, 1.5] do
       {opener, agent} = script(["data: a\n\n"])
 
-      refusal =
-        assert_raise ArgumentError, fn -> SseStream.open(opener, [max_reconnects: value], []) end
-
-      assert refusal.message ==
-               "Invalid maxReconnects: must be -1 or more (got #{inspect(value)})"
-
+      refusal = assert_raise ArgumentError, fn -> SseStream.open(opener, [max_reconnects: value], []) end
+      assert refusal.message == "Invalid maxReconnects: must be -1 or more (got #{inspect(value)})"
       assert ids(agent) == []
 
-      refusal =
-        assert_raise ArgumentError, fn ->
-          JsonLinesStream.open(opener, [max_reconnects: value], [])
-        end
-
-      assert refusal.message ==
-               "Invalid maxReconnects: must be -1 or more (got #{inspect(value)})"
-
+      refusal = assert_raise ArgumentError, fn -> JsonLinesStream.open(opener, [max_reconnects: value], []) end
+      assert refusal.message == "Invalid maxReconnects: must be -1 or more (got #{inspect(value)})"
       assert ids(agent) == []
     end
   end
@@ -496,22 +429,12 @@ defmodule PetstoreClient.EventStreamTest do
     for value <- [-1, 1.5] do
       {opener, agent} = script(["data: a\n\n"])
 
-      refusal =
-        assert_raise ArgumentError, fn -> SseStream.open(opener, [reconnect_delay: value], []) end
-
-      assert refusal.message ==
-               "Invalid reconnectDelay: must not be negative (got #{inspect(value)})"
-
+      refusal = assert_raise ArgumentError, fn -> SseStream.open(opener, [reconnect_delay: value], []) end
+      assert refusal.message == "Invalid reconnectDelay: must not be negative (got #{inspect(value)})"
       assert ids(agent) == []
 
-      refusal =
-        assert_raise ArgumentError, fn ->
-          JsonLinesStream.open(opener, [reconnect_delay: value], [])
-        end
-
-      assert refusal.message ==
-               "Invalid reconnectDelay: must not be negative (got #{inspect(value)})"
-
+      refusal = assert_raise ArgumentError, fn -> JsonLinesStream.open(opener, [reconnect_delay: value], []) end
+      assert refusal.message == "Invalid reconnectDelay: must not be negative (got #{inspect(value)})"
       assert ids(agent) == []
     end
   end
@@ -521,17 +444,11 @@ defmodule PetstoreClient.EventStreamTest do
     for value <- [0, -1, 1.5] do
       {opener, agent} = script(["data: a\n\n"])
 
-      refusal =
-        assert_raise ArgumentError, fn -> SseStream.open(opener, [max_event_bytes: value], []) end
-
+      refusal = assert_raise ArgumentError, fn -> SseStream.open(opener, [max_event_bytes: value], []) end
       assert refusal.message == "Invalid maxEventBytes: must be positive (got #{inspect(value)})"
       assert ids(agent) == []
 
-      refusal =
-        assert_raise ArgumentError, fn ->
-          JsonLinesStream.open(opener, [max_event_bytes: value], [])
-        end
-
+      refusal = assert_raise ArgumentError, fn -> JsonLinesStream.open(opener, [max_event_bytes: value], []) end
       assert refusal.message == "Invalid maxEventBytes: must be positive (got #{inspect(value)})"
       assert ids(agent) == []
     end
@@ -559,24 +476,12 @@ defmodule PetstoreClient.EventStreamTest do
 
   @tag bhv: "sse033"
   test "an event stream reconnect reads the retry after header by the same grammar" do
-    client = %{
-      transport_options:
-        PetstoreClient.TransportOptions.new(clock: WaitCountingClock, jitter: false)
-    }
+    client = %{transport_options: PetstoreClient.TransportOptions.new(clock: WaitCountingClock, jitter: false)}
 
     for {value, millis} <- [{"1.5", 1501}, {"Sunday, 06-Nov-94 08:49:47 GMT", 1}, {"1e1", 3}] do
       Process.delete(WaitCountingClock)
-
-      busy =
-        ApiException.exception(
-          message: "busy",
-          status_code: 503,
-          response_headers: %{"retry-after" => value},
-          response_body: "{}"
-        )
-
-      {stream, _agent} =
-        sse(["data: a\n\n", busy, no_content()], [reconnect_delay: 1], api_client: client)
+      busy = ApiException.exception(message: "busy", status_code: 503, response_headers: %{"retry-after" => value}, response_body: "{}")
+      {stream, _agent} = sse(["data: a\n\n", busy, no_content()], [reconnect_delay: 1], api_client: client)
 
       assert data_of(stream) == ["a"]
       assert {value, WaitCountingClock.waited()} == {value, millis}
@@ -585,8 +490,7 @@ defmodule PetstoreClient.EventStreamTest do
 
   @tag bhv: "sse014"
   test "an SSE retry field that is not digits and an id containing NUL are ignored" do
-    {parser, [event]} =
-      EventStream.parse(EventStream.new_parser(1024), "retry: 12x\nid: a\0b\ndata: x\n\n")
+    {parser, [event]} = EventStream.parse(EventStream.new_parser(1024), "retry: 12x\nid: a\0b\ndata: x\n\n")
 
     assert event.data == "x"
     assert event.id == nil
@@ -599,18 +503,11 @@ defmodule PetstoreClient.EventStreamTest do
     assert data_of(off) == ["a"]
     assert length(ids(agent)) == 1
 
-    {on, _agent} =
-      sse(["data: a\n\n", "data: b\n\n", no_content()], [reconnect_delay: 1, max_reconnects: 2],
-        has_body: true
-      )
-
+    {on, _agent} = sse(["data: a\n\n", "data: b\n\n", no_content()], [reconnect_delay: 1, max_reconnects: 2], has_body: true)
     assert data_of(on) == ["a", "b"]
 
     {single_use, once_agent} =
-      sse(["data: a\n\n", "data: b\n\n", no_content()], [reconnect_delay: 1, max_reconnects: 5],
-        has_body: true,
-        single_use_body: true
-      )
+      sse(["data: a\n\n", "data: b\n\n", no_content()], [reconnect_delay: 1, max_reconnects: 5], has_body: true, single_use_body: true)
 
     assert data_of(single_use) == ["a"]
     assert length(ids(once_agent)) == 1, "a single use body is never sent again"
@@ -644,26 +541,17 @@ defmodule PetstoreClient.EventStreamTest do
 
   @tag bhv: "sse021"
   test "the configured SSE terminator ends the stream and is not delivered" do
-    {stream, _agent} =
-      sse(["data: a\n\ndata: [DONE]\n\ndata: b\n\n"], [reconnect_delay: 1], terminator: "[DONE]")
+    {stream, _agent} = sse(["data: a\n\ndata: [DONE]\n\ndata: b\n\n"], [reconnect_delay: 1], terminator: "[DONE]")
 
     assert data_of(stream) == ["a"]
   end
 
   @tag bhv: "sse022"
   test "an SSE error event raises the API error with the status and data and is not reconnected" do
-    {stream, agent} =
-      sse([
-        "event: update\ndata: fine\n\nevent: error\ndata: {\"why\":\"bad\"}\n\n",
-        "data: again\n\n"
-      ])
-
+    {stream, agent} = sse(["event: update\ndata: fine\n\nevent: error\ndata: {\"why\":\"bad\"}\n\n", "data: again\n\n"])
     parent = self()
 
-    failure =
-      assert_raise ApiException, fn ->
-        Enum.each(stream, fn event -> send(parent, {:event, event.event}) end)
-      end
+    failure = assert_raise ApiException, fn -> Enum.each(stream, fn event -> send(parent, {:event, event.event}) end) end
 
     assert failure.status_code == 200
     assert failure.response_body == ~s({"why":"bad"})

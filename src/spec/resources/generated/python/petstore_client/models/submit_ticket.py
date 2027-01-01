@@ -9,24 +9,27 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import List, Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class SubmitTicketReplyChannelsEnum(str, Enum):
     """SubmitTicket - reply_channels"""
 
-    TEXT = "text"
-    AUDIO = "audio"
+    TEXT = 'text'
+    AUDIO = 'audio'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class SubmitTicket(ApiModel):
     """
@@ -34,11 +37,8 @@ class SubmitTicket(ApiModel):
     """
 
     # Example: 'Broken latch'
-    subject: StrictStr = Field(alias="subject")
-    reply_channels: Optional[List[SubmitTicketReplyChannelsEnum]] = Field(
-        default_factory=lambda: [SubmitTicketReplyChannelsEnum.AUDIO],
-        alias="reply_channels",
-    )
+    subject: StrictStr = Field(alias='subject')
+    reply_channels: Optional[List[SubmitTicketReplyChannelsEnum]] = Field(default_factory=lambda: [SubmitTicketReplyChannelsEnum.AUDIO], alias='reply_channels')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -53,27 +53,24 @@ class SubmitTicket(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 _SubmitTicketDictRequired = typing.TypedDict(
-    "_SubmitTicketDictRequired",
+    '_SubmitTicketDictRequired',
     {
-        "subject": "StrictStr",
+        'subject': 'StrictStr',
     },
 )
 
 _SubmitTicketDictOptional = typing.TypedDict(
-    "_SubmitTicketDictOptional",
+    '_SubmitTicketDictOptional',
     {
-        "reply_channels": "Optional[List[SubmitTicketReplyChannelsEnum]]",
+        'reply_channels': 'Optional[List[SubmitTicketReplyChannelsEnum]]',
     },
     total=False,
 )
 
-
 class SubmitTicketDict(_SubmitTicketDictRequired, _SubmitTicketDictOptional):
     """The dict form of :class:`SubmitTicket`."""
-
 
 SubmitTicket.model_rebuild(raise_errors=False)

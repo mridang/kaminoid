@@ -23,14 +23,13 @@ import (
 	"strings"
 	"time"
 
+	"cloud.google.com/go/civil"
+	"github.com/shopspring/decimal"
 	errors_pkg "petstore/pkg/errors"
 	"petstore/pkg/internal/decodepath"
 	"petstore/pkg/internal/exactdecimal"
 	"petstore/pkg/internal/protoduration"
 	"petstore/pkg/models"
-
-	"cloud.google.com/go/civil"
-	"github.com/shopspring/decimal"
 )
 
 // stringifyDate formats a `format: date` value as YYYY-MM-DD, the text form of

@@ -79,7 +79,7 @@ func (v DocumentShapesSignersEnum) MarshalJSON() ([]byte, error) {
 type DocumentShapesModeEnum string
 
 const (
-	DocumentShapesModeEnumOn  DocumentShapesModeEnum = "on"
+	DocumentShapesModeEnumOn DocumentShapesModeEnum = "on"
 	DocumentShapesModeEnumOff DocumentShapesModeEnum = "off"
 )
 
@@ -139,9 +139,9 @@ func (v DocumentShapesModeEnum) MarshalJSON() ([]byte, error) {
 type DocumentShapesDirectionEnum string
 
 const (
-	DocumentShapesDirectionEnumASC   DocumentShapesDirectionEnum = "ASC"
-	DocumentShapesDirectionEnumDESC  DocumentShapesDirectionEnum = "DESC"
-	DocumentShapesDirectionEnumAsc2  DocumentShapesDirectionEnum = "asc"
+	DocumentShapesDirectionEnumASC DocumentShapesDirectionEnum = "ASC"
+	DocumentShapesDirectionEnumDESC DocumentShapesDirectionEnum = "DESC"
+	DocumentShapesDirectionEnumAsc2 DocumentShapesDirectionEnum = "asc"
 	DocumentShapesDirectionEnumDesc2 DocumentShapesDirectionEnum = "desc"
 )
 
@@ -203,7 +203,7 @@ type DocumentShapes struct {
 	/* Signers Signers, each a list of the fields to collect. */
 	// Example: [[email], [email]]
 	Signers *[][]DocumentShapesSignersEnum `json:"signers,omitempty"`
-	Mode    *DocumentShapesModeEnum        `json:"mode,omitempty"`
+	Mode *DocumentShapesModeEnum `json:"mode,omitempty"`
 	/* Validation A regular expression used for validation. */
 	// Example: (^[a-zA-Z0-9._%+-]+)
 	Validation *string `json:"validation,omitempty"`
@@ -280,7 +280,8 @@ func (o DocumentShapes) WithoutDirection() DocumentShapes {
 
 // NewDocumentShapes creates a new DocumentShapes instance.
 func NewDocumentShapes() *DocumentShapes {
-	return &DocumentShapes{}
+	return &DocumentShapes{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

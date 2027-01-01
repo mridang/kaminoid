@@ -49,7 +49,8 @@ func (o Note) WithoutText() Note {
 
 // NewNote creates a new Note instance.
 func NewNote() *Note {
-	return &Note{}
+	return &Note{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

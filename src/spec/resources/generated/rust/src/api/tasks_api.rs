@@ -16,27 +16,26 @@ use std::sync::Arc;
 use crate::api::base_api::BaseApi;
 use crate::api::base_api::CallAuth;
 use crate::api::base_api::OperationCall;
-use crate::api::options::*;
 use crate::api_client::ApiClient;
 use crate::api_client::MultipartValue;
+use crate::errors::api_exception::ApiException;
 use crate::api_result::ApiResult;
 use crate::auth::Authenticator;
 use crate::configuration::Configuration;
-use crate::errors::api_exception::ApiException;
 use crate::models::*;
+use crate::api::options::*;
 
 /// What the specification says about the `get_current_task` operation.
-const GET_CURRENT_TASK_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getCurrentTask",
-        method: "GET",
-        url_template: "/tasks/current",
-        tags: &["tasks"],
-        summary: "",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_CURRENT_TASK_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getCurrentTask",
+    method: "GET",
+    url_template: "/tasks/current",
+    tags: &["tasks"],
+    summary: "",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// TasksApi provides methods for the Tasks API group.
 #[derive(Clone)]
@@ -58,11 +57,7 @@ impl std::default::Default for TasksApi {
 
 impl TasksApi {
     /// Creates a new TasksApi instance.
-    pub fn new(
-        api_client: Arc<dyn ApiClient>,
-        config: Configuration,
-        authenticator: Option<Arc<dyn Authenticator>>,
-    ) -> Self {
+    pub fn new(api_client: Arc<dyn ApiClient>, config: Configuration, authenticator: Option<Arc<dyn Authenticator>>) -> Self {
         Self {
             base: BaseApi::new(api_client, config, authenticator),
         }
@@ -85,10 +80,7 @@ impl TasksApi {
     }
 
     /// Sets the default query parameters of this API.
-    pub(crate) fn with_default_query_params(
-        mut self,
-        params: Vec<(String, crate::json_value::JsonValue)>,
-    ) -> Self {
+    pub(crate) fn with_default_query_params(mut self, params: Vec<(String, crate::json_value::JsonValue)>) -> Self {
         self.base = self.base.with_default_query_params(params);
         self
     }
@@ -99,8 +91,12 @@ impl TasksApi {
     pub async fn get_current_task(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> Result<Task, crate::Error> {
-        let result = self.get_current_task_with_http_info(options).await?;
+        let result = self.get_current_task_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -124,12 +120,18 @@ impl TasksApi {
     pub async fn get_current_task_with_http_info(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> Result<ApiResult<Task>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_current_task_prepared_call(options, None)?;
+        let call =
+self.get_current_task_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_current_task_invoke(call).await?)
     }
 
@@ -141,8 +143,14 @@ impl TasksApi {
     pub async fn get_current_task_as_request(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_current_task_prepared_call(options, None)?;
+        let call =
+self.get_current_task_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -154,12 +162,15 @@ impl TasksApi {
     pub async fn get_current_task_with_streaming_response(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_current_task_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_current_task_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_current_task operation and describes its call,
@@ -218,6 +229,7 @@ impl TasksApi {
     ) -> Result<ApiResult<Task>, Box<dyn std::error::Error + Send + Sync>> {
         self.base.invoke_api_for_result::<Task>(call.params()).await
     }
+
 }
 
 /// The contract of [`TasksApi`]: every operation of the Tasks API group and its
@@ -231,6 +243,7 @@ pub trait TasksApiTrait {
     fn get_current_task(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<Task, crate::Error>>;
     /// The `get_current_task` operation with its status code, headers and body.
     ///
@@ -238,6 +251,7 @@ pub trait TasksApiTrait {
     fn get_current_task_with_http_info(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Task>, crate::Error>>;
     /// The request of the `get_current_task` operation, built and not sent.
     ///
@@ -245,6 +259,7 @@ pub trait TasksApiTrait {
     fn get_current_task_as_request(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_current_task` operation with its body unread and undecoded.
     ///
@@ -252,6 +267,7 @@ pub trait TasksApiTrait {
     fn get_current_task_with_streaming_response(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
 }
 
@@ -259,28 +275,48 @@ impl TasksApiTrait for TasksApi {
     fn get_current_task(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<Task, crate::Error>> {
-        TasksApi::get_current_task(self, options)
+        TasksApi::get_current_task(
+            self,
+            options,
+
+        )
     }
 
     fn get_current_task_with_http_info(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Task>, crate::Error>> {
-        TasksApi::get_current_task_with_http_info(self, options)
+        TasksApi::get_current_task_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_current_task_as_request(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        TasksApi::get_current_task_as_request(self, options)
+        TasksApi::get_current_task_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_current_task_with_streaming_response(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        TasksApi::get_current_task_with_streaming_response(self, options)
+        TasksApi::get_current_task_with_streaming_response(
+            self,
+            options,
+
+        )
     }
 }

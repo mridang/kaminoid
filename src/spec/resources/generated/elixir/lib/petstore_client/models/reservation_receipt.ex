@@ -108,4 +108,5 @@ defmodule PetstoreClient.Models.ReservationReceipt do
       treatment: "TreatmentChoice"
     }
   end
+
 end

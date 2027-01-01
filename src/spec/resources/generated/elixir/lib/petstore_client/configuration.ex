@@ -65,8 +65,7 @@ defmodule PetstoreClient.Configuration do
       masked = %{
         config
         | default_headers: PetstoreClient.TransportOptions.redact_headers(config.default_headers),
-          default_query_params:
-            PetstoreClient.TransportOptions.redact_headers(config.default_query_params),
+          default_query_params: PetstoreClient.TransportOptions.redact_headers(config.default_query_params),
           call_hook: if(config.call_hook, do: :set)
       }
 
@@ -133,8 +132,7 @@ defmodule PetstoreClient.Configuration do
     * `variables` - Variable overrides (defaults to an empty map, so every
       variable uses its default value).
   """
-  @spec from_server(PetstoreClient.ServerConfiguration.t(), %{optional(String.t()) => String.t()}) ::
-          t()
+  @spec from_server(PetstoreClient.ServerConfiguration.t(), %{optional(String.t()) => String.t()}) :: t()
   def from_server(server_config, variables \\ %{}) do
     new(base_url: PetstoreClient.ServerConfiguration.url(server_config, variables))
   end

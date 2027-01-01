@@ -75,7 +75,7 @@ open class ApiException : OpenAPIException {
         message: String,
         cause: Throwable,
         requestMethod: String? = null,
-        requestPath: String? = null,
+        requestPath: String? = null
     ) : super(message, cause) {
         this.statusCode = 0
         this.responseHeaders = null
@@ -118,7 +118,7 @@ open class ApiException : OpenAPIException {
         statusCode: Int,
         message: String,
         responseHeaders: ResponseHeaders?,
-        cause: Throwable,
+        cause: Throwable
     ) : super(message, cause) {
         this.statusCode = statusCode
         this.responseHeaders = responseHeaders
@@ -148,7 +148,7 @@ open class ApiException : OpenAPIException {
         errorBody: Any? = null,
         cause: Throwable? = null,
         requestMethod: String? = null,
-        requestPath: String? = null,
+        requestPath: String? = null
     ) : super(message, cause) {
         this.statusCode = statusCode
         this.responseHeaders = responseHeaders
@@ -261,8 +261,7 @@ open class ApiException : OpenAPIException {
                 // Route through ObjectSerializer so the nesting-depth
                 // cap refuses a deeply-nested error payload before it
                 // can recurse through the call stack.
-                ObjectSerializer()
-                    .parseToJsonElement(responseBody)
+                ObjectSerializer().parseToJsonElement(responseBody)
                     .takeIf { it !is JsonPrimitive || it.isString || jsonLiteral.matches(it.content) }
             } catch (_: SerializationException) {
                 null
@@ -313,11 +312,8 @@ open class ApiException : OpenAPIException {
      * 501, the statuses the client itself retries.
      */
     open val isRetryable: Boolean
-        get() =
-            statusCode == 408 ||
-                statusCode == 409 ||
-                statusCode == 429 ||
-                (statusCode in 500..599 && statusCode != 501)
+        get() = statusCode == 408 || statusCode == 409 || statusCode == 429 ||
+            (statusCode in 500..599 && statusCode != 501)
 
     /** The request id the server sent in the `x-request-id` response header, or null when it is absent. */
     val requestId: String?
@@ -351,10 +347,9 @@ open class ApiException : OpenAPIException {
      */
     override fun toString(): String {
         val detail = message
-        val rendered =
-            StringBuilder(
-                if (detail.isNullOrEmpty()) "Error message: the server returns an error" else detail,
-            )
+        val rendered = StringBuilder(
+            if (detail.isNullOrEmpty()) "Error message: the server returns an error" else detail,
+        )
         if (statusCode != 0) {
             rendered.append("\nHTTP status code: ").append(statusCode)
         }
@@ -386,11 +381,7 @@ private val PLAIN_LINE =
     Regex("[ \\t\\r\\n]*([^\\x00-\\x20\\x7f\\uFFFD<{\\[][^\\x00-\\x1f\\x7f\\uFFFD]*?)[ \\t\\r\\n]*")
 
 /** The words the server sent: a member of a JSON object, a JSON string or a short plain text body. */
-private fun serverMessage(
-    decoded: JsonElement?,
-    responseBody: String?,
-    markedField: String?,
-): String? =
+private fun serverMessage(decoded: JsonElement?, responseBody: String?, markedField: String?): String? =
     when (decoded) {
         null -> plainText(responseBody)
         is JsonObject -> (listOfNotNull(markedField) + MESSAGE_FIELDS).firstNotNullOfOrNull { words(decoded[it]) }
@@ -451,7 +442,8 @@ private fun maskCredentialHeaders(headers: ResponseHeaders): Map<String, List<St
     }
 
 /** Whether a lower-cased header name carries a credential or a cookie, by its name. */
-private fun isCredentialHeader(lower: String): Boolean = lower in CREDENTIAL_HEADER_NAMES || lower.contains("key") || lower.contains("secret") || lower.contains("token")
+private fun isCredentialHeader(lower: String): Boolean =
+    lower in CREDENTIAL_HEADER_NAMES || lower.contains("key") || lower.contains("secret") || lower.contains("token")
 
 /**
  * The body as shown in the rendered form: at most [MAX_RENDERED_BODY_BYTES] UTF-8 bytes (never
@@ -468,12 +460,7 @@ private fun renderBody(body: String): String {
     val escaped = StringBuilder(shown.length)
     for (c in shown) {
         if (c.code < 0x20 || c.code == 0x7F) {
-            escaped.append("\\x").append(
-                c.code
-                    .toString(16)
-                    .uppercase()
-                    .padStart(2, '0'),
-            )
+            escaped.append("\\x").append(c.code.toString(16).uppercase().padStart(2, '0'))
         } else {
             escaped.append(c)
         }

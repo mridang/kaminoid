@@ -103,4 +103,5 @@ defmodule PetstoreClient.Models.ReservedWordRequired do
       event: "String.t()"
     }
   end
+
 end

@@ -19,7 +19,10 @@ class AttachPetImageRequest {
 
   final String? note;
 
-  const AttachPetImageRequest({required this.image, this.note});
+  const AttachPetImageRequest({
+    required this.image,
+    this.note,
+  });
 
   /// Creates a [AttachPetImageRequest] from a JSON map.
   factory AttachPetImageRequest.fromJson(Map<String, dynamic> json) {
@@ -32,10 +35,10 @@ class AttachPetImageRequest {
       throw missingField(json, 'image', 'AttachPetImageRequest');
     }
     try {
-      return AttachPetImageRequest(
-        image: decodeAt('image', () => json['image'] as Uint8List),
-        note: decodeAt('note', () => json['note'] as String?),
-      );
+    return AttachPetImageRequest(
+      image: decodeAt('image', () => json['image'] as Uint8List),
+      note: decodeAt('note', () => json['note'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('AttachPetImageRequest', e);
     }
@@ -56,7 +59,10 @@ class AttachPetImageRequest {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  AttachPetImageRequest copyWith({Uint8List? image, Object? note = copyUnset}) {
+  AttachPetImageRequest copyWith({
+    Uint8List? image,
+    Object? note = copyUnset,
+  }) {
     return AttachPetImageRequest(
       image: image ?? this.image,
       note: copyField<String>(note, this.note),
@@ -81,8 +87,7 @@ class AttachPetImageRequest {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([const DeepCollectionEquality().hash(image), note]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(image), note]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

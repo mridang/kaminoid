@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,10 +13,13 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** File2. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = File2.Builder.class)
 public class File2 {
 
-  /** The {@code checksum} property. */
+  /**
+   * The {@code checksum} property.
+   */
   @JsonProperty("checksum")
   @Nullable
   public final String checksum;
@@ -32,7 +34,8 @@ public class File2 {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private File2(Builder builder) {
     builder.requireNullableProperties();
-    this.checksum = builder.checksum;
+    this.checksum =
+        builder.checksum;
   }
 
   /**
@@ -45,8 +48,8 @@ public class File2 {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -82,7 +85,8 @@ public class File2 {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.

@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,10 +13,48 @@ import com.example.petstore.ApiResult;
 import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
+import com.example.petstore.JsonLinesStream;
 import com.example.petstore.Paginator;
-import com.example.petstore.api.options.AddPetLabelFormOptions;
-import com.example.petstore.api.options.AddPetLabelOptions;
+import com.example.petstore.SseStream;
+import com.example.petstore.StreamOptions;
+import com.example.petstore.errors.ApiException;
+import com.example.petstore.models.Adoption;
+import com.example.petstore.models.ApiResponse;
+import com.example.petstore.models.Bucket;
+import java.time.Duration;
+import java.util.List;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import com.example.petstore.models.Pet;
+import com.example.petstore.models.PetAfterPage;
+import com.example.petstore.models.PetArchivePage;
+import com.example.petstore.models.PetCatalogPage;
+import com.example.petstore.models.PetCriteria;
+import com.example.petstore.models.PetEventPage;
+import com.example.petstore.models.PetLabel;
+import com.example.petstore.models.PetMatchPage;
+import com.example.petstore.models.PetNextUrlPage;
+import com.example.petstore.models.PetNotePage;
+import com.example.petstore.models.PetOffsetPage;
+import com.example.petstore.models.PetPageNumberPage;
+import com.example.petstore.models.PetPassport;
+import com.example.petstore.models.PetProfileUpdate;
+import com.example.petstore.models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields;
+import com.example.petstore.models.PetTreatment;
+import com.example.petstore.models.Photo;
+import com.example.petstore.models.PhotoMetadata;
+import com.example.petstore.models.PostNoteRequest;
+import com.example.petstore.models.SetPetAvatarRequest;
+import com.example.petstore.models.SetPetAvatarThumbnailRequest;
+import com.example.petstore.models.Swatch;
+import com.example.petstore.models.Tag;
+import java.net.URI;
+import com.example.petstore.BodySource;
+import com.example.petstore.ByteStream;
+import java.util.Map;
 import com.example.petstore.api.options.AddPetOptions;
+import com.example.petstore.api.options.AddPetLabelOptions;
+import com.example.petstore.api.options.AddPetLabelFormOptions;
 import com.example.petstore.api.options.AddPetPhotosOptions;
 import com.example.petstore.api.options.AddPetTreatmentOptions;
 import com.example.petstore.api.options.AppendPetNoteOptions;
@@ -36,8 +73,8 @@ import com.example.petstore.api.options.GetPetByIdOptions;
 import com.example.petstore.api.options.GetPetByNameOptions;
 import com.example.petstore.api.options.GetPetByNoteOptions;
 import com.example.petstore.api.options.GetPetPassportOptions;
-import com.example.petstore.api.options.GetPetPhotoJpegOptions;
 import com.example.petstore.api.options.GetPetPhotoOptions;
+import com.example.petstore.api.options.GetPetPhotoJpegOptions;
 import com.example.petstore.api.options.GetPetPhotoPngOptions;
 import com.example.petstore.api.options.GetPetSummaryOptions;
 import com.example.petstore.api.options.GetPetTagOptions;
@@ -59,6827 +96,6233 @@ import com.example.petstore.api.options.RecordPetCatalogEntryOptions;
 import com.example.petstore.api.options.RegisterPetWebhookOptions;
 import com.example.petstore.api.options.SchedulePetReminderOptions;
 import com.example.petstore.api.options.SearchPetsByOwnerOptions;
-import com.example.petstore.api.options.SetPetAvatarJpegOptions;
 import com.example.petstore.api.options.SetPetAvatarOptions;
+import com.example.petstore.api.options.SetPetAvatarJpegOptions;
 import com.example.petstore.api.options.SetPetAvatarPngOptions;
 import com.example.petstore.api.options.SetPetAvatarThumbnailOptions;
 import com.example.petstore.api.options.SetPetPreferencesOptions;
 import com.example.petstore.api.options.UpdatePetOptions;
 import com.example.petstore.api.options.UpdatePetProfileOptions;
 import com.example.petstore.api.options.UploadPetCertificateOptions;
-import com.example.petstore.api.options.UploadPetDocumentOctetOptions;
 import com.example.petstore.api.options.UploadPetDocumentOptions;
+import com.example.petstore.api.options.UploadPetDocumentOctetOptions;
 import com.example.petstore.api.options.UploadPetScanOptions;
-import com.example.petstore.errors.ApiException;
-import com.example.petstore.models.Adoption;
-import com.example.petstore.models.ApiResponse;
-import com.example.petstore.models.Pet;
-import com.example.petstore.models.PetAfterPage;
-import com.example.petstore.models.PetArchivePage;
-import com.example.petstore.models.PetCatalogPage;
-import com.example.petstore.models.PetEventPage;
-import com.example.petstore.models.PetLabel;
-import com.example.petstore.models.PetMatchPage;
-import com.example.petstore.models.PetNextUrlPage;
-import com.example.petstore.models.PetNotePage;
-import com.example.petstore.models.PetOffsetPage;
-import com.example.petstore.models.PetPageNumberPage;
-import com.example.petstore.models.PetPassport;
-import com.example.petstore.models.PetProfileUpdate;
-import com.example.petstore.models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields;
-import com.example.petstore.models.PetTreatment;
-import com.example.petstore.models.Photo;
-import com.example.petstore.models.PostNoteRequest;
-import com.example.petstore.models.SetPetAvatarRequest;
-import com.example.petstore.models.SetPetAvatarThumbnailRequest;
-import java.time.LocalDate;
-import java.util.List;
 import javax.annotation.Nullable;
 
 /**
- * PetApiInterface is the contract of {@link PetApi}: every operation of the Pet API group and its
- * {@code WithHttpInfo} variant. Depend on it instead of the class to substitute a hand-written fake
- * in your own tests. A fake implements the full form of each operation; the convenience overloads
- * are default methods that delegate to it.
+ * PetApiInterface is the contract of {@link PetApi}: every operation of the
+ * Pet API group and its {@code WithHttpInfo} variant. Depend on it instead of the
+ * class to substitute a hand-written fake in your own tests. A fake implements the full form of
+ * each operation; the convenience overloads are default methods that delegate to it.
  */
 public interface PetApiInterface {
 
-  /**
-   * Add a new pet to the store
-   *
-   * <p>Tags: pet <br>
-   * Security: apiKeyHeader or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param pet Create a new pet in the store (required)
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  default Pet addPet(Pet pet) {
-    return addPet(pet, null);
-  }
-
-  /**
-   * Add a new pet to the store
-   *
-   * <p>Tags: pet <br>
-   * Security: apiKeyHeader or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param pet Create a new pet in the store (required)
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  default ApiResult<Pet> addPetWithHttpInfo(Pet pet) {
-    return addPetWithHttpInfo(pet, null);
-  }
-
-  /**
-   * Add a new pet to the store
-   *
-   * <p>Tags: pet <br>
-   * Security: apiKeyHeader or petStoreBearer
-   *
-   * @param pet Create a new pet in the store (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  Pet addPet(Pet pet, @Nullable AddPetOptions options);
-
-  /**
-   * Add a new pet to the store, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: apiKeyHeader or petStoreBearer
-   *
-   * @param pet Create a new pet in the store (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  ApiResult<Pet> addPetWithHttpInfo(Pet pet, @Nullable AddPetOptions options);
-
-  /**
-   * Add a new pet to the store
-   *
-   * <p>Tags: pet <br>
-   * Security: apiKeyHeader or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param pet Create a new pet in the store (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest addPetAsRequest(Pet pet, @Nullable AddPetOptions options);
-
-  /**
-   * Add a new pet to the store
-   *
-   * <p>Tags: pet <br>
-   * Security: apiKeyHeader or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param pet Create a new pet in the store (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest addPetAsRequest(Pet pet) {
-    return addPetAsRequest(pet, null);
-  }
-
-  /**
-   * Add a new pet to the store
-   *
-   * <p>Tags: pet <br>
-   * Security: apiKeyHeader or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param pet Create a new pet in the store (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream addPetWithStreamingResponse(Pet pet, @Nullable AddPetOptions options);
-
-  /**
-   * Add a new pet to the store
-   *
-   * <p>Tags: pet <br>
-   * Security: apiKeyHeader or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param pet Create a new pet in the store (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream addPetWithStreamingResponse(Pet pet) {
-    return addPetWithStreamingResponse(pet, null);
-  }
-
-  /**
-   * Add a label to a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param petLabel (required)
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default void addPetLabel(Long petId, PetLabel petLabel) {
-    addPetLabel(petId, petLabel, null);
-  }
-
-  /**
-   * Add a label to a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param petLabel (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<Void> addPetLabelWithHttpInfo(Long petId, PetLabel petLabel) {
-    return addPetLabelWithHttpInfo(petId, petLabel, null);
-  }
-
-  /**
-   * Add a label to a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Adds one label to the pet. The same body is accepted
-   * as JSON or as an application/x-www-form-urlencoded form.
-   *
-   * @param petId (required)
-   * @param petLabel (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  void addPetLabel(Long petId, PetLabel petLabel, @Nullable AddPetLabelOptions options);
-
-  /**
-   * Add a label to a pet, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Adds one label to the pet. The same body is accepted
-   * as JSON or as an application/x-www-form-urlencoded form.
-   *
-   * @param petId (required)
-   * @param petLabel (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<Void> addPetLabelWithHttpInfo(
-      Long petId, PetLabel petLabel, @Nullable AddPetLabelOptions options);
-
-  /**
-   * Add a label to a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param petLabel (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest addPetLabelAsRequest(
-      Long petId, PetLabel petLabel, @Nullable AddPetLabelOptions options);
-
-  /**
-   * Add a label to a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param petLabel (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest addPetLabelAsRequest(Long petId, PetLabel petLabel) {
-    return addPetLabelAsRequest(petId, petLabel, null);
-  }
-
-  /**
-   * Add a label to a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Adds one label to the pet. The same body is accepted
-   * as JSON or as an application/x-www-form-urlencoded form.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  void addPetLabelForm(Long petId, AddPetLabelFormOptions options);
-
-  /**
-   * Add a label to a pet, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Adds one label to the pet. The same body is accepted
-   * as JSON or as an application/x-www-form-urlencoded form.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<Void> addPetLabelFormWithHttpInfo(Long petId, AddPetLabelFormOptions options);
-
-  /**
-   * Add a label to a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest addPetLabelFormAsRequest(Long petId, AddPetLabelFormOptions options);
-
-  /**
-   * Add photos to the pet's gallery
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Uploads one or more photos with structured metadata.
-   * The metadata part is serialised as JSON within the multipart body.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code List<Photo>}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  List<Photo> addPetPhotos(Long petId, AddPetPhotosOptions options);
-
-  /**
-   * Add photos to the pet's gallery, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Uploads one or more photos with structured metadata.
-   * The metadata part is serialised as JSON within the multipart body.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<Photo>}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<List<Photo>> addPetPhotosWithHttpInfo(Long petId, AddPetPhotosOptions options);
-
-  /**
-   * Add photos to the pet's gallery
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest addPetPhotosAsRequest(Long petId, AddPetPhotosOptions options);
-
-  /**
-   * Add photos to the pet's gallery
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream addPetPhotosWithStreamingResponse(Long petId, AddPetPhotosOptions options);
-
-  /**
-   * Record a treatment for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petstore_auth (write:pets)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param petTreatment (required)
-   * @return {@code PetTreatment}
-   * @throws ApiException if fails to make API call
-   */
-  default PetTreatment addPetTreatment(Long petId, PetTreatment petTreatment) {
-    return addPetTreatment(petId, petTreatment, null);
-  }
-
-  /**
-   * Record a treatment for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petstore_auth (write:pets)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param petTreatment (required)
-   * @return the API result wrapping {@code PetTreatment}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetTreatment> addPetTreatmentWithHttpInfo(
-      Long petId, PetTreatment petTreatment) {
-    return addPetTreatmentWithHttpInfo(petId, petTreatment, null);
-  }
-
-  /**
-   * Record a treatment for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petstore_auth (write:pets)
-   *
-   * @param petId (required)
-   * @param petTreatment (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code PetTreatment}
-   * @throws ApiException if fails to make API call
-   */
-  PetTreatment addPetTreatment(
-      Long petId, PetTreatment petTreatment, @Nullable AddPetTreatmentOptions options);
-
-  /**
-   * Record a treatment for a pet, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petstore_auth (write:pets)
-   *
-   * @param petId (required)
-   * @param petTreatment (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetTreatment}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetTreatment> addPetTreatmentWithHttpInfo(
-      Long petId, PetTreatment petTreatment, @Nullable AddPetTreatmentOptions options);
-
-  /**
-   * Record a treatment for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petstore_auth (write:pets)
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param petTreatment (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest addPetTreatmentAsRequest(
-      Long petId, PetTreatment petTreatment, @Nullable AddPetTreatmentOptions options);
-
-  /**
-   * Record a treatment for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petstore_auth (write:pets)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param petTreatment (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest addPetTreatmentAsRequest(Long petId, PetTreatment petTreatment) {
-    return addPetTreatmentAsRequest(petId, petTreatment, null);
-  }
-
-  /**
-   * Record a treatment for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petstore_auth (write:pets)
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param petTreatment (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream addPetTreatmentWithStreamingResponse(
-      Long petId, PetTreatment petTreatment, @Nullable AddPetTreatmentOptions options);
-
-  /**
-   * Record a treatment for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petstore_auth (write:pets)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param petTreatment (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream addPetTreatmentWithStreamingResponse(Long petId, PetTreatment petTreatment) {
-    return addPetTreatmentWithStreamingResponse(petId, petTreatment, null);
-  }
-
-  /**
-   * Appends a note to a pet, where every option is optional and the body is a form
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @throws ApiException if fails to make API call
-   */
-  default void appendPetNote(Long petId) {
-    appendPetNote(petId, null);
-  }
-
-  /**
-   * Appends a note to a pet, where every option is optional and the body is a form
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Void> appendPetNoteWithHttpInfo(Long petId) {
-    return appendPetNoteWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Appends a note to a pet, where every option is optional and the body is a form
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  void appendPetNote(Long petId, @Nullable AppendPetNoteOptions options);
-
-  /**
-   * Appends a note to a pet, where every option is optional and the body is a form, with its status
-   * code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Void> appendPetNoteWithHttpInfo(Long petId, @Nullable AppendPetNoteOptions options);
-
-  /**
-   * Appends a note to a pet, where every option is optional and the body is a form
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest appendPetNoteAsRequest(Long petId, @Nullable AppendPetNoteOptions options);
-
-  /**
-   * Appends a note to a pet, where every option is optional and the body is a form
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest appendPetNoteAsRequest(Long petId) {
-    return appendPetNoteAsRequest(petId, null);
-  }
-
-  /**
-   * Attach files in a multipart/mixed request
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Declares multipart/mixed so a declared multipart
-   * subtype other than form-data must reach the transport.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResponse attachPetFiles(Long petId, AttachPetFilesOptions options);
-
-  /**
-   * Attach files in a multipart/mixed request, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Declares multipart/mixed so a declared multipart
-   * subtype other than form-data must reach the transport.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<ApiResponse> attachPetFilesWithHttpInfo(Long petId, AttachPetFilesOptions options);
-
-  /**
-   * Attach files in a multipart/mixed request
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest attachPetFilesAsRequest(Long petId, AttachPetFilesOptions options);
-
-  /**
-   * Attach files in a multipart/mixed request
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream attachPetFilesWithStreamingResponse(Long petId, AttachPetFilesOptions options);
-
-  /**
-   * Upload an image whose content type the caller chooses
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer The image part lists two content types, so the caller
-   * picks one (D297). The note part has a header with no fixed value, which the caller supplies
-   * (D298), and one header whose value the document fixes.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResponse attachPetImage(Long petId, AttachPetImageOptions options);
-
-  /**
-   * Upload an image whose content type the caller chooses, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer The image part lists two content types, so the caller
-   * picks one (D297). The note part has a header with no fixed value, which the caller supplies
-   * (D298), and one header whose value the document fixes.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<ApiResponse> attachPetImageWithHttpInfo(Long petId, AttachPetImageOptions options);
-
-  /**
-   * Upload an image whose content type the caller chooses
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest attachPetImageAsRequest(Long petId, AttachPetImageOptions options);
-
-  /**
-   * Upload an image whose content type the caller chooses
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream attachPetImageWithStreamingResponse(Long petId, AttachPetImageOptions options);
-
-  /**
-   * Create an adoption request
-   *
-   * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param adoption (required)
-   * @return {@code Adoption}
-   * @throws ApiException if fails to make API call
-   */
-  default Adoption createAdoption(Adoption adoption) {
-    return createAdoption(adoption, null);
-  }
-
-  /**
-   * Create an adoption request
-   *
-   * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param adoption (required)
-   * @return the API result wrapping {@code Adoption}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Adoption> createAdoptionWithHttpInfo(Adoption adoption) {
-    return createAdoptionWithHttpInfo(adoption, null);
-  }
-
-  /**
-   * Create an adoption request
-   *
-   * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write) Requires the OAuth scopes `adoptions:write` of
-   * `adoptionAuth`.
-   *
-   * @param adoption (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Adoption}
-   * @throws ApiException if fails to make API call
-   */
-  Adoption createAdoption(Adoption adoption, @Nullable CreateAdoptionOptions options);
-
-  /**
-   * Create an adoption request, with its status code, headers and body.
-   *
-   * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write)
-   *
-   * @param adoption (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Adoption}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Adoption> createAdoptionWithHttpInfo(
-      Adoption adoption, @Nullable CreateAdoptionOptions options);
-
-  /**
-   * Create an adoption request
-   *
-   * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write)
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param adoption (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest createAdoptionAsRequest(Adoption adoption, @Nullable CreateAdoptionOptions options);
-
-  /**
-   * Create an adoption request
-   *
-   * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param adoption (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest createAdoptionAsRequest(Adoption adoption) {
-    return createAdoptionAsRequest(adoption, null);
-  }
-
-  /**
-   * Create an adoption request
-   *
-   * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write)
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param adoption (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream createAdoptionWithStreamingResponse(
-      Adoption adoption, @Nullable CreateAdoptionOptions options);
-
-  /**
-   * Create an adoption request
-   *
-   * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param adoption (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream createAdoptionWithStreamingResponse(Adoption adoption) {
-    return createAdoptionWithStreamingResponse(adoption, null);
-  }
-
-  /**
-   * Deletes a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: adminBasic or machineAuth (pets:write)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId Pet id to delete (required)
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  default void deletePet(Long petId) {
-    deletePet(petId, null);
-  }
-
-  /**
-   * Deletes a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: adminBasic or machineAuth (pets:write)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId Pet id to delete (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  default ApiResult<Void> deletePetWithHttpInfo(Long petId) {
-    return deletePetWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Deletes a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: adminBasic or machineAuth (pets:write) Requires the OAuth scopes `pets:write` of
-   * `machineAuth`.
-   *
-   * @param petId Pet id to delete (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  void deletePet(Long petId, @Nullable DeletePetOptions options);
-
-  /**
-   * Deletes a pet, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: adminBasic or machineAuth (pets:write)
-   *
-   * @param petId Pet id to delete (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  ApiResult<Void> deletePetWithHttpInfo(Long petId, @Nullable DeletePetOptions options);
-
-  /**
-   * Deletes a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: adminBasic or machineAuth (pets:write)
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId Pet id to delete (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest deletePetAsRequest(Long petId, @Nullable DeletePetOptions options);
-
-  /**
-   * Deletes a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: adminBasic or machineAuth (pets:write)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId Pet id to delete (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest deletePetAsRequest(Long petId) {
-    return deletePetAsRequest(petId, null);
-  }
-
-  /**
-   * Download a vet document
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param documentId (required)
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ByteStream downloadPetDocument(Long petId, Long documentId) {
-    return downloadPetDocument(petId, documentId, null);
-  }
-
-  /**
-   * Download a vet document
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param documentId (required)
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<ByteStream> downloadPetDocumentWithHttpInfo(Long petId, Long documentId) {
-    return downloadPetDocumentWithHttpInfo(petId, documentId, null);
-  }
-
-  /**
-   * Download a vet document
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw document bytes as an octet-stream.
-   * The original MIME type is communicated via the Content-Type response header.
-   *
-   * @param petId (required)
-   * @param documentId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ByteStream downloadPetDocument(
-      Long petId, Long documentId, @Nullable DownloadPetDocumentOptions options);
-
-  /**
-   * Download a vet document, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw document bytes as an octet-stream.
-   * The original MIME type is communicated via the Content-Type response header.
-   *
-   * @param petId (required)
-   * @param documentId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ByteStream> downloadPetDocumentWithHttpInfo(
-      Long petId, Long documentId, @Nullable DownloadPetDocumentOptions options);
-
-  /**
-   * Download a vet document
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param documentId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest downloadPetDocumentAsRequest(
-      Long petId, Long documentId, @Nullable DownloadPetDocumentOptions options);
-
-  /**
-   * Download a vet document
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param documentId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest downloadPetDocumentAsRequest(Long petId, Long documentId) {
-    return downloadPetDocumentAsRequest(petId, documentId, null);
-  }
-
-  /**
-   * List pets born on a given date
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param bornOn Date of birth to match (required)
-   * @return {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   */
-  default List<Pet> findPetsBornOn(LocalDate bornOn) {
-    return findPetsBornOn(bornOn, null);
-  }
-
-  /**
-   * List pets born on a given date
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param bornOn Date of birth to match (required)
-   * @return the API result wrapping {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<List<Pet>> findPetsBornOnWithHttpInfo(LocalDate bornOn) {
-    return findPetsBornOnWithHttpInfo(bornOn, null);
-  }
-
-  /**
-   * List pets born on a given date
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param bornOn Date of birth to match (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   */
-  List<Pet> findPetsBornOn(LocalDate bornOn, @Nullable FindPetsBornOnOptions options);
-
-  /**
-   * List pets born on a given date, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param bornOn Date of birth to match (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<List<Pet>> findPetsBornOnWithHttpInfo(
-      LocalDate bornOn, @Nullable FindPetsBornOnOptions options);
-
-  /**
-   * List pets born on a given date
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param bornOn Date of birth to match (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest findPetsBornOnAsRequest(LocalDate bornOn, @Nullable FindPetsBornOnOptions options);
-
-  /**
-   * List pets born on a given date
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param bornOn Date of birth to match (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest findPetsBornOnAsRequest(LocalDate bornOn) {
-    return findPetsBornOnAsRequest(bornOn, null);
-  }
-
-  /**
-   * List pets born on a given date
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param bornOn Date of birth to match (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream findPetsBornOnWithStreamingResponse(
-      LocalDate bornOn, @Nullable FindPetsBornOnOptions options);
-
-  /**
-   * List pets born on a given date
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param bornOn Date of birth to match (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream findPetsBornOnWithStreamingResponse(LocalDate bornOn) {
-    return findPetsBornOnWithStreamingResponse(bornOn, null);
-  }
-
-  /**
-   * Finds Pets by status
-   *
-   * <p>Tags: pet, adoptions <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
-   * x-speakeasy-deprecation-replacement="listPetCatalog",
-   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @Deprecated
-  default List<Pet> findPetsByStatus() {
-    return findPetsByStatus(null);
-  }
-
-  /**
-   * Finds Pets by status
-   *
-   * <p>Tags: pet, adoptions <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
-   * x-speakeasy-deprecation-replacement="listPetCatalog",
-   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @Deprecated
-  default ApiResult<List<Pet>> findPetsByStatusWithHttpInfo() {
-    return findPetsByStatusWithHttpInfo(null);
-  }
-
-  /**
-   * Finds Pets by status
-   *
-   * <p>Tags: pet, adoptions <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
-   * x-speakeasy-deprecation-replacement="listPetCatalog",
-   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use
-   *     listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on
-   *     2027-01-31.
-   * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
-   */
-  @Deprecated
-  List<Pet> findPetsByStatus(@Nullable FindPetsByStatusOptions options);
-
-  /**
-   * Finds Pets by status, with its status code, headers and body.
-   *
-   * <p>Tags: pet, adoptions <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
-   * x-speakeasy-deprecation-replacement="listPetCatalog",
-   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use
-   *     listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on
-   *     2027-01-31.
-   * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
-   */
-  @Deprecated
-  ApiResult<List<Pet>> findPetsByStatusWithHttpInfo(@Nullable FindPetsByStatusOptions options);
-
-  /**
-   * Finds Pets by status
-   *
-   * <p>Tags: pet, adoptions <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
-   * x-speakeasy-deprecation-replacement="listPetCatalog",
-   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  @Deprecated
-  BuiltRequest findPetsByStatusAsRequest(@Nullable FindPetsByStatusOptions options);
-
-  /**
-   * Finds Pets by status
-   *
-   * <p>Tags: pet, adoptions <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
-   * x-speakeasy-deprecation-replacement="listPetCatalog",
-   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  @Deprecated
-  default BuiltRequest findPetsByStatusAsRequest() {
-    return findPetsByStatusAsRequest(null);
-  }
-
-  /**
-   * Finds Pets by status
-   *
-   * <p>Tags: pet, adoptions <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
-   * x-speakeasy-deprecation-replacement="listPetCatalog",
-   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  @Deprecated
-  ByteStream findPetsByStatusWithStreamingResponse(@Nullable FindPetsByStatusOptions options);
-
-  /**
-   * Finds Pets by status
-   *
-   * <p>Tags: pet, adoptions <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
-   * x-speakeasy-deprecation-replacement="listPetCatalog",
-   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  @Deprecated
-  default ByteStream findPetsByStatusWithStreamingResponse() {
-    return findPetsByStatusWithStreamingResponse(null);
-  }
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default Pet getExternalPetInfo(Long petId, @Nullable GetExternalPetInfoOptions options) {
-    return getExternalPetInfo(petId, null, options);
-  }
-
-  /**
-   * Get external pet info, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Pet> getExternalPetInfoWithHttpInfo(
-      Long petId, @Nullable GetExternalPetInfoOptions options) {
-    return getExternalPetInfoWithHttpInfo(petId, null, options);
-  }
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default Pet getExternalPetInfo(Long petId) {
-    return getExternalPetInfo(petId, null);
-  }
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Pet> getExternalPetInfoWithHttpInfo(Long petId) {
-    return getExternalPetInfoWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  Pet getExternalPetInfo(
-      Long petId,
-      @Nullable PetApi.GetExternalPetInfoServer server,
-      @Nullable GetExternalPetInfoOptions options);
-
-  /**
-   * Get external pet info, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Pet> getExternalPetInfoWithHttpInfo(
-      Long petId,
-      @Nullable PetApi.GetExternalPetInfoServer server,
-      @Nullable GetExternalPetInfoOptions options);
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getExternalPetInfoAsRequest(
-      Long petId,
-      @Nullable PetApi.GetExternalPetInfoServer server,
-      @Nullable GetExternalPetInfoOptions options);
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that uses the default server.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getExternalPetInfoAsRequest(
-      Long petId, @Nullable GetExternalPetInfoOptions options) {
-    return getExternalPetInfoAsRequest(petId, null, options);
-  }
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getExternalPetInfoAsRequest(Long petId) {
-    return getExternalPetInfoAsRequest(petId, null);
-  }
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream getExternalPetInfoWithStreamingResponse(
-      Long petId,
-      @Nullable PetApi.GetExternalPetInfoServer server,
-      @Nullable GetExternalPetInfoOptions options);
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that uses the default server.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream getExternalPetInfoWithStreamingResponse(
-      Long petId, @Nullable GetExternalPetInfoOptions options) {
-    return getExternalPetInfoWithStreamingResponse(petId, null, options);
-  }
-
-  /**
-   * Get external pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream getExternalPetInfoWithStreamingResponse(Long petId) {
-    return getExternalPetInfoWithStreamingResponse(petId, null);
-  }
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default Pet getMultiServerPetInfo(Long petId, @Nullable GetMultiServerPetInfoOptions options) {
-    return getMultiServerPetInfo(petId, null, options);
-  }
-
-  /**
-   * Get multi-server pet info, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Pet> getMultiServerPetInfoWithHttpInfo(
-      Long petId, @Nullable GetMultiServerPetInfoOptions options) {
-    return getMultiServerPetInfoWithHttpInfo(petId, null, options);
-  }
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default Pet getMultiServerPetInfo(Long petId) {
-    return getMultiServerPetInfo(petId, null);
-  }
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Pet> getMultiServerPetInfoWithHttpInfo(Long petId) {
-    return getMultiServerPetInfoWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  Pet getMultiServerPetInfo(
-      Long petId,
-      @Nullable PetApi.GetMultiServerPetInfoServer server,
-      @Nullable GetMultiServerPetInfoOptions options);
-
-  /**
-   * Get multi-server pet info, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Pet> getMultiServerPetInfoWithHttpInfo(
-      Long petId,
-      @Nullable PetApi.GetMultiServerPetInfoServer server,
-      @Nullable GetMultiServerPetInfoOptions options);
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getMultiServerPetInfoAsRequest(
-      Long petId,
-      @Nullable PetApi.GetMultiServerPetInfoServer server,
-      @Nullable GetMultiServerPetInfoOptions options);
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that uses the default server.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getMultiServerPetInfoAsRequest(
-      Long petId, @Nullable GetMultiServerPetInfoOptions options) {
-    return getMultiServerPetInfoAsRequest(petId, null, options);
-  }
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getMultiServerPetInfoAsRequest(Long petId) {
-    return getMultiServerPetInfoAsRequest(petId, null);
-  }
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream getMultiServerPetInfoWithStreamingResponse(
-      Long petId,
-      @Nullable PetApi.GetMultiServerPetInfoServer server,
-      @Nullable GetMultiServerPetInfoOptions options);
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that uses the default server.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream getMultiServerPetInfoWithStreamingResponse(
-      Long petId, @Nullable GetMultiServerPetInfoOptions options) {
-    return getMultiServerPetInfoWithStreamingResponse(petId, null, options);
-  }
-
-  /**
-   * Get multi-server pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream getMultiServerPetInfoWithStreamingResponse(Long petId) {
-    return getMultiServerPetInfoWithStreamingResponse(petId, null);
-  }
-
-  /**
-   * Get the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ByteStream getPetAvatar(Long petId) {
-    return getPetAvatar(petId, null);
-  }
-
-  /**
-   * Get the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<ByteStream> getPetAvatarWithHttpInfo(Long petId) {
-    return getPetAvatarWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Get the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes of the pet's current
-   * avatar.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ByteStream getPetAvatar(Long petId, @Nullable GetPetAvatarOptions options);
-
-  /**
-   * Get the pet's profile photo, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes of the pet's current
-   * avatar.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ByteStream> getPetAvatarWithHttpInfo(Long petId, @Nullable GetPetAvatarOptions options);
-
-  /**
-   * Get the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetAvatarAsRequest(Long petId, @Nullable GetPetAvatarOptions options);
-
-  /**
-   * Get the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getPetAvatarAsRequest(Long petId) {
-    return getPetAvatarAsRequest(petId, null);
-  }
-
-  /**
-   * Get the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return {@code byte[]}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default byte[] getPetAvatarThumbnail(Long petId) {
-    return getPetAvatarThumbnail(petId, null);
-  }
-
-  /**
-   * Get the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return the API result wrapping {@code byte[]}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<byte[]> getPetAvatarThumbnailWithHttpInfo(Long petId) {
-    return getPetAvatarThumbnailWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Get the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns a compact base64-encoded thumbnail suitable
-   * for embedding directly in mobile UI without a separate image request.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code byte[]}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  byte[] getPetAvatarThumbnail(Long petId, @Nullable GetPetAvatarThumbnailOptions options);
-
-  /**
-   * Get the pet's avatar thumbnail as base64, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns a compact base64-encoded thumbnail suitable
-   * for embedding directly in mobile UI without a separate image request.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code byte[]}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<byte[]> getPetAvatarThumbnailWithHttpInfo(
-      Long petId, @Nullable GetPetAvatarThumbnailOptions options);
-
-  /**
-   * Get the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetAvatarThumbnailAsRequest(
-      Long petId, @Nullable GetPetAvatarThumbnailOptions options);
-
-  /**
-   * Get the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getPetAvatarThumbnailAsRequest(Long petId) {
-    return getPetAvatarThumbnailAsRequest(petId, null);
-  }
-
-  /**
-   * Get the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream getPetAvatarThumbnailWithStreamingResponse(
-      Long petId, @Nullable GetPetAvatarThumbnailOptions options);
-
-  /**
-   * Get the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream getPetAvatarThumbnailWithStreamingResponse(Long petId) {
-    return getPetAvatarThumbnailWithStreamingResponse(petId, null);
-  }
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer Returns a single pet
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @deprecated This operation is deprecated.
-   */
-  @Deprecated
-  default Pet getPetById(Long petId, @Nullable GetPetByIdOptions options) {
-    return getPetById(petId, null, options);
-  }
-
-  /**
-   * Find pet by ID, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer Returns a single pet
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @deprecated This operation is deprecated.
-   */
-  @Deprecated
-  default ApiResult<Pet> getPetByIdWithHttpInfo(Long petId, @Nullable GetPetByIdOptions options) {
-    return getPetByIdWithHttpInfo(petId, null, options);
-  }
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @Deprecated
-  default Pet getPetById(Long petId) {
-    return getPetById(petId, null);
-  }
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @Deprecated
-  default ApiResult<Pet> getPetByIdWithHttpInfo(Long petId) {
-    return getPetByIdWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer Returns a single pet
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @deprecated This operation is deprecated.
-   */
-  @Deprecated
-  Pet getPetById(
-      Long petId, @Nullable PetApi.GetPetByIdServer server, @Nullable GetPetByIdOptions options);
-
-  /**
-   * Find pet by ID, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer Returns a single pet
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @deprecated This operation is deprecated.
-   */
-  @Deprecated
-  ApiResult<Pet> getPetByIdWithHttpInfo(
-      Long petId, @Nullable PetApi.GetPetByIdServer server, @Nullable GetPetByIdOptions options);
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  @Deprecated
-  BuiltRequest getPetByIdAsRequest(
-      Long petId, @Nullable PetApi.GetPetByIdServer server, @Nullable GetPetByIdOptions options);
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that uses the default server.
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  @Deprecated
-  default BuiltRequest getPetByIdAsRequest(Long petId, @Nullable GetPetByIdOptions options) {
-    return getPetByIdAsRequest(petId, null, options);
-  }
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  @Deprecated
-  default BuiltRequest getPetByIdAsRequest(Long petId) {
-    return getPetByIdAsRequest(petId, null);
-  }
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  @Deprecated
-  ByteStream getPetByIdWithStreamingResponse(
-      Long petId, @Nullable PetApi.GetPetByIdServer server, @Nullable GetPetByIdOptions options);
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that uses the default server.
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  @Deprecated
-  default ByteStream getPetByIdWithStreamingResponse(
-      Long petId, @Nullable GetPetByIdOptions options) {
-    return getPetByIdWithStreamingResponse(petId, null, options);
-  }
-
-  /**
-   * Find pet by ID
-   *
-   * <p>Tags: pet <br>
-   * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
-   *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
-   *     Example — Small breed ID (A common small-breed pet identifier): {@code 1} Example — Large
-   *     breed ID (A common large-breed pet identifier): {@code 42} Example — Any id of a list kept
-   *     in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal
-   *     u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  @Deprecated
-  default ByteStream getPetByIdWithStreamingResponse(Long petId) {
-    return getPetByIdWithStreamingResponse(petId, null);
-  }
-
-  /**
-   * Look up a pet by name (simple string path param + required query)
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param name (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  Pet getPetByName(String name, GetPetByNameOptions options);
-
-  /**
-   * Look up a pet by name (simple string path param + required query), with its status code,
-   * headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param name (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Pet> getPetByNameWithHttpInfo(String name, GetPetByNameOptions options);
-
-  /**
-   * Look up a pet by name (simple string path param + required query)
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param name (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetByNameAsRequest(String name, GetPetByNameOptions options);
-
-  /**
-   * Look up a pet by name (simple string path param + required query)
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param name (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream getPetByNameWithStreamingResponse(String name, GetPetByNameOptions options);
-
-  /**
-   * Look up a pet by note (required query parameters whose value may be null)
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  Pet getPetByNote(GetPetByNoteOptions options);
-
-  /**
-   * Look up a pet by note (required query parameters whose value may be null), with its status
-   * code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Pet> getPetByNoteWithHttpInfo(GetPetByNoteOptions options);
-
-  /**
-   * Look up a pet by note (required query parameters whose value may be null)
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetByNoteAsRequest(GetPetByNoteOptions options);
-
-  /**
-   * Look up a pet by note (required query parameters whose value may be null)
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream getPetByNoteWithStreamingResponse(GetPetByNoteOptions options);
-
-  /**
-   * Get the pet's passport
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta"
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return {@code PetPassport}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default PetPassport getPetPassport(Long petId) {
-    return getPetPassport(petId, null);
-  }
-
-  /**
-   * Get the pet's passport
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta"
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return the API result wrapping {@code PetPassport}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<PetPassport> getPetPassportWithHttpInfo(Long petId) {
-    return getPetPassportWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Get the pet's passport
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta" Returns a single JSON document combining the pet's
-   * profile with an embedded base64 thumbnail and base64-encoded scans of each passport page,
-   * suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this
-   * operation can change or be removed without notice.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code PetPassport}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  PetPassport getPetPassport(Long petId, @Nullable GetPetPassportOptions options);
-
-  /**
-   * Get the pet's passport, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta" Returns a single JSON document combining the pet's
-   * profile with an embedded base64 thumbnail and base64-encoded scans of each passport page,
-   * suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this
-   * operation can change or be removed without notice.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetPassport}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<PetPassport> getPetPassportWithHttpInfo(
-      Long petId, @Nullable GetPetPassportOptions options);
-
-  /**
-   * Get the pet's passport
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta"
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetPassportAsRequest(Long petId, @Nullable GetPetPassportOptions options);
-
-  /**
-   * Get the pet's passport
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta"
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getPetPassportAsRequest(Long petId) {
-    return getPetPassportAsRequest(petId, null);
-  }
-
-  /**
-   * Get the pet's passport
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta"
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream getPetPassportWithStreamingResponse(
-      Long petId, @Nullable GetPetPassportOptions options);
-
-  /**
-   * Get the pet's passport
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta"
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream getPetPassportWithStreamingResponse(Long petId) {
-    return getPetPassportWithStreamingResponse(petId, null);
-  }
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ByteStream getPetPhoto(Long petId, Long photoId) {
-    return getPetPhoto(petId, photoId, null);
-  }
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<ByteStream> getPetPhotoWithHttpInfo(Long petId, Long photoId) {
-    return getPetPhotoWithHttpInfo(petId, photoId, null);
-  }
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ByteStream getPetPhoto(Long petId, Long photoId, @Nullable GetPetPhotoOptions options);
-
-  /**
-   * Get a photo or its metadata, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ByteStream> getPetPhotoWithHttpInfo(
-      Long petId, Long photoId, @Nullable GetPetPhotoOptions options);
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetPhotoAsRequest(Long petId, Long photoId, @Nullable GetPetPhotoOptions options);
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getPetPhotoAsRequest(Long petId, Long photoId) {
-    return getPetPhotoAsRequest(petId, photoId, null);
-  }
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ByteStream getPetPhotoJpeg(Long petId, Long photoId) {
-    return getPetPhotoJpeg(petId, photoId, null);
-  }
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<ByteStream> getPetPhotoJpegWithHttpInfo(Long petId, Long photoId) {
-    return getPetPhotoJpegWithHttpInfo(petId, photoId, null);
-  }
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ByteStream getPetPhotoJpeg(Long petId, Long photoId, @Nullable GetPetPhotoJpegOptions options);
-
-  /**
-   * Get a photo or its metadata, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ByteStream> getPetPhotoJpegWithHttpInfo(
-      Long petId, Long photoId, @Nullable GetPetPhotoJpegOptions options);
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetPhotoJpegAsRequest(
-      Long petId, Long photoId, @Nullable GetPetPhotoJpegOptions options);
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getPetPhotoJpegAsRequest(Long petId, Long photoId) {
-    return getPetPhotoJpegAsRequest(petId, photoId, null);
-  }
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ByteStream getPetPhotoPng(Long petId, Long photoId) {
-    return getPetPhotoPng(petId, photoId, null);
-  }
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<ByteStream> getPetPhotoPngWithHttpInfo(Long petId, Long photoId) {
-    return getPetPhotoPngWithHttpInfo(petId, photoId, null);
-  }
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ByteStream getPetPhotoPng(Long petId, Long photoId, @Nullable GetPetPhotoPngOptions options);
-
-  /**
-   * Get a photo or its metadata, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ByteStream> getPetPhotoPngWithHttpInfo(
-      Long petId, Long photoId, @Nullable GetPetPhotoPngOptions options);
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetPhotoPngAsRequest(
-      Long petId, Long photoId, @Nullable GetPetPhotoPngOptions options);
-
-  /**
-   * Get a photo or its metadata
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param photoId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getPetPhotoPngAsRequest(Long petId, Long photoId) {
-    return getPetPhotoPngAsRequest(petId, photoId, null);
-  }
-
-  /**
-   * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns '''plain''' text for /pets/#{id} and
-   * {@literal <}b{@literal >} {@literal &} "c" it's done
-   *
-   * <p>Response 200 example: Example {@code hello}
-   *
-   * @param petId (required)
-   * @param asOf Summary date, sent as a matrix-style path segment (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code String}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  String getPetSummary(Long petId, LocalDate asOf, GetPetSummaryOptions options);
-
-  /**
-   * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short, with its status
-   * code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns '''plain''' text for /pets/#{id} and
-   * {@literal <}b{@literal >} {@literal &} "c" it's done
-   *
-   * <p>Response 200 example: Example {@code hello}
-   *
-   * @param petId (required)
-   * @param asOf Summary date, sent as a matrix-style path segment (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code String}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<String> getPetSummaryWithHttpInfo(
-      Long petId, LocalDate asOf, GetPetSummaryOptions options);
-
-  /**
-   * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param asOf Summary date, sent as a matrix-style path segment (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetSummaryAsRequest(Long petId, LocalDate asOf, GetPetSummaryOptions options);
-
-  /**
-   * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param asOf Summary date, sent as a matrix-style path segment (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream getPetSummaryWithStreamingResponse(
-      Long petId, LocalDate asOf, GetPetSummaryOptions options);
-
-  /**
-   * Get a tag for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param tagName (required)
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default Pet getPetTag(Long petId, String tagName) {
-    return getPetTag(petId, tagName, null);
-  }
-
-  /**
-   * Get a tag for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param tagName (required)
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Pet> getPetTagWithHttpInfo(Long petId, String tagName) {
-    return getPetTagWithHttpInfo(petId, tagName, null);
-  }
-
-  /**
-   * Get a tag for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param tagName (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  Pet getPetTag(Long petId, String tagName, @Nullable GetPetTagOptions options);
-
-  /**
-   * Get a tag for a pet, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param tagName (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Pet> getPetTagWithHttpInfo(
-      Long petId, String tagName, @Nullable GetPetTagOptions options);
-
-  /**
-   * Get a tag for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param tagName (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getPetTagAsRequest(Long petId, String tagName, @Nullable GetPetTagOptions options);
-
-  /**
-   * Get a tag for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param tagName (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getPetTagAsRequest(Long petId, String tagName) {
-    return getPetTagAsRequest(petId, tagName, null);
-  }
-
-  /**
-   * Get a tag for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param tagName (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream getPetTagWithStreamingResponse(
-      Long petId, String tagName, @Nullable GetPetTagOptions options);
-
-  /**
-   * Get a tag for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param tagName (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream getPetTagWithStreamingResponse(Long petId, String tagName) {
-    return getPetTagWithStreamingResponse(petId, tagName, null);
-  }
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default Pet getStagingPetInfo(Long petId, @Nullable GetStagingPetInfoOptions options) {
-    return getStagingPetInfo(petId, null, options);
-  }
-
-  /**
-   * Get staging pet info, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Pet> getStagingPetInfoWithHttpInfo(
-      Long petId, @Nullable GetStagingPetInfoOptions options) {
-    return getStagingPetInfoWithHttpInfo(petId, null, options);
-  }
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default Pet getStagingPetInfo(Long petId) {
-    return getStagingPetInfo(petId, null);
-  }
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Pet> getStagingPetInfoWithHttpInfo(Long petId) {
-    return getStagingPetInfoWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  Pet getStagingPetInfo(
-      Long petId,
-      @Nullable PetApi.GetStagingPetInfoServer server,
-      @Nullable GetStagingPetInfoOptions options);
-
-  /**
-   * Get staging pet info, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Pet> getStagingPetInfoWithHttpInfo(
-      Long petId,
-      @Nullable PetApi.GetStagingPetInfoServer server,
-      @Nullable GetStagingPetInfoOptions options);
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest getStagingPetInfoAsRequest(
-      Long petId,
-      @Nullable PetApi.GetStagingPetInfoServer server,
-      @Nullable GetStagingPetInfoOptions options);
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that uses the default server.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getStagingPetInfoAsRequest(
-      Long petId, @Nullable GetStagingPetInfoOptions options) {
-    return getStagingPetInfoAsRequest(petId, null, options);
-  }
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest getStagingPetInfoAsRequest(Long petId) {
-    return getStagingPetInfoAsRequest(petId, null);
-  }
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream getStagingPetInfoWithStreamingResponse(
-      Long petId,
-      @Nullable PetApi.GetStagingPetInfoServer server,
-      @Nullable GetStagingPetInfoOptions options);
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that uses the default server.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream getStagingPetInfoWithStreamingResponse(
-      Long petId, @Nullable GetStagingPetInfoOptions options) {
-    return getStagingPetInfoWithStreamingResponse(petId, null, options);
-  }
-
-  /**
-   * Get staging pet info
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream getStagingPetInfoWithStreamingResponse(Long petId) {
-    return getStagingPetInfoWithStreamingResponse(petId, null);
-  }
-
-  /**
-   * Lists archived pets; it looks paged, and the generator option says it is not
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code PetArchivePage}
-   * @throws ApiException if fails to make API call
-   */
-  default PetArchivePage listPetArchive() {
-    return listPetArchive(null);
-  }
-
-  /**
-   * Lists archived pets; it looks paged, and the generator option says it is not
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code PetArchivePage}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetArchivePage> listPetArchiveWithHttpInfo() {
-    return listPetArchiveWithHttpInfo(null);
-  }
-
-  /**
-   * Lists archived pets; it looks paged, and the generator option says it is not
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetArchivePage}
-   * @throws ApiException if fails to make API call
-   */
-  PetArchivePage listPetArchive(@Nullable ListPetArchiveOptions options);
-
-  /**
-   * Lists archived pets; it looks paged, and the generator option says it is not, with its status
-   * code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetArchivePage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetArchivePage> listPetArchiveWithHttpInfo(@Nullable ListPetArchiveOptions options);
-
-  /**
-   * Lists archived pets; it looks paged, and the generator option says it is not
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetArchiveAsRequest(@Nullable ListPetArchiveOptions options);
-
-  /**
-   * Lists archived pets; it looks paged, and the generator option says it is not
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetArchiveAsRequest() {
-    return listPetArchiveAsRequest(null);
-  }
-
-  /**
-   * Lists archived pets; it looks paged, and the generator option says it is not
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetArchiveWithStreamingResponse(@Nullable ListPetArchiveOptions options);
-
-  /**
-   * Lists archived pets; it looks paged, and the generator option says it is not
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetArchiveWithStreamingResponse() {
-    return listPetArchiveWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code PetCatalogPage}
-   * @throws ApiException if fails to make API call
-   */
-  default PetCatalogPage listPetCatalog() {
-    return listPetCatalog(null);
-  }
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code PetCatalogPage}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetCatalogPage> listPetCatalogWithHttpInfo() {
-    return listPetCatalogWithHttpInfo(null);
-  }
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetCatalogPage}
-   * @throws ApiException if fails to make API call
-   */
-  PetCatalogPage listPetCatalog(@Nullable ListPetCatalogOptions options);
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token, with its status code,
-   * headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetCatalogPage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetCatalogPage> listPetCatalogWithHttpInfo(@Nullable ListPetCatalogOptions options);
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetCatalogAsRequest(@Nullable ListPetCatalogOptions options);
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetCatalogAsRequest() {
-    return listPetCatalogAsRequest(null);
-  }
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetCatalogWithStreamingResponse(@Nullable ListPetCatalogOptions options);
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetCatalogWithStreamingResponse() {
-    return listPetCatalogWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
-   * item or a page, and each next page is requested only when you ask for more. Every page is an
-   * ordinary call of {@link #listPetCatalogWithHttpInfo}, with the same options on each page.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the paginator over the items
-   */
-  Paginator<Pet, String> listPetCatalogPages(@Nullable ListPetCatalogOptions options);
-
-  /**
-   * Lists the pet catalog one page at a time with a next-cursor token
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
-   * its beginning and the client's configured settings apply.
-   *
-   * @return the paginator over the items
-   */
-  default Paginator<Pet, String> listPetCatalogPages() {
-    return listPetCatalogPages(null);
-  }
-
-  /**
-   * Lists pet events; only the generator option says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code PetEventPage}
-   * @throws ApiException if fails to make API call
-   */
-  default PetEventPage listPetEvents() {
-    return listPetEvents(null);
-  }
-
-  /**
-   * Lists pet events; only the generator option says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code PetEventPage}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetEventPage> listPetEventsWithHttpInfo() {
-    return listPetEventsWithHttpInfo(null);
-  }
-
-  /**
-   * Lists pet events; only the generator option says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetEventPage}
-   * @throws ApiException if fails to make API call
-   */
-  PetEventPage listPetEvents(@Nullable ListPetEventsOptions options);
-
-  /**
-   * Lists pet events; only the generator option says it is paged, with its status code, headers and
-   * body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetEventPage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetEventPage> listPetEventsWithHttpInfo(@Nullable ListPetEventsOptions options);
-
-  /**
-   * Lists pet events; only the generator option says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetEventsAsRequest(@Nullable ListPetEventsOptions options);
-
-  /**
-   * Lists pet events; only the generator option says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetEventsAsRequest() {
-    return listPetEventsAsRequest(null);
-  }
-
-  /**
-   * Lists pet events; only the generator option says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetEventsWithStreamingResponse(@Nullable ListPetEventsOptions options);
-
-  /**
-   * Lists pet events; only the generator option says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetEventsWithStreamingResponse() {
-    return listPetEventsWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists pet events; only the generator option says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
-   * item or a page, and each next page is requested only when you ask for more. Every page is an
-   * ordinary call of {@link #listPetEventsWithHttpInfo}, with the same options on each page.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the paginator over the items
-   */
-  Paginator<String, String> listPetEventsPages(@Nullable ListPetEventsOptions options);
-
-  /**
-   * Lists pet events; only the generator option says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
-   * its beginning and the client's configured settings apply.
-   *
-   * @return the paginator over the items
-   */
-  default Paginator<String, String> listPetEventsPages() {
-    return listPetEventsPages(null);
-  }
-
-  /**
-   * Lists the pet feed one page at a time with a Link header
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   */
-  default List<Pet> listPetFeed() {
-    return listPetFeed(null);
-  }
-
-  /**
-   * Lists the pet feed one page at a time with a Link header
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<List<Pet>> listPetFeedWithHttpInfo() {
-    return listPetFeedWithHttpInfo(null);
-  }
-
-  /**
-   * Lists the pet feed one page at a time with a Link header
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   */
-  List<Pet> listPetFeed(@Nullable ListPetFeedOptions options);
-
-  /**
-   * Lists the pet feed one page at a time with a Link header, with its status code, headers and
-   * body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<Pet>}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<List<Pet>> listPetFeedWithHttpInfo(@Nullable ListPetFeedOptions options);
-
-  /**
-   * Lists the pet feed one page at a time with a Link header
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetFeedAsRequest(@Nullable ListPetFeedOptions options);
-
-  /**
-   * Lists the pet feed one page at a time with a Link header
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetFeedAsRequest() {
-    return listPetFeedAsRequest(null);
-  }
-
-  /**
-   * Lists the pet feed one page at a time with a Link header
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetFeedWithStreamingResponse(@Nullable ListPetFeedOptions options);
-
-  /**
-   * Lists the pet feed one page at a time with a Link header
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetFeedWithStreamingResponse() {
-    return listPetFeedWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists the pet feed one page at a time with a Link header
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
-   * item or a page, and each next page is requested only when you ask for more. Every page is an
-   * ordinary call of {@link #listPetFeedWithHttpInfo}, with the same options on each page.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the paginator over the items
-   */
-  Paginator<Pet, Void> listPetFeedPages(@Nullable ListPetFeedOptions options);
-
-  /**
-   * Lists the pet feed one page at a time with a Link header
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
-   * its beginning and the client's configured settings apply.
-   *
-   * @return the paginator over the items
-   */
-  default Paginator<Pet, Void> listPetFeedPages() {
-    return listPetFeedPages(null);
-  }
-
-  /**
-   * Finds pets and their owners; two lists make it ambiguous, so it is not paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code PetMatchPage}
-   * @throws ApiException if fails to make API call
-   */
-  default PetMatchPage listPetMatches() {
-    return listPetMatches(null);
-  }
-
-  /**
-   * Finds pets and their owners; two lists make it ambiguous, so it is not paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code PetMatchPage}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetMatchPage> listPetMatchesWithHttpInfo() {
-    return listPetMatchesWithHttpInfo(null);
-  }
-
-  /**
-   * Finds pets and their owners; two lists make it ambiguous, so it is not paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetMatchPage}
-   * @throws ApiException if fails to make API call
-   */
-  PetMatchPage listPetMatches(@Nullable ListPetMatchesOptions options);
-
-  /**
-   * Finds pets and their owners; two lists make it ambiguous, so it is not paged, with its status
-   * code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetMatchPage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetMatchPage> listPetMatchesWithHttpInfo(@Nullable ListPetMatchesOptions options);
-
-  /**
-   * Finds pets and their owners; two lists make it ambiguous, so it is not paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetMatchesAsRequest(@Nullable ListPetMatchesOptions options);
-
-  /**
-   * Finds pets and their owners; two lists make it ambiguous, so it is not paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetMatchesAsRequest() {
-    return listPetMatchesAsRequest(null);
-  }
-
-  /**
-   * Finds pets and their owners; two lists make it ambiguous, so it is not paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetMatchesWithStreamingResponse(@Nullable ListPetMatchesOptions options);
-
-  /**
-   * Finds pets and their owners; two lists make it ambiguous, so it is not paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetMatchesWithStreamingResponse() {
-    return listPetMatchesWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists pets with the URL of the next page in the body
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code PetNextUrlPage}
-   * @throws ApiException if fails to make API call
-   */
-  default PetNextUrlPage listPetNextUrl() {
-    return listPetNextUrl(null);
-  }
-
-  /**
-   * Lists pets with the URL of the next page in the body
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code PetNextUrlPage}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetNextUrlPage> listPetNextUrlWithHttpInfo() {
-    return listPetNextUrlWithHttpInfo(null);
-  }
-
-  /**
-   * Lists pets with the URL of the next page in the body
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetNextUrlPage}
-   * @throws ApiException if fails to make API call
-   */
-  PetNextUrlPage listPetNextUrl(@Nullable ListPetNextUrlOptions options);
-
-  /**
-   * Lists pets with the URL of the next page in the body, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetNextUrlPage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetNextUrlPage> listPetNextUrlWithHttpInfo(@Nullable ListPetNextUrlOptions options);
-
-  /**
-   * Lists pets with the URL of the next page in the body
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetNextUrlAsRequest(@Nullable ListPetNextUrlOptions options);
-
-  /**
-   * Lists pets with the URL of the next page in the body
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetNextUrlAsRequest() {
-    return listPetNextUrlAsRequest(null);
-  }
-
-  /**
-   * Lists pets with the URL of the next page in the body
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetNextUrlWithStreamingResponse(@Nullable ListPetNextUrlOptions options);
-
-  /**
-   * Lists pets with the URL of the next page in the body
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetNextUrlWithStreamingResponse() {
-    return listPetNextUrlWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists pets with the URL of the next page in the body
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
-   * item or a page, and each next page is requested only when you ask for more. Every page is an
-   * ordinary call of {@link #listPetNextUrlWithHttpInfo}, with the same options on each page.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the paginator over the items
-   */
-  Paginator<Pet, Void> listPetNextUrlPages(@Nullable ListPetNextUrlOptions options);
-
-  /**
-   * Lists pets with the URL of the next page in the body
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
-   * its beginning and the client's configured settings apply.
-   *
-   * @return the paginator over the items
-   */
-  default Paginator<Pet, Void> listPetNextUrlPages() {
-    return listPetNextUrlPages(null);
-  }
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code PetNotePage}
-   * @throws ApiException if fails to make API call
-   */
-  default PetNotePage listPetNotes() {
-    return listPetNotes(null);
-  }
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code PetNotePage}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetNotePage> listPetNotesWithHttpInfo() {
-    return listPetNotesWithHttpInfo(null);
-  }
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetNotePage}
-   * @throws ApiException if fails to make API call
-   */
-  PetNotePage listPetNotes(@Nullable ListPetNotesOptions options);
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged, with its
-   * status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetNotePage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetNotePage> listPetNotesWithHttpInfo(@Nullable ListPetNotesOptions options);
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetNotesAsRequest(@Nullable ListPetNotesOptions options);
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetNotesAsRequest() {
-    return listPetNotesAsRequest(null);
-  }
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetNotesWithStreamingResponse(@Nullable ListPetNotesOptions options);
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetNotesWithStreamingResponse() {
-    return listPetNotesWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
-   * item or a page, and each next page is requested only when you ask for more. Every page is an
-   * ordinary call of {@link #listPetNotesWithHttpInfo}, with the same options on each page.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the paginator over the items
-   */
-  Paginator<String, String> listPetNotesPages(@Nullable ListPetNotesOptions options);
-
-  /**
-   * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
-   * its beginning and the client's configured settings apply.
-   *
-   * @return the paginator over the items
-   */
-  default Paginator<String, String> listPetNotesPages() {
-    return listPetNotesPages(null);
-  }
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code PetOffsetPage}
-   * @throws ApiException if fails to make API call
-   */
-  default PetOffsetPage listPetOffsets() {
-    return listPetOffsets(null);
-  }
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code PetOffsetPage}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetOffsetPage> listPetOffsetsWithHttpInfo() {
-    return listPetOffsetsWithHttpInfo(null);
-  }
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetOffsetPage}
-   * @throws ApiException if fails to make API call
-   */
-  PetOffsetPage listPetOffsets(@Nullable ListPetOffsetsOptions options);
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page, with its status code, headers
-   * and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetOffsetPage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetOffsetPage> listPetOffsetsWithHttpInfo(@Nullable ListPetOffsetsOptions options);
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetOffsetsAsRequest(@Nullable ListPetOffsetsOptions options);
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetOffsetsAsRequest() {
-    return listPetOffsetsAsRequest(null);
-  }
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetOffsetsWithStreamingResponse(@Nullable ListPetOffsetsOptions options);
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetOffsetsWithStreamingResponse() {
-    return listPetOffsetsWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
-   * item or a page, and each next page is requested only when you ask for more. Every page is an
-   * ordinary call of {@link #listPetOffsetsWithHttpInfo}, with the same options on each page.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the paginator over the items
-   */
-  Paginator<Pet, Integer> listPetOffsetsPages(@Nullable ListPetOffsetsOptions options);
-
-  /**
-   * Lists pets by offset and limit; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
-   * its beginning and the client's configured settings apply.
-   *
-   * @return the paginator over the items
-   */
-  default Paginator<Pet, Integer> listPetOffsetsPages() {
-    return listPetOffsetsPages(null);
-  }
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code PetPageNumberPage}
-   * @throws ApiException if fails to make API call
-   */
-  default PetPageNumberPage listPetPageNumbers() {
-    return listPetPageNumbers(null);
-  }
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code PetPageNumberPage}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetPageNumberPage> listPetPageNumbersWithHttpInfo() {
-    return listPetPageNumbersWithHttpInfo(null);
-  }
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetPageNumberPage}
-   * @throws ApiException if fails to make API call
-   */
-  PetPageNumberPage listPetPageNumbers(@Nullable ListPetPageNumbersOptions options);
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page, with its status code,
-   * headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetPageNumberPage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetPageNumberPage> listPetPageNumbersWithHttpInfo(
-      @Nullable ListPetPageNumbersOptions options);
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetPageNumbersAsRequest(@Nullable ListPetPageNumbersOptions options);
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetPageNumbersAsRequest() {
-    return listPetPageNumbersAsRequest(null);
-  }
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetPageNumbersWithStreamingResponse(@Nullable ListPetPageNumbersOptions options);
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetPageNumbersWithStreamingResponse() {
-    return listPetPageNumbersWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
-   * item or a page, and each next page is requested only when you ask for more. Every page is an
-   * ordinary call of {@link #listPetPageNumbersWithHttpInfo}, with the same options on each page.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the paginator over the items
-   */
-  Paginator<Pet, Integer> listPetPageNumbersPages(@Nullable ListPetPageNumbersOptions options);
-
-  /**
-   * Lists pets one numbered page at a time; the list ends on an empty page
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
-   * its beginning and the client's configured settings apply.
-   *
-   * @return the paginator over the items
-   */
-  default Paginator<Pet, Integer> listPetPageNumbersPages() {
-    return listPetPageNumbersPages(null);
-  }
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code PetAfterPage}
-   * @throws ApiException if fails to make API call
-   */
-  default PetAfterPage listPetsAfter() {
-    return listPetsAfter(null);
-  }
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code PetAfterPage}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<PetAfterPage> listPetsAfterWithHttpInfo() {
-    return listPetsAfterWithHttpInfo(null);
-  }
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetAfterPage}
-   * @throws ApiException if fails to make API call
-   */
-  PetAfterPage listPetsAfter(@Nullable ListPetsAfterOptions options);
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends, with its
-   * status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetAfterPage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetAfterPage> listPetsAfterWithHttpInfo(@Nullable ListPetsAfterOptions options);
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest listPetsAfterAsRequest(@Nullable ListPetsAfterOptions options);
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest listPetsAfterAsRequest() {
-    return listPetsAfterAsRequest(null);
-  }
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream listPetsAfterWithStreamingResponse(@Nullable ListPetsAfterOptions options);
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream listPetsAfterWithStreamingResponse() {
-    return listPetsAfterWithStreamingResponse(null);
-  }
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
-   * item or a page, and each next page is requested only when you ask for more. Every page is an
-   * ordinary call of {@link #listPetsAfterWithHttpInfo}, with the same options on each page.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the paginator over the items
-   */
-  Paginator<Pet, String> listPetsAfterPages(@Nullable ListPetsAfterOptions options);
-
-  /**
-   * Lists pets after the id of the last one; the has_more flag says when the list ends
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
-   * its beginning and the client's configured settings apply.
-   *
-   * @return the paginator over the items
-   */
-  default Paginator<Pet, String> listPetsAfterPages() {
-    return listPetsAfterPages(null);
-  }
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param postNoteRequest (required)
-   * @throws ApiException if fails to make API call
-   */
-  default void postNote(PostNoteRequest postNoteRequest) {
-    postNote(postNoteRequest, null);
-  }
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param postNoteRequest (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Void> postNoteWithHttpInfo(PostNoteRequest postNoteRequest) {
-    return postNoteWithHttpInfo(postNoteRequest, null);
-  }
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * @param postNoteRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  void postNote(PostNoteRequest postNoteRequest, @Nullable PostNoteOptions options);
-
-  /**
-   * Post a note in either JSON or XML, with its status code, headers and body.
-   *
-   * <p>Tags: pet
-   *
-   * @param postNoteRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Void> postNoteWithHttpInfo(
-      PostNoteRequest postNoteRequest, @Nullable PostNoteOptions options);
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param postNoteRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest postNoteAsRequest(
-      PostNoteRequest postNoteRequest, @Nullable PostNoteOptions options);
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param postNoteRequest (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest postNoteAsRequest(PostNoteRequest postNoteRequest) {
-    return postNoteAsRequest(postNoteRequest, null);
-  }
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param postNoteRequest (required)
-   * @throws ApiException if fails to make API call
-   */
-  default void postNoteXml(PostNoteRequest postNoteRequest) {
-    postNoteXml(postNoteRequest, null);
-  }
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param postNoteRequest (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Void> postNoteXmlWithHttpInfo(PostNoteRequest postNoteRequest) {
-    return postNoteXmlWithHttpInfo(postNoteRequest, null);
-  }
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * @param postNoteRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  void postNoteXml(PostNoteRequest postNoteRequest, @Nullable PostNoteXmlOptions options);
-
-  /**
-   * Post a note in either JSON or XML, with its status code, headers and body.
-   *
-   * <p>Tags: pet
-   *
-   * @param postNoteRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Void> postNoteXmlWithHttpInfo(
-      PostNoteRequest postNoteRequest, @Nullable PostNoteXmlOptions options);
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param postNoteRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest postNoteXmlAsRequest(
-      PostNoteRequest postNoteRequest, @Nullable PostNoteXmlOptions options);
-
-  /**
-   * Post a note in either JSON or XML
-   *
-   * <p>Tags: pet
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param postNoteRequest (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest postNoteXmlAsRequest(PostNoteRequest postNoteRequest) {
-    return postNoteXmlAsRequest(postNoteRequest, null);
-  }
-
-  /**
-   * Reads a pet as a machine client
-   *
-   * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default Pet readPetAsMachine(Long petId) {
-    return readPetAsMachine(petId, null);
-  }
-
-  /**
-   * Reads a pet as a machine client
-   *
-   * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<Pet> readPetAsMachineWithHttpInfo(Long petId) {
-    return readPetAsMachineWithHttpInfo(petId, null);
-  }
-
-  /**
-   * Reads a pet as a machine client
-   *
-   * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read) Requires the pets:read scope of the machine scheme; deletePet
-   * requires pets:write of the same scheme. Requires the OAuth scopes `pets:read` of `machineAuth`.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  Pet readPetAsMachine(Long petId, @Nullable ReadPetAsMachineOptions options);
-
-  /**
-   * Reads a pet as a machine client, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read) Requires the pets:read scope of the machine scheme; deletePet
-   * requires pets:write of the same scheme.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<Pet> readPetAsMachineWithHttpInfo(
-      Long petId, @Nullable ReadPetAsMachineOptions options);
-
-  /**
-   * Reads a pet as a machine client
-   *
-   * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read)
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest readPetAsMachineAsRequest(Long petId, @Nullable ReadPetAsMachineOptions options);
-
-  /**
-   * Reads a pet as a machine client
-   *
-   * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest readPetAsMachineAsRequest(Long petId) {
-    return readPetAsMachineAsRequest(petId, null);
-  }
-
-  /**
-   * Reads a pet as a machine client
-   *
-   * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read)
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream readPetAsMachineWithStreamingResponse(
-      Long petId, @Nullable ReadPetAsMachineOptions options);
-
-  /**
-   * Reads a pet as a machine client
-   *
-   * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read)
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream readPetAsMachineWithStreamingResponse(Long petId) {
-    return readPetAsMachineWithStreamingResponse(petId, null);
-  }
-
-  /**
-   * Records a catalog entry whose model name is long enough to exceed 140 columns when fully
-   * qualified
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param
-   *     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-   *     (required)
-   * @throws ApiException if fails to make API call
-   */
-  default void recordPetCatalogEntry(
-      Long petId,
-      PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-          petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) {
-    recordPetCatalogEntry(
-        petId,
-        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-        null);
-  }
-
-  /**
-   * Records a catalog entry whose model name is long enough to exceed 140 columns when fully
-   * qualified
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param
-   *     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-   *     (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Void> recordPetCatalogEntryWithHttpInfo(
-      Long petId,
-      PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-          petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) {
-    return recordPetCatalogEntryWithHttpInfo(
-        petId,
-        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-        null);
-  }
-
-  /**
-   * Records a catalog entry whose model name is long enough to exceed 140 columns when fully
-   * qualified
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param
-   *     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-   *     (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  void recordPetCatalogEntry(
-      Long petId,
-      PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-          petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-      @Nullable RecordPetCatalogEntryOptions options);
-
-  /**
-   * Records a catalog entry whose model name is long enough to exceed 140 columns when fully
-   * qualified, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param
-   *     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-   *     (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Void> recordPetCatalogEntryWithHttpInfo(
-      Long petId,
-      PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-          petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-      @Nullable RecordPetCatalogEntryOptions options);
-
-  /**
-   * Records a catalog entry whose model name is long enough to exceed 140 columns when fully
-   * qualified
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param
-   *     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-   *     (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest recordPetCatalogEntryAsRequest(
-      Long petId,
-      PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-          petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-      @Nullable RecordPetCatalogEntryOptions options);
-
-  /**
-   * Records a catalog entry whose model name is long enough to exceed 140 columns when fully
-   * qualified
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param
-   *     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-   *     (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest recordPetCatalogEntryAsRequest(
-      Long petId,
-      PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-          petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) {
-    return recordPetCatalogEntryAsRequest(
-        petId,
-        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-        null);
-  }
-
-  /**
-   * Registers a callback for a pet, with a uri query parameter and a required uri form field
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  void registerPetWebhook(Long petId, RegisterPetWebhookOptions options);
-
-  /**
-   * Registers a callback for a pet, with a uri query parameter and a required uri form field, with
-   * its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Void> registerPetWebhookWithHttpInfo(Long petId, RegisterPetWebhookOptions options);
-
-  /**
-   * Registers a callback for a pet, with a uri query parameter and a required uri form field
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest registerPetWebhookAsRequest(Long petId, RegisterPetWebhookOptions options);
-
-  /**
-   * Schedule a reminder for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param petLabel (optional)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  void schedulePetReminder(
-      Long petId, SchedulePetReminderOptions options, @Nullable PetLabel petLabel);
-
-  /**
-   * Schedule a reminder for a pet, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId (required)
-   * @param petLabel (optional)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<Void> schedulePetReminderWithHttpInfo(
-      Long petId, SchedulePetReminderOptions options, @Nullable PetLabel petLabel);
-
-  /**
-   * Schedule a reminder for a pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param petLabel (optional)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest schedulePetReminderAsRequest(
-      Long petId, SchedulePetReminderOptions options, @Nullable PetLabel petLabel);
-
-  /**
-   * Searches pets by owner; a required query sits beside optional array filters, and the list is
-   * paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code PetNotePage}
-   * @throws ApiException if fails to make API call
-   */
-  PetNotePage searchPetsByOwner(SearchPetsByOwnerOptions options);
-
-  /**
-   * Searches pets by owner; a required query sits beside optional array filters, and the list is
-   * paged, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code PetNotePage}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<PetNotePage> searchPetsByOwnerWithHttpInfo(SearchPetsByOwnerOptions options);
-
-  /**
-   * Searches pets by owner; a required query sits beside optional array filters, and the list is
-   * paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest searchPetsByOwnerAsRequest(SearchPetsByOwnerOptions options);
-
-  /**
-   * Searches pets by owner; a required query sits beside optional array filters, and the list is
-   * paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream searchPetsByOwnerWithStreamingResponse(SearchPetsByOwnerOptions options);
-
-  /**
-   * Searches pets by owner; a required query sits beside optional array filters, and the list is
-   * paged
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBearer <br>
-   * Extensions:
-   * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
-   *
-   * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
-   * item or a page, and each next page is requested only when you ask for more. Every page is an
-   * ordinary call of {@link #searchPetsByOwnerWithHttpInfo}, with the same options on each page.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the paginator over the items
-   */
-  Paginator<String, String> searchPetsByOwnerPages(SearchPetsByOwnerOptions options);
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param setPetAvatarRequest (required)
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default void setPetAvatar(Long petId, SetPetAvatarRequest setPetAvatarRequest) {
-    setPetAvatar(petId, setPetAvatarRequest, null);
-  }
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param setPetAvatarRequest (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<Void> setPetAvatarWithHttpInfo(
-      Long petId, SetPetAvatarRequest setPetAvatarRequest) {
-    return setPetAvatarWithHttpInfo(petId, setPetAvatarRequest, null);
-  }
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
-   *
-   * @param petId (required)
-   * @param setPetAvatarRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  void setPetAvatar(
-      Long petId, SetPetAvatarRequest setPetAvatarRequest, @Nullable SetPetAvatarOptions options);
-
-  /**
-   * Set the pet's profile photo, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
-   *
-   * @param petId (required)
-   * @param setPetAvatarRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<Void> setPetAvatarWithHttpInfo(
-      Long petId, SetPetAvatarRequest setPetAvatarRequest, @Nullable SetPetAvatarOptions options);
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param setPetAvatarRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest setPetAvatarAsRequest(
-      Long petId, SetPetAvatarRequest setPetAvatarRequest, @Nullable SetPetAvatarOptions options);
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param setPetAvatarRequest (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest setPetAvatarAsRequest(Long petId, SetPetAvatarRequest setPetAvatarRequest) {
-    return setPetAvatarAsRequest(petId, setPetAvatarRequest, null);
-  }
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default void setPetAvatarJpeg(Long petId, BodySource body) {
-    setPetAvatarJpeg(petId, body, null);
-  }
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<Void> setPetAvatarJpegWithHttpInfo(Long petId, BodySource body) {
-    return setPetAvatarJpegWithHttpInfo(petId, body, null);
-  }
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  void setPetAvatarJpeg(Long petId, BodySource body, @Nullable SetPetAvatarJpegOptions options);
-
-  /**
-   * Set the pet's profile photo, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<Void> setPetAvatarJpegWithHttpInfo(
-      Long petId, BodySource body, @Nullable SetPetAvatarJpegOptions options);
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest setPetAvatarJpegAsRequest(
-      Long petId, BodySource body, @Nullable SetPetAvatarJpegOptions options);
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest setPetAvatarJpegAsRequest(Long petId, BodySource body) {
-    return setPetAvatarJpegAsRequest(petId, body, null);
-  }
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default void setPetAvatarPng(Long petId, BodySource body) {
-    setPetAvatarPng(petId, body, null);
-  }
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<Void> setPetAvatarPngWithHttpInfo(Long petId, BodySource body) {
-    return setPetAvatarPngWithHttpInfo(petId, body, null);
-  }
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  void setPetAvatarPng(Long petId, BodySource body, @Nullable SetPetAvatarPngOptions options);
-
-  /**
-   * Set the pet's profile photo, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<Void> setPetAvatarPngWithHttpInfo(
-      Long petId, BodySource body, @Nullable SetPetAvatarPngOptions options);
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest setPetAvatarPngAsRequest(
-      Long petId, BodySource body, @Nullable SetPetAvatarPngOptions options);
-
-  /**
-   * Set the pet's profile photo
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest setPetAvatarPngAsRequest(Long petId, BodySource body) {
-    return setPetAvatarPngAsRequest(petId, body, null);
-  }
-
-  /**
-   * Set the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param setPetAvatarThumbnailRequest (required)
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default void setPetAvatarThumbnail(
-      Long petId, SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest) {
-    setPetAvatarThumbnail(petId, setPetAvatarThumbnailRequest, null);
-  }
-
-  /**
-   * Set the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param setPetAvatarThumbnailRequest (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<Void> setPetAvatarThumbnailWithHttpInfo(
-      Long petId, SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest) {
-    return setPetAvatarThumbnailWithHttpInfo(petId, setPetAvatarThumbnailRequest, null);
-  }
-
-  /**
-   * Set the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a single base64-encoded thumbnail or
-   * an array of candidates; the server selects the most suitable one.
-   *
-   * @param petId (required)
-   * @param setPetAvatarThumbnailRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  void setPetAvatarThumbnail(
-      Long petId,
-      SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest,
-      @Nullable SetPetAvatarThumbnailOptions options);
-
-  /**
-   * Set the pet's avatar thumbnail as base64, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a single base64-encoded thumbnail or
-   * an array of candidates; the server selects the most suitable one.
-   *
-   * @param petId (required)
-   * @param setPetAvatarThumbnailRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<Void> setPetAvatarThumbnailWithHttpInfo(
-      Long petId,
-      SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest,
-      @Nullable SetPetAvatarThumbnailOptions options);
-
-  /**
-   * Set the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param setPetAvatarThumbnailRequest (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest setPetAvatarThumbnailAsRequest(
-      Long petId,
-      SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest,
-      @Nullable SetPetAvatarThumbnailOptions options);
-
-  /**
-   * Set the pet's avatar thumbnail as base64
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param setPetAvatarThumbnailRequest (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest setPetAvatarThumbnailAsRequest(
-      Long petId, SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest) {
-    return setPetAvatarThumbnailAsRequest(petId, setPetAvatarThumbnailRequest, null);
-  }
-
-  /**
-   * Update a pet's notification preferences
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Submits preferences as an
-   * application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key)
-   * serialization and optional-field omission so the wire bytes are identical across every SDK.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResponse setPetPreferences(Long petId, SetPetPreferencesOptions options);
-
-  /**
-   * Update a pet's notification preferences, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Submits preferences as an
-   * application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key)
-   * serialization and optional-field omission so the wire bytes are identical across every SDK.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ApiResponse> setPetPreferencesWithHttpInfo(
-      Long petId, SetPetPreferencesOptions options);
-
-  /**
-   * Update a pet's notification preferences
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest setPetPreferencesAsRequest(Long petId, SetPetPreferencesOptions options);
-
-  /**
-   * Update a pet's notification preferences
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream setPetPreferencesWithStreamingResponse(Long petId, SetPetPreferencesOptions options);
-
-  /**
-   * Update an existing pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId ID of pet to update (required)
-   * @param pet Pet object that needs to be updated (required)
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default Pet updatePet(Long petId, Pet pet) {
-    return updatePet(petId, pet, null);
-  }
-
-  /**
-   * Update an existing pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId ID of pet to update (required)
-   * @param pet Pet object that needs to be updated (required)
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<Pet> updatePetWithHttpInfo(Long petId, Pet pet) {
-    return updatePetWithHttpInfo(petId, pet, null);
-  }
-
-  /**
-   * Update an existing pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId ID of pet to update (required)
-   * @param pet Pet object that needs to be updated (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  Pet updatePet(Long petId, Pet pet, @Nullable UpdatePetOptions options);
-
-  /**
-   * Update an existing pet, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param petId ID of pet to update (required)
-   * @param pet Pet object that needs to be updated (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Pet}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<Pet> updatePetWithHttpInfo(Long petId, Pet pet, @Nullable UpdatePetOptions options);
-
-  /**
-   * Update an existing pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId ID of pet to update (required)
-   * @param pet Pet object that needs to be updated (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest updatePetAsRequest(Long petId, Pet pet, @Nullable UpdatePetOptions options);
-
-  /**
-   * Update an existing pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId ID of pet to update (required)
-   * @param pet Pet object that needs to be updated (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest updatePetAsRequest(Long petId, Pet pet) {
-    return updatePetAsRequest(petId, pet, null);
-  }
-
-  /**
-   * Update an existing pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId ID of pet to update (required)
-   * @param pet Pet object that needs to be updated (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream updatePetWithStreamingResponse(
-      Long petId, Pet pet, @Nullable UpdatePetOptions options);
-
-  /**
-   * Update an existing pet
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId ID of pet to update (required)
-   * @param pet Pet object that needs to be updated (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream updatePetWithStreamingResponse(Long petId, Pet pet) {
-    return updatePetWithStreamingResponse(petId, pet, null);
-  }
-
-  /**
-   * Update a part of a pet's profile
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId ID of the pet to update (required)
-   * @param petProfileUpdate (required)
-   * @throws ApiException if fails to make API call
-   */
-  default void updatePetProfile(Long petId, PetProfileUpdate petProfileUpdate) {
-    updatePetProfile(petId, petProfileUpdate, null);
-  }
-
-  /**
-   * Update a part of a pet's profile
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId ID of the pet to update (required)
-   * @param petProfileUpdate (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Void> updatePetProfileWithHttpInfo(
-      Long petId, PetProfileUpdate petProfileUpdate) {
-    return updatePetProfileWithHttpInfo(petId, petProfileUpdate, null);
-  }
-
-  /**
-   * Update a part of a pet's profile
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer A property that is left out keeps its value, and a
-   * property that is null is cleared.
-   *
-   * @param petId ID of the pet to update (required)
-   * @param petProfileUpdate (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  void updatePetProfile(
-      Long petId, PetProfileUpdate petProfileUpdate, @Nullable UpdatePetProfileOptions options);
-
-  /**
-   * Update a part of a pet's profile, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer A property that is left out keeps its value, and a
-   * property that is null is cleared.
-   *
-   * @param petId ID of the pet to update (required)
-   * @param petProfileUpdate (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Void> updatePetProfileWithHttpInfo(
-      Long petId, PetProfileUpdate petProfileUpdate, @Nullable UpdatePetProfileOptions options);
-
-  /**
-   * Update a part of a pet's profile
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId ID of the pet to update (required)
-   * @param petProfileUpdate (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest updatePetProfileAsRequest(
-      Long petId, PetProfileUpdate petProfileUpdate, @Nullable UpdatePetProfileOptions options);
-
-  /**
-   * Update a part of a pet's profile
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId ID of the pet to update (required)
-   * @param petProfileUpdate (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest updatePetProfileAsRequest(Long petId, PetProfileUpdate petProfileUpdate) {
-    return updatePetProfileAsRequest(petId, petProfileUpdate, null);
-  }
-
-  /**
-   * Upload the pet's adoption certificate
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Attaches a single adoption certificate document. No
-   * metadata fields are required alongside the file.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResponse uploadPetCertificate(Long petId, UploadPetCertificateOptions options);
-
-  /**
-   * Upload the pet's adoption certificate, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Attaches a single adoption certificate document. No
-   * metadata fields are required alongside the file.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ApiResponse> uploadPetCertificateWithHttpInfo(
-      Long petId, UploadPetCertificateOptions options);
-
-  /**
-   * Upload the pet's adoption certificate
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest uploadPetCertificateAsRequest(Long petId, UploadPetCertificateOptions options);
-
-  /**
-   * Upload the pet's adoption certificate
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream uploadPetCertificateWithStreamingResponse(
-      Long petId, UploadPetCertificateOptions options);
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a multipart upload with document
-   * classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer
-   * to stream bytes directly.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResponse uploadPetDocument(Long petId, UploadPetDocumentOptions options);
-
-  /**
-   * Attach a vet document or health record, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a multipart upload with document
-   * classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer
-   * to stream bytes directly.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ApiResponse> uploadPetDocumentWithHttpInfo(
-      Long petId, UploadPetDocumentOptions options);
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest uploadPetDocumentAsRequest(Long petId, UploadPetDocumentOptions options);
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream uploadPetDocumentWithStreamingResponse(Long petId, UploadPetDocumentOptions options);
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResponse uploadPetDocumentOctet(Long petId, BodySource body) {
-    return uploadPetDocumentOctet(petId, body, null);
-  }
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<ApiResponse> uploadPetDocumentOctetWithHttpInfo(Long petId, BodySource body) {
-    return uploadPetDocumentOctetWithHttpInfo(petId, body, null);
-  }
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a multipart upload with document
-   * classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer
-   * to stream bytes directly.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResponse uploadPetDocumentOctet(
-      Long petId, BodySource body, @Nullable UploadPetDocumentOctetOptions options);
-
-  /**
-   * Attach a vet document or health record, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a multipart upload with document
-   * classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer
-   * to stream bytes directly.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ApiResponse> uploadPetDocumentOctetWithHttpInfo(
-      Long petId, BodySource body, @Nullable UploadPetDocumentOctetOptions options);
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest uploadPetDocumentOctetAsRequest(
-      Long petId, BodySource body, @Nullable UploadPetDocumentOctetOptions options);
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest uploadPetDocumentOctetAsRequest(Long petId, BodySource body) {
-    return uploadPetDocumentOctetAsRequest(petId, body, null);
-  }
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream uploadPetDocumentOctetWithStreamingResponse(
-      Long petId, BodySource body, @Nullable UploadPetDocumentOctetOptions options);
-
-  /**
-   * Attach a vet document or health record
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param body (required)
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream uploadPetDocumentOctetWithStreamingResponse(Long petId, BodySource body) {
-    return uploadPetDocumentOctetWithStreamingResponse(petId, body, null);
-  }
-
-  /**
-   * Upload a scan of the pet's paperwork
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param body The scanned paperwork (required)
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ByteStream uploadPetScan(Long petId, BodySource body) {
-    return uploadPetScan(petId, body, null);
-  }
-
-  /**
-   * Upload a scan of the pet's paperwork
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param petId (required)
-   * @param body The scanned paperwork (required)
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  default ApiResult<ByteStream> uploadPetScanWithHttpInfo(Long petId, BodySource body) {
-    return uploadPetScanWithHttpInfo(petId, body, null);
-  }
-
-  /**
-   * Upload a scan of the pet's paperwork
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts the scan in any image format and returns the
-   * processed scan in whatever format the server chooses.
-   *
-   * @param petId (required)
-   * @param body The scanned paperwork (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ByteStream uploadPetScan(Long petId, BodySource body, @Nullable UploadPetScanOptions options);
-
-  /**
-   * Upload a scan of the pet's paperwork
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Overload that selects the request content-type among the types this operation declares
-   * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
-   * Passing {@code null} defaults to the first declared type, matching the overload without a
-   * selector.
-   *
-   * @param petId (required)
-   * @param body The scanned paperwork (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param requestContentType the request content-type to send, or {@code null} for the default
-   * @return {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ByteStream uploadPetScan(
-      Long petId,
-      BodySource body,
-      @Nullable UploadPetScanOptions options,
-      @Nullable String requestContentType);
-
-  /**
-   * Upload a scan of the pet's paperwork
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Overload that selects the request content-type among the types this operation declares
-   * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
-   * Passing {@code null} defaults to the first declared type.
-   *
-   * @param petId (required)
-   * @param body The scanned paperwork (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param requestContentType the request content-type to send, or {@code null} for the default
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ByteStream> uploadPetScanWithHttpInfo(
-      Long petId,
-      BodySource body,
-      @Nullable UploadPetScanOptions options,
-      @Nullable String requestContentType);
-
-  /**
-   * Upload a scan of the pet's paperwork, with its status code, headers and body.
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts the scan in any image format and returns the
-   * processed scan in whatever format the server chooses.
-   *
-   * @param petId (required)
-   * @param body The scanned paperwork (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ByteStream}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  ApiResult<ByteStream> uploadPetScanWithHttpInfo(
-      Long petId, BodySource body, @Nullable UploadPetScanOptions options);
-
-  /**
-   * Upload a scan of the pet's paperwork
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param petId (required)
-   * @param body The scanned paperwork (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param requestContentType the request content-type to send, or {@code null} for the default
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest uploadPetScanAsRequest(
-      Long petId,
-      BodySource body,
-      @Nullable UploadPetScanOptions options,
-      @Nullable String requestContentType);
-
-  /**
-   * Upload a scan of the pet's paperwork
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload of {@link #uploadPetScanAsRequest} that sends the default request
-   * content-type.
-   *
-   * @param petId (required)
-   * @param body The scanned paperwork (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest uploadPetScanAsRequest(
-      Long petId, BodySource body, @Nullable UploadPetScanOptions options) {
-    return uploadPetScanAsRequest(petId, body, options, null);
-  }
-
-  /**
-   * Upload a scan of the pet's paperwork
-   *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param petId (required)
-   * @param body The scanned paperwork (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest uploadPetScanAsRequest(Long petId, BodySource body) {
-    return uploadPetScanAsRequest(petId, body, null);
-  }
+    /**
+     * Add a new pet to the store
+     * <p>Tags: pet
+     * <br>Security: apiKeyHeader or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param pet Create a new pet in the store (required)
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    default Pet addPet(Pet pet) {
+        return addPet(pet, null);
+    }
+
+    /**
+     * Add a new pet to the store
+     * <p>Tags: pet
+     * <br>Security: apiKeyHeader or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param pet Create a new pet in the store (required)
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    default ApiResult<Pet> addPetWithHttpInfo(Pet pet) {
+        return addPetWithHttpInfo(pet, null);
+    }
+    /**
+     * Add a new pet to the store
+     * <p>Tags: pet
+     * <br>Security: apiKeyHeader or petStoreBearer
+     * @param pet Create a new pet in the store (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    Pet addPet(Pet pet, @Nullable AddPetOptions options);
+
+    /**
+     * Add a new pet to the store, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: apiKeyHeader or petStoreBearer
+     * @param pet Create a new pet in the store (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    ApiResult<Pet> addPetWithHttpInfo(Pet pet, @Nullable AddPetOptions options);
+
+    /**
+     * Add a new pet to the store
+     * <p>Tags: pet
+     * <br>Security: apiKeyHeader or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param pet Create a new pet in the store (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest addPetAsRequest(Pet pet, @Nullable AddPetOptions options);
+    /**
+     * Add a new pet to the store
+     * <p>Tags: pet
+     * <br>Security: apiKeyHeader or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param pet Create a new pet in the store (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest addPetAsRequest(Pet pet) {
+        return addPetAsRequest(pet, null);
+    }
+
+    /**
+     * Add a new pet to the store
+     * <p>Tags: pet
+     * <br>Security: apiKeyHeader or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param pet Create a new pet in the store (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream addPetWithStreamingResponse(Pet pet, @Nullable AddPetOptions options);
+    /**
+     * Add a new pet to the store
+     * <p>Tags: pet
+     * <br>Security: apiKeyHeader or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param pet Create a new pet in the store (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream addPetWithStreamingResponse(Pet pet) {
+        return addPetWithStreamingResponse(pet, null);
+    }
+
+    /**
+     * Add a label to a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param petLabel  (required)
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default void addPetLabel(Long petId, PetLabel petLabel) {
+        addPetLabel(petId, petLabel, null);
+    }
+
+    /**
+     * Add a label to a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param petLabel  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<Void> addPetLabelWithHttpInfo(Long petId, PetLabel petLabel) {
+        return addPetLabelWithHttpInfo(petId, petLabel, null);
+    }
+    /**
+     * Add a label to a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
+     * @param petId  (required)
+     * @param petLabel  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    void addPetLabel(Long petId, PetLabel petLabel, @Nullable AddPetLabelOptions options);
+
+    /**
+     * Add a label to a pet, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
+     * @param petId  (required)
+     * @param petLabel  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<Void> addPetLabelWithHttpInfo(Long petId, PetLabel petLabel, @Nullable AddPetLabelOptions options);
+
+    /**
+     * Add a label to a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param petLabel  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest addPetLabelAsRequest(Long petId, PetLabel petLabel, @Nullable AddPetLabelOptions options);
+    /**
+     * Add a label to a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param petLabel  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest addPetLabelAsRequest(Long petId, PetLabel petLabel) {
+        return addPetLabelAsRequest(petId, petLabel, null);
+    }
+
+    /**
+     * Add a label to a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    void addPetLabelForm(Long petId, AddPetLabelFormOptions options);
+
+    /**
+     * Add a label to a pet, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<Void> addPetLabelFormWithHttpInfo(Long petId, AddPetLabelFormOptions options);
+
+    /**
+     * Add a label to a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest addPetLabelFormAsRequest(Long petId, AddPetLabelFormOptions options);
+
+    /**
+     * Add photos to the pet's gallery
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Uploads one or more photos with structured metadata. The metadata part is serialised as JSON within the multipart body.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<Photo>}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    List<Photo> addPetPhotos(Long petId, AddPetPhotosOptions options);
+
+    /**
+     * Add photos to the pet's gallery, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Uploads one or more photos with structured metadata. The metadata part is serialised as JSON within the multipart body.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<Photo>}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<List<Photo>> addPetPhotosWithHttpInfo(Long petId, AddPetPhotosOptions options);
+
+    /**
+     * Add photos to the pet's gallery
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest addPetPhotosAsRequest(Long petId, AddPetPhotosOptions options);
+
+    /**
+     * Add photos to the pet's gallery
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream addPetPhotosWithStreamingResponse(Long petId, AddPetPhotosOptions options);
+
+    /**
+     * Record a treatment for a pet
+     * <p>Tags: pet
+     * <br>Security: petstore_auth (write:pets)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param petTreatment  (required)
+     * @return {@code PetTreatment}
+     * @throws ApiException if fails to make API call
+     */
+    default PetTreatment addPetTreatment(Long petId, PetTreatment petTreatment) {
+        return addPetTreatment(petId, petTreatment, null);
+    }
+
+    /**
+     * Record a treatment for a pet
+     * <p>Tags: pet
+     * <br>Security: petstore_auth (write:pets)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param petTreatment  (required)
+     * @return the API result wrapping {@code PetTreatment}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetTreatment> addPetTreatmentWithHttpInfo(Long petId, PetTreatment petTreatment) {
+        return addPetTreatmentWithHttpInfo(petId, petTreatment, null);
+    }
+    /**
+     * Record a treatment for a pet
+     * <p>Tags: pet
+     * <br>Security: petstore_auth (write:pets)
+     * @param petId  (required)
+     * @param petTreatment  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetTreatment}
+     * @throws ApiException if fails to make API call
+     */
+    PetTreatment addPetTreatment(Long petId, PetTreatment petTreatment, @Nullable AddPetTreatmentOptions options);
+
+    /**
+     * Record a treatment for a pet, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petstore_auth (write:pets)
+     * @param petId  (required)
+     * @param petTreatment  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetTreatment}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetTreatment> addPetTreatmentWithHttpInfo(Long petId, PetTreatment petTreatment, @Nullable AddPetTreatmentOptions options);
+
+    /**
+     * Record a treatment for a pet
+     * <p>Tags: pet
+     * <br>Security: petstore_auth (write:pets)
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param petTreatment  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest addPetTreatmentAsRequest(Long petId, PetTreatment petTreatment, @Nullable AddPetTreatmentOptions options);
+    /**
+     * Record a treatment for a pet
+     * <p>Tags: pet
+     * <br>Security: petstore_auth (write:pets)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param petTreatment  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest addPetTreatmentAsRequest(Long petId, PetTreatment petTreatment) {
+        return addPetTreatmentAsRequest(petId, petTreatment, null);
+    }
+
+    /**
+     * Record a treatment for a pet
+     * <p>Tags: pet
+     * <br>Security: petstore_auth (write:pets)
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+     * @param petTreatment  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream addPetTreatmentWithStreamingResponse(Long petId, PetTreatment petTreatment, @Nullable AddPetTreatmentOptions options);
+    /**
+     * Record a treatment for a pet
+     * <p>Tags: pet
+     * <br>Security: petstore_auth (write:pets)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param petTreatment  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream addPetTreatmentWithStreamingResponse(Long petId, PetTreatment petTreatment) {
+        return addPetTreatmentWithStreamingResponse(petId, petTreatment, null);
+    }
+
+    /**
+     * Appends a note to a pet, where every option is optional and the body is a form
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @throws ApiException if fails to make API call
+     */
+    default void appendPetNote(Long petId) {
+        appendPetNote(petId, null);
+    }
+
+    /**
+     * Appends a note to a pet, where every option is optional and the body is a form
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Void> appendPetNoteWithHttpInfo(Long petId) {
+        return appendPetNoteWithHttpInfo(petId, null);
+    }
+    /**
+     * Appends a note to a pet, where every option is optional and the body is a form
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    void appendPetNote(Long petId, @Nullable AppendPetNoteOptions options);
+
+    /**
+     * Appends a note to a pet, where every option is optional and the body is a form, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Void> appendPetNoteWithHttpInfo(Long petId, @Nullable AppendPetNoteOptions options);
+
+    /**
+     * Appends a note to a pet, where every option is optional and the body is a form
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest appendPetNoteAsRequest(Long petId, @Nullable AppendPetNoteOptions options);
+    /**
+     * Appends a note to a pet, where every option is optional and the body is a form
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest appendPetNoteAsRequest(Long petId) {
+        return appendPetNoteAsRequest(petId, null);
+    }
+
+    /**
+     * Attach files in a multipart/mixed request
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Declares multipart/mixed so a declared multipart subtype other than form-data must reach the transport.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResponse attachPetFiles(Long petId, AttachPetFilesOptions options);
+
+    /**
+     * Attach files in a multipart/mixed request, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Declares multipart/mixed so a declared multipart subtype other than form-data must reach the transport.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<ApiResponse> attachPetFilesWithHttpInfo(Long petId, AttachPetFilesOptions options);
+
+    /**
+     * Attach files in a multipart/mixed request
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest attachPetFilesAsRequest(Long petId, AttachPetFilesOptions options);
+
+    /**
+     * Attach files in a multipart/mixed request
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream attachPetFilesWithStreamingResponse(Long petId, AttachPetFilesOptions options);
+
+    /**
+     * Upload an image whose content type the caller chooses
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * The image part lists two content types, so the caller picks one (D297). The note part has a header with no fixed value, which the caller supplies (D298), and one header whose value the document fixes.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResponse attachPetImage(Long petId, AttachPetImageOptions options);
+
+    /**
+     * Upload an image whose content type the caller chooses, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * The image part lists two content types, so the caller picks one (D297). The note part has a header with no fixed value, which the caller supplies (D298), and one header whose value the document fixes.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<ApiResponse> attachPetImageWithHttpInfo(Long petId, AttachPetImageOptions options);
+
+    /**
+     * Upload an image whose content type the caller chooses
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest attachPetImageAsRequest(Long petId, AttachPetImageOptions options);
+
+    /**
+     * Upload an image whose content type the caller chooses
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream attachPetImageWithStreamingResponse(Long petId, AttachPetImageOptions options);
+
+    /**
+     * Create an adoption request
+     * <p>Tags: adoptions, pet
+     * <br>Security: adoptionAuth (adoptions:write)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param adoption  (required)
+     * @return {@code Adoption}
+     * @throws ApiException if fails to make API call
+     */
+    default Adoption createAdoption(Adoption adoption) {
+        return createAdoption(adoption, null);
+    }
+
+    /**
+     * Create an adoption request
+     * <p>Tags: adoptions, pet
+     * <br>Security: adoptionAuth (adoptions:write)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param adoption  (required)
+     * @return the API result wrapping {@code Adoption}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Adoption> createAdoptionWithHttpInfo(Adoption adoption) {
+        return createAdoptionWithHttpInfo(adoption, null);
+    }
+    /**
+     * Create an adoption request
+     * <p>Tags: adoptions, pet
+     * <br>Security: adoptionAuth (adoptions:write)
+     * Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+     * @param adoption  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Adoption}
+     * @throws ApiException if fails to make API call
+     */
+    Adoption createAdoption(Adoption adoption, @Nullable CreateAdoptionOptions options);
+
+    /**
+     * Create an adoption request, with its status code, headers and body.
+     * <p>Tags: adoptions, pet
+     * <br>Security: adoptionAuth (adoptions:write)
+     * @param adoption  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Adoption}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Adoption> createAdoptionWithHttpInfo(Adoption adoption, @Nullable CreateAdoptionOptions options);
+
+    /**
+     * Create an adoption request
+     * <p>Tags: adoptions, pet
+     * <br>Security: adoptionAuth (adoptions:write)
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param adoption  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest createAdoptionAsRequest(Adoption adoption, @Nullable CreateAdoptionOptions options);
+    /**
+     * Create an adoption request
+     * <p>Tags: adoptions, pet
+     * <br>Security: adoptionAuth (adoptions:write)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param adoption  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest createAdoptionAsRequest(Adoption adoption) {
+        return createAdoptionAsRequest(adoption, null);
+    }
+
+    /**
+     * Create an adoption request
+     * <p>Tags: adoptions, pet
+     * <br>Security: adoptionAuth (adoptions:write)
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param adoption  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream createAdoptionWithStreamingResponse(Adoption adoption, @Nullable CreateAdoptionOptions options);
+    /**
+     * Create an adoption request
+     * <p>Tags: adoptions, pet
+     * <br>Security: adoptionAuth (adoptions:write)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param adoption  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream createAdoptionWithStreamingResponse(Adoption adoption) {
+        return createAdoptionWithStreamingResponse(adoption, null);
+    }
+
+    /**
+     * Deletes a pet
+     * <p>Tags: pet
+     * <br>Security: adminBasic or machineAuth (pets:write)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId Pet id to delete (required)
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    default void deletePet(Long petId) {
+        deletePet(petId, null);
+    }
+
+    /**
+     * Deletes a pet
+     * <p>Tags: pet
+     * <br>Security: adminBasic or machineAuth (pets:write)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId Pet id to delete (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    default ApiResult<Void> deletePetWithHttpInfo(Long petId) {
+        return deletePetWithHttpInfo(petId, null);
+    }
+    /**
+     * Deletes a pet
+     * <p>Tags: pet
+     * <br>Security: adminBasic or machineAuth (pets:write)
+     * Requires the OAuth scopes `pets:write` of `machineAuth`.
+     * @param petId Pet id to delete (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    void deletePet(Long petId, @Nullable DeletePetOptions options);
+
+    /**
+     * Deletes a pet, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: adminBasic or machineAuth (pets:write)
+     * @param petId Pet id to delete (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    ApiResult<Void> deletePetWithHttpInfo(Long petId, @Nullable DeletePetOptions options);
+
+    /**
+     * Deletes a pet
+     * <p>Tags: pet
+     * <br>Security: adminBasic or machineAuth (pets:write)
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId Pet id to delete (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest deletePetAsRequest(Long petId, @Nullable DeletePetOptions options);
+    /**
+     * Deletes a pet
+     * <p>Tags: pet
+     * <br>Security: adminBasic or machineAuth (pets:write)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId Pet id to delete (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest deletePetAsRequest(Long petId) {
+        return deletePetAsRequest(petId, null);
+    }
+
+    /**
+     * Download a vet document
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param documentId  (required)
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ByteStream downloadPetDocument(Long petId, Long documentId) {
+        return downloadPetDocument(petId, documentId, null);
+    }
+
+    /**
+     * Download a vet document
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param documentId  (required)
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<ByteStream> downloadPetDocumentWithHttpInfo(Long petId, Long documentId) {
+        return downloadPetDocumentWithHttpInfo(petId, documentId, null);
+    }
+    /**
+     * Download a vet document
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw document bytes as an octet-stream. The original MIME type is communicated via the Content-Type response header.
+     * @param petId  (required)
+     * @param documentId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ByteStream downloadPetDocument(Long petId, Long documentId, @Nullable DownloadPetDocumentOptions options);
+
+    /**
+     * Download a vet document, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw document bytes as an octet-stream. The original MIME type is communicated via the Content-Type response header.
+     * @param petId  (required)
+     * @param documentId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ByteStream> downloadPetDocumentWithHttpInfo(Long petId, Long documentId, @Nullable DownloadPetDocumentOptions options);
+
+    /**
+     * Download a vet document
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param documentId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest downloadPetDocumentAsRequest(Long petId, Long documentId, @Nullable DownloadPetDocumentOptions options);
+    /**
+     * Download a vet document
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param documentId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest downloadPetDocumentAsRequest(Long petId, Long documentId) {
+        return downloadPetDocumentAsRequest(petId, documentId, null);
+    }
+
+    /**
+     * List pets born on a given date
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param bornOn Date of birth to match (required)
+     * @return {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     */
+    default List<Pet> findPetsBornOn(LocalDate bornOn) {
+        return findPetsBornOn(bornOn, null);
+    }
+
+    /**
+     * List pets born on a given date
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param bornOn Date of birth to match (required)
+     * @return the API result wrapping {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<List<Pet>> findPetsBornOnWithHttpInfo(LocalDate bornOn) {
+        return findPetsBornOnWithHttpInfo(bornOn, null);
+    }
+    /**
+     * List pets born on a given date
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param bornOn Date of birth to match (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     */
+    List<Pet> findPetsBornOn(LocalDate bornOn, @Nullable FindPetsBornOnOptions options);
+
+    /**
+     * List pets born on a given date, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param bornOn Date of birth to match (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<List<Pet>> findPetsBornOnWithHttpInfo(LocalDate bornOn, @Nullable FindPetsBornOnOptions options);
+
+    /**
+     * List pets born on a given date
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param bornOn Date of birth to match (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest findPetsBornOnAsRequest(LocalDate bornOn, @Nullable FindPetsBornOnOptions options);
+    /**
+     * List pets born on a given date
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param bornOn Date of birth to match (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest findPetsBornOnAsRequest(LocalDate bornOn) {
+        return findPetsBornOnAsRequest(bornOn, null);
+    }
+
+    /**
+     * List pets born on a given date
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param bornOn Date of birth to match (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream findPetsBornOnWithStreamingResponse(LocalDate bornOn, @Nullable FindPetsBornOnOptions options);
+    /**
+     * List pets born on a given date
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param bornOn Date of birth to match (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream findPetsBornOnWithStreamingResponse(LocalDate bornOn) {
+        return findPetsBornOnWithStreamingResponse(bornOn, null);
+    }
+
+    /**
+     * Finds Pets by status
+     * <p>Tags: pet, adoptions
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @Deprecated
+    default List<Pet> findPetsByStatus() {
+        return findPetsByStatus(null);
+    }
+
+    /**
+     * Finds Pets by status
+     * <p>Tags: pet, adoptions
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @Deprecated
+    default ApiResult<List<Pet>> findPetsByStatusWithHttpInfo() {
+        return findPetsByStatusWithHttpInfo(null);
+    }
+    /**
+     * Finds Pets by status
+     * <p>Tags: pet, adoptions
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
+     * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
+     */
+    @Deprecated
+    List<Pet> findPetsByStatus(@Nullable FindPetsByStatusOptions options);
+
+    /**
+     * Finds Pets by status, with its status code, headers and body.
+     * <p>Tags: pet, adoptions
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
+     * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
+     */
+    @Deprecated
+    ApiResult<List<Pet>> findPetsByStatusWithHttpInfo(@Nullable FindPetsByStatusOptions options);
+
+    /**
+     * Finds Pets by status
+     * <p>Tags: pet, adoptions
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    @Deprecated
+    BuiltRequest findPetsByStatusAsRequest(@Nullable FindPetsByStatusOptions options);
+    /**
+     * Finds Pets by status
+     * <p>Tags: pet, adoptions
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    @Deprecated
+    default BuiltRequest findPetsByStatusAsRequest() {
+        return findPetsByStatusAsRequest(null);
+    }
+
+    /**
+     * Finds Pets by status
+     * <p>Tags: pet, adoptions
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    @Deprecated
+    ByteStream findPetsByStatusWithStreamingResponse(@Nullable FindPetsByStatusOptions options);
+    /**
+     * Finds Pets by status
+     * <p>Tags: pet, adoptions
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    @Deprecated
+    default ByteStream findPetsByStatusWithStreamingResponse() {
+        return findPetsByStatusWithStreamingResponse(null);
+    }
+
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default Pet getExternalPetInfo(Long petId, @Nullable GetExternalPetInfoOptions options) {
+        return getExternalPetInfo(petId, null, options);
+    }
+
+    /**
+     * Get external pet info, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Pet> getExternalPetInfoWithHttpInfo(Long petId, @Nullable GetExternalPetInfoOptions options) {
+        return getExternalPetInfoWithHttpInfo(petId, null, options);
+    }
+
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default Pet getExternalPetInfo(Long petId) {
+        return getExternalPetInfo(petId, null);
+    }
+
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Pet> getExternalPetInfoWithHttpInfo(Long petId) {
+        return getExternalPetInfoWithHttpInfo(petId, null);
+    }
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    Pet getExternalPetInfo(Long petId, @Nullable PetApi.GetExternalPetInfoServer server, @Nullable GetExternalPetInfoOptions options);
+
+    /**
+     * Get external pet info, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Pet> getExternalPetInfoWithHttpInfo(Long petId, @Nullable PetApi.GetExternalPetInfoServer server, @Nullable GetExternalPetInfoOptions options);
+
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getExternalPetInfoAsRequest(Long petId, @Nullable PetApi.GetExternalPetInfoServer server, @Nullable GetExternalPetInfoOptions options);
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that uses the default server.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getExternalPetInfoAsRequest(Long petId, @Nullable GetExternalPetInfoOptions options) {
+        return getExternalPetInfoAsRequest(petId, null, options);
+    }
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getExternalPetInfoAsRequest(Long petId) {
+        return getExternalPetInfoAsRequest(petId, null);
+    }
+
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream getExternalPetInfoWithStreamingResponse(Long petId, @Nullable PetApi.GetExternalPetInfoServer server, @Nullable GetExternalPetInfoOptions options);
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that uses the default server.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream getExternalPetInfoWithStreamingResponse(Long petId, @Nullable GetExternalPetInfoOptions options) {
+        return getExternalPetInfoWithStreamingResponse(petId, null, options);
+    }
+    /**
+     * Get external pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream getExternalPetInfoWithStreamingResponse(Long petId) {
+        return getExternalPetInfoWithStreamingResponse(petId, null);
+    }
+
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default Pet getMultiServerPetInfo(Long petId, @Nullable GetMultiServerPetInfoOptions options) {
+        return getMultiServerPetInfo(petId, null, options);
+    }
+
+    /**
+     * Get multi-server pet info, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Pet> getMultiServerPetInfoWithHttpInfo(Long petId, @Nullable GetMultiServerPetInfoOptions options) {
+        return getMultiServerPetInfoWithHttpInfo(petId, null, options);
+    }
+
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default Pet getMultiServerPetInfo(Long petId) {
+        return getMultiServerPetInfo(petId, null);
+    }
+
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Pet> getMultiServerPetInfoWithHttpInfo(Long petId) {
+        return getMultiServerPetInfoWithHttpInfo(petId, null);
+    }
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    Pet getMultiServerPetInfo(Long petId, @Nullable PetApi.GetMultiServerPetInfoServer server, @Nullable GetMultiServerPetInfoOptions options);
+
+    /**
+     * Get multi-server pet info, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Pet> getMultiServerPetInfoWithHttpInfo(Long petId, @Nullable PetApi.GetMultiServerPetInfoServer server, @Nullable GetMultiServerPetInfoOptions options);
+
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getMultiServerPetInfoAsRequest(Long petId, @Nullable PetApi.GetMultiServerPetInfoServer server, @Nullable GetMultiServerPetInfoOptions options);
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that uses the default server.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getMultiServerPetInfoAsRequest(Long petId, @Nullable GetMultiServerPetInfoOptions options) {
+        return getMultiServerPetInfoAsRequest(petId, null, options);
+    }
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getMultiServerPetInfoAsRequest(Long petId) {
+        return getMultiServerPetInfoAsRequest(petId, null);
+    }
+
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream getMultiServerPetInfoWithStreamingResponse(Long petId, @Nullable PetApi.GetMultiServerPetInfoServer server, @Nullable GetMultiServerPetInfoOptions options);
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that uses the default server.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream getMultiServerPetInfoWithStreamingResponse(Long petId, @Nullable GetMultiServerPetInfoOptions options) {
+        return getMultiServerPetInfoWithStreamingResponse(petId, null, options);
+    }
+    /**
+     * Get multi-server pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream getMultiServerPetInfoWithStreamingResponse(Long petId) {
+        return getMultiServerPetInfoWithStreamingResponse(petId, null);
+    }
+
+    /**
+     * Get the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ByteStream getPetAvatar(Long petId) {
+        return getPetAvatar(petId, null);
+    }
+
+    /**
+     * Get the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<ByteStream> getPetAvatarWithHttpInfo(Long petId) {
+        return getPetAvatarWithHttpInfo(petId, null);
+    }
+    /**
+     * Get the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw image bytes of the pet's current avatar.
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ByteStream getPetAvatar(Long petId, @Nullable GetPetAvatarOptions options);
+
+    /**
+     * Get the pet's profile photo, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw image bytes of the pet's current avatar.
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ByteStream> getPetAvatarWithHttpInfo(Long petId, @Nullable GetPetAvatarOptions options);
+
+    /**
+     * Get the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetAvatarAsRequest(Long petId, @Nullable GetPetAvatarOptions options);
+    /**
+     * Get the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getPetAvatarAsRequest(Long petId) {
+        return getPetAvatarAsRequest(petId, null);
+    }
+
+    /**
+     * Get the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return {@code byte[]}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default byte[] getPetAvatarThumbnail(Long petId) {
+        return getPetAvatarThumbnail(petId, null);
+    }
+
+    /**
+     * Get the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return the API result wrapping {@code byte[]}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<byte[]> getPetAvatarThumbnailWithHttpInfo(Long petId) {
+        return getPetAvatarThumbnailWithHttpInfo(petId, null);
+    }
+    /**
+     * Get the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI without a separate image request.
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code byte[]}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    byte[] getPetAvatarThumbnail(Long petId, @Nullable GetPetAvatarThumbnailOptions options);
+
+    /**
+     * Get the pet's avatar thumbnail as base64, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI without a separate image request.
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code byte[]}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<byte[]> getPetAvatarThumbnailWithHttpInfo(Long petId, @Nullable GetPetAvatarThumbnailOptions options);
+
+    /**
+     * Get the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetAvatarThumbnailAsRequest(Long petId, @Nullable GetPetAvatarThumbnailOptions options);
+    /**
+     * Get the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getPetAvatarThumbnailAsRequest(Long petId) {
+        return getPetAvatarThumbnailAsRequest(petId, null);
+    }
+
+    /**
+     * Get the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream getPetAvatarThumbnailWithStreamingResponse(Long petId, @Nullable GetPetAvatarThumbnailOptions options);
+    /**
+     * Get the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream getPetAvatarThumbnailWithStreamingResponse(Long petId) {
+        return getPetAvatarThumbnailWithStreamingResponse(petId, null);
+    }
+
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns a single pet
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @deprecated This operation is deprecated.
+     */
+    @Deprecated
+    default Pet getPetById(Long petId, @Nullable GetPetByIdOptions options) {
+        return getPetById(petId, null, options);
+    }
+
+    /**
+     * Find pet by ID, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns a single pet
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @deprecated This operation is deprecated.
+     */
+    @Deprecated
+    default ApiResult<Pet> getPetByIdWithHttpInfo(Long petId, @Nullable GetPetByIdOptions options) {
+        return getPetByIdWithHttpInfo(petId, null, options);
+    }
+
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @Deprecated
+    default Pet getPetById(Long petId) {
+        return getPetById(petId, null);
+    }
+
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @Deprecated
+    default ApiResult<Pet> getPetByIdWithHttpInfo(Long petId) {
+        return getPetByIdWithHttpInfo(petId, null);
+    }
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns a single pet
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @deprecated This operation is deprecated.
+     */
+    @Deprecated
+    Pet getPetById(Long petId, @Nullable PetApi.GetPetByIdServer server, @Nullable GetPetByIdOptions options);
+
+    /**
+     * Find pet by ID, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns a single pet
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @deprecated This operation is deprecated.
+     */
+    @Deprecated
+    ApiResult<Pet> getPetByIdWithHttpInfo(Long petId, @Nullable PetApi.GetPetByIdServer server, @Nullable GetPetByIdOptions options);
+
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    @Deprecated
+    BuiltRequest getPetByIdAsRequest(Long petId, @Nullable PetApi.GetPetByIdServer server, @Nullable GetPetByIdOptions options);
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that uses the default server.
+     *
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    @Deprecated
+    default BuiltRequest getPetByIdAsRequest(Long petId, @Nullable GetPetByIdOptions options) {
+        return getPetByIdAsRequest(petId, null, options);
+    }
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    @Deprecated
+    default BuiltRequest getPetByIdAsRequest(Long petId) {
+        return getPetByIdAsRequest(petId, null);
+    }
+
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    @Deprecated
+    ByteStream getPetByIdWithStreamingResponse(Long petId, @Nullable PetApi.GetPetByIdServer server, @Nullable GetPetByIdOptions options);
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that uses the default server.
+     *
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    @Deprecated
+    default ByteStream getPetByIdWithStreamingResponse(Long petId, @Nullable GetPetByIdOptions options) {
+        return getPetByIdWithStreamingResponse(petId, null, options);
+    }
+    /**
+     * Find pet by ID
+     * <p>Tags: pet
+     * <br>Deprecated: yes
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
+     *     Example — Small breed ID (A common small-breed pet identifier): {@code 1}
+     *     Example — Large breed ID (A common large-breed pet identifier): {@code 42}
+     *     Example — Any id of a list kept in C:\{@literal u}sers\Nina or under *{@literal /}* (An id read from C:\{@literal u}sers\Nina, whatever the type *{@literal /}* is): {@code 7}
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    @Deprecated
+    default ByteStream getPetByIdWithStreamingResponse(Long petId) {
+        return getPetByIdWithStreamingResponse(petId, null);
+    }
+
+    /**
+     * Look up a pet by name (simple string path param + required query)
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param name  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    Pet getPetByName(String name, GetPetByNameOptions options);
+
+    /**
+     * Look up a pet by name (simple string path param + required query), with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param name  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Pet> getPetByNameWithHttpInfo(String name, GetPetByNameOptions options);
+
+    /**
+     * Look up a pet by name (simple string path param + required query)
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param name  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetByNameAsRequest(String name, GetPetByNameOptions options);
+
+    /**
+     * Look up a pet by name (simple string path param + required query)
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param name  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream getPetByNameWithStreamingResponse(String name, GetPetByNameOptions options);
+
+    /**
+     * Look up a pet by note (required query parameters whose value may be null)
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    Pet getPetByNote(GetPetByNoteOptions options);
+
+    /**
+     * Look up a pet by note (required query parameters whose value may be null), with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Pet> getPetByNoteWithHttpInfo(GetPetByNoteOptions options);
+
+    /**
+     * Look up a pet by note (required query parameters whose value may be null)
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetByNoteAsRequest(GetPetByNoteOptions options);
+
+    /**
+     * Look up a pet by note (required query parameters whose value may be null)
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream getPetByNoteWithStreamingResponse(GetPetByNoteOptions options);
+
+    /**
+     * Get the pet's passport
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-fern-availability="beta"
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return {@code PetPassport}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default PetPassport getPetPassport(Long petId) {
+        return getPetPassport(petId, null);
+    }
+
+    /**
+     * Get the pet's passport
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-fern-availability="beta"
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return the API result wrapping {@code PetPassport}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<PetPassport> getPetPassportWithHttpInfo(Long petId) {
+        return getPetPassportWithHttpInfo(petId, null);
+    }
+    /**
+     * Get the pet's passport
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-fern-availability="beta"
+     * Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail and base64-encoded scans of each passport page, suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this operation can change or be removed without notice.
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetPassport}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    PetPassport getPetPassport(Long petId, @Nullable GetPetPassportOptions options);
+
+    /**
+     * Get the pet's passport, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-fern-availability="beta"
+     * Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail and base64-encoded scans of each passport page, suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this operation can change or be removed without notice.
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetPassport}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<PetPassport> getPetPassportWithHttpInfo(Long petId, @Nullable GetPetPassportOptions options);
+
+    /**
+     * Get the pet's passport
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-fern-availability="beta"
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetPassportAsRequest(Long petId, @Nullable GetPetPassportOptions options);
+    /**
+     * Get the pet's passport
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-fern-availability="beta"
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getPetPassportAsRequest(Long petId) {
+        return getPetPassportAsRequest(petId, null);
+    }
+
+    /**
+     * Get the pet's passport
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-fern-availability="beta"
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream getPetPassportWithStreamingResponse(Long petId, @Nullable GetPetPassportOptions options);
+    /**
+     * Get the pet's passport
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * <br>Extensions: x-fern-availability="beta"
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream getPetPassportWithStreamingResponse(Long petId) {
+        return getPetPassportWithStreamingResponse(petId, null);
+    }
+
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ByteStream getPetPhoto(Long petId, Long photoId) {
+        return getPetPhoto(petId, photoId, null);
+    }
+
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<ByteStream> getPetPhotoWithHttpInfo(Long petId, Long photoId) {
+        return getPetPhotoWithHttpInfo(petId, photoId, null);
+    }
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+     * @param petId  (required)
+     * @param photoId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ByteStream getPetPhoto(Long petId, Long photoId, @Nullable GetPetPhotoOptions options);
+
+    /**
+     * Get a photo or its metadata, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+     * @param petId  (required)
+     * @param photoId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ByteStream> getPetPhotoWithHttpInfo(Long petId, Long photoId, @Nullable GetPetPhotoOptions options);
+
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetPhotoAsRequest(Long petId, Long photoId, @Nullable GetPetPhotoOptions options);
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getPetPhotoAsRequest(Long petId, Long photoId) {
+        return getPetPhotoAsRequest(petId, photoId, null);
+    }
+
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ByteStream getPetPhotoJpeg(Long petId, Long photoId) {
+        return getPetPhotoJpeg(petId, photoId, null);
+    }
+
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<ByteStream> getPetPhotoJpegWithHttpInfo(Long petId, Long photoId) {
+        return getPetPhotoJpegWithHttpInfo(petId, photoId, null);
+    }
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+     * @param petId  (required)
+     * @param photoId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ByteStream getPetPhotoJpeg(Long petId, Long photoId, @Nullable GetPetPhotoJpegOptions options);
+
+    /**
+     * Get a photo or its metadata, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+     * @param petId  (required)
+     * @param photoId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ByteStream> getPetPhotoJpegWithHttpInfo(Long petId, Long photoId, @Nullable GetPetPhotoJpegOptions options);
+
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetPhotoJpegAsRequest(Long petId, Long photoId, @Nullable GetPetPhotoJpegOptions options);
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getPetPhotoJpegAsRequest(Long petId, Long photoId) {
+        return getPetPhotoJpegAsRequest(petId, photoId, null);
+    }
+
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ByteStream getPetPhotoPng(Long petId, Long photoId) {
+        return getPetPhotoPng(petId, photoId, null);
+    }
+
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<ByteStream> getPetPhotoPngWithHttpInfo(Long petId, Long photoId) {
+        return getPetPhotoPngWithHttpInfo(petId, photoId, null);
+    }
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+     * @param petId  (required)
+     * @param photoId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ByteStream getPetPhotoPng(Long petId, Long photoId, @Nullable GetPetPhotoPngOptions options);
+
+    /**
+     * Get a photo or its metadata, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+     * @param petId  (required)
+     * @param photoId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ByteStream> getPetPhotoPngWithHttpInfo(Long petId, Long photoId, @Nullable GetPetPhotoPngOptions options);
+
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetPhotoPngAsRequest(Long petId, Long photoId, @Nullable GetPetPhotoPngOptions options);
+    /**
+     * Get a photo or its metadata
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param photoId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getPetPhotoPngAsRequest(Long petId, Long photoId) {
+        return getPetPhotoPngAsRequest(petId, photoId, null);
+    }
+
+    /**
+     * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns '''plain''' text for /pets/#{id} and {@literal <}b{@literal >} {@literal &} "c" it's done
+     *
+     * <p>Response 200 example: Example
+     * {@code hello}
+     * @param petId  (required)
+     * @param asOf Summary date, sent as a matrix-style path segment (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code String}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    String getPetSummary(Long petId, LocalDate asOf, GetPetSummaryOptions options);
+
+    /**
+     * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Returns '''plain''' text for /pets/#{id} and {@literal <}b{@literal >} {@literal &} "c" it's done
+     *
+     * <p>Response 200 example: Example
+     * {@code hello}
+     * @param petId  (required)
+     * @param asOf Summary date, sent as a matrix-style path segment (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code String}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<String> getPetSummaryWithHttpInfo(Long petId, LocalDate asOf, GetPetSummaryOptions options);
+
+    /**
+     * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param asOf Summary date, sent as a matrix-style path segment (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetSummaryAsRequest(Long petId, LocalDate asOf, GetPetSummaryOptions options);
+
+    /**
+     * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+     * @param asOf Summary date, sent as a matrix-style path segment (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream getPetSummaryWithStreamingResponse(Long petId, LocalDate asOf, GetPetSummaryOptions options);
+
+    /**
+     * Get a tag for a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param tagName  (required)
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default Pet getPetTag(Long petId, String tagName) {
+        return getPetTag(petId, tagName, null);
+    }
+
+    /**
+     * Get a tag for a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param tagName  (required)
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Pet> getPetTagWithHttpInfo(Long petId, String tagName) {
+        return getPetTagWithHttpInfo(petId, tagName, null);
+    }
+    /**
+     * Get a tag for a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+     * @param tagName  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    Pet getPetTag(Long petId, String tagName, @Nullable GetPetTagOptions options);
+
+    /**
+     * Get a tag for a pet, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+     * @param tagName  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Pet> getPetTagWithHttpInfo(Long petId, String tagName, @Nullable GetPetTagOptions options);
+
+    /**
+     * Get a tag for a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param tagName  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getPetTagAsRequest(Long petId, String tagName, @Nullable GetPetTagOptions options);
+    /**
+     * Get a tag for a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param tagName  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getPetTagAsRequest(Long petId, String tagName) {
+        return getPetTagAsRequest(petId, tagName, null);
+    }
+
+    /**
+     * Get a tag for a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+     * @param tagName  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream getPetTagWithStreamingResponse(Long petId, String tagName, @Nullable GetPetTagOptions options);
+    /**
+     * Get a tag for a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param tagName  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream getPetTagWithStreamingResponse(Long petId, String tagName) {
+        return getPetTagWithStreamingResponse(petId, tagName, null);
+    }
+
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default Pet getStagingPetInfo(Long petId, @Nullable GetStagingPetInfoOptions options) {
+        return getStagingPetInfo(petId, null, options);
+    }
+
+    /**
+     * Get staging pet info, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Pet> getStagingPetInfoWithHttpInfo(Long petId, @Nullable GetStagingPetInfoOptions options) {
+        return getStagingPetInfoWithHttpInfo(petId, null, options);
+    }
+
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default Pet getStagingPetInfo(Long petId) {
+        return getStagingPetInfo(petId, null);
+    }
+
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Pet> getStagingPetInfoWithHttpInfo(Long petId) {
+        return getStagingPetInfoWithHttpInfo(petId, null);
+    }
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    Pet getStagingPetInfo(Long petId, @Nullable PetApi.GetStagingPetInfoServer server, @Nullable GetStagingPetInfoOptions options);
+
+    /**
+     * Get staging pet info, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Pet> getStagingPetInfoWithHttpInfo(Long petId, @Nullable PetApi.GetStagingPetInfoServer server, @Nullable GetStagingPetInfoOptions options);
+
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest getStagingPetInfoAsRequest(Long petId, @Nullable PetApi.GetStagingPetInfoServer server, @Nullable GetStagingPetInfoOptions options);
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that uses the default server.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getStagingPetInfoAsRequest(Long petId, @Nullable GetStagingPetInfoOptions options) {
+        return getStagingPetInfoAsRequest(petId, null, options);
+    }
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest getStagingPetInfoAsRequest(Long petId) {
+        return getStagingPetInfoAsRequest(petId, null);
+    }
+
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream getStagingPetInfoWithStreamingResponse(Long petId, @Nullable PetApi.GetStagingPetInfoServer server, @Nullable GetStagingPetInfoOptions options);
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that uses the default server.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream getStagingPetInfoWithStreamingResponse(Long petId, @Nullable GetStagingPetInfoOptions options) {
+        return getStagingPetInfoWithStreamingResponse(petId, null, options);
+    }
+    /**
+     * Get staging pet info
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream getStagingPetInfoWithStreamingResponse(Long petId) {
+        return getStagingPetInfoWithStreamingResponse(petId, null);
+    }
+
+    /**
+     * Lists archived pets; it looks paged, and the generator option says it is not
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code PetArchivePage}
+     * @throws ApiException if fails to make API call
+     */
+    default PetArchivePage listPetArchive() {
+        return listPetArchive(null);
+    }
+
+    /**
+     * Lists archived pets; it looks paged, and the generator option says it is not
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code PetArchivePage}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetArchivePage> listPetArchiveWithHttpInfo() {
+        return listPetArchiveWithHttpInfo(null);
+    }
+    /**
+     * Lists archived pets; it looks paged, and the generator option says it is not
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetArchivePage}
+     * @throws ApiException if fails to make API call
+     */
+    PetArchivePage listPetArchive(@Nullable ListPetArchiveOptions options);
+
+    /**
+     * Lists archived pets; it looks paged, and the generator option says it is not, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetArchivePage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetArchivePage> listPetArchiveWithHttpInfo(@Nullable ListPetArchiveOptions options);
+
+    /**
+     * Lists archived pets; it looks paged, and the generator option says it is not
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetArchiveAsRequest(@Nullable ListPetArchiveOptions options);
+    /**
+     * Lists archived pets; it looks paged, and the generator option says it is not
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetArchiveAsRequest() {
+        return listPetArchiveAsRequest(null);
+    }
+
+    /**
+     * Lists archived pets; it looks paged, and the generator option says it is not
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetArchiveWithStreamingResponse(@Nullable ListPetArchiveOptions options);
+    /**
+     * Lists archived pets; it looks paged, and the generator option says it is not
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetArchiveWithStreamingResponse() {
+        return listPetArchiveWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code PetCatalogPage}
+     * @throws ApiException if fails to make API call
+     */
+    default PetCatalogPage listPetCatalog() {
+        return listPetCatalog(null);
+    }
+
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code PetCatalogPage}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetCatalogPage> listPetCatalogWithHttpInfo() {
+        return listPetCatalogWithHttpInfo(null);
+    }
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetCatalogPage}
+     * @throws ApiException if fails to make API call
+     */
+    PetCatalogPage listPetCatalog(@Nullable ListPetCatalogOptions options);
+
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetCatalogPage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetCatalogPage> listPetCatalogWithHttpInfo(@Nullable ListPetCatalogOptions options);
+
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetCatalogAsRequest(@Nullable ListPetCatalogOptions options);
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetCatalogAsRequest() {
+        return listPetCatalogAsRequest(null);
+    }
+
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetCatalogWithStreamingResponse(@Nullable ListPetCatalogOptions options);
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetCatalogWithStreamingResponse() {
+        return listPetCatalogWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
+     * item or a page, and each next page is requested only when you ask for more. Every page is an
+     * ordinary call of {@link #listPetCatalogWithHttpInfo}, with the same options on each page.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the paginator over the items
+     */
+    Paginator<Pet, String> listPetCatalogPages(@Nullable ListPetCatalogOptions options);
+
+    /**
+     * Lists the pet catalog one page at a time with a next-cursor token
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
+     * its beginning and the client's configured settings apply.
+     *
+     * @return the paginator over the items
+     */
+    default Paginator<Pet, String> listPetCatalogPages() {
+        return listPetCatalogPages(null);
+    }
+
+    /**
+     * Lists pet events; only the generator option says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code PetEventPage}
+     * @throws ApiException if fails to make API call
+     */
+    default PetEventPage listPetEvents() {
+        return listPetEvents(null);
+    }
+
+    /**
+     * Lists pet events; only the generator option says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code PetEventPage}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetEventPage> listPetEventsWithHttpInfo() {
+        return listPetEventsWithHttpInfo(null);
+    }
+    /**
+     * Lists pet events; only the generator option says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetEventPage}
+     * @throws ApiException if fails to make API call
+     */
+    PetEventPage listPetEvents(@Nullable ListPetEventsOptions options);
+
+    /**
+     * Lists pet events; only the generator option says it is paged, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetEventPage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetEventPage> listPetEventsWithHttpInfo(@Nullable ListPetEventsOptions options);
+
+    /**
+     * Lists pet events; only the generator option says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetEventsAsRequest(@Nullable ListPetEventsOptions options);
+    /**
+     * Lists pet events; only the generator option says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetEventsAsRequest() {
+        return listPetEventsAsRequest(null);
+    }
+
+    /**
+     * Lists pet events; only the generator option says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetEventsWithStreamingResponse(@Nullable ListPetEventsOptions options);
+    /**
+     * Lists pet events; only the generator option says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetEventsWithStreamingResponse() {
+        return listPetEventsWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists pet events; only the generator option says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
+     * item or a page, and each next page is requested only when you ask for more. Every page is an
+     * ordinary call of {@link #listPetEventsWithHttpInfo}, with the same options on each page.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the paginator over the items
+     */
+    Paginator<String, String> listPetEventsPages(@Nullable ListPetEventsOptions options);
+
+    /**
+     * Lists pet events; only the generator option says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
+     * its beginning and the client's configured settings apply.
+     *
+     * @return the paginator over the items
+     */
+    default Paginator<String, String> listPetEventsPages() {
+        return listPetEventsPages(null);
+    }
+
+    /**
+     * Lists the pet feed one page at a time with a Link header
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     */
+    default List<Pet> listPetFeed() {
+        return listPetFeed(null);
+    }
+
+    /**
+     * Lists the pet feed one page at a time with a Link header
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<List<Pet>> listPetFeedWithHttpInfo() {
+        return listPetFeedWithHttpInfo(null);
+    }
+    /**
+     * Lists the pet feed one page at a time with a Link header
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     */
+    List<Pet> listPetFeed(@Nullable ListPetFeedOptions options);
+
+    /**
+     * Lists the pet feed one page at a time with a Link header, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<Pet>}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<List<Pet>> listPetFeedWithHttpInfo(@Nullable ListPetFeedOptions options);
+
+    /**
+     * Lists the pet feed one page at a time with a Link header
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetFeedAsRequest(@Nullable ListPetFeedOptions options);
+    /**
+     * Lists the pet feed one page at a time with a Link header
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetFeedAsRequest() {
+        return listPetFeedAsRequest(null);
+    }
+
+    /**
+     * Lists the pet feed one page at a time with a Link header
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetFeedWithStreamingResponse(@Nullable ListPetFeedOptions options);
+    /**
+     * Lists the pet feed one page at a time with a Link header
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetFeedWithStreamingResponse() {
+        return listPetFeedWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists the pet feed one page at a time with a Link header
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
+     * item or a page, and each next page is requested only when you ask for more. Every page is an
+     * ordinary call of {@link #listPetFeedWithHttpInfo}, with the same options on each page.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the paginator over the items
+     */
+    Paginator<Pet, Void> listPetFeedPages(@Nullable ListPetFeedOptions options);
+
+    /**
+     * Lists the pet feed one page at a time with a Link header
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
+     * its beginning and the client's configured settings apply.
+     *
+     * @return the paginator over the items
+     */
+    default Paginator<Pet, Void> listPetFeedPages() {
+        return listPetFeedPages(null);
+    }
+
+    /**
+     * Finds pets and their owners; two lists make it ambiguous, so it is not paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code PetMatchPage}
+     * @throws ApiException if fails to make API call
+     */
+    default PetMatchPage listPetMatches() {
+        return listPetMatches(null);
+    }
+
+    /**
+     * Finds pets and their owners; two lists make it ambiguous, so it is not paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code PetMatchPage}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetMatchPage> listPetMatchesWithHttpInfo() {
+        return listPetMatchesWithHttpInfo(null);
+    }
+    /**
+     * Finds pets and their owners; two lists make it ambiguous, so it is not paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetMatchPage}
+     * @throws ApiException if fails to make API call
+     */
+    PetMatchPage listPetMatches(@Nullable ListPetMatchesOptions options);
+
+    /**
+     * Finds pets and their owners; two lists make it ambiguous, so it is not paged, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetMatchPage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetMatchPage> listPetMatchesWithHttpInfo(@Nullable ListPetMatchesOptions options);
+
+    /**
+     * Finds pets and their owners; two lists make it ambiguous, so it is not paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetMatchesAsRequest(@Nullable ListPetMatchesOptions options);
+    /**
+     * Finds pets and their owners; two lists make it ambiguous, so it is not paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetMatchesAsRequest() {
+        return listPetMatchesAsRequest(null);
+    }
+
+    /**
+     * Finds pets and their owners; two lists make it ambiguous, so it is not paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetMatchesWithStreamingResponse(@Nullable ListPetMatchesOptions options);
+    /**
+     * Finds pets and their owners; two lists make it ambiguous, so it is not paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetMatchesWithStreamingResponse() {
+        return listPetMatchesWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists pets with the URL of the next page in the body
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code PetNextUrlPage}
+     * @throws ApiException if fails to make API call
+     */
+    default PetNextUrlPage listPetNextUrl() {
+        return listPetNextUrl(null);
+    }
+
+    /**
+     * Lists pets with the URL of the next page in the body
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code PetNextUrlPage}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetNextUrlPage> listPetNextUrlWithHttpInfo() {
+        return listPetNextUrlWithHttpInfo(null);
+    }
+    /**
+     * Lists pets with the URL of the next page in the body
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetNextUrlPage}
+     * @throws ApiException if fails to make API call
+     */
+    PetNextUrlPage listPetNextUrl(@Nullable ListPetNextUrlOptions options);
+
+    /**
+     * Lists pets with the URL of the next page in the body, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetNextUrlPage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetNextUrlPage> listPetNextUrlWithHttpInfo(@Nullable ListPetNextUrlOptions options);
+
+    /**
+     * Lists pets with the URL of the next page in the body
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetNextUrlAsRequest(@Nullable ListPetNextUrlOptions options);
+    /**
+     * Lists pets with the URL of the next page in the body
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetNextUrlAsRequest() {
+        return listPetNextUrlAsRequest(null);
+    }
+
+    /**
+     * Lists pets with the URL of the next page in the body
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetNextUrlWithStreamingResponse(@Nullable ListPetNextUrlOptions options);
+    /**
+     * Lists pets with the URL of the next page in the body
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetNextUrlWithStreamingResponse() {
+        return listPetNextUrlWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists pets with the URL of the next page in the body
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
+     * item or a page, and each next page is requested only when you ask for more. Every page is an
+     * ordinary call of {@link #listPetNextUrlWithHttpInfo}, with the same options on each page.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the paginator over the items
+     */
+    Paginator<Pet, Void> listPetNextUrlPages(@Nullable ListPetNextUrlOptions options);
+
+    /**
+     * Lists pets with the URL of the next page in the body
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
+     * its beginning and the client's configured settings apply.
+     *
+     * @return the paginator over the items
+     */
+    default Paginator<Pet, Void> listPetNextUrlPages() {
+        return listPetNextUrlPages(null);
+    }
+
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code PetNotePage}
+     * @throws ApiException if fails to make API call
+     */
+    default PetNotePage listPetNotes() {
+        return listPetNotes(null);
+    }
+
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code PetNotePage}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetNotePage> listPetNotesWithHttpInfo() {
+        return listPetNotesWithHttpInfo(null);
+    }
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetNotePage}
+     * @throws ApiException if fails to make API call
+     */
+    PetNotePage listPetNotes(@Nullable ListPetNotesOptions options);
+
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetNotePage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetNotePage> listPetNotesWithHttpInfo(@Nullable ListPetNotesOptions options);
+
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetNotesAsRequest(@Nullable ListPetNotesOptions options);
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetNotesAsRequest() {
+        return listPetNotesAsRequest(null);
+    }
+
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetNotesWithStreamingResponse(@Nullable ListPetNotesOptions options);
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetNotesWithStreamingResponse() {
+        return listPetNotesWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
+     * item or a page, and each next page is requested only when you ask for more. Every page is an
+     * ordinary call of {@link #listPetNotesWithHttpInfo}, with the same options on each page.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the paginator over the items
+     */
+    Paginator<String, String> listPetNotesPages(@Nullable ListPetNotesOptions options);
+
+    /**
+     * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
+     * its beginning and the client's configured settings apply.
+     *
+     * @return the paginator over the items
+     */
+    default Paginator<String, String> listPetNotesPages() {
+        return listPetNotesPages(null);
+    }
+
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code PetOffsetPage}
+     * @throws ApiException if fails to make API call
+     */
+    default PetOffsetPage listPetOffsets() {
+        return listPetOffsets(null);
+    }
+
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code PetOffsetPage}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetOffsetPage> listPetOffsetsWithHttpInfo() {
+        return listPetOffsetsWithHttpInfo(null);
+    }
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetOffsetPage}
+     * @throws ApiException if fails to make API call
+     */
+    PetOffsetPage listPetOffsets(@Nullable ListPetOffsetsOptions options);
+
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetOffsetPage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetOffsetPage> listPetOffsetsWithHttpInfo(@Nullable ListPetOffsetsOptions options);
+
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetOffsetsAsRequest(@Nullable ListPetOffsetsOptions options);
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetOffsetsAsRequest() {
+        return listPetOffsetsAsRequest(null);
+    }
+
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetOffsetsWithStreamingResponse(@Nullable ListPetOffsetsOptions options);
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetOffsetsWithStreamingResponse() {
+        return listPetOffsetsWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
+     * item or a page, and each next page is requested only when you ask for more. Every page is an
+     * ordinary call of {@link #listPetOffsetsWithHttpInfo}, with the same options on each page.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the paginator over the items
+     */
+    Paginator<Pet, Integer> listPetOffsetsPages(@Nullable ListPetOffsetsOptions options);
+
+    /**
+     * Lists pets by offset and limit; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
+     * its beginning and the client's configured settings apply.
+     *
+     * @return the paginator over the items
+     */
+    default Paginator<Pet, Integer> listPetOffsetsPages() {
+        return listPetOffsetsPages(null);
+    }
+
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code PetPageNumberPage}
+     * @throws ApiException if fails to make API call
+     */
+    default PetPageNumberPage listPetPageNumbers() {
+        return listPetPageNumbers(null);
+    }
+
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code PetPageNumberPage}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetPageNumberPage> listPetPageNumbersWithHttpInfo() {
+        return listPetPageNumbersWithHttpInfo(null);
+    }
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetPageNumberPage}
+     * @throws ApiException if fails to make API call
+     */
+    PetPageNumberPage listPetPageNumbers(@Nullable ListPetPageNumbersOptions options);
+
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetPageNumberPage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetPageNumberPage> listPetPageNumbersWithHttpInfo(@Nullable ListPetPageNumbersOptions options);
+
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetPageNumbersAsRequest(@Nullable ListPetPageNumbersOptions options);
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetPageNumbersAsRequest() {
+        return listPetPageNumbersAsRequest(null);
+    }
+
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetPageNumbersWithStreamingResponse(@Nullable ListPetPageNumbersOptions options);
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetPageNumbersWithStreamingResponse() {
+        return listPetPageNumbersWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
+     * item or a page, and each next page is requested only when you ask for more. Every page is an
+     * ordinary call of {@link #listPetPageNumbersWithHttpInfo}, with the same options on each page.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the paginator over the items
+     */
+    Paginator<Pet, Integer> listPetPageNumbersPages(@Nullable ListPetPageNumbersOptions options);
+
+    /**
+     * Lists pets one numbered page at a time; the list ends on an empty page
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
+     * its beginning and the client's configured settings apply.
+     *
+     * @return the paginator over the items
+     */
+    default Paginator<Pet, Integer> listPetPageNumbersPages() {
+        return listPetPageNumbersPages(null);
+    }
+
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code PetAfterPage}
+     * @throws ApiException if fails to make API call
+     */
+    default PetAfterPage listPetsAfter() {
+        return listPetsAfter(null);
+    }
+
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code PetAfterPage}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<PetAfterPage> listPetsAfterWithHttpInfo() {
+        return listPetsAfterWithHttpInfo(null);
+    }
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetAfterPage}
+     * @throws ApiException if fails to make API call
+     */
+    PetAfterPage listPetsAfter(@Nullable ListPetsAfterOptions options);
+
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetAfterPage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetAfterPage> listPetsAfterWithHttpInfo(@Nullable ListPetsAfterOptions options);
+
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest listPetsAfterAsRequest(@Nullable ListPetsAfterOptions options);
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest listPetsAfterAsRequest() {
+        return listPetsAfterAsRequest(null);
+    }
+
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream listPetsAfterWithStreamingResponse(@Nullable ListPetsAfterOptions options);
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream listPetsAfterWithStreamingResponse() {
+        return listPetsAfterWithStreamingResponse(null);
+    }
+
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
+     * item or a page, and each next page is requested only when you ask for more. Every page is an
+     * ordinary call of {@link #listPetsAfterWithHttpInfo}, with the same options on each page.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the paginator over the items
+     */
+    Paginator<Pet, String> listPetsAfterPages(@Nullable ListPetsAfterOptions options);
+
+    /**
+     * Lists pets after the id of the last one; the has_more flag says when the list ends
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
+     * its beginning and the client's configured settings apply.
+     *
+     * @return the paginator over the items
+     */
+    default Paginator<Pet, String> listPetsAfterPages() {
+        return listPetsAfterPages(null);
+    }
+
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param postNoteRequest  (required)
+     * @throws ApiException if fails to make API call
+     */
+    default void postNote(PostNoteRequest postNoteRequest) {
+        postNote(postNoteRequest, null);
+    }
+
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param postNoteRequest  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Void> postNoteWithHttpInfo(PostNoteRequest postNoteRequest) {
+        return postNoteWithHttpInfo(postNoteRequest, null);
+    }
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     * @param postNoteRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    void postNote(PostNoteRequest postNoteRequest, @Nullable PostNoteOptions options);
+
+    /**
+     * Post a note in either JSON or XML, with its status code, headers and body.
+     * <p>Tags: pet
+     * @param postNoteRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Void> postNoteWithHttpInfo(PostNoteRequest postNoteRequest, @Nullable PostNoteOptions options);
+
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param postNoteRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest postNoteAsRequest(PostNoteRequest postNoteRequest, @Nullable PostNoteOptions options);
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param postNoteRequest  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest postNoteAsRequest(PostNoteRequest postNoteRequest) {
+        return postNoteAsRequest(postNoteRequest, null);
+    }
+
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param postNoteRequest  (required)
+     * @throws ApiException if fails to make API call
+     */
+    default void postNoteXml(PostNoteRequest postNoteRequest) {
+        postNoteXml(postNoteRequest, null);
+    }
+
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param postNoteRequest  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Void> postNoteXmlWithHttpInfo(PostNoteRequest postNoteRequest) {
+        return postNoteXmlWithHttpInfo(postNoteRequest, null);
+    }
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     * @param postNoteRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    void postNoteXml(PostNoteRequest postNoteRequest, @Nullable PostNoteXmlOptions options);
+
+    /**
+     * Post a note in either JSON or XML, with its status code, headers and body.
+     * <p>Tags: pet
+     * @param postNoteRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Void> postNoteXmlWithHttpInfo(PostNoteRequest postNoteRequest, @Nullable PostNoteXmlOptions options);
+
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param postNoteRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest postNoteXmlAsRequest(PostNoteRequest postNoteRequest, @Nullable PostNoteXmlOptions options);
+    /**
+     * Post a note in either JSON or XML
+     * <p>Tags: pet
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param postNoteRequest  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest postNoteXmlAsRequest(PostNoteRequest postNoteRequest) {
+        return postNoteXmlAsRequest(postNoteRequest, null);
+    }
+
+    /**
+     * Reads a pet as a machine client
+     * <p>Tags: pet
+     * <br>Security: machineAuth (pets:read)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default Pet readPetAsMachine(Long petId) {
+        return readPetAsMachine(petId, null);
+    }
+
+    /**
+     * Reads a pet as a machine client
+     * <p>Tags: pet
+     * <br>Security: machineAuth (pets:read)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<Pet> readPetAsMachineWithHttpInfo(Long petId) {
+        return readPetAsMachineWithHttpInfo(petId, null);
+    }
+    /**
+     * Reads a pet as a machine client
+     * <p>Tags: pet
+     * <br>Security: machineAuth (pets:read)
+     * Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the same scheme.
+     * Requires the OAuth scopes `pets:read` of `machineAuth`.
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    Pet readPetAsMachine(Long petId, @Nullable ReadPetAsMachineOptions options);
+
+    /**
+     * Reads a pet as a machine client, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: machineAuth (pets:read)
+     * Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the same scheme.
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<Pet> readPetAsMachineWithHttpInfo(Long petId, @Nullable ReadPetAsMachineOptions options);
+
+    /**
+     * Reads a pet as a machine client
+     * <p>Tags: pet
+     * <br>Security: machineAuth (pets:read)
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest readPetAsMachineAsRequest(Long petId, @Nullable ReadPetAsMachineOptions options);
+    /**
+     * Reads a pet as a machine client
+     * <p>Tags: pet
+     * <br>Security: machineAuth (pets:read)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest readPetAsMachineAsRequest(Long petId) {
+        return readPetAsMachineAsRequest(petId, null);
+    }
+
+    /**
+     * Reads a pet as a machine client
+     * <p>Tags: pet
+     * <br>Security: machineAuth (pets:read)
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream readPetAsMachineWithStreamingResponse(Long petId, @Nullable ReadPetAsMachineOptions options);
+    /**
+     * Reads a pet as a machine client
+     * <p>Tags: pet
+     * <br>Security: machineAuth (pets:read)
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream readPetAsMachineWithStreamingResponse(Long petId) {
+        return readPetAsMachineWithStreamingResponse(petId, null);
+    }
+
+    /**
+     * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields  (required)
+     * @throws ApiException if fails to make API call
+     */
+    default void recordPetCatalogEntry(Long petId, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) {
+        recordPetCatalogEntry(petId, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, null);
+    }
+
+    /**
+     * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Void> recordPetCatalogEntryWithHttpInfo(Long petId, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) {
+        return recordPetCatalogEntryWithHttpInfo(petId, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, null);
+    }
+    /**
+     * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+     * @param petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    void recordPetCatalogEntry(Long petId, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, @Nullable RecordPetCatalogEntryOptions options);
+
+    /**
+     * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+     * @param petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Void> recordPetCatalogEntryWithHttpInfo(Long petId, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, @Nullable RecordPetCatalogEntryOptions options);
+
+    /**
+     * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest recordPetCatalogEntryAsRequest(Long petId, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, @Nullable RecordPetCatalogEntryOptions options);
+    /**
+     * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest recordPetCatalogEntryAsRequest(Long petId, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) {
+        return recordPetCatalogEntryAsRequest(petId, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, null);
+    }
+
+    /**
+     * Registers a callback for a pet, with a uri query parameter and a required uri form field
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    void registerPetWebhook(Long petId, RegisterPetWebhookOptions options);
+
+    /**
+     * Registers a callback for a pet, with a uri query parameter and a required uri form field, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Void> registerPetWebhookWithHttpInfo(Long petId, RegisterPetWebhookOptions options);
+
+    /**
+     * Registers a callback for a pet, with a uri query parameter and a required uri form field
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest registerPetWebhookAsRequest(Long petId, RegisterPetWebhookOptions options);
+
+    /**
+     * Schedule a reminder for a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+     * @param petLabel  (optional)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    void schedulePetReminder(Long petId, SchedulePetReminderOptions options, @Nullable PetLabel petLabel);
+
+    /**
+     * Schedule a reminder for a pet, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId  (required)
+     * @param petLabel  (optional)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<Void> schedulePetReminderWithHttpInfo(Long petId, SchedulePetReminderOptions options, @Nullable PetLabel petLabel);
+
+    /**
+     * Schedule a reminder for a pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param petLabel  (optional)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest schedulePetReminderAsRequest(Long petId, SchedulePetReminderOptions options, @Nullable PetLabel petLabel);
+
+    /**
+     * Searches pets by owner; a required query sits beside optional array filters, and the list is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code PetNotePage}
+     * @throws ApiException if fails to make API call
+     */
+    PetNotePage searchPetsByOwner(SearchPetsByOwnerOptions options);
+
+    /**
+     * Searches pets by owner; a required query sits beside optional array filters, and the list is paged, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code PetNotePage}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<PetNotePage> searchPetsByOwnerWithHttpInfo(SearchPetsByOwnerOptions options);
+
+    /**
+     * Searches pets by owner; a required query sits beside optional array filters, and the list is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest searchPetsByOwnerAsRequest(SearchPetsByOwnerOptions options);
+
+    /**
+     * Searches pets by owner; a required query sits beside optional array filters, and the list is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream searchPetsByOwnerWithStreamingResponse(SearchPetsByOwnerOptions options);
+
+    /**
+     * Searches pets by owner; a required query sits beside optional array filters, and the list is paged
+     * <p>Tags: pet
+     * <br>Security: petStoreBearer
+     * <br>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
+     * item or a page, and each next page is requested only when you ask for more. Every page is an
+     * ordinary call of {@link #searchPetsByOwnerWithHttpInfo}, with the same options on each page.
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the paginator over the items
+     */
+    Paginator<String, String> searchPetsByOwnerPages(SearchPetsByOwnerOptions options);
+
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param setPetAvatarRequest  (required)
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default void setPetAvatar(Long petId, SetPetAvatarRequest setPetAvatarRequest) {
+        setPetAvatar(petId, setPetAvatarRequest, null);
+    }
+
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param setPetAvatarRequest  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<Void> setPetAvatarWithHttpInfo(Long petId, SetPetAvatarRequest setPetAvatarRequest) {
+        return setPetAvatarWithHttpInfo(petId, setPetAvatarRequest, null);
+    }
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
+     * @param petId  (required)
+     * @param setPetAvatarRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    void setPetAvatar(Long petId, SetPetAvatarRequest setPetAvatarRequest, @Nullable SetPetAvatarOptions options);
+
+    /**
+     * Set the pet's profile photo, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
+     * @param petId  (required)
+     * @param setPetAvatarRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<Void> setPetAvatarWithHttpInfo(Long petId, SetPetAvatarRequest setPetAvatarRequest, @Nullable SetPetAvatarOptions options);
+
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param setPetAvatarRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest setPetAvatarAsRequest(Long petId, SetPetAvatarRequest setPetAvatarRequest, @Nullable SetPetAvatarOptions options);
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param setPetAvatarRequest  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest setPetAvatarAsRequest(Long petId, SetPetAvatarRequest setPetAvatarRequest) {
+        return setPetAvatarAsRequest(petId, setPetAvatarRequest, null);
+    }
+
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default void setPetAvatarJpeg(Long petId, BodySource body) {
+        setPetAvatarJpeg(petId, body, null);
+    }
+
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<Void> setPetAvatarJpegWithHttpInfo(Long petId, BodySource body) {
+        return setPetAvatarJpegWithHttpInfo(petId, body, null);
+    }
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    void setPetAvatarJpeg(Long petId, BodySource body, @Nullable SetPetAvatarJpegOptions options);
+
+    /**
+     * Set the pet's profile photo, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<Void> setPetAvatarJpegWithHttpInfo(Long petId, BodySource body, @Nullable SetPetAvatarJpegOptions options);
+
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest setPetAvatarJpegAsRequest(Long petId, BodySource body, @Nullable SetPetAvatarJpegOptions options);
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest setPetAvatarJpegAsRequest(Long petId, BodySource body) {
+        return setPetAvatarJpegAsRequest(petId, body, null);
+    }
+
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default void setPetAvatarPng(Long petId, BodySource body) {
+        setPetAvatarPng(petId, body, null);
+    }
+
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<Void> setPetAvatarPngWithHttpInfo(Long petId, BodySource body) {
+        return setPetAvatarPngWithHttpInfo(petId, body, null);
+    }
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    void setPetAvatarPng(Long petId, BodySource body, @Nullable SetPetAvatarPngOptions options);
+
+    /**
+     * Set the pet's profile photo, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<Void> setPetAvatarPngWithHttpInfo(Long petId, BodySource body, @Nullable SetPetAvatarPngOptions options);
+
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest setPetAvatarPngAsRequest(Long petId, BodySource body, @Nullable SetPetAvatarPngOptions options);
+    /**
+     * Set the pet's profile photo
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest setPetAvatarPngAsRequest(Long petId, BodySource body) {
+        return setPetAvatarPngAsRequest(petId, body, null);
+    }
+
+    /**
+     * Set the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param setPetAvatarThumbnailRequest  (required)
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default void setPetAvatarThumbnail(Long petId, SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest) {
+        setPetAvatarThumbnail(petId, setPetAvatarThumbnailRequest, null);
+    }
+
+    /**
+     * Set the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param setPetAvatarThumbnailRequest  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<Void> setPetAvatarThumbnailWithHttpInfo(Long petId, SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest) {
+        return setPetAvatarThumbnailWithHttpInfo(petId, setPetAvatarThumbnailRequest, null);
+    }
+    /**
+     * Set the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either a single base64-encoded thumbnail or an array of candidates; the server selects the most suitable one.
+     * @param petId  (required)
+     * @param setPetAvatarThumbnailRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    void setPetAvatarThumbnail(Long petId, SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest, @Nullable SetPetAvatarThumbnailOptions options);
+
+    /**
+     * Set the pet's avatar thumbnail as base64, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either a single base64-encoded thumbnail or an array of candidates; the server selects the most suitable one.
+     * @param petId  (required)
+     * @param setPetAvatarThumbnailRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<Void> setPetAvatarThumbnailWithHttpInfo(Long petId, SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest, @Nullable SetPetAvatarThumbnailOptions options);
+
+    /**
+     * Set the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param setPetAvatarThumbnailRequest  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest setPetAvatarThumbnailAsRequest(Long petId, SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest, @Nullable SetPetAvatarThumbnailOptions options);
+    /**
+     * Set the pet's avatar thumbnail as base64
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param setPetAvatarThumbnailRequest  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest setPetAvatarThumbnailAsRequest(Long petId, SetPetAvatarThumbnailRequest setPetAvatarThumbnailRequest) {
+        return setPetAvatarThumbnailAsRequest(petId, setPetAvatarThumbnailRequest, null);
+    }
+
+    /**
+     * Update a pet's notification preferences
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Submits preferences as an application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key) serialization and optional-field omission so the wire bytes are identical across every SDK.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResponse setPetPreferences(Long petId, SetPetPreferencesOptions options);
+
+    /**
+     * Update a pet's notification preferences, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Submits preferences as an application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key) serialization and optional-field omission so the wire bytes are identical across every SDK.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ApiResponse> setPetPreferencesWithHttpInfo(Long petId, SetPetPreferencesOptions options);
+
+    /**
+     * Update a pet's notification preferences
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest setPetPreferencesAsRequest(Long petId, SetPetPreferencesOptions options);
+
+    /**
+     * Update a pet's notification preferences
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream setPetPreferencesWithStreamingResponse(Long petId, SetPetPreferencesOptions options);
+
+    /**
+     * Update an existing pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId ID of pet to update (required)
+     * @param pet Pet object that needs to be updated (required)
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default Pet updatePet(Long petId, Pet pet) {
+        return updatePet(petId, pet, null);
+    }
+
+    /**
+     * Update an existing pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId ID of pet to update (required)
+     * @param pet Pet object that needs to be updated (required)
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<Pet> updatePetWithHttpInfo(Long petId, Pet pet) {
+        return updatePetWithHttpInfo(petId, pet, null);
+    }
+    /**
+     * Update an existing pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId ID of pet to update (required)
+     * @param pet Pet object that needs to be updated (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    Pet updatePet(Long petId, Pet pet, @Nullable UpdatePetOptions options);
+
+    /**
+     * Update an existing pet, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param petId ID of pet to update (required)
+     * @param pet Pet object that needs to be updated (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Pet}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<Pet> updatePetWithHttpInfo(Long petId, Pet pet, @Nullable UpdatePetOptions options);
+
+    /**
+     * Update an existing pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId ID of pet to update (required)
+     * @param pet Pet object that needs to be updated (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest updatePetAsRequest(Long petId, Pet pet, @Nullable UpdatePetOptions options);
+    /**
+     * Update an existing pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId ID of pet to update (required)
+     * @param pet Pet object that needs to be updated (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest updatePetAsRequest(Long petId, Pet pet) {
+        return updatePetAsRequest(petId, pet, null);
+    }
+
+    /**
+     * Update an existing pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId ID of pet to update (required)
+     * @param pet Pet object that needs to be updated (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream updatePetWithStreamingResponse(Long petId, Pet pet, @Nullable UpdatePetOptions options);
+    /**
+     * Update an existing pet
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId ID of pet to update (required)
+     * @param pet Pet object that needs to be updated (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream updatePetWithStreamingResponse(Long petId, Pet pet) {
+        return updatePetWithStreamingResponse(petId, pet, null);
+    }
+
+    /**
+     * Update a part of a pet's profile
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId ID of the pet to update (required)
+     * @param petProfileUpdate  (required)
+     * @throws ApiException if fails to make API call
+     */
+    default void updatePetProfile(Long petId, PetProfileUpdate petProfileUpdate) {
+        updatePetProfile(petId, petProfileUpdate, null);
+    }
+
+    /**
+     * Update a part of a pet's profile
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId ID of the pet to update (required)
+     * @param petProfileUpdate  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Void> updatePetProfileWithHttpInfo(Long petId, PetProfileUpdate petProfileUpdate) {
+        return updatePetProfileWithHttpInfo(petId, petProfileUpdate, null);
+    }
+    /**
+     * Update a part of a pet's profile
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * A property that is left out keeps its value, and a property that is null is cleared.
+     * @param petId ID of the pet to update (required)
+     * @param petProfileUpdate  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    void updatePetProfile(Long petId, PetProfileUpdate petProfileUpdate, @Nullable UpdatePetProfileOptions options);
+
+    /**
+     * Update a part of a pet's profile, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * A property that is left out keeps its value, and a property that is null is cleared.
+     * @param petId ID of the pet to update (required)
+     * @param petProfileUpdate  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Void> updatePetProfileWithHttpInfo(Long petId, PetProfileUpdate petProfileUpdate, @Nullable UpdatePetProfileOptions options);
+
+    /**
+     * Update a part of a pet's profile
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId ID of the pet to update (required)
+     * @param petProfileUpdate  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest updatePetProfileAsRequest(Long petId, PetProfileUpdate petProfileUpdate, @Nullable UpdatePetProfileOptions options);
+    /**
+     * Update a part of a pet's profile
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId ID of the pet to update (required)
+     * @param petProfileUpdate  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest updatePetProfileAsRequest(Long petId, PetProfileUpdate petProfileUpdate) {
+        return updatePetProfileAsRequest(petId, petProfileUpdate, null);
+    }
+
+    /**
+     * Upload the pet's adoption certificate
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Attaches a single adoption certificate document. No metadata fields are required alongside the file.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResponse uploadPetCertificate(Long petId, UploadPetCertificateOptions options);
+
+    /**
+     * Upload the pet's adoption certificate, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Attaches a single adoption certificate document. No metadata fields are required alongside the file.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ApiResponse> uploadPetCertificateWithHttpInfo(Long petId, UploadPetCertificateOptions options);
+
+    /**
+     * Upload the pet's adoption certificate
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest uploadPetCertificateAsRequest(Long petId, UploadPetCertificateOptions options);
+
+    /**
+     * Upload the pet's adoption certificate
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream uploadPetCertificateWithStreamingResponse(Long petId, UploadPetCertificateOptions options);
+
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResponse uploadPetDocument(Long petId, UploadPetDocumentOptions options);
+
+    /**
+     * Attach a vet document or health record, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ApiResponse> uploadPetDocumentWithHttpInfo(Long petId, UploadPetDocumentOptions options);
+
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest uploadPetDocumentAsRequest(Long petId, UploadPetDocumentOptions options);
+
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream uploadPetDocumentWithStreamingResponse(Long petId, UploadPetDocumentOptions options);
+
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResponse uploadPetDocumentOctet(Long petId, BodySource body) {
+        return uploadPetDocumentOctet(petId, body, null);
+    }
+
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<ApiResponse> uploadPetDocumentOctetWithHttpInfo(Long petId, BodySource body) {
+        return uploadPetDocumentOctetWithHttpInfo(petId, body, null);
+    }
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResponse uploadPetDocumentOctet(Long petId, BodySource body, @Nullable UploadPetDocumentOctetOptions options);
+
+    /**
+     * Attach a vet document or health record, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ApiResponse> uploadPetDocumentOctetWithHttpInfo(Long petId, BodySource body, @Nullable UploadPetDocumentOctetOptions options);
+
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest uploadPetDocumentOctetAsRequest(Long petId, BodySource body, @Nullable UploadPetDocumentOctetOptions options);
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest uploadPetDocumentOctetAsRequest(Long petId, BodySource body) {
+        return uploadPetDocumentOctetAsRequest(petId, body, null);
+    }
+
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream uploadPetDocumentOctetWithStreamingResponse(Long petId, BodySource body, @Nullable UploadPetDocumentOctetOptions options);
+    /**
+     * Attach a vet document or health record
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param body  (required)
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream uploadPetDocumentOctetWithStreamingResponse(Long petId, BodySource body) {
+        return uploadPetDocumentOctetWithStreamingResponse(petId, body, null);
+    }
+
+    /**
+     * Upload a scan of the pet's paperwork
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param body The scanned paperwork (required)
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ByteStream uploadPetScan(Long petId, BodySource body) {
+        return uploadPetScan(petId, body, null);
+    }
+
+    /**
+     * Upload a scan of the pet's paperwork
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param petId  (required)
+     * @param body The scanned paperwork (required)
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    default ApiResult<ByteStream> uploadPetScanWithHttpInfo(Long petId, BodySource body) {
+        return uploadPetScanWithHttpInfo(petId, body, null);
+    }
+    /**
+     * Upload a scan of the pet's paperwork
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts the scan in any image format and returns the processed scan in whatever format the server chooses.
+     * @param petId  (required)
+     * @param body The scanned paperwork (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ByteStream uploadPetScan(Long petId, BodySource body, @Nullable UploadPetScanOptions options);
+
+    /**
+     * Upload a scan of the pet's paperwork
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Overload that selects the request content-type among the types this
+     * operation declares ({@code image/*}).
+     * The selected value is sent as the {@code Content-Type} request header.
+     * Passing {@code null} defaults to the first declared type, matching the
+     * overload without a selector.
+     *
+     * @param petId  (required)
+     * @param body The scanned paperwork (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param requestContentType the request content-type to send, or {@code null} for the default
+     * @return {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ByteStream uploadPetScan(Long petId, BodySource body, @Nullable UploadPetScanOptions options, @Nullable String requestContentType);
+
+    /**
+     * Upload a scan of the pet's paperwork
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Overload that selects the request content-type among the types this
+     * operation declares ({@code image/*}).
+     * The selected value is sent as the {@code Content-Type} request header.
+     * Passing {@code null} defaults to the first declared type.
+     *
+     * @param petId  (required)
+     * @param body The scanned paperwork (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param requestContentType the request content-type to send, or {@code null} for the default
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ByteStream> uploadPetScanWithHttpInfo(Long petId, BodySource body, @Nullable UploadPetScanOptions options, @Nullable String requestContentType);
+
+    /**
+     * Upload a scan of the pet's paperwork, with its status code, headers and body.
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     * Accepts the scan in any image format and returns the processed scan in whatever format the server chooses.
+     * @param petId  (required)
+     * @param body The scanned paperwork (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ByteStream}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    ApiResult<ByteStream> uploadPetScanWithHttpInfo(Long petId, BodySource body, @Nullable UploadPetScanOptions options);
+
+    /**
+     * Upload a scan of the pet's paperwork
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param petId  (required)
+     * @param body The scanned paperwork (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param requestContentType the request content-type to send, or {@code null} for the default
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest uploadPetScanAsRequest(Long petId, BodySource body, @Nullable UploadPetScanOptions options, @Nullable String requestContentType);
+    /**
+     * Upload a scan of the pet's paperwork
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload of {@link #uploadPetScanAsRequest} that sends the default request
+     * content-type.
+     *
+     * @param petId  (required)
+     * @param body The scanned paperwork (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest uploadPetScanAsRequest(Long petId, BodySource body, @Nullable UploadPetScanOptions options) {
+        return uploadPetScanAsRequest(petId, body, options, null);
+    }
+    /**
+     * Upload a scan of the pet's paperwork
+     * <p>Tags: pet
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param petId  (required)
+     * @param body The scanned paperwork (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest uploadPetScanAsRequest(Long petId, BodySource body) {
+        return uploadPetScanAsRequest(petId, body, null);
+    }
 }

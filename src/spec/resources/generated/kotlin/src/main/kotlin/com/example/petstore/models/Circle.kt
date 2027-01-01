@@ -13,26 +13,31 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class Circle(
-    /**
-     * The `shapeType` property.
-     */
-    @SerialName("shapeType")
-    override val shapeType: String = "Circle",
-    /**
-     * The `label` property.
-     */
-    @SerialName("label")
-    override val label: String? = null,
-    /**
-     * The `radius` property.
-     */
-    @SerialName("radius")
-    @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
-    val radius: Double,
-) : Shape
+  /**
+   * The `shapeType` property.
+   */
+  @SerialName("shapeType")
+  override val shapeType: String = "Circle",
+  /**
+   * The `label` property.
+   */
+  @SerialName("label")
+  override val label: String? = null,
+  /**
+   * The `radius` property.
+   */
+  @SerialName("radius")
+  @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
+  val radius: Double,
+) : Shape {
+}

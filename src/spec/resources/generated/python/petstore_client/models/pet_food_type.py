@@ -9,14 +9,13 @@
 
 from enum import Enum
 
-
 class PetFoodType(str, Enum):
     """
     PetFoodType
     """
 
-    DRY = "dry"
-    WET = "wet"
+    DRY = 'dry'
+    WET = 'wet'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

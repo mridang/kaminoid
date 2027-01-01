@@ -26,19 +26,8 @@ defmodule PetstoreClient.Auth.PetStoreBasicAuthenticator do
   Creates an authenticator for the `petStoreBasic` security scheme.
   """
   def new(host, username \\ nil, password \\ nil) do
-    username =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        username,
-        "USERNAME",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"
-      )
-
-    password =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        password,
-        "PASSWORD",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD"
-      )
+    username = PetstoreClient.Auth.BaseAuthenticator.credential(username, "USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME")
+    password = PetstoreClient.Auth.BaseAuthenticator.credential(password, "PASSWORD", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD")
 
     PetstoreClient.Auth.BasicAuthenticator.new(host, username, password)
   end

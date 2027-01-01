@@ -96,4 +96,5 @@ defmodule PetstoreClient.Models.PriceBounds do
       amount: "Decimal.t()"
     }
   end
+
 end

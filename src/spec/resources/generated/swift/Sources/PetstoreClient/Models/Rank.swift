@@ -11,15 +11,15 @@ import Foundation
 
 /// Rank is an enumeration of allowed values.
 public enum Rank: Int, Codable, Sendable, CaseIterable, CustomStringConvertible {
-  /// The lowest rank.
-  case low = 1
-  case medium = 2
-  /// The highest rank.
-  case high = 3
+    /// The lowest rank.
+    case low = 1
+    case medium = 2
+    /// The highest rank.
+    case high = 3
 
-  /// The wire value (`"active"`, `2`), not the case name, so interpolating
-  /// the enum prints what the server sees.
-  public var description: String {
-    return "\(rawValue)"
-  }
+    /// The wire value (`"active"`, `2`), not the case name, so interpolating
+    /// the enum prints what the server sees.
+    public var description: String {
+        return "\(rawValue)"
+    }
 }

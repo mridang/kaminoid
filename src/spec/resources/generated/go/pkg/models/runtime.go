@@ -49,7 +49,8 @@ func (o Runtime) WithoutPath() Runtime {
 
 // NewRuntime creates a new Runtime instance.
 func NewRuntime() *Runtime {
-	return &Runtime{}
+	return &Runtime{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -61,7 +61,7 @@ func buildUnexpectedFailureException(method, path string, statusCode int, header
 	}
 	base := newApiErrorBase(statusCode, headers, body, messageField, description)
 	base.errorBody = &decoded
-	typed := &UnexpectedFailureException{ApiException: newApiExceptionFromBase(base), body: &decoded}
+	typed := &UnexpectedFailureException{ ApiException: newApiExceptionFromBase(base), body: &decoded}
 	typed.AttachRequest(method, path)
 	return typed
 }

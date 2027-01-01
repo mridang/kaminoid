@@ -26,26 +26,9 @@ defmodule PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator do
   Creates an authenticator for the `partnerAuth` security scheme.
   """
   def new(host, client_id \\ nil, client_secret \\ nil) do
-    client_id =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        client_id,
-        "CLIENT_ID",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID"
-      )
+    client_id = PetstoreClient.Auth.BaseAuthenticator.credential(client_id, "CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID")
+    client_secret = PetstoreClient.Auth.BaseAuthenticator.credential(client_secret, "CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET")
 
-    client_secret =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        client_secret,
-        "CLIENT_SECRET",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET"
-      )
-
-    PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
-      host,
-      client_id,
-      client_secret,
-      "https://auth.example.com/o'neil/token",
-      ["read:o'neil"]
-    )
+    PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(host, client_id, client_secret, "https://auth.example.com/o'neil/token", ["read:o'neil"])
   end
 end

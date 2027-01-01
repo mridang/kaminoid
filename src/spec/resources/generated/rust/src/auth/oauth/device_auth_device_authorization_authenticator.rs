@@ -34,19 +34,9 @@ impl DeviceAuthDeviceAuthorizationAuthenticator {
         host: &str,
         client_id: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let client_id = crate::auth::resolve_credential(
-            client_id,
-            "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID",
-        )?;
+        let client_id = crate::auth::resolve_credential(client_id, "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID")?;
         let client_id = client_id.as_str();
-        Ok(Self(OAuth2DeviceAuthorizationAuthenticator::new(
-            host,
-            client_id,
-            "https://auth.example.com/oauth/device",
-            "https://auth.example.com/oauth/token",
-            vec!["pets:read".to_string(), "pets:write".to_string()],
-            "",
-        )?))
+        Ok(Self(OAuth2DeviceAuthorizationAuthenticator::new(host, client_id, "https://auth.example.com/oauth/device", "https://auth.example.com/oauth/token", vec!["pets:read".to_string(), "pets:write".to_string()], "")?))
     }
 }
 
@@ -54,9 +44,7 @@ impl DeviceAuthDeviceAuthorizationAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for DeviceAuthDeviceAuthorizationAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("DeviceAuthDeviceAuthorizationAuthenticator")
-            .field(&self.0)
-            .finish()
+        f.debug_tuple("DeviceAuthDeviceAuthorizationAuthenticator").field(&self.0).finish()
     }
 }
 
@@ -77,7 +65,9 @@ impl crate::auth::Authenticator for DeviceAuthDeviceAuthorizationAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
+                + Send
+                + 'a,
         >,
     > {
         self.0.auth_headers()

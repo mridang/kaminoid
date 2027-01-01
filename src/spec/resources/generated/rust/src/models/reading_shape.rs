@@ -42,9 +42,7 @@ impl serde::Serialize for ReadingShape {
             }
         }
         if !self.matches_any() {
-            return Err(S::Error::custom(
-                "ReadingShape has no instance to serialize",
-            ));
+            return Err(S::Error::custom("ReadingShape has no instance to serialize"));
         }
         serde_json::Value::Object(merged).serialize(serializer)
     }
@@ -77,10 +75,7 @@ impl<'de> serde::Deserialize<'de> for ReadingShape {
         if let Some(variant) = crate::object_serializer::matching_json_text::<Vec<String>>(&text) {
             composite.vec_string = Some(variant);
         }
-        if let Some(variant) = crate::object_serializer::matching_json_text::<
-            std::collections::HashMap<String, String>,
-        >(&text)
-        {
+        if let Some(variant) = crate::object_serializer::matching_json_text::<std::collections::HashMap<String, String>>(&text) {
             composite.std_collections_hash_map_string_string = Some(variant);
         }
         if !composite.matches_any() {
@@ -105,9 +100,7 @@ impl ReadingShape {
     pub fn match_with<R>(
         &self,
         on_vec_string: impl FnOnce(&Vec<String>) -> R,
-        on_std_collections_hash_map_string_string: impl FnOnce(
-            &std::collections::HashMap<String, String>,
-        ) -> R,
+        on_std_collections_hash_map_string_string: impl FnOnce(&std::collections::HashMap<String, String>) -> R,
     ) -> Result<R, crate::errors::ConfigurationException> {
         if let Some(value) = &self.vec_string {
             return Ok(on_vec_string(value));

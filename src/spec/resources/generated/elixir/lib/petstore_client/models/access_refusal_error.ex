@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.AccessRefusalError do
       code: "String.t()"
     }
   end
+
 end

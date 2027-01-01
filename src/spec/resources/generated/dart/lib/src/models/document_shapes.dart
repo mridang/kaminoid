@@ -15,7 +15,8 @@ import '../object_serializer.dart';
 /// Typed enum for DocumentShapes.signers.
 enum DocumentShapesSignersEnum {
   /// Represents the value 'email'.
-  email('email');
+  email('email'),
+  ;
 
   final String value;
   const DocumentShapesSignersEnum(this.value);
@@ -24,9 +25,7 @@ enum DocumentShapesSignersEnum {
   static DocumentShapesSignersEnum fromJson(String value) {
     return DocumentShapesSignersEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum DocumentShapesSignersEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum DocumentShapesSignersEnum"),
     );
   }
 
@@ -40,9 +39,9 @@ enum DocumentShapesSignersEnum {
 enum DocumentShapesModeEnum {
   /// Represents the value 'on'.
   on_('on'),
-
   /// Represents the value 'off'.
-  off('off');
+  off('off'),
+  ;
 
   final String value;
   const DocumentShapesModeEnum(this.value);
@@ -51,9 +50,7 @@ enum DocumentShapesModeEnum {
   static DocumentShapesModeEnum fromJson(String value) {
     return DocumentShapesModeEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum DocumentShapesModeEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum DocumentShapesModeEnum"),
     );
   }
 
@@ -67,15 +64,13 @@ enum DocumentShapesModeEnum {
 enum DocumentShapesDirectionEnum {
   /// Represents the value 'ASC'.
   asc('ASC'),
-
   /// Represents the value 'DESC'.
   desc('DESC'),
-
   /// Represents the value 'asc'.
   asc2('asc'),
-
   /// Represents the value 'desc'.
-  desc2('desc');
+  desc2('desc'),
+  ;
 
   final String value;
   const DocumentShapesDirectionEnum(this.value);
@@ -84,9 +79,7 @@ enum DocumentShapesDirectionEnum {
   static DocumentShapesDirectionEnum fromJson(String value) {
     return DocumentShapesDirectionEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum DocumentShapesDirectionEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum DocumentShapesDirectionEnum"),
     );
   }
 
@@ -120,36 +113,12 @@ class DocumentShapes {
   /// Creates a [DocumentShapes] from a JSON map.
   factory DocumentShapes.fromJson(Map<String, dynamic> json) {
     try {
-      return DocumentShapes(
-        signers: decodeAt(
-          'signers',
-          () => json['signers'] != null
-              ? deserializeArray(
-                  json['signers'] as List,
-                  (Object? e) => deserializeArray(
-                    e,
-                    (Object? e) =>
-                        DocumentShapesSignersEnum.fromJson(e as String),
-                  ),
-                )
-              : null,
-        ),
-        mode: decodeAt(
-          'mode',
-          () => json['mode'] != null
-              ? DocumentShapesModeEnum.fromJson(json['mode'] as String)
-              : null,
-        ),
-        validation: decodeAt('validation', () => json['validation'] as String?),
-        direction: decodeAt(
-          'direction',
-          () => json['direction'] != null
-              ? DocumentShapesDirectionEnum.fromJson(
-                  json['direction'] as String,
-                )
-              : null,
-        ),
-      );
+    return DocumentShapes(
+      signers: decodeAt('signers', () => json['signers'] != null ? deserializeArray(json['signers'] as List, (Object? e) => deserializeArray(e, (Object? e) => DocumentShapesSignersEnum.fromJson(e as String))) : null),
+      mode: decodeAt('mode', () => json['mode'] != null ? DocumentShapesModeEnum.fromJson(json['mode'] as String) : null),
+      validation: decodeAt('validation', () => json['validation'] as String?),
+      direction: decodeAt('direction', () => json['direction'] != null ? DocumentShapesDirectionEnum.fromJson(json['direction'] as String) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DocumentShapes', e);
     }
@@ -185,16 +154,10 @@ class DocumentShapes {
     Object? direction = copyUnset,
   }) {
     return DocumentShapes(
-      signers: copyField<List<List<DocumentShapesSignersEnum>>>(
-        signers,
-        this.signers,
-      ),
+      signers: copyField<List<List<DocumentShapesSignersEnum>>>(signers, this.signers),
       mode: copyField<DocumentShapesModeEnum>(mode, this.mode),
       validation: copyField<String>(validation, this.validation),
-      direction: copyField<DocumentShapesDirectionEnum>(
-        direction,
-        this.direction,
-      ),
+      direction: copyField<DocumentShapesDirectionEnum>(direction, this.direction),
     );
   }
 
@@ -218,18 +181,12 @@ class DocumentShapes {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    const DeepCollectionEquality().hash(signers),
-    mode,
-    validation,
-    direction,
-  ]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(signers), mode, validation, direction]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'DocumentShapes(signers: $signers, mode: $mode, validation: $validation, direction: $direction)';
+  String toString() => 'DocumentShapes(signers: $signers, mode: $mode, validation: $validation, direction: $direction)';
 }

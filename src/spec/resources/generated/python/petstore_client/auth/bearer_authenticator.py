@@ -17,23 +17,21 @@ from ..secret_string import SecretString, plain
 # Only ASCII whitespace counts as blank; a Unicode space is not stripped.
 _ASCII_WHITESPACE = " \t\n\r\f\v"
 
-
 def _check_token(token: str) -> None:
     """Reject a token that is blank or that cannot be sent as a header value."""
     # Reject an empty / whitespace-only token so the SDK never emits a
     # bare ``Authorization: Bearer `` header, matching the api-key
     # authenticator's own empty guard.
     if not token or not token.strip(_ASCII_WHITESPACE):
-        raise ValueError("Bearer token must not be empty")
+        raise ValueError('Bearer token must not be empty')
     # RFC 7230 §3.2.6 — field-value is HTAB / SP / VCHAR / obs-text.
     # Reject anything outside printable ASCII + TAB so callers see a
     # clear error rather than HTTP header injection from CR/LF or
     # silently-mangled non-ASCII bytes.
-    if any(c != "\t" and (ord(c) < 0x20 or ord(c) >= 0x7F) for c in token):
+    if any(c != '\t' and (ord(c) < 0x20 or ord(c) >= 0x7F) for c in token):
         raise ValueError(
-            "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
+            'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
         )
-
 
 @dataclass(frozen=True, eq=False)
 class BearerAuthenticator(BaseAuthenticator):
@@ -51,19 +49,17 @@ class BearerAuthenticator(BaseAuthenticator):
     # repr=False so the bearer token is never leaked through the dataclass's
     # auto-generated repr/str (e.g. logging, f-strings, %r). The default
     # representation shows the host only.
-    token: Union[str, SecretString] = field(default="", repr=False)
-    token_provider: Optional[Callable[[], Union[str, Awaitable[str]]]] = field(
-        default=None, repr=False
-    )
+    token: Union[str, SecretString] = field(default='', repr=False)
+    token_provider: Optional[Callable[[], Union[str, Awaitable[str]]]] = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         raw = plain(self.token)
         if self.token_provider is not None:
             if raw:
-                raise ValueError("Pass either token or token_provider, not both")
+                raise ValueError('Pass either token or token_provider, not both')
             return
         _check_token(raw)
-        object.__setattr__(self, "token", SecretString(raw))
+        object.__setattr__(self, 'token', SecretString(raw))
 
     def get_host(self) -> str:
         return self.host
@@ -78,9 +74,7 @@ class BearerAuthenticator(BaseAuthenticator):
         if inspect.isawaitable(value):
             if inspect.iscoroutine(value):
                 value.close()
-            raise TypeError(
-                "The token provider is asynchronous: use get_auth_headers_async"
-            )
+            raise TypeError('The token provider is asynchronous: use get_auth_headers_async')
         return self._headers_of(value, check=True)
 
     async def get_auth_headers_async(self) -> Dict[str, str]:
@@ -96,9 +90,9 @@ class BearerAuthenticator(BaseAuthenticator):
     def _headers_of(value: str, check: bool = False) -> Dict[str, str]:
         if check:
             _check_token(value)
-        if len(value) >= 7 and value[:7].lower() == "bearer ":
+        if len(value) >= 7 and value[:7].lower() == 'bearer ':
             value = value[7:]
-        return {"Authorization": f"Bearer {value}"}
+        return {'Authorization': f'Bearer {value}'}
 
     def __repr__(self) -> str:
         """Redacts the bearer token so it never leaks into logs or tracebacks.

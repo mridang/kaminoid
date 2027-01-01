@@ -47,27 +47,20 @@ class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator
     String tokenUrl,
     List<String> scopes, {
     ClientAuthMethod clientAuthMethod = ClientAuthMethod.body,
-  }) : _host = host,
-       _clientId = clientId,
-       _clientSecret = clientSecret,
-       _tokenUrl = tokenUrl,
-       _scopes = scopes,
-       _clientAuthMethod = clientAuthMethod,
-       _tokenManager = OAuth2TokenManager() {
-    for (final (credential, value) in [
-      ('client id', clientId),
-      ('client secret', clientSecret),
-    ]) {
+  })  : _host = host,
+        _clientId = clientId,
+        _clientSecret = clientSecret,
+        _tokenUrl = tokenUrl,
+        _scopes = scopes,
+        _clientAuthMethod = clientAuthMethod,
+        _tokenManager = OAuth2TokenManager() {
+    for (final (credential, value) in [('client id', clientId), ('client secret', clientSecret)]) {
       if (value.contains(RegExp(r'[\r\n\x00]'))) {
-        throw ArgumentError(
-          'OAuth2 $credential must not contain CR, LF, or NUL characters',
-        );
+        throw ArgumentError('OAuth2 $credential must not contain CR, LF, or NUL characters');
       }
     }
     if (clientId.isEmpty || clientSecret.isEmpty) {
-      throw ArgumentError(
-        'OAuth2 client credentials need both a client id and a client secret',
-      );
+      throw ArgumentError('OAuth2 client credentials need both a client id and a client secret');
     }
   }
 
@@ -75,29 +68,25 @@ class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator
   String host() => _host;
 
   OAuth2ClientCredentialsAuthenticator._scoped(
-    OAuth2ClientCredentialsAuthenticator source,
-    List<String> scopes,
-  ) : _host = source._host,
-      _clientId = source._clientId,
-      _clientSecret = source._clientSecret,
-      _tokenUrl = source._tokenUrl,
-      _clientAuthMethod = source._clientAuthMethod,
-      _scopes = List.unmodifiable(scopes),
-      _tokenManager = source._tokenManager.forScopes(scopes);
+      OAuth2ClientCredentialsAuthenticator source, List<String> scopes)
+      : _host = source._host,
+        _clientId = source._clientId,
+        _clientSecret = source._clientSecret,
+        _tokenUrl = source._tokenUrl,
+        _clientAuthMethod = source._clientAuthMethod,
+        _scopes = List.unmodifiable(scopes),
+        _tokenManager = source._tokenManager.forScopes(scopes);
 
   @override
   Authenticator withScopes(List<String> scopes) {
     final wanted = scopes.toSet();
     final configured = _scopes.toSet();
     if (wanted.isEmpty ||
-        (wanted.length == configured.length &&
-            wanted.containsAll(configured))) {
+        (wanted.length == configured.length && wanted.containsAll(configured))) {
       return this;
     }
     return sharingChallenges(
-      OAuth2ClientCredentialsAuthenticator._scoped(this, scopes),
-      this,
-    );
+        OAuth2ClientCredentialsAuthenticator._scoped(this, scopes), this);
   }
 
   @override
@@ -112,20 +101,15 @@ class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator
      * map would send the request unauthenticated without any error, so this
      * raises; callers must use [authHeadersAsync]. */
     throw StateError(
-      'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
-    );
+        'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.');
   }
 
   /// Asynchronously retrieves auth headers with a valid access token.
   @override
-  Future<Map<String, String>> authHeadersAsync({
-    CancellationToken? cancellationToken,
-  }) async {
-    final credentials = clientCredentials(
-      _clientId,
-      _clientSecret,
-      _clientAuthMethod,
-    );
+  Future<Map<String, String>> authHeadersAsync(
+      {CancellationToken? cancellationToken}) async {
+    final credentials =
+        clientCredentials(_clientId, _clientSecret, _clientAuthMethod);
     final params = <String, String>{
       'grant_type': 'client_credentials',
       ...credentials.params,
@@ -135,12 +119,7 @@ class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator
     }
 
     final token = await _tokenManager.getAccessToken(
-      _tokenUrl,
-      params,
-      credentials.extraHeaders,
-      null,
-      cancellationToken,
-    );
+        _tokenUrl, params, credentials.extraHeaders, null, cancellationToken);
     return {'Authorization': 'Bearer $token'};
   }
 
@@ -184,17 +163,10 @@ class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator
     String? revocationUrl,
     CancellationToken? cancellationToken,
   }) async {
-    final credentials = clientCredentials(
-      _clientId,
-      _clientSecret,
-      _clientAuthMethod,
-    );
-    await _tokenManager.revokeToken(
-      revocationUrl,
-      credentials.params,
-      credentials.extraHeaders,
-      cancellationToken,
-    );
+    final credentials =
+        clientCredentials(_clientId, _clientSecret, _clientAuthMethod);
+    await _tokenManager.revokeToken(revocationUrl, credentials.params,
+        credentials.extraHeaders, cancellationToken);
   }
 
   /// Drops the cached access token so the next request obtains a new one (a

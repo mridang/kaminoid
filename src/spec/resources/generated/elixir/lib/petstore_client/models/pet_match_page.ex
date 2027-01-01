@@ -102,4 +102,5 @@ defmodule PetstoreClient.Models.PetMatchPage do
       next_cursor: "String.t()"
     }
   end
+
 end

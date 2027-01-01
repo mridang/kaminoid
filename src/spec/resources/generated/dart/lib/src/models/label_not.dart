@@ -15,7 +15,9 @@ import 'label_filter.dart';
 class LabelNot {
   final LabelFilter not;
 
-  const LabelNot({required this.not});
+  const LabelNot({
+    required this.not,
+  });
 
   /// Creates a [LabelNot] from a JSON map.
   factory LabelNot.fromJson(Map<String, dynamic> json) {
@@ -28,9 +30,9 @@ class LabelNot {
       throw missingField(json, 'not', 'LabelNot');
     }
     try {
-      return LabelNot(
-        not: decodeAt('not', () => LabelFilter.fromJson(json['not'])),
-      );
+    return LabelNot(
+      not: decodeAt('not', () => LabelFilter.fromJson(json['not'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('LabelNot', e);
     }
@@ -48,8 +50,12 @@ class LabelNot {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  LabelNot copyWith({LabelFilter? not}) {
-    return LabelNot(not: not ?? this.not);
+  LabelNot copyWith({
+    LabelFilter? not,
+  }) {
+    return LabelNot(
+      not: not ?? this.not,
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -59,7 +65,8 @@ class LabelNot {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is LabelNot && not == other.not;
+    return other is LabelNot &&
+        not == other.not;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

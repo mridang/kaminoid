@@ -135,14 +135,9 @@ impl OAuth2ClientCredentialsAuthenticator {
         &self,
         revocation_url: Option<&str>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let (params, extra_headers) = client_credentials(
-            &self.client_id,
-            &self.client_secret,
-            self.client_auth_method,
-        );
-        self.token_manager
-            .revoke_token(revocation_url, &params, &extra_headers)
-            .await
+        let (params, extra_headers) =
+            client_credentials(&self.client_id, &self.client_secret, self.client_auth_method);
+        self.token_manager.revoke_token(revocation_url, &params, &extra_headers).await
     }
 }
 
@@ -176,9 +171,7 @@ impl Authenticator for OAuth2ClientCredentialsAuthenticator {
         &'a self,
     ) -> Pin<Box<dyn Future<Output = HashMap<String, String>> + Send + 'a>> {
         Box::pin(async move {
-            self.try_auth_headers()
-                .await
-                .unwrap_or_else(|_| HashMap::new())
+            self.try_auth_headers().await.unwrap_or_else(|_| HashMap::new())
         })
     }
 
@@ -189,20 +182,14 @@ impl Authenticator for OAuth2ClientCredentialsAuthenticator {
     ) -> Pin<
         Box<
             dyn Future<
-                    Output = Result<
-                        HashMap<String, String>,
-                        Box<dyn std::error::Error + Send + Sync>,
-                    >,
+                    Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>,
                 > + Send
                 + 'a,
         >,
     > {
         Box::pin(async move {
-            let (mut params, extra_headers) = client_credentials(
-                &self.client_id,
-                &self.client_secret,
-                self.client_auth_method,
-            );
+            let (mut params, extra_headers) =
+                client_credentials(&self.client_id, &self.client_secret, self.client_auth_method);
             params.insert("grant_type".to_string(), "client_credentials".to_string());
             if !self.scopes.is_empty() {
                 params.insert("scope".to_string(), self.scopes.join(" "));
@@ -214,7 +201,10 @@ impl Authenticator for OAuth2ClientCredentialsAuthenticator {
                 .await?;
 
             let mut headers = HashMap::new();
-            headers.insert("Authorization".to_string(), format!("Bearer {}", token));
+            headers.insert(
+                "Authorization".to_string(),
+                format!("Bearer {}", token),
+            );
             Ok(headers)
         })
     }
@@ -250,14 +240,9 @@ impl Authenticator for OAuth2ClientCredentialsAuthenticator {
         })
     }
 
-    fn invalidate_refused_token<'a>(
-        &'a self,
-        refused_token: &'a str,
-    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn invalidate_refused_token<'a>(&'a self, refused_token: &'a str) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
-            self.token_manager
-                .invalidate_refused_token(refused_token)
-                .await;
+            self.token_manager.invalidate_refused_token(refused_token).await;
             true
         })
     }

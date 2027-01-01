@@ -17,8 +17,7 @@ class Freeform {
 
   /// Additional properties not defined in the schema. Reading them returns a
   /// copy, so changing it leaves this model unchanged.
-  Map<String, dynamic> get additionalProperties =>
-      Map.of(_additionalProperties);
+  Map<String, dynamic> get additionalProperties => Map.of(_additionalProperties);
 
   final Map<String, dynamic> _additionalProperties;
 
@@ -29,7 +28,9 @@ class Freeform {
 
   /// Creates a [Freeform] from a JSON map.
   factory Freeform.fromJson(Map<String, dynamic> json) {
-    final knownKeys = <String>{'label'};
+    final knownKeys = <String>{
+      'label',
+    };
     final additionalPropertyEntries = <String, dynamic>{};
     for (final entry in json.entries) {
       if (!knownKeys.contains(entry.key)) {
@@ -38,10 +39,10 @@ class Freeform {
     }
     final additionalProperties = additionalPropertyEntries;
     try {
-      return Freeform(
-        label: decodeAt('label', () => json['label'] as String?),
-        additionalProperties: additionalProperties,
-      );
+    return Freeform(
+      label: decodeAt('label', () => json['label'] as String?),
+      additionalProperties: additionalProperties,
+    );
     } on TypeError catch (e) {
       throw invalidValue('Freeform', e);
     }
@@ -89,10 +90,7 @@ class Freeform {
     if (identical(this, other)) return true;
     return other is Freeform &&
         label == other.label &&
-        const DeepCollectionEquality().equals(
-          additionalProperties,
-          other.additionalProperties,
-        );
+        const DeepCollectionEquality().equals(additionalProperties, other.additionalProperties);
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length
@@ -101,16 +99,12 @@ class Freeform {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    label,
-    const DeepCollectionEquality().hash(additionalProperties),
-  ]);
+  int get hashCode => Object.hashAll([label, const DeepCollectionEquality().hash(additionalProperties)]);
 
   /// Dumps every field and the additionalProperties map; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Freeform(label: $label, additionalProperties: $additionalProperties)';
+  String toString() => 'Freeform(label: $label, additionalProperties: $additionalProperties)';
 }

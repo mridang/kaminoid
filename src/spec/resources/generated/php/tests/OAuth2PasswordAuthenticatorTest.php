@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -25,7 +23,6 @@ use PetstoreClient\Auth\OAuth\OAuth2Token;
 use PetstoreClient\SecretString;
 
 test(
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a client id, client secret, username or password with a control character is refused when the authenticator is built',
     function (string $id, string $secret, string $username, string $password, string $name): void {
         expect(fn () => new OAuth2PasswordAuthenticator(
@@ -247,7 +244,6 @@ test('the string form of a password authenticator masks the client secret and th
     expect($printR)->toContain('***');
 })->group('authbasic006');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the password refresh grant goes to the refresh URL and falls back to the token URL', function (?string $refreshUrl, string $expectedRefreshTarget): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
@@ -336,7 +332,6 @@ test('the password grant token request body uses a fixed parameter order', funct
     $authenticator->getAuthHeaders();
 
     expect($client->capturedRequests[0]['body'] ?? '')->toBe(
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         'grant_type=password&username=testuser&password=testpass&client_id=my-client-id&client_secret=my-client-secret&scope=read+write'
     );
 })->group('authoauthtwopassword021');
@@ -610,7 +605,8 @@ test('without a refresh Url the refresh grant also goes to token Url', function 
         'https://auth.example.com/token',
         'testuser',
         'testpass',
-        []
+        [],
+        null
     );
     $authenticator->setApiClient($client);
 
@@ -628,7 +624,6 @@ test('the password scheme wrapper sends the spec scopes and urls', function (): 
         'expires_in' => 3600,
     ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $authenticator = new LegacyAuthPasswordAuthenticator('https://api.example.com', 'my-client-id', 'my-client-secret', 'testuser', 'testpass');
     $authenticator->setApiClient($client);
 
@@ -637,7 +632,6 @@ test('the password scheme wrapper sends the spec scopes and urls', function (): 
     expect($client->capturedRequests)->toHaveCount(1);
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/oauth/token');
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('grant_type=password');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('scope=' . str_replace('%20', '+', rawurlencode(implode(' ', ['read']))));
 })->group('authoauthtwoauthcode020');
 test('the password wrapper sends the first grant to the token URL and refreshes at its URL', function (): void {
@@ -652,7 +646,6 @@ test('the password wrapper sends the first grant to the token URL and refreshes 
         'expires_in' => 3600,
     ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $authenticator = new LegacyAuthPasswordAuthenticator('https://api.example.com', 'my-client-id', 'my-client-secret', 'testuser', 'testpass');
     $authenticator->setApiClient($client);
 
@@ -665,7 +658,7 @@ test('the password wrapper sends the first grant to the token URL and refreshes 
 
 test('an empty password scheme environment variable counts as unset and fails naming it', function (): void {
     $wrappers = 0;
-    foreach (glob(__DIR__ . '/../lib/Auth/OAuth/*.php') ?: [] as $file) {
+    foreach (glob(dirname(__DIR__) . '/lib/Auth/OAuth/*.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\OAuth\\' . basename($file, '.php');
         if (!is_subclass_of($class, OAuth2PasswordAuthenticator::class)) {
             continue;
@@ -730,10 +723,8 @@ test('the password grant posts to the token URL and refreshes at the refresh URL
     expect($client->capturedRequests[1]['body'])->toContain('grant_type=refresh_token');
 })->group('auth051');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the password authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication', function (): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, '{"access_token":"tok1","expires_in":3600}', new ResponseHeaders([])));
     $client->enqueueResponse(new ApiHttpResponse(200, '', new ResponseHeaders([])));
     $authenticator = new OAuth2PasswordAuthenticator(
@@ -759,7 +750,6 @@ test('the password authenticator sends its token parameters hands its token to t
     expect($client->capturedRequests[0]['body'])->toEndWith('&audience=a');
     $revocation = $client->capturedRequests[1];
     expect($revocation['url'])->toBe('https://auth.example.com/revoke');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($revocation['body'])->toBe('client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token');
     expect($revocation['headers']['Authorization'] ?? null)->toBeNull();
 })->group('authoauthtwopassword950');

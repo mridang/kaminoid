@@ -9,24 +9,25 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
-from pydantic import ConfigDict, Field
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class Reading(ApiModel):
     """
     Reading
     """
 
-    level: ReadingLevel = Field(alias="level")
-    shape: Optional[ReadingShape] = Field(default=None, alias="shape")
-    inline_level: Optional[ReadingInlineLevel] = Field(
-        default=None, alias="inlineLevel"
-    )
-    nothing: Optional[object] = Field(default=None, alias="nothing")
+    level: ReadingLevel = Field(alias='level')
+    shape: Optional[ReadingShape] = Field(default=None, alias='shape')
+    inline_level: Optional[ReadingInlineLevel] = Field(default=None, alias='inlineLevel')
+    nothing: Optional[object] = Field(default=None, alias='nothing')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -41,30 +42,27 @@ class Reading(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 _ReadingDictRequired = typing.TypedDict(
-    "_ReadingDictRequired",
+    '_ReadingDictRequired',
     {
-        "level": "ReadingLevel",
+        'level': 'ReadingLevel',
     },
 )
 
 _ReadingDictOptional = typing.TypedDict(
-    "_ReadingDictOptional",
+    '_ReadingDictOptional',
     {
-        "shape": "Optional[ReadingShape]",
-        "inlineLevel": "Optional[ReadingInlineLevel]",
-        "nothing": "Optional[object]",
+        'shape': 'Optional[ReadingShape]',
+        'inlineLevel': 'Optional[ReadingInlineLevel]',
+        'nothing': 'Optional[object]',
     },
     total=False,
 )
 
-
 class ReadingDict(_ReadingDictRequired, _ReadingDictOptional):
     """The dict form of :class:`Reading`."""
-
 
 from petstore_client.models.reading_inline_level import ReadingInlineLevel
 from petstore_client.models.reading_level import ReadingLevel

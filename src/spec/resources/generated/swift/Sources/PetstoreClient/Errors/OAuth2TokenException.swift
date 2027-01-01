@@ -18,27 +18,27 @@ import Foundation
 /// typically a malformed-server-response bug needs operator attention rather
 /// than a client-side retry.
 public enum OAuth2TokenException: OpenAPIException, Equatable {
-  /// The token endpoint's 2xx body has a missing or empty `access_token`.
-  case missingAccessToken(String)
-  /// The token endpoint's 2xx body is not UTF-8 or not a token JSON object.
-  case invalidResponse(String)
-  /// The access token has expired and the session holds no refresh token.
-  case noRefreshToken
-  /// A token was requested after ``OAuth2TokenManager/stop()``.
-  case stopped
+    /// The token endpoint's 2xx body has a missing or empty `access_token`.
+    case missingAccessToken(String)
+    /// The token endpoint's 2xx body is not UTF-8 or not a token JSON object.
+    case invalidResponse(String)
+    /// The access token has expired and the session holds no refresh token.
+    case noRefreshToken
+    /// A token was requested after ``OAuth2TokenManager/stop()``.
+    case stopped
 }
 
 extension OAuth2TokenException: LocalizedError {
-  /// The message carried by each case, so `localizedDescription` shows it
-  /// instead of Foundation's generic "operation couldn't be completed" text.
-  public var errorDescription: String? {
-    switch self {
-    case .missingAccessToken(let message), .invalidResponse(let message):
-      return message
-    case .noRefreshToken:
-      return "The access token has expired and no refresh token is held"
-    case .stopped:
-      return "The token manager has been stopped."
+    /// The message carried by each case, so `localizedDescription` shows it
+    /// instead of Foundation's generic "operation couldn't be completed" text.
+    public var errorDescription: String? {
+        switch self {
+        case .missingAccessToken(let message), .invalidResponse(let message):
+            return message
+        case .noRefreshToken:
+            return "The access token has expired and no refresh token is held"
+        case .stopped:
+            return "The token manager has been stopped."
+        }
     }
-  }
 }

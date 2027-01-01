@@ -47,6 +47,7 @@ import com.example.petstore.auth.HttpAwareAuthenticator
  * ```
  */
 class Client : ClientInterface {
+
     private val apiClient: ApiClient
 
     /** The request pipeline of [request]: the base class of the API groups with this client's credentials. */
@@ -54,25 +55,18 @@ class Client : ClientInterface {
 
     /** API operations for the AdoptionsApi group. */
     override val adoptions: AdoptionsApi
-
     /** API operations for the DocumentsApi group. */
     override val documents: DocumentsApi
-
     /** API operations for the HealthApi group. */
     override val health: HealthApi
-
     /** API operations for the NoticesApi group. */
     override val notices: NoticesApi
-
     /** API operations for the PetApi group. */
     override val pet: PetApi
-
     /** API operations for the ProblemsApi group. */
     override val problems: ProblemsApi
-
     /** API operations for the StoreApi group. */
     override val store: StoreApi
-
     /** API operations for the TasksApi group. */
     override val tasks: TasksApi
 
@@ -216,13 +210,11 @@ class Client : ClientInterface {
             }
         }
 
-        val config =
-            Configuration
-                .builder()
-                .baseUrl(host)
-                .callHook(callHook)
-                .defaultQueryParams(defaultQueryParams)
-                .build()
+        val config = Configuration.builder()
+            .baseUrl(host)
+            .callHook(callHook)
+            .defaultQueryParams(defaultQueryParams)
+            .build()
 
         this.adoptions = AdoptionsApi(apiClient, config, authenticator, schemeAuthenticators)
         this.documents = DocumentsApi(apiClient, config, authenticator, schemeAuthenticators)

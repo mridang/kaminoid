@@ -61,16 +61,16 @@ func NewOAuth2PasswordAuthenticator(host, clientID, clientSecret, tokenURL, user
 	}
 	return &OAuth2PasswordAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
-		host:              host,
-		clientID:          clientID,
-		clientSecret:      clientSecret,
-		tokenURL:          tokenURL,
-		refreshURL:        refreshURL,
-		username:          username,
-		password:          password,
-		scopes:            scopes,
-		clientAuthMethod:  ClientAuthMethodBody,
-		tokenManager:      NewOAuth2TokenManager(),
+		host:             host,
+		clientID:         clientID,
+		clientSecret:     clientSecret,
+		tokenURL:         tokenURL,
+		refreshURL:       refreshURL,
+		username:         username,
+		password:         password,
+		scopes:           scopes,
+		clientAuthMethod: ClientAuthMethodBody,
+		tokenManager:     NewOAuth2TokenManager(),
 	}, nil
 }
 

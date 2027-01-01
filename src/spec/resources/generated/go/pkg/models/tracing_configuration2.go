@@ -14,7 +14,7 @@ package models
 // TracingConfiguration2 is a model class generated from the OpenAPI schema.
 type TracingConfiguration2 struct {
 	WorkflowName *string `json:"workflowName,omitempty"`
-	TeamKey      *string `json:"teamKey,omitempty"`
+	TeamKey *string `json:"teamKey,omitempty"`
 }
 
 // Equal reports whether this TracingConfiguration2 is value-equal to other.
@@ -62,7 +62,8 @@ func (o TracingConfiguration2) WithoutTeamKey() TracingConfiguration2 {
 
 // NewTracingConfiguration2 creates a new TracingConfiguration2 instance.
 func NewTracingConfiguration2() *TracingConfiguration2 {
-	return &TracingConfiguration2{}
+	return &TracingConfiguration2{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

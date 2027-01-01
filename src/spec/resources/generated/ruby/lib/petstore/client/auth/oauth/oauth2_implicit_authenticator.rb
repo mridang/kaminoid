@@ -59,7 +59,9 @@ module Petstore::Client
         # @param scopes [Array<String>] requested scopes
         def initialize(host, client_id, authorization_url, scopes)
           super()
-          raise ArgumentError, 'OAuth2 client id must not contain CR, LF, or NUL characters' if client_id.to_s.match?(/[\r\n\x00]/)
+          if client_id.to_s.match?(/[\r\n\x00]/)
+            raise ArgumentError, 'OAuth2 client id must not contain CR, LF, or NUL characters'
+          end
 
           @host = host
           @client_id = client_id

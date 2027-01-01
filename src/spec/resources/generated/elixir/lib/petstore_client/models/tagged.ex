@@ -15,7 +15,7 @@ defmodule PetstoreClient.Models.Tagged do
   """
 
   @type t :: %__MODULE__{
-          modes: [:low | :high] | nil
+          modes: [:"low" | :"high"] | nil
         }
 
   defstruct [
@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.Tagged do
       modes: "[Enum<low=low,high=high>]"
     }
   end
+
 end

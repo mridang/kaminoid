@@ -17,7 +17,6 @@ from petstore_client.api_stream_response import _AsyncStreamBody, StreamBody
 _CHUNK_SIZE = 65536
 """The most bytes one step of ``async for`` hands out."""
 
-
 class ByteStream:
     """The body of a binary response, read as it arrives.
 
@@ -39,9 +38,7 @@ class ByteStream:
     headers, the URL or the content.
     """
 
-    def __init__(
-        self, status_code: int, headers: ResponseHeaders, source: StreamBody
-    ) -> None:
+    def __init__(self, status_code: int, headers: ResponseHeaders, source: StreamBody) -> None:
         """Wrap an open response body.
 
         Args:
@@ -82,9 +79,9 @@ class ByteStream:
             StreamException: If the connection broke, or the body ended before its declared length.
         """
         if self._closed:
-            raise ValueError("The byte stream is closed")
+            raise ValueError('The byte stream is closed')
         if size == 0:
-            return b""
+            return b''
         try:
             if isinstance(self._source, _AsyncStreamBody):
                 data = await self._source._read_async(size)
@@ -95,7 +92,7 @@ class ByteStream:
             raise
         except Exception:
             if self._closed:
-                raise ValueError("The byte stream is closed") from None
+                raise ValueError('The byte stream is closed') from None
             raise
         self._delivered += len(data)
         return data
@@ -118,7 +115,7 @@ class ByteStream:
         self._closed = True
         self._source.close()
 
-    def __aiter__(self) -> "ByteStream":
+    def __aiter__(self) -> 'ByteStream':
         return self
 
     async def __anext__(self) -> bytes:
@@ -127,7 +124,7 @@ class ByteStream:
             raise StopAsyncIteration
         return data
 
-    async def __aenter__(self) -> "ByteStream":
+    async def __aenter__(self) -> 'ByteStream':
         return self
 
     async def __aexit__(
@@ -140,4 +137,4 @@ class ByteStream:
 
     def __repr__(self) -> str:
         """Shows the status code and the bytes delivered so far."""
-        return f"ByteStream(status_code={self._status_code}, bytes_delivered={self._delivered})"
+        return f'ByteStream(status_code={self._status_code}, bytes_delivered={self._delivered})'

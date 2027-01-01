@@ -20,28 +20,18 @@ class PetNextUrlPage {
   /// The URL of the next page, absent on the last page
   final String? nextUrl;
 
-  const PetNextUrlPage({this.items, this.nextUrl});
+  const PetNextUrlPage({
+    this.items,
+    this.nextUrl,
+  });
 
   /// Creates a [PetNextUrlPage] from a JSON map.
   factory PetNextUrlPage.fromJson(Map<String, dynamic> json) {
     try {
-      return PetNextUrlPage(
-        items: decodeAt(
-          'items',
-          () => json['items'] != null
-              ? deserializeArray(
-                  json['items'] as List,
-                  (Object? e) => Pet.fromJson(e as Map<String, dynamic>),
-                )
-              : null,
-        ),
-        nextUrl: decodeAt(
-          'next_url',
-          () => json['next_url'] != null
-              ? parseUri(json['next_url'] as String)
-              : null,
-        ),
-      );
+    return PetNextUrlPage(
+      items: decodeAt('items', () => json['items'] != null ? deserializeArray(json['items'] as List, (Object? e) => Pet.fromJson(e as Map<String, dynamic>)) : null),
+      nextUrl: decodeAt('next_url', () => json['next_url'] != null ? parseUri(json['next_url'] as String) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PetNextUrlPage', e);
     }
@@ -92,8 +82,7 @@ class PetNextUrlPage {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([const DeepCollectionEquality().hash(items), nextUrl]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(items), nextUrl]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

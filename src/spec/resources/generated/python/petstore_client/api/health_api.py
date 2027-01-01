@@ -9,30 +9,24 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Optional, Protocol
-from pydantic import StrictStr
+from typing import Any, Dict, List, Mapping, Optional, Protocol
+from pydantic import AwareDatetime, StrictBool, StrictFloat, StrictStr
 
-from petstore_client.models.probe_health_probe_parameter import (
-    ProbeHealthProbeParameter,
-)
+from petstore_client.models.probe_health_probe_parameter import ProbeHealthProbeParameter
 from petstore_client.byte_stream import ByteStream
 
 from ..api_client import ApiClient
 from ..api_result import ApiResult
-from ..operation_metadata import (
-    OperationMetadata,
-    operation_details as _operation_details,
-)
+from ..operation_metadata import OperationMetadata, SecurityRequirement, operation_details as _operation_details
 from ..configuration import Configuration
 from ..built_request import BuiltRequest
-from .base_api import BaseApi, _ApiCall
+from .base_api import BaseApi, _ApiCall, _is_valid_cookie_value
 from .base_api import NO_AUTH
 from ..value_serializer import ValueSerializer
 from ..auth.authenticator import Authenticator
 from ..errors import ApiException
 from .options.ping_health_options import PingHealthOptions
 from .options.probe_health_options import ProbeHealthOptions
-
 
 class HealthApiProtocol(Protocol):
     """The contract of :class:`HealthApi`: every operation of the Health API group and its
@@ -52,7 +46,7 @@ class HealthApiProtocol(Protocol):
     async def ping_health_with_http_info(
         self,
         options: Optional[PingHealthOptions] = None,
-    ) -> "ApiResult[StrictStr]":
+    ) -> 'ApiResult[StrictStr]':
         """The ``ping_health`` operation with its status code, headers and body.
         Tags: health
         """
@@ -90,7 +84,7 @@ class HealthApiProtocol(Protocol):
         self,
         probe: ProbeHealthProbeParameter,
         options: Optional[ProbeHealthOptions] = None,
-    ) -> "ApiResult[StrictStr]":
+    ) -> 'ApiResult[StrictStr]':
         """The ``probe_health`` operation with its status code, headers and body.
         Tags: health
         """
@@ -116,7 +110,6 @@ class HealthApiProtocol(Protocol):
         """
         ...
 
-
 class HealthApi(BaseApi):
     r"""HealthApi provides methods for the Health API group.
     Liveness of the service, with no model in its operations
@@ -139,7 +132,7 @@ class HealthApi(BaseApi):
         summary="Reports that the service is up, with a body that names no model",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_ping_health_operation)
@@ -167,7 +160,7 @@ class HealthApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for ping_health but received none",
+                message='Expected a response body for ping_health but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -177,7 +170,7 @@ class HealthApi(BaseApi):
     async def ping_health_with_http_info(
         self,
         options: Optional[PingHealthOptions] = None,
-    ) -> "ApiResult[StrictStr]":
+    ) -> 'ApiResult[StrictStr]':
         """Reports that the service is up, with a body that names no model, with its status code, headers and body.
         Tags: health
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -194,21 +187,21 @@ class HealthApi(BaseApi):
         options: Optional[PingHealthOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``ping_health`` and describe its call."""
-        path = "/health/ping"
+        path = '/health/ping'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["text/plain"],
-            "application/json",
-            "StrictStr",
+            ['text/plain'],
+            'application/json',
+            'StrictStr',
             auth=NO_AUTH,
-            operation_name="ping_health",
+            operation_name='ping_health',
             metadata=self._ping_health_operation,
             request_options=options,
         )
@@ -259,7 +252,7 @@ class HealthApi(BaseApi):
         summary="Probes one component, whose path parameter is an inline union with no schema name",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_probe_health_operation)
@@ -290,7 +283,7 @@ class HealthApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for probe_health but received none",
+                message='Expected a response body for probe_health but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -301,7 +294,7 @@ class HealthApi(BaseApi):
         self,
         probe: ProbeHealthProbeParameter,
         options: Optional[ProbeHealthOptions] = None,
-    ) -> "ApiResult[StrictStr]":
+    ) -> 'ApiResult[StrictStr]':
         """Probes one component, whose path parameter is an inline union with no schema name, with its status code, headers and body.
         Tags: health
         :param probe:  (required)
@@ -322,33 +315,24 @@ class HealthApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``probe_health`` and describe its call."""
         if probe is None:
-            raise ValueError(
-                "Missing the required parameter 'probe' when calling HealthApi.probe_health"
-            )
+            raise ValueError("Missing the required parameter 'probe' when calling HealthApi.probe_health")
 
-        path = "/health/probe/{probe}"
-        path = path.replace(
-            "{" + "probe" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "probe", probe, "path", "object", None, "simple", False
-                )
-            ),
-        )
+        path = '/health/probe/{probe}'
+        path = path.replace('{' + 'probe' + '}', str(ValueSerializer.serialize_styled('probe', probe, 'path', 'object', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["text/plain"],
-            "application/json",
-            "StrictStr",
+            ['text/plain'],
+            'application/json',
+            'StrictStr',
             auth=NO_AUTH,
-            operation_name="probe_health",
+            operation_name='probe_health',
             metadata=self._probe_health_operation,
             request_options=options,
         )

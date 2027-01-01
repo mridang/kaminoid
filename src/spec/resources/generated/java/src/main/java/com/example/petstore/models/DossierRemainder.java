@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,20 +13,27 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** DossierRemainder. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DossierRemainder.Builder.class)
 public class DossierRemainder {
 
-  /** The {@code other} property. */
+  /**
+   * The {@code other} property.
+   */
   @JsonProperty("other")
   @Nullable
   public final String other;
 
-  /** The {@code form} property. */
+  /**
+   * The {@code form} property.
+   */
   @JsonProperty("form")
   @Nullable
   public final DossierFormType form;
 
-  /** The {@code seal} property. */
+  /**
+   * The {@code seal} property.
+   */
   @JsonProperty("seal")
   @Nullable
   public final byte[] seal;
@@ -42,9 +48,12 @@ public class DossierRemainder {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private DossierRemainder(Builder builder) {
     builder.requireNullableProperties();
-    this.other = builder.other;
-    this.form = builder.form;
-    this.seal = builder.seal == null ? null : builder.seal.clone();
+    this.other =
+        builder.other;
+    this.form =
+        builder.form;
+    this.seal =
+        builder.seal == null ? null : builder.seal.clone();
   }
 
   /**
@@ -57,8 +66,8 @@ public class DossierRemainder {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -122,7 +131,8 @@ public class DossierRemainder {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -149,9 +159,7 @@ public class DossierRemainder {
     if (!(o instanceof DossierRemainder other)) {
       return false;
     }
-    return java.util.Objects.equals(this.other, other.other)
-        && java.util.Objects.equals(this.form, other.form)
-        && java.util.Arrays.equals(this.seal, other.seal);
+    return java.util.Objects.equals(this.other, other.other) && java.util.Objects.equals(this.form, other.form) && java.util.Arrays.equals(this.seal, other.seal);
   }
 
   @Override

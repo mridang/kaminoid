@@ -57,14 +57,11 @@ class RejectedAdoption {
       throw missingField(json, 'reason', 'RejectedAdoption');
     }
     try {
-      return RejectedAdoption(
-        outcome: decodeAt('outcome', () => json['outcome'] as String),
-        adoptionId: decodeAt(
-          'adoptionId',
-          () => UuidValue.fromString(json['adoptionId'] as String),
-        ),
-        reason: decodeAt('reason', () => json['reason'] as String),
-      );
+    return RejectedAdoption(
+      outcome: decodeAt('outcome', () => json['outcome'] as String),
+      adoptionId: decodeAt('adoptionId', () => UuidValue.fromString(json['adoptionId'] as String)),
+      reason: decodeAt('reason', () => json['reason'] as String),
+    );
     } on TypeError catch (e) {
       throw invalidValue('RejectedAdoption', e);
     }
@@ -122,6 +119,5 @@ class RejectedAdoption {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'RejectedAdoption(outcome: $outcome, adoptionId: $adoptionId, reason: $reason)';
+  String toString() => 'RejectedAdoption(outcome: $outcome, adoptionId: $adoptionId, reason: $reason)';
 }

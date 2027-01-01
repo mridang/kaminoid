@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,6 +16,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** DossierStep. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DossierStep.Builder.class)
 public class DossierStep {
 
@@ -71,47 +71,65 @@ public class DossierStep {
     }
   }
 
-  /** What the step produces */
+  /**
+   * What the step produces
+   */
   @JsonProperty("outputs")
   @Nullable
   public final List<String> outputs;
 
-  /** The {@code gate} property. */
+  /**
+   * The {@code gate} property.
+   */
   @JsonProperty("gate")
   @Nullable
   public final DossierStepGate gate;
 
-  /** What the step does */
+  /**
+   * What the step does
+   */
   @JsonProperty("effect")
   @Nullable
   public final EffectEnum effect;
 
-  /** The {@code kind} property. */
+  /**
+   * The {@code kind} property.
+   */
   @JsonProperty("kind")
   @Nullable
   public final DossierStepKind kind;
 
-  /** The {@code verdict} property. */
+  /**
+   * The {@code verdict} property.
+   */
   @JsonProperty("verdict")
   @Nullable
   public final DossierVerdict verdict;
 
-  /** The {@code phase} property. */
+  /**
+   * The {@code phase} property.
+   */
   @JsonProperty("phase")
   @Nullable
   public final DossierStepKind phase;
 
-  /** The {@code labels} property. */
+  /**
+   * The {@code labels} property.
+   */
   @JsonProperty("labels")
   @Nullable
   public final List<String> labels;
 
-  /** The {@code mode} property. */
+  /**
+   * The {@code mode} property.
+   */
   @JsonProperty("mode")
   @Nullable
   public final DossierMode mode;
 
-  /** The {@code tag} property. */
+  /**
+   * The {@code tag} property.
+   */
   @JsonProperty("tag")
   @Nullable
   public final DossierTag tag;
@@ -127,20 +145,23 @@ public class DossierStep {
   private DossierStep(Builder builder) {
     builder.requireNullableProperties();
     this.outputs =
-        builder.outputs == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.outputs));
-    this.gate = builder.gate;
-    this.effect = builder.effect;
-    this.kind = builder.kind;
-    this.verdict = builder.verdict;
-    this.phase = builder.phase;
+        builder.outputs == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.outputs));
+    this.gate =
+        builder.gate;
+    this.effect =
+        builder.effect;
+    this.kind =
+        builder.kind;
+    this.verdict =
+        builder.verdict;
+    this.phase =
+        builder.phase;
     this.labels =
-        builder.labels == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.labels));
-    this.mode = builder.mode;
-    this.tag = builder.tag;
+        builder.labels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.labels));
+    this.mode =
+        builder.mode;
+    this.tag =
+        builder.tag;
   }
 
   /**
@@ -153,8 +174,8 @@ public class DossierStep {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -201,10 +222,7 @@ public class DossierStep {
      */
     @JsonProperty("outputs")
     public Builder outputs(@Nullable List<String> outputs) {
-      this.outputs =
-          outputs == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(outputs));
+      this.outputs = outputs == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(outputs));
       return this;
     }
 
@@ -276,10 +294,7 @@ public class DossierStep {
      */
     @JsonProperty("labels")
     public Builder labels(@Nullable List<String> labels) {
-      this.labels =
-          labels == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(labels));
+      this.labels = labels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(labels));
       return this;
     }
 
@@ -308,7 +323,8 @@ public class DossierStep {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -335,29 +351,12 @@ public class DossierStep {
     if (!(o instanceof DossierStep other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.outputs, other.outputs)
-        && java.util.Objects.equals(this.gate, other.gate)
-        && java.util.Objects.equals(this.effect, other.effect)
-        && java.util.Objects.equals(this.kind, other.kind)
-        && java.util.Objects.equals(this.verdict, other.verdict)
-        && java.util.Objects.equals(this.phase, other.phase)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels)
-        && java.util.Objects.equals(this.mode, other.mode)
-        && java.util.Objects.equals(this.tag, other.tag);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.outputs, other.outputs) && java.util.Objects.equals(this.gate, other.gate) && java.util.Objects.equals(this.effect, other.effect) && java.util.Objects.equals(this.kind, other.kind) && java.util.Objects.equals(this.verdict, other.verdict) && java.util.Objects.equals(this.phase, other.phase) && com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels) && java.util.Objects.equals(this.mode, other.mode) && java.util.Objects.equals(this.tag, other.tag);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        com.example.petstore.ObjectSerializer.structuralHashCode(outputs),
-        gate,
-        effect,
-        kind,
-        verdict,
-        phase,
-        com.example.petstore.ObjectSerializer.structuralHashCode(labels),
-        mode,
-        tag);
+    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(outputs), gate, effect, kind, verdict, phase, com.example.petstore.ObjectSerializer.structuralHashCode(labels), mode, tag);
   }
 
   @Override

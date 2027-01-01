@@ -20,7 +20,7 @@ pub struct AttachPetFilesRequest {
 
 impl AttachPetFilesRequest {
     /// Creates a new AttachPetFilesRequest instance with required parameters.
-    pub fn new(file: Vec<u8>) -> Self {
+    pub fn new(file: Vec<u8>, ) -> Self {
         Self {
             file,
             caption: None,

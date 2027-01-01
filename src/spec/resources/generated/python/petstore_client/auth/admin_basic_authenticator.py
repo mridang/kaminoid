@@ -13,7 +13,6 @@ from .basic_authenticator import BasicAuthenticator
 from petstore_client.auth._credentials import resolve_credential
 from petstore_client.secret_string import SecretString
 
-
 class AdminBasicAuthenticator(BasicAuthenticator):
     """Scheme-specific authenticator for the adminBasic security scheme.
 
@@ -35,10 +34,6 @@ class AdminBasicAuthenticator(BasicAuthenticator):
         username: Optional[str] = None,
         password: Optional[Union[str, SecretString]] = None,
     ) -> None:
-        username = resolve_credential(
-            username, "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME", "username"
-        )
-        password = resolve_credential(
-            password, "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD", "password"
-        )
+        username = resolve_credential(username, 'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME', 'username')
+        password = resolve_credential(password, 'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD', 'password')
         super().__init__(host, username, password)

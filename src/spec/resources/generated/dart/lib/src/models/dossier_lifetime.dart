@@ -18,12 +18,11 @@ import 'dossier_seconds.dart';
 enum DossierLifetimeChannelsEnum {
   /// Represents the value 'portal'.
   portal('portal'),
-
   /// Represents the value 'event'.
   event('event'),
-
   /// Represents the value 'courier'.
-  courier('courier');
+  courier('courier'),
+  ;
 
   final String value;
   const DossierLifetimeChannelsEnum(this.value);
@@ -32,9 +31,7 @@ enum DossierLifetimeChannelsEnum {
   static DossierLifetimeChannelsEnum fromJson(String value) {
     return DossierLifetimeChannelsEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum DossierLifetimeChannelsEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum DossierLifetimeChannelsEnum"),
     );
   }
 
@@ -51,42 +48,18 @@ class DossierLifetime {
 
   const DossierLifetime({
     this.seconds,
-    this.channels = const <DossierLifetimeChannelsEnum>[
-      DossierLifetimeChannelsEnum.portal,
-      DossierLifetimeChannelsEnum.event,
-      DossierLifetimeChannelsEnum.courier,
-    ],
+    this.channels = const <DossierLifetimeChannelsEnum>[DossierLifetimeChannelsEnum.portal, DossierLifetimeChannelsEnum.event, DossierLifetimeChannelsEnum.courier],
   });
 
   /// Creates a [DossierLifetime] from a JSON map.
   factory DossierLifetime.fromJson(Map<String, dynamic> json) {
     try {
-      return DossierLifetime(
-        seconds: decodeAt(
-          'seconds',
-          () => json['seconds'] != null
-              ? DossierSeconds.fromJson(json['seconds'])
-              : null,
-        ),
-        /* A schema `default` fills in only when the key is OMITTED; an explicit
+    return DossierLifetime(
+      seconds: decodeAt('seconds', () => json['seconds'] != null ? DossierSeconds.fromJson(json['seconds']) : null),
+      /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-        channels: json.containsKey('channels')
-            ? decodeAt(
-                'channels',
-                () => json['channels'] != null
-                    ? deserializeArray(
-                        json['channels'] as List,
-                        (Object? e) =>
-                            DossierLifetimeChannelsEnum.fromJson(e as String),
-                      )
-                    : null,
-              )
-            : const <DossierLifetimeChannelsEnum>[
-                DossierLifetimeChannelsEnum.portal,
-                DossierLifetimeChannelsEnum.event,
-                DossierLifetimeChannelsEnum.courier,
-              ],
-      );
+      channels: json.containsKey('channels') ? decodeAt('channels', () => json['channels'] != null ? deserializeArray(json['channels'] as List, (Object? e) => DossierLifetimeChannelsEnum.fromJson(e as String)) : null) : const <DossierLifetimeChannelsEnum>[DossierLifetimeChannelsEnum.portal, DossierLifetimeChannelsEnum.event, DossierLifetimeChannelsEnum.courier],
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierLifetime', e);
     }
@@ -99,10 +72,7 @@ class DossierLifetime {
       json['seconds'] = seconds!.toJson();
     }
     if (channels != null) {
-      json['channels'] = wireListOrNull(
-        channels,
-        channels?.map((e) => e.toJson()),
-      );
+      json['channels'] = wireListOrNull(channels, channels?.map((e) => e.toJson()));
     }
     return json;
   }
@@ -118,10 +88,7 @@ class DossierLifetime {
   }) {
     return DossierLifetime(
       seconds: copyField<DossierSeconds>(seconds, this.seconds),
-      channels: copyField<List<DossierLifetimeChannelsEnum>>(
-        channels,
-        this.channels,
-      ),
+      channels: copyField<List<DossierLifetimeChannelsEnum>>(channels, this.channels),
     );
   }
 
@@ -143,14 +110,12 @@ class DossierLifetime {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([seconds, const DeepCollectionEquality().hash(channels)]);
+  int get hashCode => Object.hashAll([seconds, const DeepCollectionEquality().hash(channels)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'DossierLifetime(seconds: $seconds, channels: $channels)';
+  String toString() => 'DossierLifetime(seconds: $seconds, channels: $channels)';
 }

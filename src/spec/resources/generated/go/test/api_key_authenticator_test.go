@@ -15,9 +15,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"strings"
 	"testing"
+	"reflect"
 
 	"petstore/pkg/auth"
 	"petstore/pkg/secret"

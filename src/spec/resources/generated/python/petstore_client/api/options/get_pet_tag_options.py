@@ -9,17 +9,14 @@
 
 from __future__ import annotations
 
+import typing
 from dataclasses import dataclass
 from petstore_client.models.pet_criteria import PetCriteria, PetCriteriaDict
 from petstore_client.object_serializer import as_model
 from pydantic import StrictStr
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Union
 from petstore_client.call_hook import RetryInfo
-from petstore_client.transport_options import (
-    _validated_call_headers,
-    _validated_omit_headers,
-)
-
+from petstore_client.transport_options import _validated_call_headers, _validated_omit_headers
 
 @dataclass(frozen=True)
 class GetPetTagOptions:
@@ -94,7 +91,7 @@ class GetPetTagOptions:
     def __post_init__(self) -> None:
         object.__setattr__(
             self,
-            "headers",
+            'headers',
             _validated_call_headers(
                 self.timeout,
                 self.headers,
@@ -105,14 +102,8 @@ class GetPetTagOptions:
                 self.should_retry,
             ),
         )
-        object.__setattr__(
-            self, "omit_headers", _validated_omit_headers(self.omit_headers)
-        )
-        object.__setattr__(self, "criteria", as_model(PetCriteria, self.criteria))
-        object.__setattr__(
-            self, "criteria_csv", as_model(PetCriteria, self.criteria_csv)
-        )
-        object.__setattr__(
-            self, "criteria_deep", as_model(PetCriteria, self.criteria_deep)
-        )
-        object.__setattr__(self, "x_criteria", as_model(PetCriteria, self.x_criteria))
+        object.__setattr__(self, 'omit_headers', _validated_omit_headers(self.omit_headers))
+        object.__setattr__(self, 'criteria', as_model(PetCriteria, self.criteria))
+        object.__setattr__(self, 'criteria_csv', as_model(PetCriteria, self.criteria_csv))
+        object.__setattr__(self, 'criteria_deep', as_model(PetCriteria, self.criteria_deep))
+        object.__setattr__(self, 'x_criteria', as_model(PetCriteria, self.x_criteria))

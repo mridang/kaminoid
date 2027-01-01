@@ -44,11 +44,7 @@ pub(crate) fn client_credentials(
     }
     /* RFC 6749 §2.3.1: form-urlencode the client_id and client_secret
      * separately before joining with ':' and base64-encoding. */
-    let joined = format!(
-        "{}:{}",
-        form_url_encode(client_id),
-        form_url_encode(client_secret)
-    );
+    let joined = format!("{}:{}", form_url_encode(client_id), form_url_encode(client_secret));
     let mut headers = HashMap::new();
     headers.insert(
         "Authorization".to_string(),

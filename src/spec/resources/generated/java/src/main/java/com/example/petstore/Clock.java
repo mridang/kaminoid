@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -19,33 +18,34 @@ import java.time.Instant;
  * are measured with, and the sleep that retry backoff, stream reconnects and device-flow polling
  * wait on.
  *
- * <p>The default is {@link SystemClock}. Supply another implementation through {@link
- * TransportOptions.Builder#clock(Clock)} to decide time yourself, for example in a test that must
- * not wait in real time. The clock is used for every such read in the SDK, and for nothing else.
+ * <p>The default is {@link SystemClock}. Supply another implementation through
+ * {@link TransportOptions.Builder#clock(Clock)} to decide time yourself, for example in a test that
+ * must not wait in real time. The clock is used for every such read in the SDK, and for nothing
+ * else.
  */
 public interface Clock {
 
-  /**
-   * The current wall-clock instant.
-   *
-   * @return the instant now
-   */
-  Instant instant();
+    /**
+     * The current wall-clock instant.
+     *
+     * @return the instant now
+     */
+    Instant instant();
 
-  /**
-   * A monotonic reading in nanoseconds. Only the difference between two readings is meaningful.
-   *
-   * @return the monotonic reading now
-   */
-  long nanoTime();
+    /**
+     * A monotonic reading in nanoseconds. Only the difference between two readings is meaningful.
+     *
+     * @return the monotonic reading now
+     */
+    long nanoTime();
 
-  /**
-   * Wait for the given duration. The SDK calls this for every wait it makes, so a fake clock that
-   * advances its own time and returns at once keeps those waits out of real time.
-   *
-   * @param duration how long to wait; a zero or negative duration returns at once
-   * @throws InterruptedException if the waiting thread is interrupted; the SDK then restores the
-   *     interrupt status and reports the call as cancelled
-   */
-  void sleep(Duration duration) throws InterruptedException;
+    /**
+     * Wait for the given duration. The SDK calls this for every wait it makes, so a fake clock
+     * that advances its own time and returns at once keeps those waits out of real time.
+     *
+     * @param duration how long to wait; a zero or negative duration returns at once
+     * @throws InterruptedException if the waiting thread is interrupted; the SDK then restores the
+     *         interrupt status and reports the call as cancelled
+     */
+    void sleep(Duration duration) throws InterruptedException;
 }

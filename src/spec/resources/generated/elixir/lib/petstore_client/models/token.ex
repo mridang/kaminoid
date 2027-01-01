@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.Token do
       token: "String.t()"
     }
   end
+
 end

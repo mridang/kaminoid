@@ -10,19 +10,14 @@
 import re
 from typing import Dict, List
 
-
 class HeaderSelector:
     """Selects Accept and Content-Type headers for API requests based on the MIME
     types declared in the OpenAPI specification.
     """
 
-    _JSON_MIME_PATTERN = re.compile(
-        r"^application/(json|[\w!#$&.+\-^_]+\+json)\s*(;|$)", re.IGNORECASE
-    )
+    _JSON_MIME_PATTERN = re.compile(r'^application/(json|[\w!#$&.+\-^_]+\+json)\s*(;|$)', re.IGNORECASE)
 
-    def select_headers(
-        self, accept: List[str], content_type: str, is_multipart: bool
-    ) -> Dict[str, str]:
+    def select_headers(self, accept: List[str], content_type: str, is_multipart: bool) -> Dict[str, str]:
         """Select headers for an API request.
 
         :param accept: list of acceptable MIME types for the response
@@ -34,20 +29,18 @@ class HeaderSelector:
 
         accept_header = self._select_accept_header(accept)
         if accept_header:
-            headers["Accept"] = accept_header
+            headers['Accept'] = accept_header
 
         if not is_multipart:
             if not content_type:
-                content_type = "application/json"
-            headers["Content-Type"] = content_type
-        elif (
-            content_type
-            and content_type.lower().startswith("multipart/")
-            and (content_type.lower() != "multipart/form-data")
+                content_type = 'application/json'
+            headers['Content-Type'] = content_type
+        elif content_type and content_type.lower().startswith('multipart/') and (
+            content_type.lower() != 'multipart/form-data'
         ):
             # The transport adds the boundary; it needs the declared subtype
             # (multipart/mixed, multipart/related) to write it.
-            headers["Content-Type"] = content_type
+            headers['Content-Type'] = content_type
 
         return headers
 
@@ -62,14 +55,14 @@ class HeaderSelector:
         :return: Accept (e.g. "image/jpeg, image/png, application/json")
         """
         if accept is None:
-            return ""
+            return ''
 
         filtered_accept = [s for s in accept if s is not None and s.strip()]
 
         if not filtered_accept:
-            return ""
+            return ''
 
-        return ", ".join(filtered_accept)
+        return ', '.join(filtered_accept)
 
     def is_json_mime(self, search_string: str) -> bool:
         """Detects whether a string contains a valid JSON mime type.

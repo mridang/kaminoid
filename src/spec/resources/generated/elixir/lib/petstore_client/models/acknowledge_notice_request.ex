@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.AcknowledgeNoticeRequest do
       reference: "String.t()"
     }
   end
+
 end

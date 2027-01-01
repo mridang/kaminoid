@@ -18,16 +18,16 @@ defmodule PetstoreClient.Models.Allowance do
     @moduledoc "Allowed values of Allowance.grade"
 
     @typedoc "One of the allowed enum atoms for Allowance.grade."
-    @type t :: :number_1 | :number_2 | :number_3
+    @type t :: :"number_1" | :"number_2" | :"number_3"
 
     @doc "Represents the value 1."
-    def number_1, do: :number_1
+    def number_1, do: :"number_1"
 
     @doc "Represents the value 2."
-    def number_2, do: :number_2
+    def number_2, do: :"number_2"
 
     @doc "Represents the value 3."
-    def number_3, do: :number_3
+    def number_3, do: :"number_3"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -37,9 +37,9 @@ defmodule PetstoreClient.Models.Allowance do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: 1 | 2 | 3
-    def value(:number_1), do: 1
-    def value(:number_2), do: 2
-    def value(:number_3), do: 3
+    def value(:"number_1"), do: 1
+    def value(:"number_2"), do: 2
+    def value(:"number_3"), do: 3
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -47,9 +47,9 @@ defmodule PetstoreClient.Models.Allowance do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value(1), do: :number_1
-    def from_value(2), do: :number_2
-    def from_value(3), do: :number_3
+    def from_value(1), do: :"number_1"
+    def from_value(2), do: :"number_2"
+    def from_value(3), do: :"number_3"
     def from_value(value), do: {:error, value}
   end
 
@@ -57,16 +57,16 @@ defmodule PetstoreClient.Models.Allowance do
     @moduledoc "Allowed values of Allowance.offset"
 
     @typedoc "One of the allowed enum atoms for Allowance.offset."
-    @type t :: :number_minus_1 | :number_0 | :number_1
+    @type t :: :"number_minus_1" | :"number_0" | :"number_1"
 
     @doc "Represents the value -1."
-    def number_minus_1, do: :number_minus_1
+    def number_minus_1, do: :"number_minus_1"
 
     @doc "Represents the value 0."
-    def number_0, do: :number_0
+    def number_0, do: :"number_0"
 
     @doc "Represents the value 1."
-    def number_1, do: :number_1
+    def number_1, do: :"number_1"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -76,9 +76,9 @@ defmodule PetstoreClient.Models.Allowance do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: -1 | 0 | 1
-    def value(:number_minus_1), do: -1
-    def value(:number_0), do: 0
-    def value(:number_1), do: 1
+    def value(:"number_minus_1"), do: -1
+    def value(:"number_0"), do: 0
+    def value(:"number_1"), do: 1
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -86,9 +86,9 @@ defmodule PetstoreClient.Models.Allowance do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value(-1), do: :number_minus_1
-    def from_value(0), do: :number_0
-    def from_value(1), do: :number_1
+    def from_value(-1), do: :"number_minus_1"
+    def from_value(0), do: :"number_0"
+    def from_value(1), do: :"number_1"
     def from_value(value), do: {:error, value}
   end
 
@@ -96,16 +96,16 @@ defmodule PetstoreClient.Models.Allowance do
     @moduledoc "Allowed values of Allowance.weight"
 
     @typedoc "One of the allowed enum atoms for Allowance.weight."
-    @type t :: :number_0_dot_5 | :number_1_dot_0 | :number_2_dot_5
+    @type t :: :"number_0_dot_5" | :"number_1_dot_0" | :"number_2_dot_5"
 
     @doc "Represents the value 0.5."
-    def number_0_dot_5, do: :number_0_dot_5
+    def number_0_dot_5, do: :"number_0_dot_5"
 
     @doc "Represents the value 1.0."
-    def number_1_dot_0, do: :number_1_dot_0
+    def number_1_dot_0, do: :"number_1_dot_0"
 
     @doc "Represents the value 2.5."
-    def number_2_dot_5, do: :number_2_dot_5
+    def number_2_dot_5, do: :"number_2_dot_5"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -115,9 +115,9 @@ defmodule PetstoreClient.Models.Allowance do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: float()
-    def value(:number_0_dot_5), do: 0.5
-    def value(:number_1_dot_0), do: 1.0
-    def value(:number_2_dot_5), do: 2.5
+    def value(:"number_0_dot_5"), do: 0.5
+    def value(:"number_1_dot_0"), do: 1.0
+    def value(:"number_2_dot_5"), do: 2.5
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -125,9 +125,9 @@ defmodule PetstoreClient.Models.Allowance do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value(0.5), do: :number_0_dot_5
-    def from_value(1.0), do: :number_1_dot_0
-    def from_value(2.5), do: :number_2_dot_5
+    def from_value(0.5), do: :"number_0_dot_5"
+    def from_value(1.0), do: :"number_1_dot_0"
+    def from_value(2.5), do: :"number_2_dot_5"
     def from_value(value), do: {:error, value}
   end
 
@@ -135,10 +135,10 @@ defmodule PetstoreClient.Models.Allowance do
     @moduledoc "Allowed values of Allowance.confirmed"
 
     @typedoc "One of the allowed enum atoms for Allowance.confirmed."
-    @type t :: :_true
+    @type t :: :"_true"
 
     @doc "Represents the value true."
-    def _true, do: :_true
+    def _true, do: :"_true"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -148,7 +148,7 @@ defmodule PetstoreClient.Models.Allowance do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: true
-    def value(:_true), do: true
+    def value(:"_true"), do: true
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -156,7 +156,7 @@ defmodule PetstoreClient.Models.Allowance do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value(true), do: :_true
+    def from_value(true), do: :"_true"
     def from_value(value), do: {:error, value}
   end
 
@@ -327,4 +327,5 @@ defmodule PetstoreClient.Models.Allowance do
       confirmed: "Enum<_true=#true>"
     }
   end
+
 end

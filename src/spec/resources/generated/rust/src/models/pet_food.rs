@@ -43,9 +43,14 @@ impl<'de> serde::Deserialize<'de> for PetFood {
          * serde_json::Value, so a decimal inside it keeps every digit. */
         let text = crate::object_serializer::json_text(deserializer)?;
         let value: serde_json::Value = serde_json::from_str(&text).map_err(D::Error::custom)?;
-        let found = value.get("foodType").and_then(|v| v.as_str());
+        let found = value
+            .get("foodType")
+            .and_then(|v| v.as_str());
         let discriminator = found.ok_or_else(|| {
-            D::Error::custom("Missing discriminator property 'foodType' in PetFood".to_string())
+            D::Error::custom(
+                "Missing discriminator property 'foodType' in PetFood"
+                    .to_string(),
+            )
         })?;
         match discriminator {
             "dry" => crate::object_serializer::from_json_text::<DryFood>(&text)

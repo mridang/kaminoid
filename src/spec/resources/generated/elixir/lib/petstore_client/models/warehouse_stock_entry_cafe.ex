@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.WarehouseStockEntryCafe do
       label: "String.t()"
     }
   end
+
 end

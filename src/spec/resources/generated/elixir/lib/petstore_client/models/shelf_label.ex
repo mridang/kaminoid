@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.ShelfLabel do
       text: "String.t()"
     }
   end
+
 end

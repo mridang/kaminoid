@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,15 +16,19 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** AddPetPhotosRequest. */
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-    builder = AddPetPhotosRequest.Builder.class)
+
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = AddPetPhotosRequest.Builder.class)
 public class AddPetPhotosRequest {
 
-  /** The {@code files} property. */
+  /**
+   * The {@code files} property.
+   */
   @JsonProperty("files")
   public final List<InputStream> files;
 
-  /** The {@code metadata} property. */
+  /**
+   * The {@code metadata} property.
+   */
   @JsonProperty("metadata")
   public final PhotoMetadata metadata;
 
@@ -45,10 +48,9 @@ public class AddPetPhotosRequest {
   private AddPetPhotosRequest(Builder builder) {
     builder.requireNullableProperties();
     this.files =
-        java.util.Collections.unmodifiableList(
-            new java.util.ArrayList<>(
-                java.util.Objects.requireNonNull(builder.files, "files is required")));
-    this.metadata = java.util.Objects.requireNonNull(builder.metadata, "metadata is required");
+        java.util.Collections.unmodifiableList(new java.util.ArrayList<>(java.util.Objects.requireNonNull(builder.files, "files is required")));
+    this.metadata =
+        java.util.Objects.requireNonNull(builder.metadata, "metadata is required");
   }
 
   /**
@@ -61,8 +63,8 @@ public class AddPetPhotosRequest {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -94,13 +96,9 @@ public class AddPetPhotosRequest {
      * @return this builder
      */
     @JsonProperty("files")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder files(List<InputStream> files) {
-      this.files =
-          files == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(files));
+      this.files = files == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(files));
       return this;
     }
 
@@ -111,15 +109,15 @@ public class AddPetPhotosRequest {
      * @return this builder
      */
     @JsonProperty("metadata")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder metadata(PhotoMetadata metadata) {
       this.metadata = metadata;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -146,14 +144,12 @@ public class AddPetPhotosRequest {
     if (!(o instanceof AddPetPhotosRequest other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.files, other.files)
-        && java.util.Objects.equals(this.metadata, other.metadata);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.files, other.files) && java.util.Objects.equals(this.metadata, other.metadata);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        com.example.petstore.ObjectSerializer.structuralHashCode(files), metadata);
+    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(files), metadata);
   }
 
   @Override

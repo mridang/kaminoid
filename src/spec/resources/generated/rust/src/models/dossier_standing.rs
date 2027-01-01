@@ -18,8 +18,10 @@ pub struct DossierStanding {
 
 impl DossierStanding {
     /// Creates a new DossierStanding instance with required parameters.
-    pub fn new(credit: String) -> Self {
-        Self { credit }
+    pub fn new(credit: String, ) -> Self {
+        Self {
+            credit,
+        }
     }
 
     /// Returns this value with `credit` replaced, every other field kept.

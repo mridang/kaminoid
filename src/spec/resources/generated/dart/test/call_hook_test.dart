@@ -55,207 +55,136 @@ class _Refusing implements CallHook {
   final Error refusal;
 
   @override
-  CallObserver? start(CallInfo info, Map<String, String> headers) =>
-      throw refusal;
+  CallObserver? start(CallInfo info, Map<String, String> headers) => throw refusal;
 }
 
-final _outcome = CallOutcome(
-  statusCode: 200,
-  headers: ResponseHeaders.fromMap({}),
-  error: null,
-);
+final _outcome = CallOutcome(statusCode: 200, headers: ResponseHeaders.fromMap({}), error: null);
 
 CallInfo _info() => CallInfo.of(
-  operationId: 'listItems',
-  method: 'get',
-  urlTemplate: '/items',
-  target: 'https://api.example.com/items',
-  clock: const SystemClock(),
-);
+      operationId: 'listItems',
+      method: 'get',
+      urlTemplate: '/items',
+      target: 'https://api.example.com/items',
+      clock: const SystemClock(),
+    );
 
 void main() {
   group('chainCallHooks', () {
-    test(
-      'a later hook that refuses the call finishes the observers already started and the caller gets its error',
-      tags: ['hooks025'],
-      () {
-        final log = <String>[];
-        final outcomes = <CallOutcome>[];
-        final refusal = StateError('refused');
-        final hook = chainCallHooks([
-          _Step('a', log),
-          _Watching(outcomes),
-          _Step('b', log),
-          _Refusing(refusal),
-          _Step('c', log),
-        ]);
+    test('a later hook that refuses the call finishes the observers already started and the caller gets its error', tags: ['hooks025'], () {
+      final log = <String>[];
+      final outcomes = <CallOutcome>[];
+      final refusal = StateError('refused');
+      final hook = chainCallHooks([
+        _Step('a', log),
+        _Watching(outcomes),
+        _Step('b', log),
+        _Refusing(refusal),
+        _Step('c', log),
+      ]);
 
-        expect(
-          () => hook.start(_info(), <String, String>{}),
-          throwsA(same(refusal)),
-        );
+      expect(() => hook.start(_info(), <String, String>{}), throwsA(same(refusal)));
 
-        expect(log, equals(['start a', 'start b', 'finish b', 'finish a']));
-        expect(outcomes, hasLength(1));
-        expect(outcomes.single.statusCode, equals(0));
-        expect(outcomes.single.headers, isNull);
-        expect(outcomes.single.error, same(refusal));
-        expect(outcomes.single.duration, equals(Duration.zero));
-      },
-    );
+      expect(log, equals(['start a', 'start b', 'finish b', 'finish a']));
+      expect(outcomes, hasLength(1));
+      expect(outcomes.single.statusCode, equals(0));
+      expect(outcomes.single.headers, isNull);
+      expect(outcomes.single.error, same(refusal));
+      expect(outcomes.single.duration, equals(Duration.zero));
+    });
 
-    test(
-      'chained hooks start in order finish their observers in reverse and skip a no op hook',
-      tags: ['hooks020'],
-      () {
-        final log = <String>[];
-        final hook = chainCallHooks([
-          _Step('a', log),
-          _Step('b', log),
-          _Step('c', log),
-        ]);
+    test('chained hooks start in order finish their observers in reverse and skip a no op hook', tags: ['hooks020'], () {
+      final log = <String>[];
+      final hook = chainCallHooks([_Step('a', log), _Step('b', log), _Step('c', log)]);
 
-        hook.start(_info(), <String, String>{})!.finish(_outcome);
+      hook.start(_info(), <String, String>{})!.finish(_outcome);
 
-        expect(
-          log,
-          equals([
-            'start a',
-            'start b',
-            'start c',
-            'finish c',
-            'finish b',
-            'finish a',
-          ]),
-        );
+      expect(
+        log,
+        equals(['start a', 'start b', 'start c', 'finish c', 'finish b', 'finish a']),
+      );
 
-        final skipped = <String>[];
-        final skipping = chainCallHooks([
-          _Step('a', skipped),
-          _Step('silent', skipped, observes: false),
-          _Step('b', skipped),
-        ]);
+      final skipped = <String>[];
+      final skipping = chainCallHooks([
+        _Step('a', skipped),
+        _Step('silent', skipped, observes: false),
+        _Step('b', skipped),
+      ]);
 
-        skipping.start(_info(), <String, String>{})!.finish(_outcome);
+      skipping.start(_info(), <String, String>{})!.finish(_outcome);
 
-        expect(
-          skipped,
-          equals([
-            'start a',
-            'start silent',
-            'start b',
-            'finish b',
-            'finish a',
-          ]),
-        );
-        expect(
-          chainCallHooks([
-            _Step('a', <String>[], observes: false),
-          ]).start(_info(), <String, String>{}),
-          isNull,
-        );
-      },
-    );
+      expect(
+        skipped,
+        equals(['start a', 'start silent', 'start b', 'finish b', 'finish a']),
+      );
+      expect(
+        chainCallHooks([_Step('a', <String>[], observes: false)])
+            .start(_info(), <String, String>{}),
+        isNull,
+      );
+    });
 
-    test(
-      'a failing observer does not stop the others and its error is rethrown afterwards',
-      tags: ['langdart026'],
-      () {
-        final log = <String>[];
-        final hook = chainCallHooks([
-          _Step('a', log),
-          _ThrowingStep(),
-          _Step('b', log),
-        ]);
-        final observer = hook.start(_info(), <String, String>{})!;
+    test('a failing observer does not stop the others and its error is rethrown afterwards', tags: ['langdart026'], () {
+      final log = <String>[];
+      final hook = chainCallHooks([_Step('a', log), _ThrowingStep(), _Step('b', log)]);
+      final observer = hook.start(_info(), <String, String>{})!;
 
-        expect(() => observer.finish(_outcome), throwsStateError);
-        expect(log, equals(['start a', 'start b', 'finish b', 'finish a']));
-      },
-    );
+      expect(() => observer.finish(_outcome), throwsStateError);
+      expect(log, equals(['start a', 'start b', 'finish b', 'finish a']));
+    });
 
-    test(
-      'a hook sees the headers as edited by the hooks before it',
-      tags: ['hooks024'],
-      () {
-        final reader = _Reader();
+    test('a hook sees the headers as edited by the hooks before it', tags: ['hooks024'], () {
+      final reader = _Reader();
 
-        chainCallHooks([
-          _Setter('X-One', '1'),
-          reader,
-        ]).start(_info(), <String, String>{});
+      chainCallHooks([_Setter('X-One', '1'), reader]).start(_info(), <String, String>{});
 
-        expect(reader.seen, equals({'X-One': '1'}));
-      },
-    );
+      expect(reader.seen, equals({'X-One': '1'}));
+    });
   });
 
   group('LoggingCallHook', () {
-    test(
-      'the logging hook writes one debug record with the agreed fields',
-      tags: ['logging001'],
-      () {
-        final records = _logged(logging.Level.FINE);
+    test('the logging hook writes one debug record with the agreed fields', tags: ['logging001'], () {
+      final records = _logged(logging.Level.FINE);
 
-        expect(
-          records.map((record) => record.level),
-          equals([logging.Level.FINE]),
-        );
-        expect(
-          (records.single.object! as Map<String, Object>).keys.join(','),
-          equals(
-            'message,operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id',
-          ),
-        );
-      },
-    );
+      expect(records.map((record) => record.level), equals([logging.Level.FINE]));
+      expect(
+        (records.single.object! as Map<String, Object>).keys.join(','),
+        equals('message,operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id'),
+      );
+    });
 
-    test(
-      'no record of the logging hook holds a query string a header value or a credential',
-      tags: ['logging002'],
-      () {
-        final text = _logged(
-          logging.Level.ALL,
-        ).map((record) => '${record.message} ${record.object}').join();
+    test('no record of the logging hook holds a query string a header value or a credential', tags: ['logging002'], () {
+      final text = _logged(logging.Level.ALL).map((record) => '${record.message} ${record.object}').join();
 
-        expect(text, isNot(contains('hidden-value')));
-      },
-    );
+      expect(text, isNot(contains('hidden-value')));
+    });
 
-    test(
-      'the logging hook writes one warning record for a retry',
-      tags: ['logging003'],
-      () {
-        final (logger, records) = _recordingLogger(logging.Level.FINE);
-        final observer = LoggingCallHook(
-          logger,
-        ).start(_info(), <String, String>{});
+    test('the logging hook writes one warning record for a retry', tags: ['logging003'], () {
+      final (logger, records) = _recordingLogger(logging.Level.FINE);
+      final observer = LoggingCallHook(logger).start(_info(), <String, String>{});
 
-        (observer as RetryObserver).retry(
-          RetryInfo(
-            attempt: 1,
-            delay: const Duration(milliseconds: 500),
-            statusCode: 429,
-            error: null,
-          ),
-        );
+      (observer as RetryObserver).retry(RetryInfo(
+        attempt: 1,
+        delay: const Duration(milliseconds: 500),
+        statusCode: 429,
+        error: null,
+      ));
 
-        expect(records.single.level, equals(logging.Level.WARNING));
-        final fields = records.single.object! as Map<String, Object>;
-        expect([
+      expect(records.single.level, equals(logging.Level.WARNING));
+      final fields = records.single.object! as Map<String, Object>;
+      expect(
+        [
           fields['retry.reason'],
           fields['retry.attempt'],
           fields['retry.delay'],
-        ], equals(['rate_limit', 1, 0.5]));
-      },
-    );
+        ],
+        equals(['rate_limit', 1, 0.5]),
+      );
+    });
   });
 }
 
 /// A logger of its own with the records it is given, down to [lowest].
-(logging.Logger, List<logging.LogRecord>) _recordingLogger(
-  logging.Level lowest,
-) {
+(logging.Logger, List<logging.LogRecord>) _recordingLogger(logging.Level lowest) {
   final logger = logging.Logger.detached('recording')..level = lowest;
   final records = <logging.LogRecord>[];
   logger.onRecord.listen(records.add);
@@ -279,26 +208,21 @@ List<logging.LogRecord> _logged(logging.Level lowest) {
       tags: ['items'],
     ),
   );
-  LoggingCallHook(logger)
-      .start(info, {
-        'Authorization': 'Bearer hidden-value',
-        'traceparent':
-            '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
-      })
-      .finish(
-        CallOutcome(
-          statusCode: 404,
-          headers: ResponseHeaders.fromMap({
-            'Content-Type': 'application/json; charset=utf-8',
-            'Content-Length': '12',
-            'X-Request-Id': 'req-1',
-            'Set-Cookie': 'session=hidden-value',
-          }),
-          error: StateError('hidden-value'),
-          duration: const Duration(milliseconds: 250),
-          requestBodySize: 9,
-        ),
-      );
+  LoggingCallHook(logger).start(info, {
+    'Authorization': 'Bearer hidden-value',
+    'traceparent': '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+  }).finish(CallOutcome(
+    statusCode: 404,
+    headers: ResponseHeaders.fromMap({
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': '12',
+      'X-Request-Id': 'req-1',
+      'Set-Cookie': 'session=hidden-value',
+    }),
+    error: StateError('hidden-value'),
+    duration: const Duration(milliseconds: 250),
+    requestBodySize: 9,
+  ));
   return records;
 }
 

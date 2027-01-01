@@ -42,16 +42,19 @@ impl<'de> serde::Deserialize<'de> for ParcelSeal {
          * serde_json::Value, so a decimal inside it keeps every digit. */
         let text = crate::object_serializer::json_text(deserializer)?;
         let value: serde_json::Value = serde_json::from_str(&text).map_err(D::Error::custom)?;
-        let found = value.get("kind").and_then(|v| v.as_str());
+        let found = value
+            .get("kind")
+            .and_then(|v| v.as_str());
         let discriminator = found.ok_or_else(|| {
-            D::Error::custom("Missing discriminator property 'kind' in ParcelSeal".to_string())
+            D::Error::custom(
+                "Missing discriminator property 'kind' in ParcelSeal"
+                    .to_string(),
+            )
         })?;
         match discriminator {
-            "bare" => {
-                crate::object_serializer::from_json_text::<crate::json_value::JsonValue>(&text)
-                    .map(ParcelSeal::CrateJsonValueJsonValue)
-                    .map_err(D::Error::custom)
-            }
+            "bare" => crate::object_serializer::from_json_text::<crate::json_value::JsonValue>(&text)
+                .map(ParcelSeal::CrateJsonValueJsonValue)
+                .map_err(D::Error::custom),
             "keyed" => crate::object_serializer::from_json_text::<ParcelSealKeyed>(&text)
                 .map(ParcelSeal::ParcelSealKeyed)
                 .map_err(D::Error::custom),

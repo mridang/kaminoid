@@ -22,8 +22,8 @@ type PetWithOwnerStatusEnum string
 
 const (
 	PetWithOwnerStatusEnumAvailable PetWithOwnerStatusEnum = "available"
-	PetWithOwnerStatusEnumPending   PetWithOwnerStatusEnum = "pending"
-	PetWithOwnerStatusEnumSold      PetWithOwnerStatusEnum = "sold"
+	PetWithOwnerStatusEnumPending PetWithOwnerStatusEnum = "pending"
+	PetWithOwnerStatusEnumSold PetWithOwnerStatusEnum = "sold"
 )
 
 // AllPetWithOwnerStatusEnumValues returns all allowed values.
@@ -87,15 +87,15 @@ type PetWithOwner struct {
 	MicrochipId *int64 `json:"microchipId,omitempty"`
 	/* Name The pet's name. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. */
 	// Example: doggie
-	Name      string      `json:"name"`
-	Category  *Category   `json:"category,omitempty"`
+	Name string `json:"name"`
+	Category *Category `json:"category,omitempty"`
 	PhotoUrls Set[string] `json:"photoUrls"`
-	Tags      *[]Tag      `json:"tags,omitempty"`
+	Tags *[]Tag `json:"tags,omitempty"`
 	/* Status pet status in the store */
 	//
 	// Deprecated: This property is deprecated.
-	Status   *PetWithOwnerStatusEnum `json:"status,omitempty"`
-	Location *GeoPoint               `json:"location,omitempty"`
+	Status *PetWithOwnerStatusEnum `json:"status,omitempty"`
+	Location *GeoPoint `json:"location,omitempty"`
 	/* HomepageUrl Absolute URL to the pet's public profile page */
 	// Example: https://example.com/pets/fido
 	HomepageUrl *string `json:"homepageUrl,omitempty"`
@@ -105,13 +105,13 @@ type PetWithOwner struct {
 	/* LinkTemplate RFC 6570 template for related-resource links */
 	// Example: https://example.com/pets/{id}/photos{?size}
 	LinkTemplate *string `json:"linkTemplate,omitempty"`
-	OwnerEmail   *string `json:"ownerEmail,omitempty"`
+	OwnerEmail *string `json:"ownerEmail,omitempty"`
 	/* WeightKg Pet weight in kilograms (decimal precision) */
 	// Example: 12.345
 	WeightKg *float64 `json:"weightKg,omitempty"`
 	// Example: rex
-	Nickname  *string `json:"nickname,omitempty"`
-	OwnerName string  `json:"ownerName"`
+	Nickname *string `json:"nickname,omitempty"`
+	OwnerName string `json:"ownerName"`
 }
 
 // Equal reports whether this PetWithOwner is value-equal to other.
@@ -298,7 +298,7 @@ func (o PetWithOwner) WithOwnerName(value string) PetWithOwner {
 // NewPetWithOwner creates a new PetWithOwner instance.
 func NewPetWithOwner(name string, photoUrls Set[string], ownerName string) *PetWithOwner {
 	return &PetWithOwner{
-		Name:      name,
+		Name: name,
 		PhotoUrls: photoUrls,
 		OwnerName: ownerName,
 	}

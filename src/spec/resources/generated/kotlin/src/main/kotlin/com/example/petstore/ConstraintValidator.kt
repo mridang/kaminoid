@@ -24,7 +24,8 @@ import com.example.petstore.models.Quota
 
 /* Adapts the validator of one model to the common type of the map, casting once on entry. It is
  * outside the object so that the parts can build their maps while the object is still starting. */
-private fun <T : Any> checked(validate: (T, String) -> Unit): (Any, String) -> Unit = { value, prefix -> validate(value as T, prefix) }
+private fun <T : Any> checked(validate: (T, String) -> Unit): (Any, String) -> Unit =
+    { value, prefix -> validate(value as T, prefix) }
 
 /**
  * Checks a request body against the validation keywords of its schema before it is sent, when
@@ -38,13 +39,11 @@ private fun <T : Any> checked(validate: (T, String) -> Unit): (Any, String) -> U
  */
 internal object ConstraintValidator {
     /** A compiled pattern, or null when the JVM engine cannot compile it. */
-    private class Compiled(
-        val regex: Regex?,
-    )
+    private class Compiled(val regex: Regex?)
 
     private val patterns = java.util.concurrent.ConcurrentHashMap<String, Compiled>()
 
-    // The validator of each model by its exact class, so the lookup never matches a supertype.
+    /* The validator of each model by its exact class, so the lookup never matches a supertype. */
     private val validators: Map<kotlin.reflect.KClass<*>, (Any, String) -> Unit> =
         buildMap {
             putAll(ConstraintValidatorPart0.validators)
@@ -111,7 +110,7 @@ internal object ConstraintValidator {
         }
     }
 
-    // A pattern is searched, not anchored; one the JVM engine cannot compile is not enforced.
+    /* A pattern is searched, not anchored; one the JVM engine cannot compile is not enforced. */
     fun pattern(
         value: String?,
         regex: String,
@@ -209,7 +208,7 @@ internal object ConstraintValidator {
         }
     }
 
-    // An integer bound is compared with the integer value exactly, so a value one past 2^53 is not rounded onto the bound.
+    /* An integer bound is compared with the integer value exactly, so a value one past 2^53 is not rounded onto the bound. */
     fun minimumExact(
         value: Number?,
         limit: String,
@@ -222,7 +221,7 @@ internal object ConstraintValidator {
         }
     }
 
-    // An integer bound is compared with the integer value exactly, so a value one past 2^53 is not rounded onto the bound.
+    /* An integer bound is compared with the integer value exactly, so a value one past 2^53 is not rounded onto the bound. */
     fun maximumExact(
         value: Number?,
         limit: String,
@@ -235,7 +234,7 @@ internal object ConstraintValidator {
         }
     }
 
-    // An integer bound is compared with the integer value exactly, so a value one past 2^53 is not rounded onto the bound.
+    /* An integer bound is compared with the integer value exactly, so a value one past 2^53 is not rounded onto the bound. */
     fun exclusiveMinimumExact(
         value: Number?,
         limit: String,
@@ -248,7 +247,7 @@ internal object ConstraintValidator {
         }
     }
 
-    // An integer bound is compared with the integer value exactly, so a value one past 2^53 is not rounded onto the bound.
+    /* An integer bound is compared with the integer value exactly, so a value one past 2^53 is not rounded onto the bound. */
     fun exclusiveMaximumExact(
         value: Number?,
         limit: String,
@@ -272,7 +271,7 @@ internal object ConstraintValidator {
             return
         }
         val quotient = value.toDouble() / limit
-        // NaN and infinity are a multiple of nothing: the check asks what holds, so they fail it.
+        /* NaN and infinity are a multiple of nothing: the check asks what holds, so they fail it. */
         if (!(kotlin.math.abs(quotient - kotlin.math.round(quotient)) < 1e-9)) {
             throw refused(prefix, name, message)
         }

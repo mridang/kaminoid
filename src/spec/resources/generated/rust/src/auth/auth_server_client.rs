@@ -52,10 +52,7 @@ impl AuthServerClient {
         let answer = post(self.api_client.as_ref(), url, fields, &HashMap::new()).await?;
         /* The parser's error is not passed on, because the answer can hold a token. */
         serde_json::from_str(&answer).map_err(|_| {
-            OAuth2TokenException::new(
-                "The authorization server did not answer with a JSON object".to_string(),
-            )
-            .into()
+            OAuth2TokenException::new("The authorization server did not answer with a JSON object".to_string()).into()
         })
     }
 }

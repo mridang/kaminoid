@@ -19,55 +19,55 @@ import Foundation
 /// either one cancels the call, and the call throws the standard library's
 /// `CancellationError`, never ``NetworkTimeoutException``.
 public final class CancellationToken: @unchecked Sendable {
-  private let lock = NSLock()
-  private var cancelled = false
-  private var nextListener = 0
-  private var listeners: [(id: Int, action: @Sendable () -> Void)] = []
+    private let lock = NSLock()
+    private var cancelled = false
+    private var nextListener = 0
+    private var listeners: [(id: Int, action: @Sendable () -> Void)] = []
 
-  /// Creates a token that has not been cancelled.
-  public init() {}
+    /// Creates a token that has not been cancelled.
+    public init() {}
 
-  /// Cancels the token. Cancelling it again does nothing.
-  public func cancel() {
-    let toRun: [@Sendable () -> Void] = lock.withLock {
-      if cancelled { return [] }
-      cancelled = true
-      let actions = listeners.map { $0.action }
-      listeners = []
-      return actions
+    /// Cancels the token. Cancelling it again does nothing.
+    public func cancel() {
+        let toRun: [@Sendable () -> Void] = lock.withLock {
+            if cancelled { return [] }
+            cancelled = true
+            let actions = listeners.map { $0.action }
+            listeners = []
+            return actions
+        }
+        for action in toRun {
+            action()
+        }
     }
-    for action in toRun {
-      action()
-    }
-  }
 
-  /// Whether ``cancel()`` has been called.
-  public var isCancelled: Bool {
-    return lock.withLock { cancelled }
-  }
+    /// Whether ``cancel()`` has been called.
+    public var isCancelled: Bool {
+        return lock.withLock { cancelled }
+    }
 
-  /// Runs `action` when the token is cancelled, or at once when it already
-  /// is. Actions run in the order they were added.
-  ///
-  /// - Returns: A closure that removes the action again.
-  @discardableResult
-  func onCancel(_ action: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
-    let id: Int? = lock.withLock {
-      if cancelled { return nil }
-      let id = nextListener
-      nextListener += 1
-      listeners.append((id: id, action: action))
-      return id
+    /// Runs `action` when the token is cancelled, or at once when it already
+    /// is. Actions run in the order they were added.
+    ///
+    /// - Returns: A closure that removes the action again.
+    @discardableResult
+    func onCancel(_ action: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
+        let id: Int? = lock.withLock {
+            if cancelled { return nil }
+            let id = nextListener
+            nextListener += 1
+            listeners.append((id: id, action: action))
+            return id
+        }
+        guard let registered = id else {
+            action()
+            return {}
+        }
+        return { [weak self] in
+            guard let self = self else { return }
+            self.lock.withLock { self.listeners.removeAll { $0.id == registered } }
+        }
     }
-    guard let registered = id else {
-      action()
-      return {}
-    }
-    return { [weak self] in
-      guard let self = self else { return }
-      self.lock.withLock { self.listeners.removeAll { $0.id == registered } }
-    }
-  }
 }
 
 /// Waits for the task that several calls share without tying the caller to it: when the caller is
@@ -75,61 +75,60 @@ public final class CancellationToken: @unchecked Sendable {
 /// for the other callers. Awaiting `task.value` directly would hold a cancelled caller until the task
 /// ended.
 final class CancellableWait<Value: Sendable>: @unchecked Sendable {
-  private let lock = NSLock()
-  private var continuation: CheckedContinuation<Value, any Error>?
-  private var cancelled = false
-  private var finished = false
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Value, any Error>?
+    private var cancelled = false
+    private var finished = false
 
-  static func wait(for task: _Concurrency.Task<Value, any Error>) async throws -> Value {
-    let gate = CancellableWait<Value>()
-    return try await withTaskCancellationHandler {
-      try await withCheckedThrowingContinuation {
-        (continuation: CheckedContinuation<Value, any Error>) in
-        gate.install(continuation)
-        _Concurrency.Task {
-          do {
-            gate.finish(.success(try await task.value))
-          } catch {
-            gate.finish(.failure(error))
-          }
+    static func wait(for task: _Concurrency.Task<Value, any Error>) async throws -> Value {
+        let gate = CancellableWait<Value>()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Value, any Error>) in
+                gate.install(continuation)
+                _Concurrency.Task {
+                    do {
+                        gate.finish(.success(try await task.value))
+                    } catch {
+                        gate.finish(.failure(error))
+                    }
+                }
+            }
+        } onCancel: {
+            gate.cancel()
         }
-      }
-    } onCancel: {
-      gate.cancel()
     }
-  }
 
-  private func install(_ continuation: CheckedContinuation<Value, any Error>) {
-    let cancelNow: Bool = lock.withLock {
-      if cancelled && !finished {
-        finished = true
-        return true
-      }
-      self.continuation = continuation
-      return false
+    private func install(_ continuation: CheckedContinuation<Value, any Error>) {
+        let cancelNow: Bool = lock.withLock {
+            if cancelled && !finished {
+                finished = true
+                return true
+            }
+            self.continuation = continuation
+            return false
+        }
+        if cancelNow {
+            continuation.resume(throwing: CancellationError())
+        }
     }
-    if cancelNow {
-      continuation.resume(throwing: CancellationError())
-    }
-  }
 
-  /// Resumes the caller with the result of the task, unless it was cancelled before.
-  private func finish(_ result: Result<Value, any Error>) {
-    let pending: CheckedContinuation<Value, any Error>? = lock.withLock {
-      guard !finished else { return nil }
-      finished = true
-      return continuation
+    /// Resumes the caller with the result of the task, unless it was cancelled before.
+    private func finish(_ result: Result<Value, any Error>) {
+        let pending: CheckedContinuation<Value, any Error>? = lock.withLock {
+            guard !finished else { return nil }
+            finished = true
+            return continuation
+        }
+        pending?.resume(with: result)
     }
-    pending?.resume(with: result)
-  }
 
-  private func cancel() {
-    let pending: CheckedContinuation<Value, any Error>? = lock.withLock {
-      cancelled = true
-      guard !finished, let pending = continuation else { return nil }
-      finished = true
-      return pending
+    private func cancel() {
+        let pending: CheckedContinuation<Value, any Error>? = lock.withLock {
+            cancelled = true
+            guard !finished, let pending = continuation else { return nil }
+            finished = true
+            return pending
+        }
+        pending?.resume(throwing: CancellationError())
     }
-    pending?.resume(throwing: CancellationError())
-  }
 }

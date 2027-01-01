@@ -40,31 +40,13 @@ impl UserAuthAuthorizationCodeAuthenticator {
         client_secret: Option<&str>,
         redirect_uri: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let client_id = crate::auth::resolve_credential(
-            client_id,
-            "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID",
-        )?;
+        let client_id = crate::auth::resolve_credential(client_id, "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID")?;
         let client_id = client_id.as_str();
-        let client_secret = crate::auth::resolve_credential(
-            client_secret,
-            "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET",
-        )?;
+        let client_secret = crate::auth::resolve_credential(client_secret, "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET")?;
         let client_secret = client_secret.as_str();
-        let redirect_uri = crate::auth::resolve_credential(
-            redirect_uri,
-            "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI",
-        )?;
+        let redirect_uri = crate::auth::resolve_credential(redirect_uri, "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI")?;
         let redirect_uri = redirect_uri.as_str();
-        Ok(Self(OAuth2AuthorizationCodeAuthenticator::new(
-            host,
-            client_id,
-            client_secret,
-            "https://auth.example.com/authorize",
-            "https://auth.example.com/oauth/token",
-            redirect_uri,
-            vec!["pets:read".to_string(), "pets:write".to_string()],
-            "https://auth.example.com/oauth/refresh",
-        )?))
+        Ok(Self(OAuth2AuthorizationCodeAuthenticator::new(host, client_id, client_secret, "https://auth.example.com/authorize", "https://auth.example.com/oauth/token", redirect_uri, vec!["pets:read".to_string(), "pets:write".to_string()], "https://auth.example.com/oauth/refresh")?))
     }
 }
 
@@ -72,9 +54,7 @@ impl UserAuthAuthorizationCodeAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for UserAuthAuthorizationCodeAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("UserAuthAuthorizationCodeAuthenticator")
-            .field(&self.0)
-            .finish()
+        f.debug_tuple("UserAuthAuthorizationCodeAuthenticator").field(&self.0).finish()
     }
 }
 
@@ -95,7 +75,9 @@ impl crate::auth::Authenticator for UserAuthAuthorizationCodeAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
+                + Send
+                + 'a,
         >,
     > {
         self.0.auth_headers()

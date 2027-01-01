@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.File do
       size: "integer()"
     }
   end
+
 end

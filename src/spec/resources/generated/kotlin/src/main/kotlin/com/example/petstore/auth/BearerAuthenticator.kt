@@ -30,6 +30,7 @@ open class BearerAuthenticator internal constructor(
     private val tokenProvider: (suspend () -> String)?,
     environmentVariable: String,
 ) : BaseAuthenticator() {
+
     /**
      * Creates an authenticator that reads `SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN` when no token is passed.
      *
@@ -48,15 +49,13 @@ open class BearerAuthenticator internal constructor(
     // below rather than replaced by the environment. Scheme wrappers pass an empty argument as
     // null (not passed), which is what reads the environment.
     private val tokenSecret: SecretString? =
-        (
-            if (tokenProvider != null) {
-                token
-            } else {
-                token ?: CredentialEnvironment.read(environmentVariable) ?: throw IllegalArgumentException(
-                    "A bearer token is required: pass one, pass a tokenProvider or set $environmentVariable",
-                )
-            }
-        )?.let { SecretString(it) }
+        (if (tokenProvider != null) {
+            token
+        } else {
+            token ?: CredentialEnvironment.read(environmentVariable) ?: throw IllegalArgumentException(
+                "A bearer token is required: pass one, pass a tokenProvider or set $environmentVariable"
+            )
+        })?.let { SecretString(it) }
 
     /**
      * Creates an authenticator whose token is a secret.
@@ -87,7 +86,7 @@ open class BearerAuthenticator internal constructor(
         // different HTTP libs encode differently per language.
         if (token.any { c -> c != '\t' && (c.code < 0x20 || c.code >= 0x7F) }) {
             throw IllegalArgumentException(
-                "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+                "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
             )
         }
     }
@@ -100,14 +99,13 @@ open class BearerAuthenticator internal constructor(
         // Dedupe "Bearer " prefix (case-insensitive ASCII): tokens read
         // from env files are commonly stored already-prefixed; emitting
         // "Bearer Bearer xyz" would otherwise silently break auth.
-        val stripped =
-            if (token.length >= 7 &&
-                token.substring(0, 7).equals("bearer ", ignoreCase = true)
-            ) {
-                token.substring(7)
-            } else {
-                token
-            }
+        val stripped = if (token.length >= 7 &&
+            token.substring(0, 7).equals("bearer ", ignoreCase = true)
+        ) {
+            token.substring(7)
+        } else {
+            token
+        }
         return mapOf("Authorization" to "Bearer $stripped")
     }
 
@@ -117,5 +115,6 @@ open class BearerAuthenticator internal constructor(
      *
      * @return a redacted string representation
      */
-    override fun toString(): String = "${this::class.simpleName}(host=$host, token=***)"
+    override fun toString(): String =
+        "${this::class.simpleName}(host=$host, token=***)"
 }

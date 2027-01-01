@@ -11,38 +11,11 @@ import '../../environment.dart';
 import 'oauth2_authorization_code_authenticator.dart';
 
 /// Authenticator for the `userAuth` security scheme.
-class UserAuthAuthorizationCodeAuthenticator
-    extends OAuth2AuthorizationCodeAuthenticator {
+class UserAuthAuthorizationCodeAuthenticator extends OAuth2AuthorizationCodeAuthenticator {
   /// Creates an authenticator for the `userAuth` security scheme.
   UserAuthAuthorizationCodeAuthenticator({
-    required String host,
-    String? clientId,
-    String? clientSecret,
-    String? redirectUri,
-    Map<String, String>? environment,
+    required String host, String? clientId, String? clientSecret, String? redirectUri, Map<String, String>? environment,
   }) : super(
-         host,
-         requireCredential(
-           clientId,
-           'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID',
-           'clientId',
-           environment,
-         ),
-         requireCredential(
-           clientSecret,
-           'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET',
-           'clientSecret',
-           environment,
-         ),
-         'https://auth.example.com/authorize',
-         'https://auth.example.com/oauth/token',
-         requireCredential(
-           redirectUri,
-           'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI',
-           'redirectUri',
-           environment,
-         ),
-         ['pets:read', 'pets:write'],
-         refreshUrl: 'https://auth.example.com/oauth/refresh',
+         host, requireCredential(clientId, 'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID', 'clientId', environment), requireCredential(clientSecret, 'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET', 'clientSecret', environment), 'https://auth.example.com/authorize', 'https://auth.example.com/oauth/token', requireCredential(redirectUri, 'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI', 'redirectUri', environment), ['pets:read', 'pets:write'], refreshUrl: 'https://auth.example.com/oauth/refresh',
        );
 }

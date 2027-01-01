@@ -9,18 +9,23 @@
 
 from __future__ import annotations
 
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from decimal import Decimal
+from enum import Enum
 
 class TicketKeyProof(ApiModel):
     """
     TicketKeyProof
     """
 
-    method: StrictStr = Field(default="key", alias="method")
-    signature: StrictStr = Field(alias="signature")
+    method: StrictStr = Field(default="key", alias='method')
+    signature: StrictStr = Field(alias='signature')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -35,14 +40,13 @@ class TicketKeyProof(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 TicketKeyProofDict = typing.TypedDict(
-    "TicketKeyProofDict",
+    'TicketKeyProofDict',
     {
-        "method": "StrictStr",
-        "signature": "StrictStr",
+        'method': 'StrictStr',
+        'signature': 'StrictStr',
     },
 )
 

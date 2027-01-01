@@ -25,23 +25,23 @@ import Foundation
 /// Simple authenticators (Basic, Bearer, API Key) do not need HTTP access
 /// and conform to ``Authenticator`` directly.
 public protocol HttpAwareAuthenticator: Authenticator {
-  /// Inject the shared API client for making HTTP requests.
-  ///
-  /// Called by the ``Client`` initializer after the ``ApiClient``
-  /// has been created with the user's ``TransportOptions``. Implementations
-  /// should store this reference and use it for all outbound HTTP calls
-  /// (token exchange, discovery, etc.).
-  ///
-  /// - Parameter client: The shared API client instance.
-  func setApiClient(_ client: ApiClient)
+    /// Inject the shared API client for making HTTP requests.
+    ///
+    /// Called by the ``Client`` initializer after the ``ApiClient``
+    /// has been created with the user's ``TransportOptions``. Implementations
+    /// should store this reference and use it for all outbound HTTP calls
+    /// (token exchange, discovery, etc.).
+    ///
+    /// - Parameter client: The shared API client instance.
+    func setApiClient(_ client: ApiClient)
 }
 
 /// An authenticator that can ask for a token with the OAuth scopes of one operation.
 public protocol ScopedTokenRequesting: Authenticator {
-  /// This authenticator asking for a token with the OAuth scopes one operation
-  /// requires. Each scope set has its own cached token; no scopes, or the
-  /// configured set, is this authenticator itself. The generated operations call it.
-  func withScopes(_ scopes: [String]) -> any Authenticator
+    /// This authenticator asking for a token with the OAuth scopes one operation
+    /// requires. Each scope set has its own cached token; no scopes, or the
+    /// configured set, is this authenticator itself. The generated operations call it.
+    func withScopes(_ scopes: [String]) -> any Authenticator
 }
 
 /// An authenticator that caches an access token it fetched itself.
@@ -50,20 +50,20 @@ public protocol ScopedTokenRequesting: Authenticator {
 /// asks for the headers again (a refresh grant first when a refresh token is
 /// held) and replays the request once. Callers may use it to force a refresh.
 public protocol AccessTokenInvalidating: Authenticator {
-  /// Drops the cached access token so the next call fetches a fresh one.
-  func invalidateAccessToken()
+    /// Drops the cached access token so the next call fetches a fresh one.
+    func invalidateAccessToken()
 
-  /// Drops the cached access token only when it is still `refusedToken`, the
-  /// one the refused request carried. A newer token that another call has
-  /// obtained meanwhile is kept. The default drops the cached token whatever
-  /// it is.
-  func invalidateRefusedToken(_ refusedToken: String)
+    /// Drops the cached access token only when it is still `refusedToken`, the
+    /// one the refused request carried. A newer token that another call has
+    /// obtained meanwhile is kept. The default drops the cached token whatever
+    /// it is.
+    func invalidateRefusedToken(_ refusedToken: String)
 }
 
 extension AccessTokenInvalidating {
-  public func invalidateRefusedToken(_ refusedToken: String) {
-    invalidateAccessToken()
-  }
+    public func invalidateRefusedToken(_ refusedToken: String) {
+        invalidateAccessToken()
+    }
 }
 
 /// An authenticator that answers a server's 401 challenge, the HTTP Digest
@@ -73,11 +73,11 @@ extension AccessTokenInvalidating {
 /// ``acceptChallenge(_:)`` with the `WWW-Authenticate` value of a 401, after
 /// which the request is replayed once when the challenge was accepted.
 protocol ChallengeAuthenticating: Authenticator {
-  /// The Authorization header for a request, or nil before any challenge was
-  /// accepted. `requestTarget` is the path and query of the URL.
-  func authorization(method: String, requestTarget: String) -> String?
+    /// The Authorization header for a request, or nil before any challenge was
+    /// accepted. `requestTarget` is the path and query of the URL.
+    func authorization(method: String, requestTarget: String) -> String?
 
-  /// Remembers the first challenge of a `WWW-Authenticate` value it can
-  /// answer and returns whether there was one.
-  func acceptChallenge(_ wwwAuthenticate: String) -> Bool
+    /// Remembers the first challenge of a `WWW-Authenticate` value it can
+    /// answer and returns whether there was one.
+    func acceptChallenge(_ wwwAuthenticate: String) -> Bool
 }

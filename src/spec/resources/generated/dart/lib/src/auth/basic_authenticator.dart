@@ -26,13 +26,11 @@ typedef _Credentials = (String username, String password);
 class BasicAuthenticator extends BaseAuthenticator {
   /// The environment variable read for the user name when no credential is
   /// given and no [usernameVariable] names another one.
-  static const String defaultUsernameVariable =
-      'SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME';
+  static const String defaultUsernameVariable = 'SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME';
 
   /// The environment variable read for the password when no credential is
   /// given and no [passwordVariable] names another one.
-  static const String defaultPasswordVariable =
-      'SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD';
+  static const String defaultPasswordVariable = 'SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD';
 
   final String _host;
   final String? _username;
@@ -58,24 +56,24 @@ class BasicAuthenticator extends BaseAuthenticator {
     String? passwordVariable,
     Map<String, String>? environment,
   }) : this._(
-         host,
-         _resolve(
-           username,
-           password ?? passwordSecret?.expose(),
-           credentialsProvider,
-           usernameVariable ?? defaultUsernameVariable,
-           passwordVariable ?? defaultPasswordVariable,
-           environment,
-         ),
-         credentialsProvider,
-       );
+          host,
+          _resolve(
+            username,
+            password ?? passwordSecret?.expose(),
+            credentialsProvider,
+            usernameVariable ?? defaultUsernameVariable,
+            passwordVariable ?? defaultPasswordVariable,
+            environment,
+          ),
+          credentialsProvider,
+        );
 
   BasicAuthenticator._(
     this._host,
     (String?, String?) fixed,
     this._credentialsProvider,
-  ) : _username = fixed.$1,
-      _password = fixed.$2 == null ? null : SecretString(fixed.$2!) {
+  )   : _username = fixed.$1,
+        _password = fixed.$2 == null ? null : SecretString(fixed.$2!) {
     final user = _username;
     final pass = _password?.expose();
     if (user != null && pass != null) {
@@ -93,15 +91,12 @@ class BasicAuthenticator extends BaseAuthenticator {
   ) {
     if ((username != null || password != null) && credentialsProvider != null) {
       throw ArgumentError(
-        'Pass either username and password or credentialsProvider, not both',
-      );
+          'Pass either username and password or credentialsProvider, not both');
     }
     if (username != null || password != null) {
       /* Each field takes its passed value, or else its own environment variable. */
-      final user =
-          username ?? readEnvironmentVariable(usernameVariable, environment);
-      final pass =
-          password ?? readEnvironmentVariable(passwordVariable, environment);
+      final user = username ?? readEnvironmentVariable(usernameVariable, environment);
+      final pass = password ?? readEnvironmentVariable(passwordVariable, environment);
       if (user == null || pass == null) {
         throw ArgumentError('Basic auth needs both a username and a password');
       }
@@ -166,7 +161,9 @@ class BasicAuthenticator extends BaseAuthenticator {
       pass = provided.$2;
     }
     final authHeader = 'Basic ${base64Encode(utf8.encode('$user:$pass'))}';
-    return {'Authorization': authHeader};
+    return {
+      'Authorization': authHeader,
+    };
   }
 
   /// Redacts the password so it never leaks through logging, string

@@ -13,11 +13,7 @@ from dataclasses import dataclass
 from petstore_client._types import Int32
 from typing import Any, Callable, Mapping, Optional, Sequence
 from petstore_client.call_hook import RetryInfo
-from petstore_client.transport_options import (
-    _validated_call_headers,
-    _validated_omit_headers,
-)
-
+from petstore_client.transport_options import _validated_call_headers, _validated_omit_headers
 
 @dataclass(frozen=True)
 class ListPetOffsetsOptions:
@@ -83,7 +79,7 @@ class ListPetOffsetsOptions:
     def __post_init__(self) -> None:
         object.__setattr__(
             self,
-            "headers",
+            'headers',
             _validated_call_headers(
                 self.timeout,
                 self.headers,
@@ -94,6 +90,4 @@ class ListPetOffsetsOptions:
                 self.should_retry,
             ),
         )
-        object.__setattr__(
-            self, "omit_headers", _validated_omit_headers(self.omit_headers)
-        )
+        object.__setattr__(self, 'omit_headers', _validated_omit_headers(self.omit_headers))

@@ -9,13 +9,22 @@
 
 from __future__ import annotations
 
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Int32
+from petstore_client._types import JsonNumber
+from petstore_client._types import LaxFloat
+from pydantic import StrictStr
+from typing import Dict
+from typing import List
+from typing import Optional
+from typing import Set
+from decimal import Decimal
 from enum import Enum
-from typing import Dict, List, Optional, Set, Union
-
-from pydantic import ConfigDict, Field, StrictStr
-
-from petstore_client._types import ApiModel, Int32, JsonNumber, LaxFloat, hash_model
-
 
 class AllowanceGradeEnum(int, Enum):
     """Allowance - grade"""
@@ -28,7 +37,6 @@ class AllowanceGradeEnum(int, Enum):
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
 
-
 class AllowanceOffsetEnum(int, Enum):
     """Allowance - offset"""
 
@@ -39,7 +47,6 @@ class AllowanceOffsetEnum(int, Enum):
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class AllowanceWeightEnum(float, Enum):
     """Allowance - weight"""
@@ -52,7 +59,6 @@ class AllowanceWeightEnum(float, Enum):
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
 
-
 class AllowanceConfirmedEnum(Enum):
     """Allowance - confirmed"""
 
@@ -62,38 +68,29 @@ class AllowanceConfirmedEnum(Enum):
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
 
-
 class Allowance(ApiModel):
     """
     Allowance
     """
 
-    label: Optional[StrictStr] = Field(default=None, alias="label")
-    count: Optional[Int32] = Field(default=None, alias="count")
-    ratio: Optional[LaxFloat] = Field(default=None, alias="ratio")
-    grade: Optional[AllowanceGradeEnum] = Field(default=None, alias="grade")
-    offset: Optional[AllowanceOffsetEnum] = Field(default=None, alias="offset")
-    weight: Optional[AllowanceWeightEnum] = Field(
-        default=AllowanceWeightEnum.NUMBER_1_DOT_0, alias="weight"
-    )
-    confirmed: Optional[AllowanceConfirmedEnum] = Field(
-        default=AllowanceConfirmedEnum.TRUE, alias="confirmed"
-    )
-    step: Optional[Int32] = Field(default=None, alias="step")
-    fee: Optional[JsonNumber] = Field(default=None, alias="fee")
-    codes: Optional[List[StrictStr]] = Field(default=None, alias="codes")
-    limits: Optional[Dict[str, Int32]] = Field(default=None, alias="limits")
-    tier: Optional[AllowanceTier] = Field(default=None, alias="tier")
-    parts: Optional[List[AllowanceTier]] = Field(default=None, alias="parts")
-    rows: Optional[List[List[AllowanceTier]]] = Field(default=None, alias="rows")
-    by_group: Optional[Dict[str, List[AllowanceTier]]] = Field(
-        default=None, alias="byGroup"
-    )
-    reference: Optional[Reference] = Field(default=None, alias="reference")
-    references_by_name: Optional[Dict[str, Reference]] = Field(
-        default=None, alias="referencesByName"
-    )
-    badges: Optional[Set[AllowanceBadge]] = Field(default=None, alias="badges")
+    label: Optional[StrictStr] = Field(default=None, alias='label')
+    count: Optional[Int32] = Field(default=None, alias='count')
+    ratio: Optional[LaxFloat] = Field(default=None, alias='ratio')
+    grade: Optional[AllowanceGradeEnum] = Field(default=None, alias='grade')
+    offset: Optional[AllowanceOffsetEnum] = Field(default=None, alias='offset')
+    weight: Optional[AllowanceWeightEnum] = Field(default=AllowanceWeightEnum.NUMBER_1_DOT_0, alias='weight')
+    confirmed: Optional[AllowanceConfirmedEnum] = Field(default=AllowanceConfirmedEnum.TRUE, alias='confirmed')
+    step: Optional[Int32] = Field(default=None, alias='step')
+    fee: Optional[JsonNumber] = Field(default=None, alias='fee')
+    codes: Optional[List[StrictStr]] = Field(default=None, alias='codes')
+    limits: Optional[Dict[str, Int32]] = Field(default=None, alias='limits')
+    tier: Optional[AllowanceTier] = Field(default=None, alias='tier')
+    parts: Optional[List[AllowanceTier]] = Field(default=None, alias='parts')
+    rows: Optional[List[List[AllowanceTier]]] = Field(default=None, alias='rows')
+    by_group: Optional[Dict[str, List[AllowanceTier]]] = Field(default=None, alias='byGroup')
+    reference: Optional[Reference] = Field(default=None, alias='reference')
+    references_by_name: Optional[Dict[str, Reference]] = Field(default=None, alias='referencesByName')
+    badges: Optional[Set[AllowanceBadge]] = Field(default=None, alias='badges')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -108,7 +105,6 @@ class Allowance(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
@@ -116,26 +112,26 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.allowance_tier import AllowanceTierDict
 
 AllowanceDict = typing.TypedDict(
-    "AllowanceDict",
+    'AllowanceDict',
     {
-        "label": "Optional[StrictStr]",
-        "count": "Optional[Int32]",
-        "ratio": "Optional[LaxFloat]",
-        "grade": "Optional[AllowanceGradeEnum]",
-        "offset": "Optional[AllowanceOffsetEnum]",
-        "weight": "Optional[AllowanceWeightEnum]",
-        "confirmed": "Optional[AllowanceConfirmedEnum]",
-        "step": "Optional[Int32]",
-        "fee": "Optional[JsonNumber]",
-        "codes": "Optional[List[StrictStr]]",
-        "limits": "Optional[Dict[str, Int32]]",
-        "tier": "Optional[Union[AllowanceTier, AllowanceTierDict]]",
-        "parts": "Optional[typing.Sequence[Union[AllowanceTier, AllowanceTierDict]]]",
-        "rows": "Optional[typing.Sequence[typing.Sequence[Union[AllowanceTier, AllowanceTierDict]]]]",
-        "byGroup": "Optional[typing.Mapping[str, typing.Sequence[Union[AllowanceTier, AllowanceTierDict]]]]",
-        "reference": "Optional[Reference]",
-        "referencesByName": "Optional[Dict[str, Reference]]",
-        "badges": "Optional[Union[Set[AllowanceBadge], typing.Sequence[Union[AllowanceBadge, AllowanceBadgeDict]]]]",
+        'label': 'Optional[StrictStr]',
+        'count': 'Optional[Int32]',
+        'ratio': 'Optional[LaxFloat]',
+        'grade': 'Optional[AllowanceGradeEnum]',
+        'offset': 'Optional[AllowanceOffsetEnum]',
+        'weight': 'Optional[AllowanceWeightEnum]',
+        'confirmed': 'Optional[AllowanceConfirmedEnum]',
+        'step': 'Optional[Int32]',
+        'fee': 'Optional[JsonNumber]',
+        'codes': 'Optional[List[StrictStr]]',
+        'limits': 'Optional[Dict[str, Int32]]',
+        'tier': 'Optional[Union[AllowanceTier, AllowanceTierDict]]',
+        'parts': 'Optional[typing.Sequence[Union[AllowanceTier, AllowanceTierDict]]]',
+        'rows': 'Optional[typing.Sequence[typing.Sequence[Union[AllowanceTier, AllowanceTierDict]]]]',
+        'byGroup': 'Optional[typing.Mapping[str, typing.Sequence[Union[AllowanceTier, AllowanceTierDict]]]]',
+        'reference': 'Optional[Reference]',
+        'referencesByName': 'Optional[Dict[str, Reference]]',
+        'badges': 'Optional[Union[Set[AllowanceBadge], typing.Sequence[Union[AllowanceBadge, AllowanceBadgeDict]]]]',
     },
     total=False,
 )

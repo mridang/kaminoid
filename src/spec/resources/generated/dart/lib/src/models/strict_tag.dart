@@ -15,25 +15,30 @@ class StrictTag {
 
   final String? name;
 
-  const StrictTag({this.id, this.name});
+  const StrictTag({
+    this.id,
+    this.name,
+  });
 
   /// Creates a [StrictTag] from a JSON map.
   factory StrictTag.fromJson(Map<String, dynamic> json) {
     /* Gap AX.1 — OAS 3.1 / JSON Schema 2020-12 unevaluatedProperties:false.
        Reject any JSON key not declared above. */
-    const declaredKeys = <String>{'id', 'name'};
+    const _declaredKeys = <String>{
+      'id',
+      'name',
+    };
     for (final key in json.keys) {
-      if (!declaredKeys.contains(key)) {
+      if (!_declaredKeys.contains(key)) {
         throw ArgumentError(
-          "Unknown property '$key' on StrictTag (unevaluatedProperties:false)",
-        );
+            "Unknown property '$key' on StrictTag (unevaluatedProperties:false)");
       }
     }
     try {
-      return StrictTag(
-        id: decodeAt('id', () => readInt64OrNull(json['id'])),
-        name: decodeAt('name', () => json['name'] as String?),
-      );
+    return StrictTag(
+      id: decodeAt('id', () => readInt64OrNull(json['id'])),
+      name: decodeAt('name', () => json['name'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('StrictTag', e);
     }
@@ -56,7 +61,10 @@ class StrictTag {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  StrictTag copyWith({Object? id = copyUnset, Object? name = copyUnset}) {
+  StrictTag copyWith({
+    Object? id = copyUnset,
+    Object? name = copyUnset,
+  }) {
     return StrictTag(
       id: copyField<int>(id, this.id),
       name: copyField<String>(name, this.name),
@@ -70,7 +78,9 @@ class StrictTag {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is StrictTag && id == other.id && name == other.name;
+    return other is StrictTag &&
+        id == other.id &&
+        name == other.name;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

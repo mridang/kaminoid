@@ -25,9 +25,7 @@ fn default_configuration_is_stateless() {
 #[test]
 /* bhv: config024 */
 fn no_process_wide_default_configuration_exists_so_each_lookup_returns_a_fresh_configuration() {
-    let _ = ConfigurationBuilder::new()
-        .base_url("https://elsewhere.example.com")
-        .build();
+    let _ = ConfigurationBuilder::new().base_url("https://elsewhere.example.com").build();
 
     assert_eq!(Configuration::default().base_url(), "/api/v3");
 }
@@ -86,10 +84,7 @@ fn mutating_the_returned_default_headers_does_not_change_the_configuration() {
         .build();
 
     let mut headers = config.default_headers();
-    headers.insert(
-        "X-Mutated".to_string(),
-        "should-not-affect-config".to_string(),
-    );
+    headers.insert("X-Mutated".to_string(), "should-not-affect-config".to_string());
 
     assert!(
         !config.default_headers().contains_key("X-Mutated"),
@@ -117,9 +112,7 @@ fn builder_returns_configuration_builder_instance() {
 #[test]
 /* bhv: config026 */
 fn a_configuration_built_through_the_builder_returns_the_base_url_set_on_the_builder() {
-    let config = Configuration::builder()
-        .base_url("https://entry.example.com")
-        .build();
+    let config = Configuration::builder().base_url("https://entry.example.com").build();
     assert_eq!(config.base_url(), "https://entry.example.com");
 }
 
@@ -151,7 +144,9 @@ fn builder_sets_multiple_default_headers() {
     headers.insert("X-First".to_string(), "one".to_string());
     headers.insert("X-Second".to_string(), "two".to_string());
 
-    let config = ConfigurationBuilder::new().default_headers(headers).build();
+    let config = ConfigurationBuilder::new()
+        .default_headers(headers)
+        .build();
 
     let result = config.default_headers();
     assert_eq!(result.get("X-First").unwrap(), "one");
@@ -179,26 +174,14 @@ fn builder_server_resolves_url() {
     let mut variables = HashMap::new();
     variables.insert(
         "env".to_string(),
-        ServerVariable::new(
-            "api".to_string(),
-            String::new(),
-            vec!["api".to_string(), "staging".to_string()],
-        ),
+        ServerVariable::new("api".to_string(), String::new(), vec!["api".to_string(), "staging".to_string()]),
     );
     variables.insert(
         "version".to_string(),
-        ServerVariable::new(
-            "v3".to_string(),
-            String::new(),
-            vec!["v2".to_string(), "v3".to_string()],
-        ),
+        ServerVariable::new("v3".to_string(), String::new(), vec!["v2".to_string(), "v3".to_string()]),
     );
 
-    let server = ServerConfiguration::new(
-        "https://{env}.example.com/api/{version}".to_string(),
-        "Test server".to_string(),
-        variables,
-    );
+    let server = ServerConfiguration::new("https://{env}.example.com/api/{version}".to_string(), "Test server".to_string(), variables);
 
     let mut overrides = HashMap::new();
     overrides.insert("env".to_string(), "staging".to_string());
@@ -217,26 +200,14 @@ fn a_server_url_template_resolves_its_variables_to_their_defaults() {
     let mut variables = HashMap::new();
     variables.insert(
         "env".to_string(),
-        ServerVariable::new(
-            "api".to_string(),
-            String::new(),
-            vec!["api".to_string(), "staging".to_string()],
-        ),
+        ServerVariable::new("api".to_string(), String::new(), vec!["api".to_string(), "staging".to_string()]),
     );
     variables.insert(
         "version".to_string(),
-        ServerVariable::new(
-            "v3".to_string(),
-            String::new(),
-            vec!["v2".to_string(), "v3".to_string()],
-        ),
+        ServerVariable::new("v3".to_string(), String::new(), vec!["v2".to_string(), "v3".to_string()]),
     );
 
-    let server = ServerConfiguration::new(
-        "https://{env}.example.com/api/{version}".to_string(),
-        "Test server".to_string(),
-        variables,
-    );
+    let server = ServerConfiguration::new("https://{env}.example.com/api/{version}".to_string(), "Test server".to_string(), variables);
 
     let config = ConfigurationBuilder::new()
         .server(&server, &HashMap::new())
@@ -265,10 +236,7 @@ fn a_built_configuration_cannot_be_modified() {
         .build();
 
     let mut headers = config.default_headers();
-    headers.insert(
-        "X-Mutated".to_string(),
-        "should-not-affect-config".to_string(),
-    );
+    headers.insert("X-Mutated".to_string(), "should-not-affect-config".to_string());
 
     let original = config.default_headers();
     assert!(
@@ -316,28 +284,17 @@ fn a_server_variable_value_outside_its_enum_is_refused() {
     let mut variables = HashMap::new();
     variables.insert(
         "env".to_string(),
-        ServerVariable::new(
-            "api".to_string(),
-            String::new(),
-            vec!["api".to_string(), "staging".to_string()],
-        ),
+        ServerVariable::new("api".to_string(), String::new(), vec!["api".to_string(), "staging".to_string()]),
     );
 
-    let server = ServerConfiguration::new(
-        "https://{env}.example.com".to_string(),
-        "Test server".to_string(),
-        variables,
-    );
+    let server = ServerConfiguration::new("https://{env}.example.com".to_string(), "Test server".to_string(), variables);
 
     let mut overrides = HashMap::new();
     overrides.insert("env".to_string(), "invalid".to_string());
 
     let result = ConfigurationBuilder::new().server(&server, &overrides);
     assert!(
-        matches!(
-            result,
-            Err(ConfigurationException::InvalidServerVariable(_))
-        ),
+        matches!(result, Err(ConfigurationException::InvalidServerVariable(_))),
         "expected InvalidServerVariable, got {:?}",
         result.map(|b| b.build().base_url().to_string())
     );
@@ -383,10 +340,7 @@ fn builder_server_with_variable_overrides() {
     let var = server.variables().get("env").expect("env variable present");
     assert_eq!(var.default_value(), "api");
     assert_eq!(var.description(), "the environment");
-    assert_eq!(
-        var.enum_values(),
-        &["api".to_string(), "staging".to_string()]
-    );
+    assert_eq!(var.enum_values(), &["api".to_string(), "staging".to_string()]);
 }
 
 #[test]
@@ -422,10 +376,7 @@ fn every_field_that_is_set_is_read_back() {
 
     assert_eq!(config.base_url(), "https://all.example.com");
     let headers = config.default_headers();
-    assert_eq!(
-        headers.get("Authorization").map(|v| v.as_str()),
-        Some("Bearer token")
-    );
+    assert_eq!(headers.get("Authorization").map(|v| v.as_str()), Some("Bearer token"));
     assert_eq!(headers.get("X-Trace").map(|v| v.as_str()), Some("abc"));
 }
 
@@ -438,11 +389,7 @@ fn configuration_carries_its_call_hook_and_has_none_by_default() {
 
     struct SecretHook;
     impl CallHook for SecretHook {
-        fn start(
-            &self,
-            _info: &CallInfo,
-            _headers: &mut HashMap<String, String>,
-        ) -> Option<Box<dyn CallObserver>> {
+        fn start(&self, _info: &CallInfo, _headers: &mut HashMap<String, String>) -> Option<Box<dyn CallObserver>> {
             None
         }
     }
@@ -451,10 +398,7 @@ fn configuration_carries_its_call_hook_and_has_none_by_default() {
 
     let config = ConfigurationBuilder::new().call_hook(hook.clone()).build();
 
-    assert!(Arc::ptr_eq(
-        &hook,
-        config.call_hook().expect("a hook is set")
-    ));
+    assert!(Arc::ptr_eq(&hook, config.call_hook().expect("a hook is set")));
 }
 
 #[test]
@@ -464,17 +408,11 @@ fn the_string_form_of_a_configuration_does_not_print_the_call_hook() {
 
     struct SecretHook;
     impl CallHook for SecretHook {
-        fn start(
-            &self,
-            _info: &CallInfo,
-            _headers: &mut HashMap<String, String>,
-        ) -> Option<Box<dyn CallObserver>> {
+        fn start(&self, _info: &CallInfo, _headers: &mut HashMap<String, String>) -> Option<Box<dyn CallObserver>> {
             None
         }
     }
-    let config = ConfigurationBuilder::new()
-        .call_hook(Arc::new(SecretHook))
-        .build();
+    let config = ConfigurationBuilder::new().call_hook(Arc::new(SecretHook)).build();
 
     let shown = format!("{:?}", config);
     assert!(shown.contains("<hook>"), "{shown}");
@@ -498,46 +436,27 @@ fn the_configurations_debug_text_shows_the_base_url_and_the_non_sensitive_defaul
 fn each_call_to_the_default_configuration_returns_a_distinct_configuration_object() {
     let first = Configuration::default();
     let second = Configuration::default();
-    assert!(
-        !std::ptr::eq(&first, &second),
-        "each default must be its own value"
-    );
+    assert!(!std::ptr::eq(&first, &second), "each default must be its own value");
 }
 
 #[test]
 /* bhv: misc279 */
 fn changing_the_headers_returned_from_a_configuration_does_not_change_the_headers_it_holds() {
-    let config = Configuration::builder()
-        .default_header("X-Keep", "yes")
-        .build();
+    let config = Configuration::builder().default_header("X-Keep", "yes").build();
     let mut copy = config.default_headers();
     copy.insert("X-New".to_string(), "no".to_string());
-    assert!(
-        !config.default_headers().contains_key("X-New"),
-        "the configuration must not see the change"
-    );
-    assert_eq!(
-        Some(&"yes".to_string()),
-        config.default_headers().get("X-Keep")
-    );
+    assert!(!config.default_headers().contains_key("X-New"), "the configuration must not see the change");
+    assert_eq!(Some(&"yes".to_string()), config.default_headers().get("X-Keep"));
 }
 
 #[test]
 /* bhv: options973 */
 fn the_text_form_of_a_configuration_masks_a_default_query_parameter_whose_name_is_sensitive() {
     let params = vec![
-        (
-            "tenant".to_string(),
-            JsonValue::from_json_str("\"shown-value\"").expect("valid JSON"),
-        ),
-        (
-            "api_key".to_string(),
-            JsonValue::from_json_str("\"hidden-value\"").expect("valid JSON"),
-        ),
+        ("tenant".to_string(), JsonValue::from_json_str("\"shown-value\"").expect("valid JSON")),
+        ("api_key".to_string(), JsonValue::from_json_str("\"hidden-value\"").expect("valid JSON")),
     ];
-    let config = Configuration::builder()
-        .default_query_params(params.clone())
-        .build();
+    let config = Configuration::builder().default_query_params(params.clone()).build();
 
     let shown = format!("{:?}", config);
 

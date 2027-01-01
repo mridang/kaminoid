@@ -102,4 +102,5 @@ defmodule PetstoreClient.Models.Quota do
       history: "[Quota]"
     }
   end
+
 end

@@ -32,29 +32,10 @@ defmodule PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator do
   Creates an authenticator for the `machineAuth` security scheme.
   """
   def new(host, client_id \\ nil, client_secret \\ nil) do
-    client_id =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        client_id,
-        "CLIENT_ID",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID"
-      )
+    client_id = PetstoreClient.Auth.BaseAuthenticator.credential(client_id, "CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID")
+    client_secret = PetstoreClient.Auth.BaseAuthenticator.credential(client_secret, "CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET")
 
-    client_secret =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        client_secret,
-        "CLIENT_SECRET",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET"
-      )
-
-    PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
-      host,
-      client_id,
-      client_secret,
-      "https://auth.example.com/oauth/token",
-      ["pets:read", "pets:write"]
-    )
-    |> PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.set_revocation_url(
-      "https://auth.example.com/oauth/revoke"
-    )
+    PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(host, client_id, client_secret, "https://auth.example.com/oauth/token", ["pets:read", "pets:write"])
+    |> PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.set_revocation_url("https://auth.example.com/oauth/revoke")
   end
 end

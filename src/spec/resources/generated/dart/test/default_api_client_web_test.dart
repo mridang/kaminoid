@@ -24,72 +24,42 @@ const String mockUrl = String.fromEnvironment('CHASM_HTTP_URL');
 
 void main() {
   group('DefaultApiClient on the web', () {
-    test(
-      'the web client sends a configured default header to the mock server',
-      tags: ['transport010'],
-      () async {
-        final transport = TransportOptionsBuilder()
-            .defaultHeader('X-Custom', 'custom-value')
-            .build();
-        final client = DefaultApiClient(transportOptions: transport);
-        try {
-          final resp = await client.sendRequest(
-            'GET',
-            '$mockUrl/test/echo',
-            {},
-            null,
-          );
-          expect(resp.statusCode, equals(200));
-          final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
-          final headers = parsed['headers'] as Map<String, dynamic>;
-          expect(headers['x-custom'], equals('custom-value'));
-        } finally {
-          client.close();
-        }
-      },
-    );
+    test('the web client sends a configured default header to the mock server', tags: ['transport010'], () async {
+      final transport = TransportOptionsBuilder().defaultHeader('X-Custom', 'custom-value').build();
+      final client = DefaultApiClient(transportOptions: transport);
+      try {
+        final resp = await client.sendRequest('GET', '$mockUrl/test/echo', {}, null);
+        expect(resp.statusCode, equals(200));
+        final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
+        final headers = parsed['headers'] as Map<String, dynamic>;
+        expect(headers['x-custom'], equals('custom-value'));
+      } finally {
+        client.close();
+      }
+    });
 
-    test(
-      'the web client sends a serialised body gzipped with the codec of the browser',
-      tags: ['transport960'],
-      () async {
-        final client = DefaultApiClient(
-          transportOptions: TransportOptionsBuilder()
-              .compressRequests(true)
-              .build(),
-        );
-        try {
-          final body = {'note': 'gzip ' * 200};
-          final text = utf8.encode(jsonEncode(body));
-          final api = BaseApi(
-            apiClient: client,
-            config: ConfigurationBuilder().baseUrl(mockUrl).build(),
-          );
-          final resp = await api.invokeApi(
-            method: 'POST',
-            path: '/test/echo',
-            body: body,
-            contentType: 'application/json',
-          );
-          final echo = jsonDecode(resp.body) as Map<String, dynamic>;
-          expect(
-            (echo['headers'] as Map<String, dynamic>)['content-encoding'],
-            equals('gzip'),
-          );
-          expect(echo['contentLength'], lessThan(text.length));
+    test('the web client sends a serialised body gzipped with the codec of the browser', tags: ['transport960'], () async {
+      final client = DefaultApiClient(
+          transportOptions: TransportOptionsBuilder().compressRequests(true).build());
+      try {
+        final body = {'note': 'gzip ' * 200};
+        final text = utf8.encode(jsonEncode(body));
+        final api = BaseApi(
+            apiClient: client, config: ConfigurationBuilder().baseUrl(mockUrl).build());
+        final resp = await api.invokeApi(
+            method: 'POST', path: '/test/echo', body: body, contentType: 'application/json');
+        final echo = jsonDecode(resp.body) as Map<String, dynamic>;
+        expect((echo['headers'] as Map<String, dynamic>)['content-encoding'], equals('gzip'));
+        expect(echo['contentLength'], lessThan(text.length));
 
-          /* A gzip member starts with its magic number and ends with the length of the text. */
-          final compressed = await client.compressBytes(text);
-          expect(compressed.sublist(0, 2), equals([0x1f, 0x8b]));
-          final length = compressed.sublist(compressed.length - 4);
-          expect(
-            length[0] | length[1] << 8 | length[2] << 16 | length[3] << 24,
-            equals(text.length),
-          );
-        } finally {
-          client.close();
-        }
-      },
-    );
+        /* A gzip member starts with its magic number and ends with the length of the text. */
+        final compressed = await client.compressBytes(text);
+        expect(compressed.sublist(0, 2), equals([0x1f, 0x8b]));
+        final length = compressed.sublist(compressed.length - 4);
+        expect(length[0] | length[1] << 8 | length[2] << 16 | length[3] << 24, equals(text.length));
+      } finally {
+        client.close();
+      }
+    });
   });
 }

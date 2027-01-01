@@ -3,17 +3,17 @@
 package options
 
 import (
-	. "petstore/pkg/internal/bodysource"
 	. "petstore/pkg/models"
+	. "petstore/pkg/internal/bodysource"
 )
 
 // UploadPetDocumentOptions carries the parameters for the UploadPetDocument operation.
 type UploadPetDocumentOptions struct {
-	File         *BodySource
+	File *BodySource
 	DocumentType *string
-	Notes        *string
-	IsPrimary    *bool
-	PageCount    *int64
-	TakenAt      *DateTime
-	Swatch       *Swatch
+	Notes *string
+	IsPrimary *bool
+	PageCount *int64
+	TakenAt *DateTime
+	Swatch *Swatch
 }

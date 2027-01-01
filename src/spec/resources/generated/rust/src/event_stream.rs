@@ -176,11 +176,7 @@ impl SseParser {
                 } else {
                     Some(self.last_event_id.clone())
                 },
-                event: if name.is_empty() {
-                    "message".to_string()
-                } else {
-                    name
-                },
+                event: if name.is_empty() { "message".to_string() } else { name },
                 data: text,
                 retry: self.retry,
             });
@@ -209,11 +205,7 @@ impl SseParser {
             }
             "event" => self.name = value.to_string(),
             "id" if !value.contains('\0') => self.id_buffer = value.to_string(),
-            "retry"
-                if !value.is_empty()
-                    && value.bytes().all(|b| b.is_ascii_digit())
-                    && value.len() < 18 =>
-            {
+            "retry" if !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()) && value.len() < 18 => {
                 self.retry = value.parse().ok();
             }
             _ => {}
@@ -229,9 +221,7 @@ mod tests {
     fn parse(text: &str) -> Vec<RawEvent> {
         let mut parser = SseParser::new(1024, "");
         let mut events = Vec::new();
-        parser
-            .push(text.as_bytes(), &mut events)
-            .expect("within the limit");
+        parser.push(text.as_bytes(), &mut events).expect("within the limit");
         events
     }
 
@@ -251,11 +241,7 @@ mod tests {
         );
         assert_eq!("message", events[1].event);
         assert_eq!("two", events[1].data);
-        assert_eq!(
-            Some("7".to_string()),
-            events[1].id,
-            "the id persists until another arrives"
-        );
+        assert_eq!(Some("7".to_string()), events[1].id, "the id persists until another arrives");
     }
 
     #[test]
@@ -280,9 +266,7 @@ mod tests {
         let mut parser = SseParser::new(1024, "");
         let mut events = Vec::new();
         for byte in text.as_bytes() {
-            parser
-                .push(&[*byte], &mut events)
-                .expect("within the limit");
+            parser.push(&[*byte], &mut events).expect("within the limit");
         }
         assert_eq!(1, events.len());
         assert_eq!("caf\u{e9}\nb", events[0].data);
@@ -293,9 +277,7 @@ mod tests {
     fn an_sse_event_with_an_empty_data_buffer_is_not_delivered_but_its_id_is_kept() {
         let mut parser = SseParser::new(1024, "");
         let mut events = Vec::new();
-        parser
-            .push(b"id: 9\n\n", &mut events)
-            .expect("within the limit");
+        parser.push(b"id: 9\n\n", &mut events).expect("within the limit");
         assert!(events.is_empty());
         assert_eq!("9", parser.last_event_id());
     }

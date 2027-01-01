@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -21,25 +20,24 @@ import javax.annotation.Nullable;
  * @param id the event id, or {@code null} when the stream has none
  * @param event the event name, {@code "message"} when the server sent none
  * @param data the decoded {@code data} field
- * @param retry the reconnection time in milliseconds the server named with this event, or {@code
- *     null}
+ * @param retry the reconnection time in milliseconds the server named with this event, or {@code null}
  * @param raw the {@code data} field exactly as it arrived, lines joined with a line feed
  */
 public record ServerSentEvent<T>(
-    @Nullable String id, String event, @Nullable T data, @Nullable Long retry, String raw) {
+        @Nullable String id, String event, @Nullable T data, @Nullable Long retry, String raw) {
 
-  /** Creates an event. */
-  public ServerSentEvent(
-      @Nullable String id, String event, @Nullable T data, @Nullable Long retry, String raw) {
-    this.id = id;
-    this.event = event;
-    this.data = data;
-    this.retry = retry;
-    this.raw = raw;
-  }
+    /** Creates an event. */
+    public ServerSentEvent(
+            @Nullable String id, String event, @Nullable T data, @Nullable Long retry, String raw) {
+        this.id = id;
+        this.event = event;
+        this.data = data;
+        this.retry = retry;
+        this.raw = raw;
+    }
 
-  @Override
-  public String toString() {
-    return "ServerSentEvent{event=" + event + ", id=" + id + "}";
-  }
+    @Override
+    public String toString() {
+        return "ServerSentEvent{event=" + event + ", id=" + id + "}";
+    }
 }

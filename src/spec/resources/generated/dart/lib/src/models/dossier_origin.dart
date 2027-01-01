@@ -14,9 +14,9 @@ import '../object_serializer.dart';
 enum DossierOriginSystemEnum {
   /// Represents the value 'portal'.
   portal('portal'),
-
   /// Represents the value 'courier'.
-  courier('courier');
+  courier('courier'),
+  ;
 
   final String value;
   const DossierOriginSystemEnum(this.value);
@@ -25,9 +25,7 @@ enum DossierOriginSystemEnum {
   static DossierOriginSystemEnum fromJson(String value) {
     return DossierOriginSystemEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum DossierOriginSystemEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum DossierOriginSystemEnum"),
     );
   }
 
@@ -40,7 +38,9 @@ enum DossierOriginSystemEnum {
 class DossierOrigin {
   final DossierOriginSystemEnum system;
 
-  const DossierOrigin({required this.system});
+  const DossierOrigin({
+    required this.system,
+  });
 
   /// Creates a [DossierOrigin] from a JSON map.
   factory DossierOrigin.fromJson(Map<String, dynamic> json) {
@@ -53,12 +53,9 @@ class DossierOrigin {
       throw missingField(json, 'system', 'DossierOrigin');
     }
     try {
-      return DossierOrigin(
-        system: decodeAt(
-          'system',
-          () => DossierOriginSystemEnum.fromJson(json['system'] as String),
-        ),
-      );
+    return DossierOrigin(
+      system: decodeAt('system', () => DossierOriginSystemEnum.fromJson(json['system'] as String)),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierOrigin', e);
     }
@@ -76,8 +73,12 @@ class DossierOrigin {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  DossierOrigin copyWith({DossierOriginSystemEnum? system}) {
-    return DossierOrigin(system: system ?? this.system);
+  DossierOrigin copyWith({
+    DossierOriginSystemEnum? system,
+  }) {
+    return DossierOrigin(
+      system: system ?? this.system,
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -87,7 +88,8 @@ class DossierOrigin {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is DossierOrigin && system == other.system;
+    return other is DossierOrigin &&
+        system == other.system;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

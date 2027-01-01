@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.NotImplemented do
       reason: "String.t()"
     }
   end
+
 end

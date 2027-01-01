@@ -35,10 +35,8 @@ final class RecordingCallHook implements CallHook
      * @param (\Closure(array<string, string>): array<string, string>)|null $edit        returns the edited headers
      * @param \Throwable|null                                              $failOnStart  thrown by start
      * @param \Throwable|null                                              $failOnFinish thrown by finish
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param bool                                                         $observe      whether start returns an observer
      * @param string                                                       $name         label used in the event log
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \ArrayObject<int, string>|null                               $log          event log shared with other hooks
      * @param \Throwable|null                                              $failOnRetry  thrown by retry
      */
@@ -62,20 +60,20 @@ final class RecordingCallHook implements CallHook
     public function start(CallInfo $info, array &$headers): ?CallObserver
     {
         $this->record('start:' . $this->name);
-        if ($this->failOnStart instanceof \Throwable) {
+        if ($this->failOnStart !== null) {
             throw $this->failOnStart;
         }
         $this->infos[] = $info;
         $this->headersSeen[] = $headers;
-        if ($this->edit instanceof \Closure) {
+        if ($this->edit !== null) {
             $headers = ($this->edit)($headers);
         }
         if (!$this->observe) {
             return null;
         }
 
-        return new readonly class ($this) implements RetryObserver {
-            public function __construct(private RecordingCallHook $hook)
+        return new class ($this) implements RetryObserver {
+            public function __construct(private readonly RecordingCallHook $hook)
             {
             }
 
@@ -83,7 +81,7 @@ final class RecordingCallHook implements CallHook
             {
                 $this->hook->retries[] = $info;
                 $this->hook->log?->append('retry:' . $this->hook->name);
-                if ($this->hook->failOnRetry instanceof \Throwable) {
+                if ($this->hook->failOnRetry !== null) {
                     throw $this->hook->failOnRetry;
                 }
             }
@@ -92,7 +90,7 @@ final class RecordingCallHook implements CallHook
             {
                 $this->hook->record('finish:' . $this->hook->name);
                 $this->hook->outcomes[] = $outcome;
-                if ($this->hook->failOnFinish instanceof \Throwable) {
+                if ($this->hook->failOnFinish !== null) {
                     throw $this->hook->failOnFinish;
                 }
             }

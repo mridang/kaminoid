@@ -9,609 +9,571 @@
 
 import Foundation
 import Testing
-
 @testable import PetstoreClient
 
 @Suite final class OAuth2ClientCredentialsAuthenticatorTests {
 
-  // MARK: - Mock ApiClient
+    // MARK: - Mock ApiClient
 
-  private final class MockApiClient: ApiClient, @unchecked Sendable {
-    var responses: [ApiHttpResponse] = []
-    var lastMethod: String = ""
-    var lastURL: String = ""
-    var lastHeaders: [String: String] = [:]
-    var lastBody: Data? = nil
+    private final class MockApiClient: ApiClient, @unchecked Sendable {
+        var responses: [ApiHttpResponse] = []
+        var lastMethod: String = ""
+        var lastURL: String = ""
+        var lastHeaders: [String: String] = [:]
+        var lastBody: Data? = nil
 
-    var failure: Error? = nil
+        var failure: Error? = nil
 
-    /// Satisfies the ApiClient requirement that carries no request options.
-    func sendRequest(method: String, url: String, headers: [String: String], body: Any?)
-      async throws -> ApiHttpResponse
-    {
-      try await sendRequest(
-        method: method, url: url, headers: headers, body: body, noRedirect: false)
+        /// Satisfies the ApiClient requirement that carries no request options.
+        func sendRequest(method: String, url: String, headers: [String: String], body: Any?)
+            async throws -> ApiHttpResponse
+        {
+            try await sendRequest(
+                method: method, url: url, headers: headers, body: body, noRedirect: false)
+        }
+
+        func sendRequest(method: String, url: String, headers: [String: String], body: Any?, noRedirect: Bool) async throws -> ApiHttpResponse {
+            lastMethod = method
+            lastURL = url
+            lastHeaders = headers
+            lastBody = body as? Data
+            if let failure { throw failure }
+            return responses.removeFirst()
+        }
     }
 
-    func sendRequest(
-      method: String, url: String, headers: [String: String], body: Any?, noRedirect: Bool
-    ) async throws -> ApiHttpResponse {
-      lastMethod = method
-      lastURL = url
-      lastHeaders = headers
-      lastBody = body as? Data
-      if let failure { throw failure }
-      return responses.removeFirst()
-    }
-  }
+    /// The tokens a listener was given, in order.
+    private final class SavedTokens: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _tokens: [OAuth2Token] = []
 
-  /// The tokens a listener was given, in order.
-  private final class SavedTokens: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _tokens: [OAuth2Token] = []
+        var tokens: [OAuth2Token] {
+            lock.withLock { _tokens }
+        }
 
-    var tokens: [OAuth2Token] {
-      lock.withLock { _tokens }
+        func append(_ token: OAuth2Token) {
+            lock.withLock { _tokens.append(token) }
+        }
     }
 
-    func append(_ token: OAuth2Token) {
-      lock.withLock { _tokens.append(token) }
-    }
-  }
-
-  private func makeResponse(body: String, statusCode: Int = 200) -> ApiHttpResponse {
-    return ApiHttpResponse(statusCode: statusCode, body: body, headers: [:])
-  }
-
-  private func createAuthenticator() throws -> OAuth2ClientCredentialsAuthenticator {
-    return try OAuth2ClientCredentialsAuthenticator(
-      host: "https://api.example.com",
-      clientID: "my-client-id",
-      clientSecret: "my-client-secret",
-      tokenURL: "https://auth.example.com/token",
-      scopes: ["read", "write"]
-    )
-  }
-
-  // MARK: - Tests
-
-  // bhv: authoauthtwoclientcred017
-  @Test("an empty client id or client secret is refused when the authenticator is built")
-  func testAnEmptyClientIDOrClientSecretIsRefusedWhenTheAuthenticatorIsBuilt() {
-    for (id, secret) in [("", "secret"), ("id", ""), ("", "")] {
-      #expect(
-        throws: ConfigurationException.invalidArgument(
-          "OAuth2 client credentials need both a client id and a client secret")
-      ) {
-        try OAuth2ClientCredentialsAuthenticator(
-          host: "https://api.example.com", clientID: id, clientSecret: secret,
-          tokenURL: "https://auth.example.com/token", scopes: ["read"])
-      }
-    }
-  }
-
-  // bhv: authoauthtwoclientcred018
-  @Test(
-    "a client id or client secret with a control character is refused when the authenticator is built"
-  )
-  func testAClientIDOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
-    for (id, secret, credential) in [
-      ("a\r\nb", "secret", "client id"), ("id", "a\nb", "client secret"),
-      ("id", "a\0b", "client secret"),
-    ] {
-      #expect(
-        throws: ConfigurationException.invalidArgument(
-          "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
-      ) {
-        try OAuth2ClientCredentialsAuthenticator(
-          host: "https://api.example.com", clientID: id, clientSecret: secret,
-          tokenURL: "https://auth.example.com/token", scopes: ["read"])
-      }
-    }
-  }
-
-  // bhv: authoauthtwoclientcred010
-  @Test("sends client credentials grant type")
-  func testSendsClientCredentialsGrantType() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-    #expect(bodyString.contains("grant_type=client_credentials"))
-  }
-
-  // bhv: authoauthtwoclientcred011
-  @Test("the token request carries the client id and client secret")
-  func testTheTokenRequestCarriesTheClientIdAndClientSecret() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-    #expect(bodyString.contains("client_id=my-client-id"))
-    #expect(bodyString.contains("client_secret=my-client-secret"))
-  }
-
-  // bhv: authoauthtwoclientcred016
-  @Test("the client credentials token request body uses a fixed parameter order")
-  func testTheClientCredentialsTokenRequestBodyUsesAFixedParameterOrder() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-    #expect(
-      bodyString
-        == "grant_type=client_credentials&client_id=my-client-id&client_secret=my-client-secret&scope=read+write"
-    )
-  }
-
-  /* The token request goes to the token URL that the security scheme declares. */
-  // bhv: misc063
-  @Test(
-    "a per scheme wrapper sends its token request to the token URL its security scheme declares")
-  func testAPerSchemeWrapperSendsItsTokenRequestToTheTokenURLItsSecuritySchemeDeclares()
-    async throws
-  {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-    let auth = try MachineAuthClientCredentialsAuthenticator(
-      host: "https://api.example.com", clientId: "cid", clientSecret: "sec", environment: [:])
-    auth.setApiClient(client)
-    _ = try await auth.authHeaders()
-    #expect(client.lastURL == "https://auth.example.com/oauth/token")
-  }
-
-  /* The client-credentials grant posts grant_type client_credentials and the scopes joined by a plus to the token URL. */
-  // bhv: auth050
-  @Test("the client credentials grant posts the declared scopes joined by a plus to the token URL")
-  func testTheClientCredentialsGrantPostsTheDeclaredScopesJoinedByAPlusToTheTokenURL() async throws
-  {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    #expect(client.lastMethod == "POST")
-    #expect(client.lastURL == "https://auth.example.com/token")
-    let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
-    #expect(body.split(separator: "&").contains("grant_type=client_credentials"))
-    #expect(body.split(separator: "&").contains("scope=read+write"))
-  }
-
-  /* A non-success token response surfaces as an OAuth2 server error that carries the status and the body. */
-  // bhv: auth054
-  @Test("a non success token response surfaces as an OAuth2 server error with status and body")
-  func testANonSuccessTokenResponseSurfacesAsAnOAuth2ServerErrorWithStatusAndBody() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "denied by policy", statusCode: 403))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    var caught: Error? = nil
-    do {
-      _ = try await auth.authHeaders()
-    } catch {
-      caught = error
-    }
-    let serverError = try #require(caught as? OAuth2ServerException)
-    #expect("\(serverError)".contains("403"))
-    #expect("\(serverError)".contains("denied by policy"))
-  }
-
-  /* A network failure during the token request reaches the caller unchanged. */
-  // bhv: auth055
-  @Test("a network failure during a token request reaches the caller unchanged")
-  func testANetworkFailureDuringATokenRequestReachesTheCallerUnchanged() async throws {
-    let client = MockApiClient()
-    client.failure = NetworkDown()
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    await #expect(throws: NetworkDown.self) {
-      _ = try await auth.authHeaders()
-    }
-  }
-
-  private struct NetworkDown: Error, Equatable {}
-
-  /* An expires_in is honoured only as a decimal number: a numeric one caches the token, any other value marks it stale. */
-  // bhv: auth056
-  @Test("an expires in value is honoured only as a decimal number otherwise the token is stale")
-  func testAnExpiresInValueIsHonouredOnlyAsADecimalNumberOtherwiseTheTokenIsStale() async throws {
-    do {
-      let client = MockApiClient()
-      client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-      client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-      let auth = try createAuthenticator()
-      auth.setApiClient(client)
-
-      #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok1"])
-      #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok1"])
-      #expect(client.responses.count == 1)
-    }
-    /* An expires_in that is not a decimal number marks the token as stale, so the next call fetches again. */
-    do {
-      let client = MockApiClient()
-      client.responses.append(
-        makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":\"soon\"}"))
-      client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-      let auth = try createAuthenticator()
-      auth.setApiClient(client)
-
-      #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok1"])
-      #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok2"])
-      #expect(client.responses.isEmpty)
-    }
-  }
-
-  // bhv: authoauthtwoclientcred013
-  @Test("the token request sends the configured scopes")
-  func testTheTokenRequestSendsTheConfiguredScopes() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-    /* The scopes are one parameter, separated by a form-encoded space. */
-    #expect(bodyString.split(separator: "&").contains("scope=read+write"))
-  }
-
-  // bhv: authoauthtwoclientcred008
-  @Test("the access token is returned as a bearer authorization header")
-  func testTheAccessTokenIsReturnedAsABearerAuthorizationHeader() async throws {
-    let client = MockApiClient()
-    client.responses.append(
-      makeResponse(body: "{\"access_token\":\"tok-abc\",\"expires_in\":3600}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    let headers = try await auth.authHeaders()
-
-    #expect(headers["Authorization"] == "Bearer tok-abc")
-  }
-
-  // bhv: authoauthtwoclientcred012
-  @Test("sends request to token url")
-  func testSendsRequestToTokenUrl() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    #expect(client.lastURL == "https://auth.example.com/token")
-  }
-
-  /* Invalidating the token drops the cached one, so the next call asks the
-   * token endpoint again and sends the fresh token. */
-  // bhv: authoauthtwoclientcred005
-  @Test("invalidate access token drops the cached token so the next call fetches a new one")
-  func testInvalidateAccessTokenDropsTheCachedTokenSoTheNextCallFetchesANewOne() async throws {
-    let client = MockApiClient()
-    client.responses.append(
-      makeResponse(body: "{\"access_token\":\"tok-old\",\"expires_in\":3600}"))
-    client.responses.append(
-      makeResponse(body: "{\"access_token\":\"tok-new\",\"expires_in\":3600}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    #expect(try await auth.authHeaders()["Authorization"] == "Bearer tok-old")
-    auth.invalidateAccessToken()
-    #expect(try await auth.authHeaders()["Authorization"] == "Bearer tok-new")
-    #expect(client.responses.isEmpty)
-  }
-
-  /* RFC 3986 unreserved set: the tilde stays literal in the token request
-   * body, while * ! ' ( ) are percent-encoded and a space is sent as +. */
-  // bhv: authoauthtwoclientcred006
-  @Test("the token request body keeps tilde literal and percent encodes reserved punctuation")
-  func testTheTokenRequestBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
-
-    let auth = try OAuth2ClientCredentialsAuthenticator(
-      host: "https://api.example.com",
-      clientID: "id~*!'()",
-      clientSecret: "sec ret~*!'()",
-      tokenURL: "https://auth.example.com/token"
-    )
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let bodyString = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
-    #expect(bodyString.split(separator: "&").contains("client_id=id~%2A%21%27%28%29"))
-    #expect(bodyString.split(separator: "&").contains("client_secret=sec+ret~%2A%21%27%28%29"))
-  }
-
-  // bhv: authoauthtwoauthcode014
-  @Test("the authenticator reports the host it was configured with")
-  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
-    let auth = try createAuthenticator()
-
-    #expect(auth.host() == "https://api.example.com")
-  }
-
-  // bhv: authscopes001
-  @Test("one token is requested and cached per scope set")
-  func testOneTokenIsRequestedAndCachedPerScopeSet() async throws {
-    // Three responses are enqueued: a fourth token request would trap on an empty array.
-    let client = MockApiClient()
-    for token in ["read", "write-read", "base"] {
-      client.responses.append(
-        makeResponse(body: "{\"access_token\":\"\(token)\",\"expires_in\":3600}"))
-    }
-    let auth = try OAuth2ClientCredentialsAuthenticator(
-      host: "https://api.example.com", clientID: "my-client", clientSecret: "cs",
-      tokenURL: "https://auth.example.com/token", scopes: ["base"])
-    auth.setApiClient(client)
-
-    var tokens: [String] = []
-    for scopes in [["read"], ["write", "read"], ["read"], ["read", "write"], ["base"], []] {
-      let headers = try await auth.withScopes(scopes).authHeaders()
-      tokens.append(headers["Authorization"] ?? "")
+    private func makeResponse(body: String, statusCode: Int = 200) -> ApiHttpResponse {
+        return ApiHttpResponse(statusCode: statusCode, body: body, headers: [:])
     }
 
-    #expect(
-      tokens == [
-        "Bearer read", "Bearer write-read", "Bearer read", "Bearer write-read", "Bearer base",
-        "Bearer base",
-      ])
-  }
-
-  // bhv: authoauthtwoclientcred003
-  @Test("a fetched token is reused across calls")
-  func testAFetchedTokenIsReusedAcrossCalls() async throws {
-    // The token manager caches the access token until expiry, so two
-    // consecutive header requests reuse the same token and issue only a
-    // single token request. Only one response is enqueued; a second token
-    // fetch would removeFirst() from an empty array and trap, proving
-    // single-flight.
-    let client = MockApiClient()
-    client.responses.append(
-      makeResponse(body: "{\"access_token\":\"cached-cc-token\",\"expires_in\":3600}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    let headers1 = try await auth.authHeaders()
-    let headers2 = try await auth.authHeaders()
-
-    #expect(headers1["Authorization"] == "Bearer cached-cc-token")
-    #expect(headers2["Authorization"] == "Bearer cached-cc-token")
-  }
-
-  // oauth-cc-authheaders-error-swallow: a failed client-credentials token
-  // exchange must surface to the caller as a thrown error — NOT be swallowed
-  // into an empty header map that would send the API request
-  // unauthenticated and produce a confusing downstream 401.
-  // bhv: authoauthtwoclientcred015
-  @Test("token fetch error is surfaced not swallowed")
-  func testTokenFetchErrorIsSurfacedNotSwallowed() async throws {
-    let client = MockApiClient()
-    // Token endpoint returns a 500 — getAccessToken throws.
-    client.responses.append(makeResponse(body: "internal error", statusCode: 500))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    let error = await #expect(throws: OAuth2ServerException.self) {
-      _ = try await auth.authHeaders()
+    private func createAuthenticator() throws -> OAuth2ClientCredentialsAuthenticator {
+        return try OAuth2ClientCredentialsAuthenticator(
+            host: "https://api.example.com",
+            clientID: "my-client-id",
+            clientSecret: "my-client-secret",
+            tokenURL: "https://auth.example.com/token",
+            scopes: ["read", "write"]
+        )
     }
-    #expect(error?.statusCode == 500)
-    #expect(error?.rawBody == "internal error")
-  }
 
-  /* RFC 6749 section 2.3.1: only letters, digits and - . _ ~ stay literal
-   * in the Basic credentials, and * ! ' ( ) are percent-encoded. */
-  // bhv: authoauthtwoclientcred001
-  @Test("basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")
-  func testBasicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation()
-    async throws
-  {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
+    // MARK: - Tests
 
-    let auth = try OAuth2ClientCredentialsAuthenticator(
-      host: "https://api.example.com",
-      clientID: "id~*!'()",
-      clientSecret: "sec ret~*!'()",
-      tokenURL: "https://auth.example.com/token",
-      clientAuthMethod: .basic
-    )
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let authHeader = client.lastHeaders["Authorization"] ?? ""
-    let b64 = String(authHeader.dropFirst("Basic ".count))
-    let decoded = String(data: Data(base64Encoded: b64) ?? Data(), encoding: .utf8)
-    #expect(decoded == "id~%2A%21%27%28%29:sec+ret~%2A%21%27%28%29")
-  }
-
-  // bhv: authoauthtwoclientcred002
-  @Test("basic auth url encodes client id and secret")
-  func testBasicAuthUrlEncodesClientIdAndSecret() async throws {
-    // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
-    // client_id and client_secret MUST be application/x-www-form-
-    // urlencoded BEFORE being joined with ':' and base64-encoded.
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
-
-    let auth = try OAuth2ClientCredentialsAuthenticator(
-      host: "https://api.example.com",
-      clientID: "id+with/special",
-      clientSecret: "secret&with=stuff",
-      tokenURL: "https://auth.example.com/token",
-      scopes: ["read"],
-      clientAuthMethod: .basic
-    )
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-
-    let authHeader = client.lastHeaders["Authorization"] ?? ""
-    #expect(authHeader.hasPrefix("Basic "))
-    let b64 = String(authHeader.dropFirst("Basic ".count))
-    let decodedData = Data(base64Encoded: b64) ?? Data()
-    let decoded = String(data: decodedData, encoding: .utf8) ?? ""
-    // Expected: form-urlencoded id ':' form-urlencoded secret
-    #expect(decoded == "id%2Bwith%2Fspecial:secret%26with%3Dstuff")
-  }
-
-  // bhv: authbasic006
-  @Test("the string form of the authenticator masks its secret")
-  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
-    let auth = try createAuthenticator()
-    let description = String(describing: auth)
-    #expect(!description.contains("my-client-secret"))
-    #expect(description.contains("***"))
-    /* Everything except the secret stays visible. */
-    #expect(
-      description
-        == "OAuth2ClientCredentialsAuthenticator(host: https://api.example.com, clientID: my-client-id, clientSecret: ***, tokenURL: https://auth.example.com/token, scopes: [\"read\", \"write\"], clientAuthMethod: body)"
-    )
-    #expect(String(reflecting: auth) == description)
-    /* dump(_:) and Mirror(reflecting:) walk the stored properties, private ones included,
-     * so the redacted description is not enough: the reflection must hide the secret too. */
-    var dumped = ""
-    dump(auth, to: &dumped)
-    #expect(!dumped.contains("my-client-secret"), "dump leaked the secret: \(dumped)")
-    #expect(Mirror(reflecting: auth).children.isEmpty)
-  }
-
-  // MARK: - Generated scheme wrapper
-
-  /* The client-credentials securityScheme's wrapper carries the spec's
-   * token URL and scopes and masks the client secret. */
-  // bhv: authoauthtwoclientcred009
-  @Test("scheme wrapper sends the spec scopes to the spec token url")
-  func testSchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl() throws {
-    let auth = try MachineAuthClientCredentialsAuthenticator(
-      host: "https://api.example.com", clientId: "cid", clientSecret: "csecret")
-    #expect(
-      String(describing: auth)
-        == "MachineAuthClientCredentialsAuthenticator(host: https://api.example.com, clientID: cid, clientSecret: ***, tokenURL: https://auth.example.com/oauth/token, scopes: [\"pets:read\", \"pets:write\"], clientAuthMethod: \(ClientAuthMethod.body))"
-    )
-  }
-
-  // bhv: authoauthtwoauthcode025
-  @Test("the redacted repr shows the non secret fields")
-  func testTheRedactedReprShowsTheNonSecretFields() throws {
-    let auth = try OAuth2ClientCredentialsAuthenticator(
-      host: "https://api.example.com", clientID: "client-1", clientSecret: "masked-client-secret",
-      tokenURL: "https://auth.example.com/token")
-    #expect(auth.description.contains("clientID: client-1"))
-    #expect(auth.description.contains("tokenURL: https://auth.example.com/token"))
-    #expect(!auth.description.contains("masked-client-secret"))
-  }
-
-  /* A new grant without expires_in clears the expiry of the previous token, so the new token is kept until invalidated. */
-  // bhv: misc198
-  @Test("a new client credentials grant without expires in clears the expiry of the previous token")
-  func testANewClientCredentialsGrantWithoutExpiresInClearsTheExpiryOfThePreviousToken()
-    async throws
-  {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":0}"))
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\"}"))
-
-    let auth = try createAuthenticator()
-    auth.setApiClient(client)
-
-    _ = try await auth.authHeaders()
-    _ = try await auth.authHeaders()
-    #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok2"])
-    #expect(client.responses.isEmpty)
-  }
-
-  /* The client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication. */
-  // bhv: authoauthtwoclientcred950
-  @Test(
-    "the client credentials authenticator sends its token parameters and tells the listener and revokes"
-  )
-  func testTheAuthenticatorSendsItsTokenParametersAndTellsTheListenerAndRevokes() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-    client.responses.append(makeResponse(body: ""))
-    let auth = try OAuth2ClientCredentialsAuthenticator(
-      host: "https://api.example.com", clientID: "my-client-id", clientSecret: "my-client-secret",
-      tokenURL: "https://auth.example.com/token", clientAuthMethod: .basic)
-    auth.setApiClient(client)
-    auth.setTokenParams(["audience": "a"])
-    let saved = SavedTokens()
-    auth.setTokenListener { saved.append($0) }
-
-    _ = try await auth.authHeaders()
-    let grant = client.lastBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-    #expect(grant.hasSuffix("&audience=a"))
-    #expect(saved.tokens.map(\.accessToken) == ["tok1"])
-
-    try await auth.revokeToken(revocationURL: "https://auth.example.com/revoke")
-    let revocation = client.lastBody.flatMap { String(data: $0, encoding: .utf8) }
-    #expect(client.lastURL == "https://auth.example.com/revoke")
-    #expect(
-      revocation
-        == "token=tok1&token_type_hint=access_token")
-    #expect(
-      client.lastHeaders["Authorization"] == "Basic "
-        + Data("my-client-id:my-client-secret".utf8).base64EncodedString())
-  }
-
-  /* An error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401. */
-  // bhv: authintegration950
-  @Test("an error of the token listener on the renewal after a 401 reaches the caller")
-  func testAnErrorOfTheTokenListenerOnTheRenewalAfterA401ReachesTheCaller() async throws {
-    let issued = SavedTokens()
-    let server = try LoopbackServer.mount { request, _ in
-      guard request.target == "/token" else { return LoopbackResponse(status: 401) }
-      issued.append(OAuth2Token(accessToken: ""))
-      return .ok("{\"access_token\":\"tok\(issued.tokens.count)\"}")
+    // bhv: authoauthtwoclientcred017
+    @Test("an empty client id or client secret is refused when the authenticator is built")
+    func testAnEmptyClientIDOrClientSecretIsRefusedWhenTheAuthenticatorIsBuilt() {
+        for (id, secret) in [("", "secret"), ("id", ""), ("", "")] {
+            #expect(throws: ConfigurationException.invalidArgument("OAuth2 client credentials need both a client id and a client secret")) {
+                try OAuth2ClientCredentialsAuthenticator(
+                    host: "https://api.example.com", clientID: id, clientSecret: secret,
+                    tokenURL: "https://auth.example.com/token", scopes: ["read"])
+            }
+        }
     }
-    defer { server.stop() }
-    let auth = try OAuth2ClientCredentialsAuthenticator(
-      host: server.origin, clientID: "id", clientSecret: "sec", tokenURL: server.origin + "/token")
-    auth.setTokenListener { token in
-      if token.accessToken == "tok2" {
-        throw URLError(.cannotWriteToFile)
-      }
-    }
-    let client = try Client(authenticator: auth)
-    defer { client.close() }
 
-    let error = await #expect(throws: URLError.self) {
-      _ = try await client.request(method: "GET", path: "/v1/things")
+    // bhv: authoauthtwoclientcred018
+    @Test("a client id or client secret with a control character is refused when the authenticator is built")
+    func testAClientIDOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+        for (id, secret, credential) in [("a\r\nb", "secret", "client id"), ("id", "a\nb", "client secret"), ("id", "a\0b", "client secret")] {
+            #expect(throws: ConfigurationException.invalidArgument("OAuth2 \(credential) must not contain CR, LF, or NUL characters")) {
+                try OAuth2ClientCredentialsAuthenticator(
+                    host: "https://api.example.com", clientID: id, clientSecret: secret,
+                    tokenURL: "https://auth.example.com/token", scopes: ["read"])
+            }
+        }
     }
-    #expect(error?.code == .cannotWriteToFile)
-    #expect(server.requests.count == 3)
-  }
+
+    // bhv: authoauthtwoclientcred010
+    @Test("sends client credentials grant type")
+    func testSendsClientCredentialsGrantType() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+
+        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+        #expect(bodyString.contains("grant_type=client_credentials"))
+    }
+
+    // bhv: authoauthtwoclientcred011
+    @Test("the token request carries the client id and client secret")
+    func testTheTokenRequestCarriesTheClientIdAndClientSecret() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+
+        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+        #expect(bodyString.contains("client_id=my-client-id"))
+        #expect(bodyString.contains("client_secret=my-client-secret"))
+    }
+
+    // bhv: authoauthtwoclientcred016
+    @Test("the client credentials token request body uses a fixed parameter order")
+    func testTheClientCredentialsTokenRequestBodyUsesAFixedParameterOrder() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+
+        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+        #expect(bodyString
+            == "grant_type=client_credentials&client_id=my-client-id&client_secret=my-client-secret&scope=read+write")
+    }
+
+    /* The token request goes to the token URL that the security scheme declares. */
+    // bhv: misc063
+    @Test("a per scheme wrapper sends its token request to the token URL its security scheme declares")
+    func testAPerSchemeWrapperSendsItsTokenRequestToTheTokenURLItsSecuritySchemeDeclares() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+        let auth = try MachineAuthClientCredentialsAuthenticator(
+            host: "https://api.example.com", clientId: "cid", clientSecret: "sec", environment: [:])
+        auth.setApiClient(client)
+        _ = try await auth.authHeaders()
+        #expect(client.lastURL == "https://auth.example.com/oauth/token")
+    }
+
+    /* The client-credentials grant posts grant_type client_credentials and the scopes joined by a plus to the token URL. */
+    // bhv: auth050
+    @Test("the client credentials grant posts the declared scopes joined by a plus to the token URL")
+    func testTheClientCredentialsGrantPostsTheDeclaredScopesJoinedByAPlusToTheTokenURL() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+
+        #expect(client.lastMethod == "POST")
+        #expect(client.lastURL == "https://auth.example.com/token")
+        let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
+        #expect(body.split(separator: "&").contains("grant_type=client_credentials"))
+        #expect(body.split(separator: "&").contains("scope=read+write"))
+    }
+
+    /* A non-success token response surfaces as an OAuth2 server error that carries the status and the body. */
+    // bhv: auth054
+    @Test("a non success token response surfaces as an OAuth2 server error with status and body")
+    func testANonSuccessTokenResponseSurfacesAsAnOAuth2ServerErrorWithStatusAndBody() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "denied by policy", statusCode: 403))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        var caught: Error? = nil
+        do {
+            _ = try await auth.authHeaders()
+        } catch {
+            caught = error
+        }
+        let serverError = try #require(caught as? OAuth2ServerException)
+        #expect("\(serverError)".contains("403"))
+        #expect("\(serverError)".contains("denied by policy"))
+    }
+
+    /* A network failure during the token request reaches the caller unchanged. */
+    // bhv: auth055
+    @Test("a network failure during a token request reaches the caller unchanged")
+    func testANetworkFailureDuringATokenRequestReachesTheCallerUnchanged() async throws {
+        let client = MockApiClient()
+        client.failure = NetworkDown()
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        await #expect(throws: NetworkDown.self) {
+            _ = try await auth.authHeaders()
+        }
+    }
+
+    private struct NetworkDown: Error, Equatable {}
+
+    /* An expires_in is honoured only as a decimal number: a numeric one caches the token, any other value marks it stale. */
+    // bhv: auth056
+    @Test("an expires in value is honoured only as a decimal number otherwise the token is stale")
+    func testAnExpiresInValueIsHonouredOnlyAsADecimalNumberOtherwiseTheTokenIsStale() async throws {
+        do {
+            let client = MockApiClient()
+            client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+            client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+
+            let auth = try createAuthenticator()
+            auth.setApiClient(client)
+
+            #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok1"])
+            #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok1"])
+            #expect(client.responses.count == 1)
+        }
+        /* An expires_in that is not a decimal number marks the token as stale, so the next call fetches again. */
+        do {
+            let client = MockApiClient()
+            client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":\"soon\"}"))
+            client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+
+            let auth = try createAuthenticator()
+            auth.setApiClient(client)
+
+            #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok1"])
+            #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok2"])
+            #expect(client.responses.isEmpty)
+        }
+    }
+
+    // bhv: authoauthtwoclientcred013
+    @Test("the token request sends the configured scopes")
+    func testTheTokenRequestSendsTheConfiguredScopes() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+
+        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+        /* The scopes are one parameter, separated by a form-encoded space. */
+        #expect(bodyString.split(separator: "&").contains("scope=read+write"))
+    }
+
+    // bhv: authoauthtwoclientcred008
+    @Test("the access token is returned as a bearer authorization header")
+    func testTheAccessTokenIsReturnedAsABearerAuthorizationHeader() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok-abc\",\"expires_in\":3600}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        let headers = try await auth.authHeaders()
+
+        #expect(headers["Authorization"] == "Bearer tok-abc")
+    }
+
+    // bhv: authoauthtwoclientcred012
+    @Test("sends request to token url")
+    func testSendsRequestToTokenUrl() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+
+        #expect(client.lastURL == "https://auth.example.com/token")
+    }
+
+    /* Invalidating the token drops the cached one, so the next call asks the
+     * token endpoint again and sends the fresh token. */
+    // bhv: authoauthtwoclientcred005
+    @Test("invalidate access token drops the cached token so the next call fetches a new one")
+    func testInvalidateAccessTokenDropsTheCachedTokenSoTheNextCallFetchesANewOne() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok-old\",\"expires_in\":3600}"))
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok-new\",\"expires_in\":3600}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        #expect(try await auth.authHeaders()["Authorization"] == "Bearer tok-old")
+        auth.invalidateAccessToken()
+        #expect(try await auth.authHeaders()["Authorization"] == "Bearer tok-new")
+        #expect(client.responses.isEmpty)
+    }
+
+    /* RFC 3986 unreserved set: the tilde stays literal in the token request
+     * body, while * ! ' ( ) are percent-encoded and a space is sent as +. */
+    // bhv: authoauthtwoclientcred006
+    @Test("the token request body keeps tilde literal and percent encodes reserved punctuation")
+    func testTheTokenRequestBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
+
+        let auth = try OAuth2ClientCredentialsAuthenticator(
+            host: "https://api.example.com",
+            clientID: "id~*!'()",
+            clientSecret: "sec ret~*!'()",
+            tokenURL: "https://auth.example.com/token"
+        )
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+
+        let bodyString = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
+        #expect(bodyString.split(separator: "&").contains("client_id=id~%2A%21%27%28%29"))
+        #expect(bodyString.split(separator: "&").contains("client_secret=sec+ret~%2A%21%27%28%29"))
+    }
+
+    // bhv: authoauthtwoauthcode014
+    @Test("the authenticator reports the host it was configured with")
+    func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
+        let auth = try createAuthenticator()
+
+        #expect(auth.host() == "https://api.example.com")
+    }
+
+    // bhv: authscopes001
+    @Test("one token is requested and cached per scope set")
+    func testOneTokenIsRequestedAndCachedPerScopeSet() async throws {
+        // Three responses are enqueued: a fourth token request would trap on an empty array.
+        let client = MockApiClient()
+        for token in ["read", "write-read", "base"] {
+            client.responses.append(makeResponse(body: "{\"access_token\":\"\(token)\",\"expires_in\":3600}"))
+        }
+        let auth = try OAuth2ClientCredentialsAuthenticator(
+            host: "https://api.example.com", clientID: "my-client", clientSecret: "cs",
+            tokenURL: "https://auth.example.com/token", scopes: ["base"])
+        auth.setApiClient(client)
+
+        var tokens: [String] = []
+        for scopes in [["read"], ["write", "read"], ["read"], ["read", "write"], ["base"], []] {
+            let headers = try await auth.withScopes(scopes).authHeaders()
+            tokens.append(headers["Authorization"] ?? "")
+        }
+
+        #expect(tokens == ["Bearer read", "Bearer write-read", "Bearer read", "Bearer write-read", "Bearer base", "Bearer base"])
+    }
+
+    // bhv: authoauthtwoclientcred003
+    @Test("a fetched token is reused across calls")
+    func testAFetchedTokenIsReusedAcrossCalls() async throws {
+        // The token manager caches the access token until expiry, so two
+        // consecutive header requests reuse the same token and issue only a
+        // single token request. Only one response is enqueued; a second token
+        // fetch would removeFirst() from an empty array and trap, proving
+        // single-flight.
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"cached-cc-token\",\"expires_in\":3600}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        let headers1 = try await auth.authHeaders()
+        let headers2 = try await auth.authHeaders()
+
+        #expect(headers1["Authorization"] == "Bearer cached-cc-token")
+        #expect(headers2["Authorization"] == "Bearer cached-cc-token")
+    }
+
+    // oauth-cc-authheaders-error-swallow: a failed client-credentials token
+    // exchange must surface to the caller as a thrown error — NOT be swallowed
+    // into an empty header map that would send the API request
+    // unauthenticated and produce a confusing downstream 401.
+    // bhv: authoauthtwoclientcred015
+    @Test("token fetch error is surfaced not swallowed")
+    func testTokenFetchErrorIsSurfacedNotSwallowed() async throws {
+        let client = MockApiClient()
+        // Token endpoint returns a 500 — getAccessToken throws.
+        client.responses.append(makeResponse(body: "internal error", statusCode: 500))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        let error = await #expect(throws: OAuth2ServerException.self) {
+            _ = try await auth.authHeaders()
+        }
+        #expect(error?.statusCode == 500)
+        #expect(error?.rawBody == "internal error")
+    }
+
+    /* RFC 6749 section 2.3.1: only letters, digits and - . _ ~ stay literal
+     * in the Basic credentials, and * ! ' ( ) are percent-encoded. */
+    // bhv: authoauthtwoclientcred001
+    @Test("basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")
+    func testBasicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
+
+        let auth = try OAuth2ClientCredentialsAuthenticator(
+            host: "https://api.example.com",
+            clientID: "id~*!'()",
+            clientSecret: "sec ret~*!'()",
+            tokenURL: "https://auth.example.com/token",
+            clientAuthMethod: .basic
+        )
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+
+        let authHeader = client.lastHeaders["Authorization"] ?? ""
+        let b64 = String(authHeader.dropFirst("Basic ".count))
+        let decoded = String(data: Data(base64Encoded: b64) ?? Data(), encoding: .utf8)
+        #expect(decoded == "id~%2A%21%27%28%29:sec+ret~%2A%21%27%28%29")
+    }
+
+    // bhv: authoauthtwoclientcred002
+    @Test("basic auth url encodes client id and secret")
+    func testBasicAuthUrlEncodesClientIdAndSecret() async throws {
+        // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
+        // client_id and client_secret MUST be application/x-www-form-
+        // urlencoded BEFORE being joined with ':' and base64-encoded.
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
+
+        let auth = try OAuth2ClientCredentialsAuthenticator(
+            host: "https://api.example.com",
+            clientID: "id+with/special",
+            clientSecret: "secret&with=stuff",
+            tokenURL: "https://auth.example.com/token",
+            scopes: ["read"],
+            clientAuthMethod: .basic
+        )
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+
+        let authHeader = client.lastHeaders["Authorization"] ?? ""
+        #expect(authHeader.hasPrefix("Basic "))
+        let b64 = String(authHeader.dropFirst("Basic ".count))
+        let decodedData = Data(base64Encoded: b64) ?? Data()
+        let decoded = String(data: decodedData, encoding: .utf8) ?? ""
+        // Expected: form-urlencoded id ':' form-urlencoded secret
+        #expect(decoded == "id%2Bwith%2Fspecial:secret%26with%3Dstuff")
+    }
+
+    // bhv: authbasic006
+    @Test("the string form of the authenticator masks its secret")
+    func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
+        let auth = try createAuthenticator()
+        let description = String(describing: auth)
+        #expect(!description.contains("my-client-secret"))
+        #expect(description.contains("***"))
+        /* Everything except the secret stays visible. */
+        #expect(
+            description
+                == "OAuth2ClientCredentialsAuthenticator(host: https://api.example.com, clientID: my-client-id, clientSecret: ***, tokenURL: https://auth.example.com/token, scopes: [\"read\", \"write\"], clientAuthMethod: body)"
+        )
+        #expect(String(reflecting: auth) == description)
+        /* dump(_:) and Mirror(reflecting:) walk the stored properties, private ones included,
+         * so the redacted description is not enough: the reflection must hide the secret too. */
+        var dumped = ""
+        dump(auth, to: &dumped)
+        #expect(!dumped.contains("my-client-secret"), "dump leaked the secret: \(dumped)")
+        #expect(Mirror(reflecting: auth).children.isEmpty)
+    }
+
+    // MARK: - Generated scheme wrapper
+
+    /* The client-credentials securityScheme's wrapper carries the spec's
+     * token URL and scopes and masks the client secret. */
+    // bhv: authoauthtwoclientcred009
+    @Test("scheme wrapper sends the spec scopes to the spec token url")
+    func testSchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl() throws {
+        let auth = try MachineAuthClientCredentialsAuthenticator(
+            host: "https://api.example.com", clientId: "cid", clientSecret: "csecret")
+        #expect(
+            String(describing: auth)
+                == "MachineAuthClientCredentialsAuthenticator(host: https://api.example.com, clientID: cid, clientSecret: ***, tokenURL: https://auth.example.com/oauth/token, scopes: [\"pets:read\", \"pets:write\"], clientAuthMethod: \(ClientAuthMethod.body))"
+        )
+    }
+
+    // bhv: authoauthtwoauthcode025
+    @Test("the redacted repr shows the non secret fields")
+    func testTheRedactedReprShowsTheNonSecretFields() throws {
+        let auth = try OAuth2ClientCredentialsAuthenticator(
+            host: "https://api.example.com", clientID: "client-1", clientSecret: "masked-client-secret",
+            tokenURL: "https://auth.example.com/token")
+        #expect(auth.description.contains("clientID: client-1"))
+        #expect(auth.description.contains("tokenURL: https://auth.example.com/token"))
+        #expect(!auth.description.contains("masked-client-secret"))
+    }
+
+    /* A new grant without expires_in clears the expiry of the previous token, so the new token is kept until invalidated. */
+    // bhv: misc198
+    @Test("a new client credentials grant without expires in clears the expiry of the previous token")
+    func testANewClientCredentialsGrantWithoutExpiresInClearsTheExpiryOfThePreviousToken() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":0}"))
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\"}"))
+
+        let auth = try createAuthenticator()
+        auth.setApiClient(client)
+
+        _ = try await auth.authHeaders()
+        _ = try await auth.authHeaders()
+        #expect(try await auth.authHeaders() == ["Authorization": "Bearer tok2"])
+        #expect(client.responses.isEmpty)
+    }
+
+    /* The client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication. */
+    // bhv: authoauthtwoclientcred950
+    @Test("the client credentials authenticator sends its token parameters and tells the listener and revokes")
+    func testTheAuthenticatorSendsItsTokenParametersAndTellsTheListenerAndRevokes() async throws {
+        let client = MockApiClient()
+        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+        client.responses.append(makeResponse(body: ""))
+        let auth = try OAuth2ClientCredentialsAuthenticator(
+            host: "https://api.example.com", clientID: "my-client-id", clientSecret: "my-client-secret",
+            tokenURL: "https://auth.example.com/token", clientAuthMethod: .basic)
+        auth.setApiClient(client)
+        auth.setTokenParams(["audience": "a"])
+        let saved = SavedTokens()
+        auth.setTokenListener { saved.append($0) }
+
+        _ = try await auth.authHeaders()
+        let grant = client.lastBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        #expect(grant.hasSuffix("&audience=a"))
+        #expect(saved.tokens.map(\.accessToken) == ["tok1"])
+
+        try await auth.revokeToken(revocationURL: "https://auth.example.com/revoke")
+        let revocation = client.lastBody.flatMap { String(data: $0, encoding: .utf8) }
+        #expect(client.lastURL == "https://auth.example.com/revoke")
+        #expect(
+            revocation
+                == "token=tok1&token_type_hint=access_token")
+        #expect(client.lastHeaders["Authorization"] == "Basic " + Data("my-client-id:my-client-secret".utf8).base64EncodedString())
+    }
+
+    /* An error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401. */
+    // bhv: authintegration950
+    @Test("an error of the token listener on the renewal after a 401 reaches the caller")
+    func testAnErrorOfTheTokenListenerOnTheRenewalAfterA401ReachesTheCaller() async throws {
+        let issued = SavedTokens()
+        let server = try LoopbackServer.mount { request, _ in
+            guard request.target == "/token" else { return LoopbackResponse(status: 401) }
+            issued.append(OAuth2Token(accessToken: ""))
+            return .ok("{\"access_token\":\"tok\(issued.tokens.count)\"}")
+        }
+        defer { server.stop() }
+        let auth = try OAuth2ClientCredentialsAuthenticator(
+            host: server.origin, clientID: "id", clientSecret: "sec", tokenURL: server.origin + "/token")
+        auth.setTokenListener { token in
+            if token.accessToken == "tok2" {
+                throw URLError(.cannotWriteToFile)
+            }
+        }
+        let client = try Client(authenticator: auth)
+        defer { client.close() }
+
+        let error = await #expect(throws: URLError.self) {
+            _ = try await client.request(method: "GET", path: "/v1/things")
+        }
+        #expect(error?.code == .cannotWriteToFile)
+        #expect(server.requests.count == 3)
+    }
 }

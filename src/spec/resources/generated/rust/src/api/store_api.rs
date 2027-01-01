@@ -16,19 +16,19 @@ use std::sync::Arc;
 use crate::api::base_api::BaseApi;
 use crate::api::base_api::CallAuth;
 use crate::api::base_api::OperationCall;
-use crate::api::options::*;
 use crate::api_client::ApiClient;
 use crate::api_client::MultipartValue;
+use crate::errors::api_exception::ApiException;
 use crate::api_result::ApiResult;
 use crate::auth::Authenticator;
-use crate::configuration::Configuration;
-use crate::errors::api_exception::ApiException;
 use crate::json_lines_stream::JsonLinesStream;
-use crate::models::*;
-use crate::object_serializer;
 use crate::sse_stream::SseStream;
 use crate::stream_options::StreamOptions;
+use crate::configuration::Configuration;
+use crate::models::*;
+use crate::object_serializer;
 use crate::value_serializer;
+use crate::api::options::*;
 use crate::value_serializer::SerializedValue;
 
 /// Per-operation server URL trait for get_memo.
@@ -39,139 +39,123 @@ pub trait GetMemoServer {
 
 /// Memos
 #[derive(Debug, Clone)]
-pub struct GetMemoServerMemos {}
+pub struct GetMemoServerMemos {
+}
 
 impl GetMemoServer for GetMemoServerMemos {
     fn get_url(&self) -> String {
+
         "https://memos.example.com/v1".to_string()
     }
 }
 
 /// What the specification says about the `audit_shelves` operation.
-const AUDIT_SHELVES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "auditShelves",
-        method: "GET",
-        url_template: "/store/shelf-audit",
-        tags: &["store"],
-        summary: "Audit the shelves, answering with the slots or with a task that was accepted",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const AUDIT_SHELVES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "auditShelves",
+    method: "GET",
+    url_template: "/store/shelf-audit",
+    tags: &["store"],
+    summary: "Audit the shelves, answering with the slots or with a task that was accepted",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `auditr153` operation.
-const AUDITR153_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "AUDIT_r153",
-        method: "GET",
-        url_template: "/store/tickets/audits",
-        tags: &["store"],
-        summary: "Checks the ticket audit log",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const AUDITR153_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "AUDIT_r153",
+    method: "GET",
+    url_template: "/store/tickets/audits",
+    tags: &["store"],
+    summary: "Checks the ticket audit log",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `count_shelves` operation.
-const COUNT_SHELVES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "countShelves",
-        method: "GET",
-        url_template: "/store/shelf-count",
-        tags: &["store"],
-        summary: "Count the shelves, answering with the counts or with a task that was accepted",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const COUNT_SHELVES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "countShelves",
+    method: "GET",
+    url_template: "/store/shelf-count",
+    tags: &["store"],
+    summary: "Count the shelves, answering with the counts or with a task that was accepted",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `create_account` operation.
-const CREATE_ACCOUNT_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "createAccount",
-        method: "POST",
-        url_template: "/store/account",
-        tags: &["store"],
-        summary: "Create an account",
-        deprecated: false,
-        security: &[],
-        extensions: &[("x-fern-retries", "{\"disabled\":true}")],
-    };
+const CREATE_ACCOUNT_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "createAccount",
+    method: "POST",
+    url_template: "/store/account",
+    tags: &["store"],
+    summary: "Create an account",
+    deprecated: false,
+    security: &[],
+    extensions: &[("x-fern-retries", "{\"disabled\":true}")],
+};
 
 /// What the specification says about the `delete_order` operation.
-const DELETE_ORDER_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "deleteOrder",
-        method: "DELETE",
-        url_template: "/store/order/{orderId}",
-        tags: &["store"],
-        summary: "Delete purchase order by ID",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const DELETE_ORDER_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "deleteOrder",
+    method: "DELETE",
+    url_template: "/store/order/{orderId}",
+    tags: &["store"],
+    summary: "Delete purchase order by ID",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `export_order_lines` operation.
-const EXPORT_ORDER_LINES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "exportOrderLines",
-        method: "GET",
-        url_template: "/store/orders/lines",
-        tags: &["store"],
-        summary: "Exports every order as JSON Lines, with an item schema beside the array schema",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const EXPORT_ORDER_LINES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "exportOrderLines",
+    method: "GET",
+    url_template: "/store/orders/lines",
+    tags: &["store"],
+    summary: "Exports every order as JSON Lines, with an item schema beside the array schema",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `export_order_parts` operation.
-const EXPORT_ORDER_PARTS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "exportOrderParts",
-        method: "GET",
-        url_template: "/store/orders/parts",
-        tags: &["store"],
-        summary: "Exports every order as a multipart/mixed body, one order per part",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const EXPORT_ORDER_PARTS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "exportOrderParts",
+    method: "GET",
+    url_template: "/store/orders/parts",
+    tags: &["store"],
+    summary: "Exports every order as a multipart/mixed body, one order per part",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `export_orders` operation.
-const EXPORT_ORDERS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "exportOrders",
-        method: "GET",
-        url_template: "/store/orders/export",
-        tags: &["store"],
-        summary: "Exports every order as JSON Lines",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const EXPORT_ORDERS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "exportOrders",
+    method: "GET",
+    url_template: "/store/orders/export",
+    tags: &["store"],
+    summary: "Exports every order as JSON Lines",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `export_orders_sequence` operation.
-const EXPORT_ORDERS_SEQUENCE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "exportOrdersSequence",
-        method: "GET",
-        url_template: "/store/orders/sequence",
-        tags: &["store"],
-        summary: "Exports every order as a JSON text sequence",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const EXPORT_ORDERS_SEQUENCE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "exportOrdersSequence",
+    method: "GET",
+    url_template: "/store/orders/sequence",
+    tags: &["store"],
+    summary: "Exports every order as a JSON text sequence",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `export_shelves` operation.
 const EXPORT_SHELVES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
@@ -186,104 +170,88 @@ const EXPORT_SHELVES_METADATA: crate::operation_metadata::OperationMetadata = cr
 };
 
 /// What the specification says about the `follow_orders` operation.
-const FOLLOW_ORDERS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "followOrders",
-        method: "GET",
-        url_template: "/store/orders/feed",
-        tags: &["store"],
-        summary: "Returns the latest order change, or streams the changes as server-sent events",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const FOLLOW_ORDERS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "followOrders",
+    method: "GET",
+    url_template: "/store/orders/feed",
+    tags: &["store"],
+    summary: "Returns the latest order change, or streams the changes as server-sent events",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_audit_trail` operation.
-const GET_AUDIT_TRAIL_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getAuditTrail",
-        method: "GET",
-        url_template: "/store/audit",
-        tags: &["store"],
-        summary: "Read the audit trail, which needs a bearer token and an API key together",
-        deprecated: false,
-        security: &[&[
-            crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            },
-            crate::operation_metadata::SecurityRequirement {
-                scheme: "apiKeyHeader",
-                scopes: &[],
-            },
-        ]],
-        extensions: &[],
-    };
+const GET_AUDIT_TRAIL_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getAuditTrail",
+    method: "GET",
+    url_template: "/store/audit",
+    tags: &["store"],
+    summary: "Read the audit trail, which needs a bearer token and an API key together",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }, crate::operation_metadata::SecurityRequirement { scheme: "apiKeyHeader", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_by_swatch` operation.
-const GET_BY_SWATCH_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getBySwatch",
-        method: "GET",
-        url_template: "/store/by-swatch/{pathSwatch}",
-        tags: &["store"],
-        summary: "Echoes a swatch supplied via path, query and header parameters.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_BY_SWATCH_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getBySwatch",
+    method: "GET",
+    url_template: "/store/by-swatch/{pathSwatch}",
+    tags: &["store"],
+    summary: "Echoes a swatch supplied via path, query and header parameters.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_defaults` operation.
-const GET_DEFAULTS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getDefaults",
-        method: "GET",
-        url_template: "/store/defaults",
-        tags: &["store"],
-        summary: "Returns a model exercising schema defaults on deserialize.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_DEFAULTS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getDefaults",
+    method: "GET",
+    url_template: "/store/defaults",
+    tags: &["store"],
+    summary: "Returns a model exercising schema defaults on deserialize.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_department` operation.
-const GET_DEPARTMENT_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getDepartment",
-        method: "GET",
-        url_template: "/store/department",
-        tags: &["store"],
-        summary: "Returns a department (mutual-recursion codegen fixture).",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_DEPARTMENT_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getDepartment",
+    method: "GET",
+    url_template: "/store/department",
+    tags: &["store"],
+    summary: "Returns a department (mutual-recursion codegen fixture).",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_grouped_categories` operation.
-const GET_GROUPED_CATEGORIES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getGroupedCategories",
-        method: "GET",
-        url_template: "/store/grouped-categories",
-        tags: &["store"],
-        summary: "Returns categories grouped into an array of string-keyed maps.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_GROUPED_CATEGORIES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getGroupedCategories",
+    method: "GET",
+    url_template: "/store/grouped-categories",
+    tags: &["store"],
+    summary: "Returns categories grouped into an array of string-keyed maps.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_inventory` operation.
-const GET_INVENTORY_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getInventory",
-        method: "GET",
-        url_template: "/store/inventory",
-        tags: &["store"],
-        summary: "Returns pet inventories by status",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_INVENTORY_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getInventory",
+    method: "GET",
+    url_template: "/store/inventory",
+    tags: &["store"],
+    summary: "Returns pet inventories by status",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_ledger_entry` operation.
 const GET_LEDGER_ENTRY_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
@@ -298,91 +266,76 @@ const GET_LEDGER_ENTRY_METADATA: crate::operation_metadata::OperationMetadata = 
 };
 
 /// What the specification says about the `get_matrix` operation.
-const GET_MATRIX_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getMatrix",
-        method: "GET",
-        url_template: "/store/matrix",
-        tags: &["store"],
-        summary: "Returns a matrix as an array of integer arrays.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_MATRIX_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getMatrix",
+    method: "GET",
+    url_template: "/store/matrix",
+    tags: &["store"],
+    summary: "Returns a matrix as an array of integer arrays.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_memo` operation.
-const GET_MEMO_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getMemo",
-        method: "GET",
-        url_template: "/store/memos/{memoId}",
-        tags: &["store"],
-        summary: "Reads a memo from the server its path declares",
-        deprecated: false,
-        security: &[],
-        extensions: &[("x-audience", "\"internal-tools\"")],
-    };
+const GET_MEMO_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getMemo",
+    method: "GET",
+    url_template: "/store/memos/{memoId}",
+    tags: &["store"],
+    summary: "Reads a memo from the server its path declares",
+    deprecated: false,
+    security: &[],
+    extensions: &[("x-audience", "\"internal-tools\"")],
+};
 
 /// What the specification says about the `get_native_amount` operation.
-const GET_NATIVE_AMOUNT_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getNativeAmount",
-        method: "GET",
-        url_template: "/store/native-values/amount",
-        tags: &["store"],
-        summary: "Reads one exact decimal as the whole response body.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_NATIVE_AMOUNT_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getNativeAmount",
+    method: "GET",
+    url_template: "/store/native-values/amount",
+    tags: &["store"],
+    summary: "Reads one exact decimal as the whole response body.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_native_values` operation.
-const GET_NATIVE_VALUES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getNativeValues",
-        method: "GET",
-        url_template: "/store/native-values",
-        tags: &["store"],
-        summary: "Reads values of the formats the SDKs type natively.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_NATIVE_VALUES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getNativeValues",
+    method: "GET",
+    url_template: "/store/native-values",
+    tags: &["store"],
+    summary: "Reads values of the formats the SDKs type natively.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_order_by_id` operation.
-const GET_ORDER_BY_ID_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getOrderById",
-        method: "GET",
-        url_template: "/store/order/{orderId}",
-        tags: &["store"],
-        summary: "Find purchase order by ID",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const GET_ORDER_BY_ID_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getOrderById",
+    method: "GET",
+    url_template: "/store/order/{orderId}",
+    tags: &["store"],
+    summary: "Find purchase order by ID",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_order_by_tracking_id` operation.
-const GET_ORDER_BY_TRACKING_ID_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getOrderByTrackingId",
-        method: "GET",
-        url_template: "/store/order/by-tracking/{trackingId}",
-        tags: &["store"],
-        summary: "Find purchase order by tracking id",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_ORDER_BY_TRACKING_ID_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getOrderByTrackingId",
+    method: "GET",
+    url_template: "/store/order/by-tracking/{trackingId}",
+    tags: &["store"],
+    summary: "Find purchase order by tracking id",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_stock_item` operation.
 const GET_STOCK_ITEM_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
@@ -397,308 +350,268 @@ const GET_STOCK_ITEM_METADATA: crate::operation_metadata::OperationMetadata = cr
 };
 
 /// What the specification says about the `get_swatch` operation.
-const GET_SWATCH_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getSwatch",
-        method: "GET",
-        url_template: "/store/swatch",
-        tags: &["store"],
-        summary: "Returns a bare enum (value-type response codegen fixture).",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_SWATCH_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getSwatch",
+    method: "GET",
+    url_template: "/store/swatch",
+    tags: &["store"],
+    summary: "Returns a bare enum (value-type response codegen fixture).",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_swatch_groups` operation.
-const GET_SWATCH_GROUPS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getSwatchGroups",
-        method: "GET",
-        url_template: "/store/swatch-groups",
-        tags: &["store"],
-        summary: "Returns swatches grouped as an array of string-keyed enum maps.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_SWATCH_GROUPS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getSwatchGroups",
+    method: "GET",
+    url_template: "/store/swatch-groups",
+    tags: &["store"],
+    summary: "Returns swatches grouped as an array of string-keyed enum maps.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_timestamp_groups` operation.
-const GET_TIMESTAMP_GROUPS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getTimestampGroups",
-        method: "GET",
-        url_template: "/store/timestamp-groups",
-        tags: &["store"],
-        summary: "Returns timestamps grouped as an array of string-keyed maps.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_TIMESTAMP_GROUPS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getTimestampGroups",
+    method: "GET",
+    url_template: "/store/timestamp-groups",
+    tags: &["store"],
+    summary: "Returns timestamps grouped as an array of string-keyed maps.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_tree` operation.
-const GET_TREE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getTree",
-        method: "GET",
-        url_template: "/store/tree",
-        tags: &["store"],
-        summary: "Returns a self-referential tree (recursive-type codegen fixture)",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_TREE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getTree",
+    method: "GET",
+    url_template: "/store/tree",
+    tags: &["store"],
+    summary: "Returns a self-referential tree (recursive-type codegen fixture)",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `get_workspace` operation.
-const GET_WORKSPACE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "getWorkspace",
-        method: "GET",
-        url_template: "/store/workspaces/{quote}",
-        tags: &["store"],
-        summary: "Reads a workspace",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const GET_WORKSPACE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "getWorkspace",
+    method: "GET",
+    url_template: "/store/workspaces/{quote}",
+    tags: &["store"],
+    summary: "Reads a workspace",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `head_memo` operation.
-const HEAD_MEMO_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "headMemo",
-        method: "HEAD",
-        url_template: "/store/memos/{memoId}/revisions",
-        tags: &["store"],
-        summary: "Checks that a memo exists with a HEAD request",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const HEAD_MEMO_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "headMemo",
+    method: "HEAD",
+    url_template: "/store/memos/{memoId}/revisions",
+    tags: &["store"],
+    summary: "Checks that a memo exists with a HEAD request",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `list_native_amounts` operation.
-const LIST_NATIVE_AMOUNTS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "listNativeAmounts",
-        method: "GET",
-        url_template: "/store/native-values/amounts",
-        tags: &["store"],
-        summary: "Reads a list of exact decimals as the whole response body.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const LIST_NATIVE_AMOUNTS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "listNativeAmounts",
+    method: "GET",
+    url_template: "/store/native-values/amounts",
+    tags: &["store"],
+    summary: "Reads a list of exact decimals as the whole response body.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `lookup_account` operation.
-const LOOKUP_ACCOUNT_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "lookupAccount",
-        method: "GET",
-        url_template: "/store/account/lookup",
-        tags: &["store"],
-        summary: "Looks an account up by a password-formatted query and header value",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const LOOKUP_ACCOUNT_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "lookupAccount",
+    method: "GET",
+    url_template: "/store/account/lookup",
+    tags: &["store"],
+    summary: "Looks an account up by a password-formatted query and header value",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `options_memo` operation.
-const OPTIONS_MEMO_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "optionsMemo",
-        method: "OPTIONS",
-        url_template: "/store/memos/{memoId}/revisions",
-        tags: &["store"],
-        summary: "Lists the methods a memo accepts with an OPTIONS request",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const OPTIONS_MEMO_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "optionsMemo",
+    method: "OPTIONS",
+    url_template: "/store/memos/{memoId}/revisions",
+    tags: &["store"],
+    summary: "Lists the methods a memo accepts with an OPTIONS request",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `patch_memo` operation.
-const PATCH_MEMO_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "patchMemo",
-        method: "PATCH",
-        url_template: "/store/memos/{memoId}/revisions",
-        tags: &["store"],
-        summary: "Changes a memo with a PATCH request",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const PATCH_MEMO_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "patchMemo",
+    method: "PATCH",
+    url_template: "/store/memos/{memoId}/revisions",
+    tags: &["store"],
+    summary: "Changes a memo with a PATCH request",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `place_order` operation.
-const PLACE_ORDER_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "placeOrder",
-        method: "POST",
-        url_template: "/store/order",
-        tags: &["store"],
-        summary: "Place an order for a pet",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const PLACE_ORDER_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "placeOrder",
+    method: "POST",
+    url_template: "/store/order",
+    tags: &["store"],
+    summary: "Place an order for a pet",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `plan_shelves` operation.
-const PLAN_SHELVES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "planShelves",
-        method: "POST",
-        url_template: "/store/shelf-plan",
-        tags: &["store"],
-        summary: "Plan the shelves",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const PLAN_SHELVES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "planShelves",
+    method: "POST",
+    url_template: "/store/shelf-plan",
+    tags: &["store"],
+    summary: "Plan the shelves",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `reserve_stock` operation.
-const RESERVE_STOCK_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "reserveStock",
-        method: "POST",
-        url_template: "/store/reservation",
-        tags: &["store"],
-        summary: "Reserve stock, answering with the existing or a new reservation",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const RESERVE_STOCK_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "reserveStock",
+    method: "POST",
+    url_template: "/store/reservation",
+    tags: &["store"],
+    summary: "Reserve stock, answering with the existing or a new reservation",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `search_store` operation.
-const SEARCH_STORE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "searchStore",
-        method: "GET",
-        url_template: "/store/search",
-        tags: &["store"],
-        summary: "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const SEARCH_STORE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "searchStore",
+    method: "GET",
+    url_template: "/store/search",
+    tags: &["store"],
+    summary: "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `submit_allowance` operation.
-const SUBMIT_ALLOWANCE_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "submitAllowance",
-        method: "POST",
-        url_template: "/store/allowance",
-        tags: &["store"],
-        summary: "Submit an allowance whose schema uses every validation keyword",
-        deprecated: false,
-        security: &[
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBasic",
-                scopes: &[],
-            }],
-            &[crate::operation_metadata::SecurityRequirement {
-                scheme: "petStoreBearer",
-                scopes: &[],
-            }],
-        ],
-        extensions: &[],
-    };
+const SUBMIT_ALLOWANCE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "submitAllowance",
+    method: "POST",
+    url_template: "/store/allowance",
+    tags: &["store"],
+    summary: "Submit an allowance whose schema uses every validation keyword",
+    deprecated: false,
+    security: &[&[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBasic", scopes: &[] }], &[crate::operation_metadata::SecurityRequirement { scheme: "petStoreBearer", scopes: &[] }]],
+    extensions: &[],
+};
 
 /// What the specification says about the `submit_ticket` operation.
-const SUBMIT_TICKET_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "submitTicket",
-        method: "POST",
-        url_template: "/store/tickets",
-        tags: &["store"],
-        summary: "Submits a support ticket",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const SUBMIT_TICKET_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "submitTicket",
+    method: "POST",
+    url_template: "/store/tickets",
+    tags: &["store"],
+    summary: "Submits a support ticket",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `submit_ticket_0` operation.
-const SUBMIT_TICKET_0_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "SubmitTicket",
-        method: "POST",
-        url_template: "/store/tickets/resubmissions",
-        tags: &["store"],
-        summary: "Submits the last ticket again",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const SUBMIT_TICKET_0_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "SubmitTicket",
+    method: "POST",
+    url_template: "/store/tickets/resubmissions",
+    tags: &["store"],
+    summary: "Submits the last ticket again",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `tickets_settings` operation.
-const TICKETS_SETTINGS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "tickets/settings",
-        method: "GET",
-        url_template: "/store/tickets/settings/{ticketCode}",
-        tags: &["store"],
-        summary: "Reads the settings of a ticket",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const TICKETS_SETTINGS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "tickets/settings",
+    method: "GET",
+    url_template: "/store/tickets/settings/{ticketCode}",
+    tags: &["store"],
+    summary: "Reads the settings of a ticket",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `trace_memo` operation.
-const TRACE_MEMO_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "traceMemo",
-        method: "TRACE",
-        url_template: "/store/memos/{memoId}/revisions",
-        tags: &["store"],
-        summary: "Echoes a memo request with a TRACE request",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const TRACE_MEMO_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "traceMemo",
+    method: "TRACE",
+    url_template: "/store/memos/{memoId}/revisions",
+    tags: &["store"],
+    summary: "Echoes a memo request with a TRACE request",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `watch_notices` operation.
-const WATCH_NOTICES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "watchNotices",
-        method: "GET",
-        url_template: "/store/notices",
-        tags: &["store"],
-        summary: "Streams plain text notices as server-sent events",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const WATCH_NOTICES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "watchNotices",
+    method: "GET",
+    url_template: "/store/notices",
+    tags: &["store"],
+    summary: "Streams plain text notices as server-sent events",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `watch_order_envelopes` operation.
-const WATCH_ORDER_ENVELOPES_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "watchOrderEnvelopes",
-        method: "GET",
-        url_template: "/store/orders/envelopes",
-        tags: &["store"],
-        summary: "Streams order changes as server-sent events whose data is JSON",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const WATCH_ORDER_ENVELOPES_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "watchOrderEnvelopes",
+    method: "GET",
+    url_template: "/store/orders/envelopes",
+    tags: &["store"],
+    summary: "Streams order changes as server-sent events whose data is JSON",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// What the specification says about the `watch_orders` operation.
-const WATCH_ORDERS_METADATA: crate::operation_metadata::OperationMetadata =
-    crate::operation_metadata::OperationMetadata {
-        operation_id: "watchOrders",
-        method: "GET",
-        url_template: "/store/orders/events",
-        tags: &["store"],
-        summary: "Streams order changes as server-sent events",
-        deprecated: false,
-        security: &[],
-        extensions: &[],
-    };
+const WATCH_ORDERS_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
+    operation_id: "watchOrders",
+    method: "GET",
+    url_template: "/store/orders/events",
+    tags: &["store"],
+    summary: "Streams order changes as server-sent events",
+    deprecated: false,
+    security: &[],
+    extensions: &[],
+};
 
 /// StoreApi provides methods for the Store API group.
 /// Access to Petstore orders
@@ -721,11 +634,7 @@ impl std::default::Default for StoreApi {
 
 impl StoreApi {
     /// Creates a new StoreApi instance.
-    pub fn new(
-        api_client: Arc<dyn ApiClient>,
-        config: Configuration,
-        authenticator: Option<Arc<dyn Authenticator>>,
-    ) -> Self {
+    pub fn new(api_client: Arc<dyn ApiClient>, config: Configuration, authenticator: Option<Arc<dyn Authenticator>>) -> Self {
         Self {
             base: BaseApi::new(api_client, config, authenticator),
         }
@@ -748,10 +657,7 @@ impl StoreApi {
     }
 
     /// Sets the default query parameters of this API.
-    pub(crate) fn with_default_query_params(
-        mut self,
-        params: Vec<(String, crate::json_value::JsonValue)>,
-    ) -> Self {
+    pub(crate) fn with_default_query_params(mut self, params: Vec<(String, crate::json_value::JsonValue)>) -> Self {
         self.base = self.base.with_default_query_params(params);
         self
     }
@@ -763,8 +669,12 @@ impl StoreApi {
     pub async fn audit_shelves(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> Result<AuditShelvesResponse, crate::Error> {
-        let result = self.audit_shelves_with_http_info(options).await?;
+        let result = self.audit_shelves_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -788,12 +698,18 @@ impl StoreApi {
     pub async fn audit_shelves_with_http_info(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> Result<ApiResult<AuditShelvesResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.audit_shelves_prepared_call(options, None)?;
+        let call =
+self.audit_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.audit_shelves_invoke(call).await?)
     }
 
@@ -805,8 +721,14 @@ impl StoreApi {
     pub async fn audit_shelves_as_request(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.audit_shelves_prepared_call(options, None)?;
+        let call =
+self.audit_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -818,12 +740,15 @@ impl StoreApi {
     pub async fn audit_shelves_with_streaming_response(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.audit_shelves_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.audit_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the audit_shelves operation and describes its call,
@@ -884,18 +809,13 @@ impl StoreApi {
          * the variant the ACTUAL status code declares. A 2xx status the
          * operation does not declare falls back to the union's own decoding. */
         self.base
-            .invoke_api_for_status_union::<AuditShelvesResponse, _>(
-                call.params(),
-                |status, body| match status {
-                    200 => Ok(object_serializer::deserialize::<Vec<ShelfSlot>>(body)?
-                        .map(AuditShelvesResponse::VecShelfSlot)),
-                    202 => Ok(object_serializer::deserialize::<
-                        std::collections::HashMap<String, crate::json_value::JsonValue>,
-                    >(body)?
+            .invoke_api_for_status_union::<AuditShelvesResponse, _>(call.params(), |status, body| match status {
+                200 => Ok(object_serializer::deserialize::<Vec<ShelfSlot>>(body)?
+                    .map(AuditShelvesResponse::VecShelfSlot)),
+                202 => Ok(object_serializer::deserialize::<std::collections::HashMap<String, crate::json_value::JsonValue>>(body)?
                     .map(AuditShelvesResponse::StdCollectionsHashMapStringCrateJsonValueJsonValue)),
-                    _ => object_serializer::deserialize::<AuditShelvesResponse>(body),
-                },
-            )
+                _ => object_serializer::deserialize::<AuditShelvesResponse>(body),
+            })
             .await
     }
 
@@ -903,8 +823,15 @@ impl StoreApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: store
-    pub async fn auditr153(&self, options: Option<&Auditr153Options>) -> Result<(), crate::Error> {
-        let result = self.auditr153_with_http_info(options).await?;
+    pub async fn auditr153(
+        &self,
+        options: Option<&Auditr153Options>,
+
+    ) -> Result<(), crate::Error> {
+        let result = self.auditr153_with_http_info(
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -915,12 +842,18 @@ impl StoreApi {
     pub async fn auditr153_with_http_info(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.auditr153_prepared_call(options, None)?;
+        let call =
+self.auditr153_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.auditr153_invoke(call).await?)
     }
 
@@ -932,8 +865,14 @@ impl StoreApi {
     pub async fn auditr153_as_request(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.auditr153_prepared_call(options, None)?;
+        let call =
+self.auditr153_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1001,8 +940,12 @@ impl StoreApi {
     pub async fn count_shelves(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> Result<CountShelvesResponse, crate::Error> {
-        let result = self.count_shelves_with_http_info(options).await?;
+        let result = self.count_shelves_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -1026,12 +969,18 @@ impl StoreApi {
     pub async fn count_shelves_with_http_info(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> Result<ApiResult<CountShelvesResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.count_shelves_prepared_call(options, None)?;
+        let call =
+self.count_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.count_shelves_invoke(call).await?)
     }
 
@@ -1043,8 +992,14 @@ impl StoreApi {
     pub async fn count_shelves_as_request(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.count_shelves_prepared_call(options, None)?;
+        let call =
+self.count_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1056,12 +1011,15 @@ impl StoreApi {
     pub async fn count_shelves_with_streaming_response(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.count_shelves_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.count_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the count_shelves operation and describes its call,
@@ -1122,18 +1080,13 @@ impl StoreApi {
          * the variant the ACTUAL status code declares. A 2xx status the
          * operation does not declare falls back to the union's own decoding. */
         self.base
-            .invoke_api_for_status_union::<CountShelvesResponse, _>(
-                call.params(),
-                |status, body| match status {
-                    200 => Ok(object_serializer::deserialize::<ShelfCounts>(body)?
-                        .map(CountShelvesResponse::ShelfCounts)),
-                    203 => Ok(object_serializer::deserialize::<
-                        std::collections::HashMap<String, ShelfSlot>,
-                    >(body)?
+            .invoke_api_for_status_union::<CountShelvesResponse, _>(call.params(), |status, body| match status {
+                200 => Ok(object_serializer::deserialize::<ShelfCounts>(body)?
+                    .map(CountShelvesResponse::ShelfCounts)),
+                203 => Ok(object_serializer::deserialize::<std::collections::HashMap<String, ShelfSlot>>(body)?
                     .map(CountShelvesResponse::StdCollectionsHashMapStringShelfSlot)),
-                    _ => object_serializer::deserialize::<CountShelvesResponse>(body),
-                },
-            )
+                _ => object_serializer::deserialize::<CountShelvesResponse>(body),
+            })
             .await
     }
 
@@ -1146,8 +1099,13 @@ impl StoreApi {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> Result<Account, crate::Error> {
-        let result = self.create_account_with_http_info(account, options).await?;
+        let result = self.create_account_with_http_info(
+            account,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -1173,12 +1131,19 @@ impl StoreApi {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> Result<ApiResult<Account>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.create_account_prepared_call(account, options, None)?;
+        let call =
+self.create_account_prepared_call(
+            account,
+            options,
+
+            None,
+        )?;
         Ok(self.create_account_invoke(call).await?)
     }
 
@@ -1192,8 +1157,15 @@ impl StoreApi {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.create_account_prepared_call(account, options, None)?;
+        let call =
+self.create_account_prepared_call(
+            account,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1207,12 +1179,16 @@ impl StoreApi {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.create_account_prepared_call(account, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.create_account_prepared_call(
+            account,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the create_account operation and describes its call,
@@ -1255,10 +1231,7 @@ impl StoreApi {
             accepts: vec!["application/json"],
             content_type: request_content_type.to_string(),
             return_type: "Account",
-            call: crate::api::base_api::CallOptions {
-                max_retries: Some(0),
-                ..options.map(|o| o.call_options()).unwrap_or_default()
-            },
+            call: crate::api::base_api::CallOptions { max_retries: Some(0), ..options.map(|o| o.call_options()).unwrap_or_default() },
             error_schemas: &[],
             /* security-none suppression: this operation is declared
              * `security: []` (explicitly unauthenticated). NoAuth makes BaseApi
@@ -1274,9 +1247,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Account>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Account>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Account>(call.params()).await
     }
 
     /// Delete purchase order by ID
@@ -1294,8 +1265,13 @@ impl StoreApi {
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self.delete_order_with_http_info(order_id, options).await?;
+        let result = self.delete_order_with_http_info(
+            order_id,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -1308,12 +1284,19 @@ impl StoreApi {
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.delete_order_prepared_call(order_id, options, None)?;
+        let call =
+self.delete_order_prepared_call(
+            order_id,
+            options,
+
+            None,
+        )?;
         Ok(self.delete_order_invoke(call).await?)
     }
 
@@ -1327,8 +1310,15 @@ impl StoreApi {
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.delete_order_prepared_call(order_id, options, None)?;
+        let call =
+self.delete_order_prepared_call(
+            order_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1348,16 +1338,12 @@ impl StoreApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/store/order/{orderId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "orderId",
-            Some(&object_serializer::stringify_param(
-                "orderId", &order_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("orderId", &order_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -1400,24 +1386,10 @@ impl StoreApi {
             call: options.map(|o| o.call_options()).unwrap_or_default(),
             error_schemas: &[
                 ("400", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("Invalid ID supplied"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Invalid ID supplied"))
                 }),
                 ("404", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("Order not found"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Order not found"))
                 }),
             ],
             /* Secured operation: pass the resolved credential; without one
@@ -1450,7 +1422,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<JsonLinesStream<Order>, crate::Error> {
-        let call = self.export_order_lines_prepared_call(options, None)?;
+        let call =
+self.export_order_lines_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.export_order_lines_invoke(call, stream_options).await?)
     }
 
@@ -1465,7 +1442,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.export_order_lines_prepared_call(options, None)?;
+        let call =
+self.export_order_lines_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, stream_options).await?)
     }
 
@@ -1547,7 +1529,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<JsonLinesStream<Order>, crate::Error> {
-        let call = self.export_order_parts_prepared_call(options, None)?;
+        let call =
+self.export_order_parts_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.export_order_parts_invoke(call, stream_options).await?)
     }
 
@@ -1562,7 +1549,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.export_order_parts_prepared_call(options, None)?;
+        let call =
+self.export_order_parts_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, stream_options).await?)
     }
 
@@ -1644,7 +1636,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<JsonLinesStream<Order>, crate::Error> {
-        let call = self.export_orders_prepared_call(options, None)?;
+        let call =
+self.export_orders_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.export_orders_invoke(call, stream_options).await?)
     }
 
@@ -1659,7 +1656,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.export_orders_prepared_call(options, None)?;
+        let call =
+self.export_orders_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, stream_options).await?)
     }
 
@@ -1741,10 +1743,13 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<JsonLinesStream<Order>, crate::Error> {
-        let call = self.export_orders_sequence_prepared_call(options, None)?;
-        Ok(self
-            .export_orders_sequence_invoke(call, stream_options)
-            .await?)
+        let call =
+self.export_orders_sequence_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.export_orders_sequence_invoke(call, stream_options).await?)
     }
 
     /// Builds the request of export_orders_sequence and returns it without sending it: the
@@ -1758,7 +1763,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.export_orders_sequence_prepared_call(options, None)?;
+        let call =
+self.export_orders_sequence_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, stream_options).await?)
     }
 
@@ -1831,8 +1841,12 @@ impl StoreApi {
     pub async fn export_shelves(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> Result<ExportShelvesResponse, crate::Error> {
-        let result = self.export_shelves_with_http_info(options).await?;
+        let result = self.export_shelves_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -1856,12 +1870,18 @@ impl StoreApi {
     pub async fn export_shelves_with_http_info(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> Result<ApiResult<ExportShelvesResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.export_shelves_prepared_call(options, None)?;
+        let call =
+self.export_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.export_shelves_invoke(call).await?)
     }
 
@@ -1873,8 +1893,14 @@ impl StoreApi {
     pub async fn export_shelves_as_request(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.export_shelves_prepared_call(options, None)?;
+        let call =
+self.export_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1886,12 +1912,15 @@ impl StoreApi {
     pub async fn export_shelves_with_streaming_response(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.export_shelves_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.export_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the export_shelves operation and describes its call,
@@ -1952,16 +1981,13 @@ impl StoreApi {
          * the variant the ACTUAL status code declares. A 2xx status the
          * operation does not declare falls back to the union's own decoding. */
         self.base
-            .invoke_api_for_status_union::<ExportShelvesResponse, _>(
-                call.params(),
-                |status, body| match status {
-                    200 => Ok(object_serializer::deserialize_bytes(body)?
-                        .map(ExportShelvesResponse::VecU8)),
-                    202 => Ok(object_serializer::deserialize::<ReservationReceipt>(body)?
-                        .map(ExportShelvesResponse::ReservationReceipt)),
-                    _ => object_serializer::deserialize::<ExportShelvesResponse>(body),
-                },
-            )
+            .invoke_api_for_status_union::<ExportShelvesResponse, _>(call.params(), |status, body| match status {
+                200 => Ok(object_serializer::deserialize_bytes(body)?
+                    .map(ExportShelvesResponse::VecU8)),
+                202 => Ok(object_serializer::deserialize::<ReservationReceipt>(body)?
+                    .map(ExportShelvesResponse::ReservationReceipt)),
+                _ => object_serializer::deserialize::<ExportShelvesResponse>(body),
+            })
             .await
     }
 
@@ -1972,8 +1998,12 @@ impl StoreApi {
     pub async fn follow_orders(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> Result<Order, crate::Error> {
-        let result = self.follow_orders_with_http_info(options).await?;
+        let result = self.follow_orders_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -1997,12 +2027,18 @@ impl StoreApi {
     pub async fn follow_orders_with_http_info(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> Result<ApiResult<Order>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.follow_orders_prepared_call(options, None)?;
+        let call =
+self.follow_orders_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.follow_orders_invoke(call).await?)
     }
 
@@ -2014,8 +2050,14 @@ impl StoreApi {
     pub async fn follow_orders_as_request(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.follow_orders_prepared_call(options, None)?;
+        let call =
+self.follow_orders_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2027,12 +2069,15 @@ impl StoreApi {
     pub async fn follow_orders_with_streaming_response(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.follow_orders_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.follow_orders_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the follow_orders operation and describes its call,
@@ -2089,9 +2134,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Order>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Order>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Order>(call.params()).await
     }
 
     /// Returns the latest order change, or streams the changes as server-sent events
@@ -2110,10 +2153,13 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<SseStream<Order>, crate::Error> {
-        let call = self.follow_orders_stream_prepared_call(options, None)?;
-        Ok(self
-            .follow_orders_stream_invoke(call, stream_options)
-            .await?)
+        let call =
+self.follow_orders_stream_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.follow_orders_stream_invoke(call, stream_options).await?)
     }
 
     /// Builds the request of follow_orders and returns it without sending it: the
@@ -2127,7 +2173,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.follow_orders_stream_prepared_call(options, None)?;
+        let call =
+self.follow_orders_stream_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, stream_options).await?)
     }
 
@@ -2190,7 +2241,12 @@ impl StoreApi {
          * the connection is lost; the call returns once the response headers of
          * the first connection have arrived. */
         self.base
-            .invoke_api_for_sse::<Order>(call, stream_options, None, false)
+            .invoke_api_for_sse::<Order>(
+                call,
+                stream_options,
+                None,
+                false,
+            )
             .await
     }
 
@@ -2203,8 +2259,12 @@ impl StoreApi {
     pub async fn get_audit_trail(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> Result<ApiResponse, crate::Error> {
-        let result = self.get_audit_trail_with_http_info(options).await?;
+        let result = self.get_audit_trail_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2229,12 +2289,18 @@ impl StoreApi {
     pub async fn get_audit_trail_with_http_info(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> Result<ApiResult<ApiResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_audit_trail_prepared_call(options, None)?;
+        let call =
+self.get_audit_trail_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_audit_trail_invoke(call).await?)
     }
 
@@ -2247,8 +2313,14 @@ impl StoreApi {
     pub async fn get_audit_trail_as_request(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_audit_trail_prepared_call(options, None)?;
+        let call =
+self.get_audit_trail_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2261,12 +2333,15 @@ impl StoreApi {
     pub async fn get_audit_trail_with_streaming_response(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_audit_trail_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_audit_trail_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_audit_trail operation and describes its call,
@@ -2284,9 +2359,7 @@ impl StoreApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBearer", "apiKeyHeader"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBearer", "apiKeyHeader"]]);
 
         let mut path = "/store/audit".to_string();
 
@@ -2327,9 +2400,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ApiResponse>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<ApiResponse>(call.params())
-            .await
+        self.base.invoke_api_for_result::<ApiResponse>(call.params()).await
     }
 
     /// Echoes a swatch supplied via path, query and header parameters.
@@ -2340,10 +2411,13 @@ impl StoreApi {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> Result<Category, crate::Error> {
-        let result = self
-            .get_by_swatch_with_http_info(path_swatch, options)
-            .await?;
+        let result = self.get_by_swatch_with_http_info(
+            path_swatch,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2368,12 +2442,19 @@ impl StoreApi {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> Result<ApiResult<Category>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_by_swatch_prepared_call(path_swatch, options, None)?;
+        let call =
+self.get_by_swatch_prepared_call(
+            path_swatch,
+            options,
+
+            None,
+        )?;
         Ok(self.get_by_swatch_invoke(call).await?)
     }
 
@@ -2386,8 +2467,15 @@ impl StoreApi {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_by_swatch_prepared_call(path_swatch, options, None)?;
+        let call =
+self.get_by_swatch_prepared_call(
+            path_swatch,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2400,12 +2488,16 @@ impl StoreApi {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_by_swatch_prepared_call(path_swatch, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_by_swatch_prepared_call(
+            path_swatch,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_by_swatch operation and describes its call,
@@ -2424,12 +2516,7 @@ impl StoreApi {
         let mut path = "/store/by-swatch/{pathSwatch}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "pathSwatch",
-            Some(&object_serializer::stringify_param(
-                "pathSwatch",
-                &path_swatch,
-                "simple",
-                false,
-            )?),
+            Some(&object_serializer::stringify_param("pathSwatch", &path_swatch, "simple", false)?),
             None,
             "path",
             "Swatch",
@@ -2448,52 +2535,41 @@ impl StoreApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.query_swatch {
-                let object_pairs =
-                    object_serializer::object_query_pairs("querySwatch", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "querySwatch",
-                        Some(&object_serializer::stringify_param(
-                            "querySwatch",
-                            val,
-                            "form",
-                            true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("querySwatch", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "querySwatch",
+                Some(&object_serializer::stringify_param("querySwatch", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
         let mut header_params: HashMap<String, String> = HashMap::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.preferred_swatch {
-                if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
-                    "Preferred-Swatch",
-                    Some(&object_serializer::stringify_param(
-                        "Preferred-Swatch",
-                        val,
-                        "simple",
-                        false,
-                    )?),
-                    None,
-                    "header",
-                    "Swatch",
-                    "",
-                    "simple",
-                    false,
-                ) {
-                    header_params.insert("Preferred-Swatch".to_string(), v);
-                }
+        if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
+            "Preferred-Swatch",
+            Some(&object_serializer::stringify_param("Preferred-Swatch", val, "simple", false)?),
+            None,
+            "header",
+            "Swatch",
+            "",
+            "simple",
+            false,
+        ) {
+            header_params.insert("Preferred-Swatch".to_string(), v);
+        }
             }
         }
 
@@ -2533,9 +2609,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Category>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Category>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Category>(call.params()).await
     }
 
     /// Returns a model exercising schema defaults on deserialize.
@@ -2545,8 +2619,12 @@ impl StoreApi {
     pub async fn get_defaults(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> Result<Defaults, crate::Error> {
-        let result = self.get_defaults_with_http_info(options).await?;
+        let result = self.get_defaults_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2570,12 +2648,18 @@ impl StoreApi {
     pub async fn get_defaults_with_http_info(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> Result<ApiResult<Defaults>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_defaults_prepared_call(options, None)?;
+        let call =
+self.get_defaults_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_defaults_invoke(call).await?)
     }
 
@@ -2587,8 +2671,14 @@ impl StoreApi {
     pub async fn get_defaults_as_request(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_defaults_prepared_call(options, None)?;
+        let call =
+self.get_defaults_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2600,12 +2690,15 @@ impl StoreApi {
     pub async fn get_defaults_with_streaming_response(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_defaults_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_defaults_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_defaults operation and describes its call,
@@ -2662,9 +2755,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Defaults>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Defaults>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Defaults>(call.params()).await
     }
 
     /// Returns a department (mutual-recursion codegen fixture).
@@ -2674,8 +2765,12 @@ impl StoreApi {
     pub async fn get_department(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> Result<Department, crate::Error> {
-        let result = self.get_department_with_http_info(options).await?;
+        let result = self.get_department_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2699,12 +2794,18 @@ impl StoreApi {
     pub async fn get_department_with_http_info(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> Result<ApiResult<Department>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_department_prepared_call(options, None)?;
+        let call =
+self.get_department_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_department_invoke(call).await?)
     }
 
@@ -2716,8 +2817,14 @@ impl StoreApi {
     pub async fn get_department_as_request(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_department_prepared_call(options, None)?;
+        let call =
+self.get_department_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2729,12 +2836,15 @@ impl StoreApi {
     pub async fn get_department_with_streaming_response(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_department_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_department_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_department operation and describes its call,
@@ -2791,9 +2901,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Department>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Department>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Department>(call.params()).await
     }
 
     /// Returns categories grouped into an array of string-keyed maps.
@@ -2803,8 +2911,12 @@ impl StoreApi {
     pub async fn get_grouped_categories(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> Result<Vec<std::collections::HashMap<String, Category>>, crate::Error> {
-        let result = self.get_grouped_categories_with_http_info(options).await?;
+        let result = self.get_grouped_categories_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2828,12 +2940,18 @@ impl StoreApi {
     pub async fn get_grouped_categories_with_http_info(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> Result<ApiResult<Vec<std::collections::HashMap<String, Category>>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_grouped_categories_prepared_call(options, None)?;
+        let call =
+self.get_grouped_categories_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_grouped_categories_invoke(call).await?)
     }
 
@@ -2845,8 +2963,14 @@ impl StoreApi {
     pub async fn get_grouped_categories_as_request(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_grouped_categories_prepared_call(options, None)?;
+        let call =
+self.get_grouped_categories_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2858,12 +2982,15 @@ impl StoreApi {
     pub async fn get_grouped_categories_with_streaming_response(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_grouped_categories_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_grouped_categories_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_grouped_categories operation and describes its call,
@@ -2919,15 +3046,8 @@ impl StoreApi {
     async fn get_grouped_categories_invoke(
         &self,
         mut call: OperationCall,
-    ) -> Result<
-        ApiResult<Vec<std::collections::HashMap<String, Category>>>,
-        Box<dyn std::error::Error + Send + Sync>,
-    > {
-        self.base
-            .invoke_api_for_result::<Vec<std::collections::HashMap<String, Category>>>(
-                call.params(),
-            )
-            .await
+    ) -> Result<ApiResult<Vec<std::collections::HashMap<String, Category>>>, Box<dyn std::error::Error + Send + Sync>> {
+        self.base.invoke_api_for_result::<Vec<std::collections::HashMap<String, Category>>>(call.params()).await
     }
 
     /// Returns pet inventories by status
@@ -2937,8 +3057,12 @@ impl StoreApi {
     pub async fn get_inventory(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> Result<std::collections::HashMap<String, i32>, crate::Error> {
-        let result = self.get_inventory_with_http_info(options).await?;
+        let result = self.get_inventory_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -2962,12 +3086,18 @@ impl StoreApi {
     pub async fn get_inventory_with_http_info(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> Result<ApiResult<std::collections::HashMap<String, i32>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_inventory_prepared_call(options, None)?;
+        let call =
+self.get_inventory_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_inventory_invoke(call).await?)
     }
 
@@ -2979,8 +3109,14 @@ impl StoreApi {
     pub async fn get_inventory_as_request(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_inventory_prepared_call(options, None)?;
+        let call =
+self.get_inventory_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -2992,12 +3128,15 @@ impl StoreApi {
     pub async fn get_inventory_with_streaming_response(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_inventory_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_inventory_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_inventory operation and describes its call,
@@ -3053,13 +3192,8 @@ impl StoreApi {
     async fn get_inventory_invoke(
         &self,
         mut call: OperationCall,
-    ) -> Result<
-        ApiResult<std::collections::HashMap<String, i32>>,
-        Box<dyn std::error::Error + Send + Sync>,
-    > {
-        self.base
-            .invoke_api_for_result::<std::collections::HashMap<String, i32>>(call.params())
-            .await
+    ) -> Result<ApiResult<std::collections::HashMap<String, i32>>, Box<dyn std::error::Error + Send + Sync>> {
+        self.base.invoke_api_for_result::<std::collections::HashMap<String, i32>>(call.params()).await
     }
 
     /// Read a ledger entry, whose path parameter is named like a local of the generated method
@@ -3073,10 +3207,14 @@ impl StoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> Result<ApiResponse, crate::Error> {
-        let result = self
-            .get_ledger_entry_with_http_info(account_id, path_param, options)
-            .await?;
+        let result = self.get_ledger_entry_with_http_info(
+            account_id,
+            path_param,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3103,12 +3241,20 @@ impl StoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> Result<ApiResult<ApiResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_ledger_entry_prepared_call(account_id, path_param, options, None)?;
+        let call =
+self.get_ledger_entry_prepared_call(
+            account_id,
+            path_param,
+            options,
+
+            None,
+        )?;
         Ok(self.get_ledger_entry_invoke(call).await?)
     }
 
@@ -3123,8 +3269,16 @@ impl StoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_ledger_entry_prepared_call(account_id, path_param, options, None)?;
+        let call =
+self.get_ledger_entry_prepared_call(
+            account_id,
+            path_param,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3139,13 +3293,17 @@ impl StoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
         let mut call =
-            self.get_ledger_entry_prepared_call(account_id, path_param, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+self.get_ledger_entry_prepared_call(
+            account_id,
+            path_param,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_ledger_entry operation and describes its call,
@@ -3165,9 +3323,7 @@ impl StoreApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
         if account_id.is_empty() {
             return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling StoreApi.get_ledger_entry", "accountId"))));
         }
@@ -3178,12 +3334,7 @@ impl StoreApi {
         let mut path = "/store/ledgers/{accountId}/{path}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "accountId",
-            Some(&object_serializer::stringify_param(
-                "accountId",
-                &account_id,
-                "simple",
-                false,
-            )?),
+            Some(&object_serializer::stringify_param("accountId", &account_id, "simple", false)?),
             None,
             "path",
             "string",
@@ -3200,12 +3351,7 @@ impl StoreApi {
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "path",
-            Some(&object_serializer::stringify_param(
-                "path",
-                &path_param,
-                "simple",
-                false,
-            )?),
+            Some(&object_serializer::stringify_param("path", &path_param, "simple", false)?),
             None,
             "path",
             "string",
@@ -3224,29 +3370,23 @@ impl StoreApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.account_id2 {
-                let object_pairs =
-                    object_serializer::object_query_pairs("accountId", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "accountId",
-                        Some(&object_serializer::stringify_param(
-                            "accountId",
-                            val,
-                            "form",
-                            true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("accountId", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "accountId",
+                Some(&object_serializer::stringify_param("accountId", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -3285,9 +3425,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ApiResponse>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<ApiResponse>(call.params())
-            .await
+        self.base.invoke_api_for_result::<ApiResponse>(call.params()).await
     }
 
     /// Returns a matrix as an array of integer arrays.
@@ -3297,8 +3435,12 @@ impl StoreApi {
     pub async fn get_matrix(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> Result<Vec<Vec<i32>>, crate::Error> {
-        let result = self.get_matrix_with_http_info(options).await?;
+        let result = self.get_matrix_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3322,12 +3464,18 @@ impl StoreApi {
     pub async fn get_matrix_with_http_info(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> Result<ApiResult<Vec<Vec<i32>>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_matrix_prepared_call(options, None)?;
+        let call =
+self.get_matrix_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_matrix_invoke(call).await?)
     }
 
@@ -3339,8 +3487,14 @@ impl StoreApi {
     pub async fn get_matrix_as_request(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_matrix_prepared_call(options, None)?;
+        let call =
+self.get_matrix_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3352,12 +3506,15 @@ impl StoreApi {
     pub async fn get_matrix_with_streaming_response(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_matrix_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_matrix_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_matrix operation and describes its call,
@@ -3414,9 +3571,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Vec<Vec<i32>>>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Vec<Vec<i32>>>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Vec<Vec<i32>>>(call.params()).await
     }
 
     /// Reads a memo from the server its path declares
@@ -3431,7 +3586,7 @@ impl StoreApi {
     /// * HTTP 404: [`NotFoundException`](crate::errors::NotFoundException)
     /// * HTTP 5XX: [`ServerException`](crate::errors::ServerException)
     /// ### `memo_id` — Example
-    ///
+    /// 
     /// ```json
     /// m1
     /// ```
@@ -3447,10 +3602,14 @@ impl StoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> Result<Memo, crate::Error> {
-        let result = self
-            .get_memo_with_http_info(memo_id, server, options)
-            .await?;
+        let result = self.get_memo_with_http_info(
+            memo_id,
+            server,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3476,12 +3635,20 @@ impl StoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> Result<ApiResult<Memo>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_memo_prepared_call(memo_id, server, options, None)?;
+        let call =
+self.get_memo_prepared_call(
+            memo_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.get_memo_invoke(call).await?)
     }
 
@@ -3495,8 +3662,16 @@ impl StoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_memo_prepared_call(memo_id, server, options, None)?;
+        let call =
+self.get_memo_prepared_call(
+            memo_id,
+            server,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3510,12 +3685,17 @@ impl StoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_memo_prepared_call(memo_id, server, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_memo_prepared_call(
+            memo_id,
+            server,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_memo operation and describes its call,
@@ -3532,22 +3712,13 @@ impl StoreApi {
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if memo_id.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling StoreApi.get_memo",
-                        "memoId"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling StoreApi.get_memo", "memoId"))));
         }
 
         let mut path = "/store/memos/{memoId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "memoId",
-            Some(&object_serializer::stringify_param(
-                "memoId", &memo_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("memoId", &memo_id, "simple", false)?),
             None,
             "path",
             "string",
@@ -3596,24 +3767,10 @@ impl StoreApi {
             call: options.map(|o| o.call_options()).unwrap_or_default(),
             error_schemas: &[
                 ("404", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("The memo does not exist"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("The memo does not exist"))
                 }),
                 ("5XX", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("The server failed"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("The server failed"))
                 }),
             ],
             /* security-none suppression: this operation is declared
@@ -3640,8 +3797,12 @@ impl StoreApi {
     pub async fn get_native_amount(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> Result<rust_decimal::Decimal, crate::Error> {
-        let result = self.get_native_amount_with_http_info(options).await?;
+        let result = self.get_native_amount_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3665,12 +3826,18 @@ impl StoreApi {
     pub async fn get_native_amount_with_http_info(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> Result<ApiResult<rust_decimal::Decimal>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_native_amount_prepared_call(options, None)?;
+        let call =
+self.get_native_amount_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_native_amount_invoke(call).await?)
     }
 
@@ -3682,8 +3849,14 @@ impl StoreApi {
     pub async fn get_native_amount_as_request(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_native_amount_prepared_call(options, None)?;
+        let call =
+self.get_native_amount_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3695,12 +3868,15 @@ impl StoreApi {
     pub async fn get_native_amount_with_streaming_response(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_native_amount_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_native_amount_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_native_amount operation and describes its call,
@@ -3757,9 +3933,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<rust_decimal::Decimal>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<rust_decimal::Decimal>(call.params())
-            .await
+        self.base.invoke_api_for_result::<rust_decimal::Decimal>(call.params()).await
     }
 
     /// Reads values of the formats the SDKs type natively.
@@ -3769,8 +3943,12 @@ impl StoreApi {
     pub async fn get_native_values(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> Result<NativeValues, crate::Error> {
-        let result = self.get_native_values_with_http_info(options).await?;
+        let result = self.get_native_values_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -3794,12 +3972,18 @@ impl StoreApi {
     pub async fn get_native_values_with_http_info(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> Result<ApiResult<NativeValues>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_native_values_prepared_call(options, None)?;
+        let call =
+self.get_native_values_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_native_values_invoke(call).await?)
     }
 
@@ -3811,8 +3995,14 @@ impl StoreApi {
     pub async fn get_native_values_as_request(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_native_values_prepared_call(options, None)?;
+        let call =
+self.get_native_values_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -3824,12 +4014,15 @@ impl StoreApi {
     pub async fn get_native_values_with_streaming_response(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_native_values_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_native_values_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_native_values operation and describes its call,
@@ -3849,145 +4042,125 @@ impl StoreApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.address4 {
-                let object_pairs =
-                    object_serializer::object_query_pairs("address4", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "address4",
-                        Some(&object_serializer::stringify_param(
-                            "address4", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("address4", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "address4",
+                Some(&object_serializer::stringify_param("address4", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.delay {
-                let object_pairs =
-                    object_serializer::object_query_pairs("delay", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "delay",
-                        Some(&object_serializer::stringify_param(
-                            "delay", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("delay", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "delay",
+                Some(&object_serializer::stringify_param("delay", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.amount {
-                let object_pairs =
-                    object_serializer::object_query_pairs("amount", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "amount",
-                        Some(&object_serializer::stringify_param(
-                            "amount", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("amount", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "amount",
+                Some(&object_serializer::stringify_param("amount", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.wait {
-                let object_pairs =
-                    object_serializer::object_query_pairs("wait", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "wait",
-                        Some(&object_serializer::stringify_param(
-                            "wait", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("wait", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "wait",
+                Some(&object_serializer::stringify_param("wait", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.to_string {
-                let object_pairs =
-                    object_serializer::object_query_pairs("toString", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "toString",
-                        Some(&object_serializer::stringify_param(
-                            "toString", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("toString", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "toString",
+                Some(&object_serializer::stringify_param("toString", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
         let mut header_params: HashMap<String, String> = HashMap::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.x_address6 {
-                if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
-                    "X-Address6",
-                    Some(&object_serializer::stringify_param(
-                        "X-Address6",
-                        val,
-                        "simple",
-                        false,
-                    )?),
-                    None,
-                    "header",
-                    "string",
-                    "",
-                    "simple",
-                    false,
-                ) {
-                    header_params.insert("X-Address6".to_string(), v);
-                }
+        if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
+            "X-Address6",
+            Some(&object_serializer::stringify_param("X-Address6", val, "simple", false)?),
+            None,
+            "header",
+            "string",
+            "",
+            "simple",
+            false,
+        ) {
+            header_params.insert("X-Address6".to_string(), v);
+        }
             }
         }
 
@@ -4027,9 +4200,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<NativeValues>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<NativeValues>(call.params())
-            .await
+        self.base.invoke_api_for_result::<NativeValues>(call.params()).await
     }
 
     /// Find purchase order by ID
@@ -4047,10 +4218,13 @@ impl StoreApi {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> Result<Order, crate::Error> {
-        let result = self
-            .get_order_by_id_with_http_info(order_id, options)
-            .await?;
+        let result = self.get_order_by_id_with_http_info(
+            order_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4076,12 +4250,19 @@ impl StoreApi {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> Result<ApiResult<Order>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_order_by_id_prepared_call(order_id, options, None)?;
+        let call =
+self.get_order_by_id_prepared_call(
+            order_id,
+            options,
+
+            None,
+        )?;
         Ok(self.get_order_by_id_invoke(call).await?)
     }
 
@@ -4095,8 +4276,15 @@ impl StoreApi {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_order_by_id_prepared_call(order_id, options, None)?;
+        let call =
+self.get_order_by_id_prepared_call(
+            order_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4110,12 +4298,16 @@ impl StoreApi {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_order_by_id_prepared_call(order_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_order_by_id_prepared_call(
+            order_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_order_by_id operation and describes its call,
@@ -4134,16 +4326,12 @@ impl StoreApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/store/order/{orderId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "orderId",
-            Some(&object_serializer::stringify_param(
-                "orderId", &order_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("orderId", &order_id, "simple", false)?),
             None,
             "path",
             "integer",
@@ -4186,24 +4374,10 @@ impl StoreApi {
             call: options.map(|o| o.call_options()).unwrap_or_default(),
             error_schemas: &[
                 ("400", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("Invalid ID supplied"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Invalid ID supplied"))
                 }),
                 ("404", |status, headers, body, method, path| {
-                    crate::errors::ApiException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("Order not found"),
-                    )
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Order not found"))
                 }),
             ],
             /* Secured operation: pass the resolved credential; without one
@@ -4217,9 +4391,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Order>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Order>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Order>(call.params()).await
     }
 
     /// Find purchase order by tracking id
@@ -4230,10 +4402,13 @@ impl StoreApi {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> Result<Order, crate::Error> {
-        let result = self
-            .get_order_by_tracking_id_with_http_info(tracking_id, options)
-            .await?;
+        let result = self.get_order_by_tracking_id_with_http_info(
+            tracking_id,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4244,8 +4419,7 @@ impl StoreApi {
             Some(data) => Ok(data),
             None => Err(crate::Error::from(ApiException::new(
                 status_code,
-                "Expected a response body for get_order_by_tracking_id but received none"
-                    .to_string(),
+                "Expected a response body for get_order_by_tracking_id but received none".to_string(),
                 Some(headers),
                 Some(raw_body),
             ))),
@@ -4259,12 +4433,19 @@ impl StoreApi {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> Result<ApiResult<Order>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_order_by_tracking_id_prepared_call(tracking_id, options, None)?;
+        let call =
+self.get_order_by_tracking_id_prepared_call(
+            tracking_id,
+            options,
+
+            None,
+        )?;
         Ok(self.get_order_by_tracking_id_invoke(call).await?)
     }
 
@@ -4277,8 +4458,15 @@ impl StoreApi {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_order_by_tracking_id_prepared_call(tracking_id, options, None)?;
+        let call =
+self.get_order_by_tracking_id_prepared_call(
+            tracking_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4291,12 +4479,16 @@ impl StoreApi {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_order_by_tracking_id_prepared_call(tracking_id, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_order_by_tracking_id_prepared_call(
+            tracking_id,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_order_by_tracking_id operation and describes its call,
@@ -4315,12 +4507,7 @@ impl StoreApi {
         let mut path = "/store/order/by-tracking/{trackingId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "trackingId",
-            Some(&object_serializer::stringify_param(
-                "trackingId",
-                &tracking_id,
-                "simple",
-                false,
-            )?),
+            Some(&object_serializer::stringify_param("trackingId", &tracking_id, "simple", false)?),
             None,
             "path",
             "uuid",
@@ -4345,8 +4532,7 @@ impl StoreApi {
         })?;
         /* An object-valued parameter in form style with explode=true becomes one
          * `name=value` pair per property, in declaration order (D47). */
-        let object_pairs =
-            object_serializer::object_query_pairs("sessionId", &opts.session_id, "form", true)?;
+        let object_pairs = object_serializer::object_query_pairs("sessionId", &opts.session_id, "form", true)?;
         if let Some(pairs) = object_pairs {
             for (k, v) in pairs {
                 query_params.push((k, v, false));
@@ -4355,12 +4541,7 @@ impl StoreApi {
             value_serializer::push_styled_query(
                 &mut query_params,
                 "sessionId",
-                Some(&object_serializer::stringify_param(
-                    "sessionId",
-                    &opts.session_id,
-                    "form",
-                    true,
-                )?),
+                Some(&object_serializer::stringify_param("sessionId", &opts.session_id, "form", true)?),
                 None,
                 "",
                 "form",
@@ -4376,8 +4557,7 @@ impl StoreApi {
         })?;
         /* An object-valued parameter in form style with explode=true becomes one
          * `name=value` pair per property, in declaration order (D47). */
-        let object_pairs =
-            object_serializer::object_query_pairs("since", &opts.since, "form", true)?;
+        let object_pairs = object_serializer::object_query_pairs("since", &opts.since, "form", true)?;
         if let Some(pairs) = object_pairs {
             for (k, v) in pairs {
                 query_params.push((k, v, false));
@@ -4386,12 +4566,7 @@ impl StoreApi {
             value_serializer::push_styled_query(
                 &mut query_params,
                 "since",
-                Some(&object_serializer::stringify_param(
-                    "since",
-                    &opts.since,
-                    "form",
-                    true,
-                )?),
+                Some(&object_serializer::stringify_param("since", &opts.since, "form", true)?),
                 None,
                 "",
                 "form",
@@ -4438,9 +4613,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Order>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Order>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Order>(call.params()).await
     }
 
     /// Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
@@ -4451,8 +4624,12 @@ impl StoreApi {
     pub async fn get_stock_item(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> Result<StockItem, crate::Error> {
-        let result = self.get_stock_item_with_http_info(options).await?;
+        let result = self.get_stock_item_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4476,12 +4653,18 @@ impl StoreApi {
     pub async fn get_stock_item_with_http_info(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> Result<ApiResult<StockItem>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_stock_item_prepared_call(options, None)?;
+        let call =
+self.get_stock_item_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_stock_item_invoke(call).await?)
     }
 
@@ -4493,8 +4676,14 @@ impl StoreApi {
     pub async fn get_stock_item_as_request(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_stock_item_prepared_call(options, None)?;
+        let call =
+self.get_stock_item_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4506,12 +4695,15 @@ impl StoreApi {
     pub async fn get_stock_item_with_streaming_response(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_stock_item_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_stock_item_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_stock_item operation and describes its call,
@@ -4531,26 +4723,23 @@ impl StoreApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.as_of {
-                let object_pairs =
-                    object_serializer::object_query_pairs("asOf", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "asOf",
-                        Some(&object_serializer::stringify_param(
-                            "asOf", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("asOf", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "asOf",
+                Some(&object_serializer::stringify_param("asOf", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -4592,9 +4781,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<StockItem>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<StockItem>(call.params())
-            .await
+        self.base.invoke_api_for_result::<StockItem>(call.params()).await
     }
 
     /// Returns a bare enum (value-type response codegen fixture).
@@ -4604,8 +4791,12 @@ impl StoreApi {
     pub async fn get_swatch(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> Result<Swatch, crate::Error> {
-        let result = self.get_swatch_with_http_info(options).await?;
+        let result = self.get_swatch_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4629,12 +4820,18 @@ impl StoreApi {
     pub async fn get_swatch_with_http_info(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> Result<ApiResult<Swatch>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_swatch_prepared_call(options, None)?;
+        let call =
+self.get_swatch_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_swatch_invoke(call).await?)
     }
 
@@ -4646,8 +4843,14 @@ impl StoreApi {
     pub async fn get_swatch_as_request(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_swatch_prepared_call(options, None)?;
+        let call =
+self.get_swatch_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4659,12 +4862,15 @@ impl StoreApi {
     pub async fn get_swatch_with_streaming_response(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_swatch_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_swatch_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_swatch operation and describes its call,
@@ -4721,9 +4927,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Swatch>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Swatch>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Swatch>(call.params()).await
     }
 
     /// Returns swatches grouped as an array of string-keyed enum maps.
@@ -4733,8 +4937,12 @@ impl StoreApi {
     pub async fn get_swatch_groups(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> Result<Vec<std::collections::HashMap<String, Swatch>>, crate::Error> {
-        let result = self.get_swatch_groups_with_http_info(options).await?;
+        let result = self.get_swatch_groups_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4758,12 +4966,18 @@ impl StoreApi {
     pub async fn get_swatch_groups_with_http_info(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> Result<ApiResult<Vec<std::collections::HashMap<String, Swatch>>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_swatch_groups_prepared_call(options, None)?;
+        let call =
+self.get_swatch_groups_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_swatch_groups_invoke(call).await?)
     }
 
@@ -4775,8 +4989,14 @@ impl StoreApi {
     pub async fn get_swatch_groups_as_request(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_swatch_groups_prepared_call(options, None)?;
+        let call =
+self.get_swatch_groups_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4788,12 +5008,15 @@ impl StoreApi {
     pub async fn get_swatch_groups_with_streaming_response(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_swatch_groups_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_swatch_groups_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_swatch_groups operation and describes its call,
@@ -4849,13 +5072,8 @@ impl StoreApi {
     async fn get_swatch_groups_invoke(
         &self,
         mut call: OperationCall,
-    ) -> Result<
-        ApiResult<Vec<std::collections::HashMap<String, Swatch>>>,
-        Box<dyn std::error::Error + Send + Sync>,
-    > {
-        self.base
-            .invoke_api_for_result::<Vec<std::collections::HashMap<String, Swatch>>>(call.params())
-            .await
+    ) -> Result<ApiResult<Vec<std::collections::HashMap<String, Swatch>>>, Box<dyn std::error::Error + Send + Sync>> {
+        self.base.invoke_api_for_result::<Vec<std::collections::HashMap<String, Swatch>>>(call.params()).await
     }
 
     /// Returns timestamps grouped as an array of string-keyed maps.
@@ -4865,9 +5083,12 @@ impl StoreApi {
     pub async fn get_timestamp_groups(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
-    ) -> Result<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>, crate::Error>
-    {
-        let result = self.get_timestamp_groups_with_http_info(options).await?;
+
+    ) -> Result<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>, crate::Error> {
+        let result = self.get_timestamp_groups_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -4891,15 +5112,18 @@ impl StoreApi {
     pub async fn get_timestamp_groups_with_http_info(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
-    ) -> Result<
-        ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>,
-        crate::Error,
-    > {
+
+    ) -> Result<ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_timestamp_groups_prepared_call(options, None)?;
+        let call =
+self.get_timestamp_groups_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_timestamp_groups_invoke(call).await?)
     }
 
@@ -4911,8 +5135,14 @@ impl StoreApi {
     pub async fn get_timestamp_groups_as_request(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_timestamp_groups_prepared_call(options, None)?;
+        let call =
+self.get_timestamp_groups_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -4924,12 +5154,15 @@ impl StoreApi {
     pub async fn get_timestamp_groups_with_streaming_response(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_timestamp_groups_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_timestamp_groups_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_timestamp_groups operation and describes its call,
@@ -4985,10 +5218,7 @@ impl StoreApi {
     async fn get_timestamp_groups_invoke(
         &self,
         mut call: OperationCall,
-    ) -> Result<
-        ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>,
-        Box<dyn std::error::Error + Send + Sync>,
-    > {
+    ) -> Result<ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>, Box<dyn std::error::Error + Send + Sync>> {
         self.base.invoke_api_for_result::<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>(call.params()).await
     }
 
@@ -4999,8 +5229,12 @@ impl StoreApi {
     pub async fn get_tree(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> Result<TreeNode, crate::Error> {
-        let result = self.get_tree_with_http_info(options).await?;
+        let result = self.get_tree_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5024,12 +5258,18 @@ impl StoreApi {
     pub async fn get_tree_with_http_info(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> Result<ApiResult<TreeNode>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_tree_prepared_call(options, None)?;
+        let call =
+self.get_tree_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.get_tree_invoke(call).await?)
     }
 
@@ -5041,8 +5281,14 @@ impl StoreApi {
     pub async fn get_tree_as_request(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_tree_prepared_call(options, None)?;
+        let call =
+self.get_tree_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5054,12 +5300,15 @@ impl StoreApi {
     pub async fn get_tree_with_streaming_response(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_tree_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_tree_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_tree operation and describes its call,
@@ -5116,9 +5365,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<TreeNode>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<TreeNode>(call.params())
-            .await
+        self.base.invoke_api_for_result::<TreeNode>(call.params()).await
     }
 
     /// Reads a workspace
@@ -5134,8 +5381,13 @@ impl StoreApi {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> Result<Workspace, crate::Error> {
-        let result = self.get_workspace_with_http_info(quote, options).await?;
+        let result = self.get_workspace_with_http_info(
+            quote,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5160,12 +5412,19 @@ impl StoreApi {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> Result<ApiResult<Workspace>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.get_workspace_prepared_call(quote, options, None)?;
+        let call =
+self.get_workspace_prepared_call(
+            quote,
+            options,
+
+            None,
+        )?;
         Ok(self.get_workspace_invoke(call).await?)
     }
 
@@ -5178,8 +5437,15 @@ impl StoreApi {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.get_workspace_prepared_call(quote, options, None)?;
+        let call =
+self.get_workspace_prepared_call(
+            quote,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5192,12 +5458,16 @@ impl StoreApi {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.get_workspace_prepared_call(quote, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.get_workspace_prepared_call(
+            quote,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the get_workspace operation and describes its call,
@@ -5213,22 +5483,13 @@ impl StoreApi {
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if quote.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling StoreApi.get_workspace",
-                        "quote"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling StoreApi.get_workspace", "quote"))));
         }
 
         let mut path = "/store/workspaces/{quote}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "quote",
-            Some(&object_serializer::stringify_param(
-                "quote", &quote, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("quote", &quote, "simple", false)?),
             None,
             "path",
             "string",
@@ -5247,14 +5508,7 @@ impl StoreApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         /* Required deepObject query parameter: a missing Options is rejected. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling StoreApi.get_workspace",
-                        "window"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling StoreApi.get_workspace", "window")))
         })?;
         for (k, v) in object_serializer::deep_object_pairs("window", &opts.window)? {
             query_params.push((k, v, false));
@@ -5305,9 +5559,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Workspace>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Workspace>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Workspace>(call.params()).await
     }
 
     /// Checks that a memo exists with a HEAD request
@@ -5317,7 +5569,7 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// ### `memo_id` — Example
-    ///
+    /// 
     /// ```json
     /// m1
     /// ```
@@ -5325,8 +5577,13 @@ impl StoreApi {
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self.head_memo_with_http_info(memo_id, options).await?;
+        let result = self.head_memo_with_http_info(
+            memo_id,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -5338,12 +5595,19 @@ impl StoreApi {
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.head_memo_prepared_call(memo_id, options, None)?;
+        let call =
+self.head_memo_prepared_call(
+            memo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.head_memo_invoke(call).await?)
     }
 
@@ -5356,8 +5620,15 @@ impl StoreApi {
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.head_memo_prepared_call(memo_id, options, None)?;
+        let call =
+self.head_memo_prepared_call(
+            memo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5374,22 +5645,13 @@ impl StoreApi {
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if memo_id.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling StoreApi.head_memo",
-                        "memoId"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling StoreApi.head_memo", "memoId"))));
         }
 
         let mut path = "/store/memos/{memoId}/revisions".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "memoId",
-            Some(&object_serializer::stringify_param(
-                "memoId", &memo_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("memoId", &memo_id, "simple", false)?),
             None,
             "path",
             "string",
@@ -5455,8 +5717,12 @@ impl StoreApi {
     pub async fn list_native_amounts(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> Result<Vec<rust_decimal::Decimal>, crate::Error> {
-        let result = self.list_native_amounts_with_http_info(options).await?;
+        let result = self.list_native_amounts_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5480,12 +5746,18 @@ impl StoreApi {
     pub async fn list_native_amounts_with_http_info(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> Result<ApiResult<Vec<rust_decimal::Decimal>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.list_native_amounts_prepared_call(options, None)?;
+        let call =
+self.list_native_amounts_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.list_native_amounts_invoke(call).await?)
     }
 
@@ -5497,8 +5769,14 @@ impl StoreApi {
     pub async fn list_native_amounts_as_request(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.list_native_amounts_prepared_call(options, None)?;
+        let call =
+self.list_native_amounts_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5510,12 +5788,15 @@ impl StoreApi {
     pub async fn list_native_amounts_with_streaming_response(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.list_native_amounts_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.list_native_amounts_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the list_native_amounts operation and describes its call,
@@ -5571,11 +5852,8 @@ impl StoreApi {
     async fn list_native_amounts_invoke(
         &self,
         mut call: OperationCall,
-    ) -> Result<ApiResult<Vec<rust_decimal::Decimal>>, Box<dyn std::error::Error + Send + Sync>>
-    {
-        self.base
-            .invoke_api_for_result::<Vec<rust_decimal::Decimal>>(call.params())
-            .await
+    ) -> Result<ApiResult<Vec<rust_decimal::Decimal>>, Box<dyn std::error::Error + Send + Sync>> {
+        self.base.invoke_api_for_result::<Vec<rust_decimal::Decimal>>(call.params()).await
     }
 
     /// Looks an account up by a password-formatted query and header value
@@ -5585,8 +5863,12 @@ impl StoreApi {
     pub async fn lookup_account(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> Result<Account, crate::Error> {
-        let result = self.lookup_account_with_http_info(options).await?;
+        let result = self.lookup_account_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5610,12 +5892,18 @@ impl StoreApi {
     pub async fn lookup_account_with_http_info(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> Result<ApiResult<Account>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.lookup_account_prepared_call(options, None)?;
+        let call =
+self.lookup_account_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.lookup_account_invoke(call).await?)
     }
 
@@ -5627,8 +5915,14 @@ impl StoreApi {
     pub async fn lookup_account_as_request(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.lookup_account_prepared_call(options, None)?;
+        let call =
+self.lookup_account_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5640,12 +5934,15 @@ impl StoreApi {
     pub async fn lookup_account_with_streaming_response(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.lookup_account_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.lookup_account_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the lookup_account operation and describes its call,
@@ -5667,19 +5964,11 @@ impl StoreApi {
          * missing Options is a programming error and is rejected up front,
          * matching the required-param validation the other SDKs perform. */
         let opts = options.ok_or_else(|| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling StoreApi.lookup_account",
-                        "passphrase"
-                    ),
-                ),
-            )
+            Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling StoreApi.lookup_account", "passphrase")))
         })?;
         /* An object-valued parameter in form style with explode=true becomes one
          * `name=value` pair per property, in declaration order (D47). */
-        let object_pairs =
-            object_serializer::object_query_pairs("passphrase", &opts.passphrase, "form", true)?;
+        let object_pairs = object_serializer::object_query_pairs("passphrase", &opts.passphrase, "form", true)?;
         if let Some(pairs) = object_pairs {
             for (k, v) in pairs {
                 query_params.push((k, v, false));
@@ -5688,12 +5977,7 @@ impl StoreApi {
             value_serializer::push_styled_query(
                 &mut query_params,
                 "passphrase",
-                Some(&object_serializer::stringify_param(
-                    "passphrase",
-                    &opts.passphrase,
-                    "form",
-                    true,
-                )?),
+                Some(&object_serializer::stringify_param("passphrase", &opts.passphrase, "form", true)?),
                 None,
                 "",
                 "form",
@@ -5705,23 +5989,18 @@ impl StoreApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.x_account_pin {
-                if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
-                    "X-Account-Pin",
-                    Some(&object_serializer::stringify_param(
-                        "X-Account-Pin",
-                        val,
-                        "simple",
-                        false,
-                    )?),
-                    None,
-                    "header",
-                    "string",
-                    "",
-                    "simple",
-                    false,
-                ) {
-                    header_params.insert("X-Account-Pin".to_string(), v);
-                }
+        if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
+            "X-Account-Pin",
+            Some(&object_serializer::stringify_param("X-Account-Pin", val, "simple", false)?),
+            None,
+            "header",
+            "string",
+            "",
+            "simple",
+            false,
+        ) {
+            header_params.insert("X-Account-Pin".to_string(), v);
+        }
             }
         }
 
@@ -5761,9 +6040,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Account>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Account>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Account>(call.params()).await
     }
 
     /// Lists the methods a memo accepts with an OPTIONS request
@@ -5773,7 +6050,7 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// ### `memo_id` — Example
-    ///
+    /// 
     /// ```json
     /// m1
     /// ```
@@ -5781,8 +6058,13 @@ impl StoreApi {
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self.options_memo_with_http_info(memo_id, options).await?;
+        let result = self.options_memo_with_http_info(
+            memo_id,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -5794,12 +6076,19 @@ impl StoreApi {
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.options_memo_prepared_call(memo_id, options, None)?;
+        let call =
+self.options_memo_prepared_call(
+            memo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.options_memo_invoke(call).await?)
     }
 
@@ -5812,8 +6101,15 @@ impl StoreApi {
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.options_memo_prepared_call(memo_id, options, None)?;
+        let call =
+self.options_memo_prepared_call(
+            memo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -5830,22 +6126,13 @@ impl StoreApi {
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if memo_id.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling StoreApi.options_memo",
-                        "memoId"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling StoreApi.options_memo", "memoId"))));
         }
 
         let mut path = "/store/memos/{memoId}/revisions".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "memoId",
-            Some(&object_serializer::stringify_param(
-                "memoId", &memo_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("memoId", &memo_id, "simple", false)?),
             None,
             "path",
             "string",
@@ -5912,7 +6199,7 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// ### `memo_id` — Example
-    ///
+    /// 
     /// ```json
     /// m1
     /// ```
@@ -5938,10 +6225,14 @@ impl StoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> Result<Memo, crate::Error> {
-        let result = self
-            .patch_memo_with_http_info(memo_id, memo, options)
-            .await?;
+        let result = self.patch_memo_with_http_info(
+            memo_id,
+            memo,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -5967,12 +6258,20 @@ impl StoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> Result<ApiResult<Memo>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.patch_memo_prepared_call(memo_id, memo, options, None)?;
+        let call =
+self.patch_memo_prepared_call(
+            memo_id,
+            memo,
+            options,
+
+            None,
+        )?;
         Ok(self.patch_memo_invoke(call).await?)
     }
 
@@ -5986,8 +6285,16 @@ impl StoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.patch_memo_prepared_call(memo_id, memo, options, None)?;
+        let call =
+self.patch_memo_prepared_call(
+            memo_id,
+            memo,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6001,12 +6308,17 @@ impl StoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.patch_memo_prepared_call(memo_id, memo, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.patch_memo_prepared_call(
+            memo_id,
+            memo,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the patch_memo operation and describes its call,
@@ -6023,22 +6335,13 @@ impl StoreApi {
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if memo_id.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling StoreApi.patch_memo",
-                        "memoId"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling StoreApi.patch_memo", "memoId"))));
         }
 
         let mut path = "/store/memos/{memoId}/revisions".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "memoId",
-            Some(&object_serializer::stringify_param(
-                "memoId", &memo_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("memoId", &memo_id, "simple", false)?),
             None,
             "path",
             "string",
@@ -6111,8 +6414,13 @@ impl StoreApi {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> Result<Order, crate::Error> {
-        let result = self.place_order_with_http_info(order, options).await?;
+        let result = self.place_order_with_http_info(
+            order,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -6138,12 +6446,19 @@ impl StoreApi {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> Result<ApiResult<Order>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.place_order_prepared_call(order, options, None)?;
+        let call =
+self.place_order_prepared_call(
+            order,
+            options,
+
+            None,
+        )?;
         Ok(self.place_order_invoke(call).await?)
     }
 
@@ -6157,8 +6472,15 @@ impl StoreApi {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.place_order_prepared_call(order, options, None)?;
+        let call =
+self.place_order_prepared_call(
+            order,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6172,12 +6494,16 @@ impl StoreApi {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.place_order_prepared_call(order, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.place_order_prepared_call(
+            order,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the place_order operation and describes its call,
@@ -6196,9 +6522,7 @@ impl StoreApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/store/order".to_string();
 
@@ -6236,16 +6560,11 @@ impl StoreApi {
             content_type: request_content_type.to_string(),
             return_type: "Order",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("400", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Invalid Order"),
-                )
-            })],
+            error_schemas: &[
+                ("400", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Invalid Order"))
+                }),
+            ],
             /* Secured operation: pass the resolved credential; without one
              * BaseApi falls back to the client-level authenticator. */
             auth: CallAuth::held(credential),
@@ -6257,9 +6576,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Order>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Order>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Order>(call.params()).await
     }
 
     /// Plan the shelves
@@ -6269,8 +6586,12 @@ impl StoreApi {
     pub async fn plan_shelves(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> Result<File2, crate::Error> {
-        let result = self.plan_shelves_with_http_info(options).await?;
+        let result = self.plan_shelves_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -6294,12 +6615,18 @@ impl StoreApi {
     pub async fn plan_shelves_with_http_info(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> Result<ApiResult<File2>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/x-www-form-urlencoded, is the default
          * and this operation declares no alternative to select. */
-        let call = self.plan_shelves_prepared_call(options, None)?;
+        let call =
+self.plan_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.plan_shelves_invoke(call).await?)
     }
 
@@ -6311,8 +6638,14 @@ impl StoreApi {
     pub async fn plan_shelves_as_request(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.plan_shelves_prepared_call(options, None)?;
+        let call =
+self.plan_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6324,12 +6657,15 @@ impl StoreApi {
     pub async fn plan_shelves_with_streaming_response(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.plan_shelves_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.plan_shelves_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the plan_shelves operation and describes its call,
@@ -6342,19 +6678,14 @@ impl StoreApi {
 
         request_content_type: Option<&str>,
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
-        let request_content_type =
-            request_content_type.unwrap_or("application/x-www-form-urlencoded");
+        let request_content_type = request_content_type.unwrap_or("application/x-www-form-urlencoded");
 
         let mut path = "/store/shelf-plan".to_string();
 
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.labels {
-                query_params.push((
-                    "labels".to_string(),
-                    value_serializer::serialize_query_content(val)?,
-                    false,
-                ));
+                query_params.push(("labels".to_string(), value_serializer::serialize_query_content(val)?, false));
             }
         }
 
@@ -6368,11 +6699,7 @@ impl StoreApi {
          * reserved characters literal. */
         let mut form_pairs: Vec<(String, serde_json::Value, bool)> = Vec::new();
         if let Some(opts) = options {
-            form_pairs.push((
-                "slots".to_string(),
-                serde_json::to_value(&opts.slots)?,
-                false,
-            ));
+            form_pairs.push(("slots".to_string(), serde_json::to_value(&opts.slots)?, false));
         }
         let request_body = Some(serde_json::to_vec(&form_pairs)?);
         let multipart: Option<Vec<(String, MultipartValue)>> = None;
@@ -6410,9 +6737,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<File2>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<File2>(call.params())
-            .await
+        self.base.invoke_api_for_result::<File2>(call.params()).await
     }
 
     /// Reserve stock, answering with the existing or a new reservation
@@ -6427,8 +6752,12 @@ impl StoreApi {
     pub async fn reserve_stock(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> Result<ReserveStockResponse, crate::Error> {
-        let result = self.reserve_stock_with_http_info(options).await?;
+        let result = self.reserve_stock_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -6452,12 +6781,18 @@ impl StoreApi {
     pub async fn reserve_stock_with_http_info(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> Result<ApiResult<ReserveStockResponse>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.reserve_stock_prepared_call(options, None)?;
+        let call =
+self.reserve_stock_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.reserve_stock_invoke(call).await?)
     }
 
@@ -6469,8 +6804,14 @@ impl StoreApi {
     pub async fn reserve_stock_as_request(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.reserve_stock_prepared_call(options, None)?;
+        let call =
+self.reserve_stock_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6482,12 +6823,15 @@ impl StoreApi {
     pub async fn reserve_stock_with_streaming_response(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.reserve_stock_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.reserve_stock_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the reserve_stock operation and describes its call,
@@ -6529,16 +6873,11 @@ impl StoreApi {
             content_type: request_content_type.to_string(),
             return_type: "ReserveStockResponse",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[("400", |status, headers, body, method, path| {
-                crate::errors::ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("Invalid reservation"),
-                )
-            })],
+            error_schemas: &[
+                ("400", |status, headers, body, method, path| {
+                    crate::errors::ApiException::from_described_response(status, headers, body, method, path, Some("Invalid reservation"))
+                }),
+            ],
             /* security-none suppression: this operation is declared
              * `security: []` (explicitly unauthenticated). NoAuth makes BaseApi
              * suppress auth entirely rather than fall back to the client-level
@@ -6557,16 +6896,13 @@ impl StoreApi {
          * the variant the ACTUAL status code declares. A 2xx status the
          * operation does not declare falls back to the union's own decoding. */
         self.base
-            .invoke_api_for_status_union::<ReserveStockResponse, _>(
-                call.params(),
-                |status, body| match status {
-                    200 => Ok(object_serializer::deserialize::<Reservation>(body)?
-                        .map(ReserveStockResponse::Reservation)),
-                    201 => Ok(object_serializer::deserialize::<ReservationReceipt>(body)?
-                        .map(ReserveStockResponse::ReservationReceipt)),
-                    _ => object_serializer::deserialize::<ReserveStockResponse>(body),
-                },
-            )
+            .invoke_api_for_status_union::<ReserveStockResponse, _>(call.params(), |status, body| match status {
+                200 => Ok(object_serializer::deserialize::<Reservation>(body)?
+                    .map(ReserveStockResponse::Reservation)),
+                201 => Ok(object_serializer::deserialize::<ReservationReceipt>(body)?
+                    .map(ReserveStockResponse::ReservationReceipt)),
+                _ => object_serializer::deserialize::<ReserveStockResponse>(body),
+            })
             .await
     }
 
@@ -6578,8 +6914,12 @@ impl StoreApi {
     pub async fn search_store(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> Result<Vec<Order>, crate::Error> {
-        let result = self.search_store_with_http_info(options).await?;
+        let result = self.search_store_with_http_info(
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -6603,12 +6943,18 @@ impl StoreApi {
     pub async fn search_store_with_http_info(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> Result<ApiResult<Vec<Order>>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.search_store_prepared_call(options, None)?;
+        let call =
+self.search_store_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.search_store_invoke(call).await?)
     }
 
@@ -6620,8 +6966,14 @@ impl StoreApi {
     pub async fn search_store_as_request(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.search_store_prepared_call(options, None)?;
+        let call =
+self.search_store_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6633,12 +6985,15 @@ impl StoreApi {
     pub async fn search_store_with_streaming_response(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.search_store_prepared_call(options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.search_store_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the search_store operation and describes its call,
@@ -6658,59 +7013,50 @@ impl StoreApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.q {
-                query_params.push((
-                    "q".to_string(),
-                    value_serializer::serialize_query_content(val)?,
-                    false,
-                ));
+                query_params.push(("q".to_string(), value_serializer::serialize_query_content(val)?, false));
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.labels {
-                let items: Vec<String> = val
-                    .iter()
-                    .map(object_serializer::stringify)
-                    .collect::<Result<_, _>>()?;
-                value_serializer::push_styled_query(
-                    &mut query_params,
-                    "labels",
-                    None,
-                    Some(&items),
-                    "multi",
-                    "form",
-                    true,
-                    false,
-                );
+        let items: Vec<String> = val.iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;
+        value_serializer::push_styled_query(
+            &mut query_params,
+            "labels",
+            None,
+            Some(&items),
+            "multi",
+            "form",
+            true,
+            false,
+        );
             }
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.at {
-                let object_pairs = object_serializer::object_query_pairs("at", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "at",
-                        Some(&object_serializer::stringify_param(
-                            "at", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("at", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "at",
+                Some(&object_serializer::stringify_param("at", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
         let mut header_params: HashMap<String, String> = HashMap::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.x_filter {
-                header_params.insert("X-Filter".to_string(), object_serializer::serialize(val)?);
+        header_params.insert("X-Filter".to_string(), object_serializer::serialize(val)?);
             }
         }
 
@@ -6750,9 +7096,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<Vec<Order>>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<Vec<Order>>(call.params())
-            .await
+        self.base.invoke_api_for_result::<Vec<Order>>(call.params()).await
     }
 
     /// Submit an allowance whose schema uses every validation keyword
@@ -6764,10 +7108,13 @@ impl StoreApi {
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self
-            .submit_allowance_with_http_info(allowance, options)
-            .await?;
+        let result = self.submit_allowance_with_http_info(
+            allowance,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -6780,12 +7127,19 @@ impl StoreApi {
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.submit_allowance_prepared_call(allowance, options, None)?;
+        let call =
+self.submit_allowance_prepared_call(
+            allowance,
+            options,
+
+            None,
+        )?;
         Ok(self.submit_allowance_invoke(call).await?)
     }
 
@@ -6799,8 +7153,15 @@ impl StoreApi {
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.submit_allowance_prepared_call(allowance, options, None)?;
+        let call =
+self.submit_allowance_prepared_call(
+            allowance,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6820,9 +7181,7 @@ impl StoreApi {
          * whose schemes the client all holds (an alternative that names two
          * schemes sends both credentials); otherwise None, and the base client
          * falls back to its single authenticator. There is no per-call override. */
-        let credential = self
-            .base
-            .authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
+        let credential = self.base.authenticator_for_alternatives(&[&["petStoreBasic"], &["petStoreBearer"]]);
 
         let mut path = "/store/allowance".to_string();
 
@@ -6887,10 +7246,13 @@ impl StoreApi {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> Result<SubmitTicket, crate::Error> {
-        let result = self
-            .submit_ticket_with_http_info(submit_ticket, options)
-            .await?;
+        let result = self.submit_ticket_with_http_info(
+            submit_ticket,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -6915,12 +7277,19 @@ impl StoreApi {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> Result<ApiResult<SubmitTicket>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.submit_ticket_prepared_call(submit_ticket, options, None)?;
+        let call =
+self.submit_ticket_prepared_call(
+            submit_ticket,
+            options,
+
+            None,
+        )?;
         Ok(self.submit_ticket_invoke(call).await?)
     }
 
@@ -6933,8 +7302,15 @@ impl StoreApi {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.submit_ticket_prepared_call(submit_ticket, options, None)?;
+        let call =
+self.submit_ticket_prepared_call(
+            submit_ticket,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -6947,12 +7323,16 @@ impl StoreApi {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.submit_ticket_prepared_call(submit_ticket, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.submit_ticket_prepared_call(
+            submit_ticket,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the submit_ticket operation and describes its call,
@@ -6975,23 +7355,18 @@ impl StoreApi {
         let mut header_params: HashMap<String, String> = HashMap::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.x_ticket_channel {
-                if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
-                    "X-Ticket-Channel",
-                    Some(&object_serializer::stringify_param(
-                        "X-Ticket-Channel",
-                        val,
-                        "simple",
-                        false,
-                    )?),
-                    None,
-                    "header",
-                    "string",
-                    "",
-                    "simple",
-                    false,
-                ) {
-                    header_params.insert("X-Ticket-Channel".to_string(), v);
-                }
+        if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
+            "X-Ticket-Channel",
+            Some(&object_serializer::stringify_param("X-Ticket-Channel", val, "simple", false)?),
+            None,
+            "header",
+            "string",
+            "",
+            "simple",
+            false,
+        ) {
+            header_params.insert("X-Ticket-Channel".to_string(), v);
+        }
             }
         }
 
@@ -7019,34 +7394,13 @@ impl StoreApi {
             call: options.map(|o| o.call_options()).unwrap_or_default(),
             error_schemas: &[
                 ("403", |status, headers, body, method, path| {
-                    crate::errors::AccessRefusalException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("The caller may not submit tickets"),
-                    )
+                    crate::errors::AccessRefusalException::from_described_response(status, headers, body, method, path, Some("The caller may not submit tickets"))
                 }),
                 ("501", |status, headers, body, method, path| {
-                    crate::errors::NotImplementedModelException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("Tickets are not supported here"),
-                    )
+                    crate::errors::NotImplementedModelException::from_described_response(status, headers, body, method, path, Some("Tickets are not supported here"))
                 }),
                 ("503", |status, headers, body, method, path| {
-                    crate::errors::ResponseTooLargeModelException::from_described_response(
-                        status,
-                        headers,
-                        body,
-                        method,
-                        path,
-                        Some("The answer of the ticket system is too large"),
-                    )
+                    crate::errors::ResponseTooLargeModelException::from_described_response(status, headers, body, method, path, Some("The answer of the ticket system is too large"))
                 }),
             ],
             /* security-none suppression: this operation is declared
@@ -7063,9 +7417,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<SubmitTicket>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<SubmitTicket>(call.params())
-            .await
+        self.base.invoke_api_for_result::<SubmitTicket>(call.params()).await
     }
 
     /// Submits the last ticket again
@@ -7075,8 +7427,12 @@ impl StoreApi {
     pub async fn submit_ticket_0(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> Result<(), crate::Error> {
-        let result = self.submit_ticket_0_with_http_info(options).await?;
+        let result = self.submit_ticket_0_with_http_info(
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -7087,12 +7443,18 @@ impl StoreApi {
     pub async fn submit_ticket_0_with_http_info(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.submit_ticket_0_prepared_call(options, None)?;
+        let call =
+self.submit_ticket_0_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.submit_ticket_0_invoke(call).await?)
     }
 
@@ -7104,8 +7466,14 @@ impl StoreApi {
     pub async fn submit_ticket_0_as_request(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.submit_ticket_0_prepared_call(options, None)?;
+        let call =
+self.submit_ticket_0_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -7174,10 +7542,13 @@ impl StoreApi {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> Result<TicketSettings, crate::Error> {
-        let result = self
-            .tickets_settings_with_http_info(ticket_code, options)
-            .await?;
+        let result = self.tickets_settings_with_http_info(
+            ticket_code,
+            options,
+
+        ).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -7202,12 +7573,19 @@ impl StoreApi {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> Result<ApiResult<TicketSettings>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.tickets_settings_prepared_call(ticket_code, options, None)?;
+        let call =
+self.tickets_settings_prepared_call(
+            ticket_code,
+            options,
+
+            None,
+        )?;
         Ok(self.tickets_settings_invoke(call).await?)
     }
 
@@ -7220,8 +7598,15 @@ impl StoreApi {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.tickets_settings_prepared_call(ticket_code, options, None)?;
+        let call =
+self.tickets_settings_prepared_call(
+            ticket_code,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -7234,12 +7619,16 @@ impl StoreApi {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call = self.tickets_settings_prepared_call(ticket_code, options, None)?;
-        Ok(self
-            .base
-            .invoke_api_for_unread_response(call.params())
-            .await?)
+        let mut call =
+self.tickets_settings_prepared_call(
+            ticket_code,
+            options,
+
+            None,
+        )?;
+        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
     }
 
     /// Checks the arguments of the tickets_settings operation and describes its call,
@@ -7261,12 +7650,7 @@ impl StoreApi {
         let mut path = "/store/tickets/settings/{ticketCode}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "ticketCode",
-            Some(&object_serializer::stringify_param(
-                "ticketCode",
-                &ticket_code,
-                "simple",
-                false,
-            )?),
+            Some(&object_serializer::stringify_param("ticketCode", &ticket_code, "simple", false)?),
             None,
             "path",
             "string",
@@ -7322,9 +7706,7 @@ impl StoreApi {
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<TicketSettings>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base
-            .invoke_api_for_result::<TicketSettings>(call.params())
-            .await
+        self.base.invoke_api_for_result::<TicketSettings>(call.params()).await
     }
 
     /// Echoes a memo request with a TRACE request
@@ -7334,7 +7716,7 @@ impl StoreApi {
     ///
     /// - Tags: store
     /// ### `memo_id` — Example
-    ///
+    /// 
     /// ```json
     /// m1
     /// ```
@@ -7342,8 +7724,13 @@ impl StoreApi {
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> Result<(), crate::Error> {
-        let result = self.trace_memo_with_http_info(memo_id, options).await?;
+        let result = self.trace_memo_with_http_info(
+            memo_id,
+            options,
+
+        ).await?;
         let _ = result;
         Ok(())
     }
@@ -7355,12 +7742,19 @@ impl StoreApi {
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> Result<ApiResult<()>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call = self.trace_memo_prepared_call(memo_id, options, None)?;
+        let call =
+self.trace_memo_prepared_call(
+            memo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.trace_memo_invoke(call).await?)
     }
 
@@ -7373,8 +7767,15 @@ impl StoreApi {
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.trace_memo_prepared_call(memo_id, options, None)?;
+        let call =
+self.trace_memo_prepared_call(
+            memo_id,
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -7391,22 +7792,13 @@ impl StoreApi {
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if memo_id.is_empty() {
-            return Err(Box::new(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    format!(
-                        "Missing the required parameter '{}' when calling StoreApi.trace_memo",
-                        "memoId"
-                    ),
-                ),
-            ));
+            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling StoreApi.trace_memo", "memoId"))));
         }
 
         let mut path = "/store/memos/{memoId}/revisions".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "memoId",
-            Some(&object_serializer::stringify_param(
-                "memoId", &memo_id, "simple", false,
-            )?),
+            Some(&object_serializer::stringify_param("memoId", &memo_id, "simple", false)?),
             None,
             "path",
             "string",
@@ -7481,7 +7873,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<SseStream<String>, crate::Error> {
-        let call = self.watch_notices_prepared_call(options, None)?;
+        let call =
+self.watch_notices_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.watch_notices_invoke(call, stream_options).await?)
     }
 
@@ -7496,7 +7893,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.watch_notices_prepared_call(options, None)?;
+        let call =
+self.watch_notices_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, stream_options).await?)
     }
 
@@ -7559,7 +7961,12 @@ impl StoreApi {
          * the connection is lost; the call returns once the response headers of
          * the first connection have arrived. */
         self.base
-            .invoke_api_for_sse::<String>(call, stream_options, None, true)
+            .invoke_api_for_sse::<String>(
+                call,
+                stream_options,
+                None,
+                true,
+            )
             .await
     }
 
@@ -7579,10 +7986,13 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<SseStream<Order>, crate::Error> {
-        let call = self.watch_order_envelopes_prepared_call(options, None)?;
-        Ok(self
-            .watch_order_envelopes_invoke(call, stream_options)
-            .await?)
+        let call =
+self.watch_order_envelopes_prepared_call(
+            options,
+
+            None,
+        )?;
+        Ok(self.watch_order_envelopes_invoke(call, stream_options).await?)
     }
 
     /// Builds the request of watch_order_envelopes and returns it without sending it: the
@@ -7596,7 +8006,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.watch_order_envelopes_prepared_call(options, None)?;
+        let call =
+self.watch_order_envelopes_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, stream_options).await?)
     }
 
@@ -7659,7 +8074,12 @@ impl StoreApi {
          * the connection is lost; the call returns once the response headers of
          * the first connection have arrived. */
         self.base
-            .invoke_api_for_sse::<Order>(call, stream_options, None, false)
+            .invoke_api_for_sse::<Order>(
+                call,
+                stream_options,
+                None,
+                false,
+            )
             .await
     }
 
@@ -7679,7 +8099,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<SseStream<Order>, crate::Error> {
-        let call = self.watch_orders_prepared_call(options, None)?;
+        let call =
+self.watch_orders_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.watch_orders_invoke(call, stream_options).await?)
     }
 
@@ -7694,7 +8119,12 @@ impl StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call = self.watch_orders_prepared_call(options, None)?;
+        let call =
+self.watch_orders_prepared_call(
+            options,
+
+            None,
+        )?;
         Ok(self.base.build_request(call, stream_options).await?)
     }
 
@@ -7715,26 +8145,23 @@ impl StoreApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.status {
-                let object_pairs =
-                    object_serializer::object_query_pairs("status", val, "form", true)?;
-                if let Some(pairs) = object_pairs {
-                    for (k, v) in pairs {
-                        query_params.push((k, v, false));
-                    }
-                } else {
-                    value_serializer::push_styled_query(
-                        &mut query_params,
-                        "status",
-                        Some(&object_serializer::stringify_param(
-                            "status", val, "form", true,
-                        )?),
-                        None,
-                        "",
-                        "form",
-                        true,
-                        false,
-                    );
-                }
+        let object_pairs = object_serializer::object_query_pairs("status", val, "form", true)?;
+        if let Some(pairs) = object_pairs {
+            for (k, v) in pairs {
+                query_params.push((k, v, false));
+            }
+        } else {
+            value_serializer::push_styled_query(
+                &mut query_params,
+                "status",
+                Some(&object_serializer::stringify_param("status", val, "form", true)?),
+                None,
+                "",
+                "form",
+                true,
+                false,
+            );
+        }
             }
         }
 
@@ -7781,9 +8208,15 @@ impl StoreApi {
          * the connection is lost; the call returns once the response headers of
          * the first connection have arrived. */
         self.base
-            .invoke_api_for_sse::<Order>(call, stream_options, None, false)
+            .invoke_api_for_sse::<Order>(
+                call,
+                stream_options,
+                None,
+                false,
+            )
             .await
     }
+
 }
 
 /// The contract of [`StoreApi`]: every operation of the Store API group and its
@@ -7797,6 +8230,7 @@ pub trait StoreApiTrait {
     fn audit_shelves(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<AuditShelvesResponse, crate::Error>>;
     /// The `audit_shelves` operation with its status code, headers and body.
     ///
@@ -7804,6 +8238,7 @@ pub trait StoreApiTrait {
     fn audit_shelves_with_http_info(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<AuditShelvesResponse>, crate::Error>>;
     /// The request of the `audit_shelves` operation, built and not sent.
     ///
@@ -7811,6 +8246,7 @@ pub trait StoreApiTrait {
     fn audit_shelves_as_request(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `audit_shelves` operation with its body unread and undecoded.
     ///
@@ -7818,6 +8254,7 @@ pub trait StoreApiTrait {
     fn audit_shelves_with_streaming_response(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `auditr153` operation.
     ///
@@ -7825,6 +8262,7 @@ pub trait StoreApiTrait {
     fn auditr153(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `auditr153` operation with its status code, headers and body.
     ///
@@ -7832,6 +8270,7 @@ pub trait StoreApiTrait {
     fn auditr153_with_http_info(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `auditr153` operation, built and not sent.
     ///
@@ -7839,6 +8278,7 @@ pub trait StoreApiTrait {
     fn auditr153_as_request(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `count_shelves` operation.
     ///
@@ -7846,6 +8286,7 @@ pub trait StoreApiTrait {
     fn count_shelves(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<CountShelvesResponse, crate::Error>>;
     /// The `count_shelves` operation with its status code, headers and body.
     ///
@@ -7853,6 +8294,7 @@ pub trait StoreApiTrait {
     fn count_shelves_with_http_info(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<CountShelvesResponse>, crate::Error>>;
     /// The request of the `count_shelves` operation, built and not sent.
     ///
@@ -7860,6 +8302,7 @@ pub trait StoreApiTrait {
     fn count_shelves_as_request(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `count_shelves` operation with its body unread and undecoded.
     ///
@@ -7867,6 +8310,7 @@ pub trait StoreApiTrait {
     fn count_shelves_with_streaming_response(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `create_account` operation.
     ///
@@ -7876,6 +8320,7 @@ pub trait StoreApiTrait {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<Account, crate::Error>>;
     /// The `create_account` operation with its status code, headers and body.
     ///
@@ -7885,6 +8330,7 @@ pub trait StoreApiTrait {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Account>, crate::Error>>;
     /// The request of the `create_account` operation, built and not sent.
     ///
@@ -7894,6 +8340,7 @@ pub trait StoreApiTrait {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `create_account` operation with its body unread and undecoded.
     ///
@@ -7903,6 +8350,7 @@ pub trait StoreApiTrait {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `delete_order` operation.
     ///
@@ -7912,6 +8360,7 @@ pub trait StoreApiTrait {
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `delete_order` operation with its status code, headers and body.
     ///
@@ -7921,6 +8370,7 @@ pub trait StoreApiTrait {
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `delete_order` operation, built and not sent.
     ///
@@ -7930,6 +8380,7 @@ pub trait StoreApiTrait {
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `export_order_lines` operation as a stream; it has no buffered form.
     ///
@@ -8009,6 +8460,7 @@ pub trait StoreApiTrait {
     fn export_shelves(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<ExportShelvesResponse, crate::Error>>;
     /// The `export_shelves` operation with its status code, headers and body.
     ///
@@ -8016,6 +8468,7 @@ pub trait StoreApiTrait {
     fn export_shelves_with_http_info(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ExportShelvesResponse>, crate::Error>>;
     /// The request of the `export_shelves` operation, built and not sent.
     ///
@@ -8023,6 +8476,7 @@ pub trait StoreApiTrait {
     fn export_shelves_as_request(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `export_shelves` operation with its body unread and undecoded.
     ///
@@ -8030,6 +8484,7 @@ pub trait StoreApiTrait {
     fn export_shelves_with_streaming_response(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `follow_orders` operation.
     ///
@@ -8037,6 +8492,7 @@ pub trait StoreApiTrait {
     fn follow_orders(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<Order, crate::Error>>;
     /// The `follow_orders` operation with its status code, headers and body.
     ///
@@ -8044,6 +8500,7 @@ pub trait StoreApiTrait {
     fn follow_orders_with_http_info(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, crate::Error>>;
     /// The request of the `follow_orders` operation, built and not sent.
     ///
@@ -8051,6 +8508,7 @@ pub trait StoreApiTrait {
     fn follow_orders_as_request(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `follow_orders` operation with its body unread and undecoded.
     ///
@@ -8058,6 +8516,7 @@ pub trait StoreApiTrait {
     fn follow_orders_with_streaming_response(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `follow_orders` operation as a stream; it has no buffered form.
     ///
@@ -8084,6 +8543,7 @@ pub trait StoreApiTrait {
     fn get_audit_trail(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>>;
     /// The `get_audit_trail` operation with its status code, headers and body.
     ///
@@ -8092,6 +8552,7 @@ pub trait StoreApiTrait {
     fn get_audit_trail_with_http_info(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>>;
     /// The request of the `get_audit_trail` operation, built and not sent.
     ///
@@ -8100,6 +8561,7 @@ pub trait StoreApiTrait {
     fn get_audit_trail_as_request(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_audit_trail` operation with its body unread and undecoded.
     ///
@@ -8108,6 +8570,7 @@ pub trait StoreApiTrait {
     fn get_audit_trail_with_streaming_response(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_by_swatch` operation.
     ///
@@ -8116,6 +8579,7 @@ pub trait StoreApiTrait {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<Category, crate::Error>>;
     /// The `get_by_swatch` operation with its status code, headers and body.
     ///
@@ -8124,6 +8588,7 @@ pub trait StoreApiTrait {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Category>, crate::Error>>;
     /// The request of the `get_by_swatch` operation, built and not sent.
     ///
@@ -8132,6 +8597,7 @@ pub trait StoreApiTrait {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_by_swatch` operation with its body unread and undecoded.
     ///
@@ -8140,6 +8606,7 @@ pub trait StoreApiTrait {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_defaults` operation.
     ///
@@ -8147,6 +8614,7 @@ pub trait StoreApiTrait {
     fn get_defaults(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<Defaults, crate::Error>>;
     /// The `get_defaults` operation with its status code, headers and body.
     ///
@@ -8154,6 +8622,7 @@ pub trait StoreApiTrait {
     fn get_defaults_with_http_info(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Defaults>, crate::Error>>;
     /// The request of the `get_defaults` operation, built and not sent.
     ///
@@ -8161,6 +8630,7 @@ pub trait StoreApiTrait {
     fn get_defaults_as_request(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_defaults` operation with its body unread and undecoded.
     ///
@@ -8168,6 +8638,7 @@ pub trait StoreApiTrait {
     fn get_defaults_with_streaming_response(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_department` operation.
     ///
@@ -8175,6 +8646,7 @@ pub trait StoreApiTrait {
     fn get_department(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<Department, crate::Error>>;
     /// The `get_department` operation with its status code, headers and body.
     ///
@@ -8182,6 +8654,7 @@ pub trait StoreApiTrait {
     fn get_department_with_http_info(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Department>, crate::Error>>;
     /// The request of the `get_department` operation, built and not sent.
     ///
@@ -8189,6 +8662,7 @@ pub trait StoreApiTrait {
     fn get_department_as_request(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_department` operation with its body unread and undecoded.
     ///
@@ -8196,6 +8670,7 @@ pub trait StoreApiTrait {
     fn get_department_with_streaming_response(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_grouped_categories` operation.
     ///
@@ -8203,6 +8678,7 @@ pub trait StoreApiTrait {
     fn get_grouped_categories(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Category>>, crate::Error>>;
     /// The `get_grouped_categories` operation with its status code, headers and body.
     ///
@@ -8210,15 +8686,15 @@ pub trait StoreApiTrait {
     fn get_grouped_categories_with_http_info(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
-    ) -> impl Future<
-        Output = Result<ApiResult<Vec<std::collections::HashMap<String, Category>>>, crate::Error>,
-    >;
+
+    ) -> impl Future<Output = Result<ApiResult<Vec<std::collections::HashMap<String, Category>>>, crate::Error>>;
     /// The request of the `get_grouped_categories` operation, built and not sent.
     ///
     /// - Tags: store
     fn get_grouped_categories_as_request(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_grouped_categories` operation with its body unread and undecoded.
     ///
@@ -8226,6 +8702,7 @@ pub trait StoreApiTrait {
     fn get_grouped_categories_with_streaming_response(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_inventory` operation.
     ///
@@ -8233,6 +8710,7 @@ pub trait StoreApiTrait {
     fn get_inventory(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<std::collections::HashMap<String, i32>, crate::Error>>;
     /// The `get_inventory` operation with its status code, headers and body.
     ///
@@ -8240,6 +8718,7 @@ pub trait StoreApiTrait {
     fn get_inventory_with_http_info(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<std::collections::HashMap<String, i32>>, crate::Error>>;
     /// The request of the `get_inventory` operation, built and not sent.
     ///
@@ -8247,6 +8726,7 @@ pub trait StoreApiTrait {
     fn get_inventory_as_request(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_inventory` operation with its body unread and undecoded.
     ///
@@ -8254,6 +8734,7 @@ pub trait StoreApiTrait {
     fn get_inventory_with_streaming_response(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_ledger_entry` operation.
     ///
@@ -8264,6 +8745,7 @@ pub trait StoreApiTrait {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>>;
     /// The `get_ledger_entry` operation with its status code, headers and body.
     ///
@@ -8274,6 +8756,7 @@ pub trait StoreApiTrait {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>>;
     /// The request of the `get_ledger_entry` operation, built and not sent.
     ///
@@ -8284,6 +8767,7 @@ pub trait StoreApiTrait {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_ledger_entry` operation with its body unread and undecoded.
     ///
@@ -8294,6 +8778,7 @@ pub trait StoreApiTrait {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_matrix` operation.
     ///
@@ -8301,6 +8786,7 @@ pub trait StoreApiTrait {
     fn get_matrix(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<Vec<Vec<i32>>, crate::Error>>;
     /// The `get_matrix` operation with its status code, headers and body.
     ///
@@ -8308,6 +8794,7 @@ pub trait StoreApiTrait {
     fn get_matrix_with_http_info(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Vec<i32>>>, crate::Error>>;
     /// The request of the `get_matrix` operation, built and not sent.
     ///
@@ -8315,6 +8802,7 @@ pub trait StoreApiTrait {
     fn get_matrix_as_request(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_matrix` operation with its body unread and undecoded.
     ///
@@ -8322,6 +8810,7 @@ pub trait StoreApiTrait {
     fn get_matrix_with_streaming_response(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_memo` operation.
     ///
@@ -8331,6 +8820,7 @@ pub trait StoreApiTrait {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<Memo, crate::Error>>;
     /// The `get_memo` operation with its status code, headers and body.
     ///
@@ -8340,6 +8830,7 @@ pub trait StoreApiTrait {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Memo>, crate::Error>>;
     /// The request of the `get_memo` operation, built and not sent.
     ///
@@ -8349,6 +8840,7 @@ pub trait StoreApiTrait {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_memo` operation with its body unread and undecoded.
     ///
@@ -8358,6 +8850,7 @@ pub trait StoreApiTrait {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_native_amount` operation.
     ///
@@ -8365,6 +8858,7 @@ pub trait StoreApiTrait {
     fn get_native_amount(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<rust_decimal::Decimal, crate::Error>>;
     /// The `get_native_amount` operation with its status code, headers and body.
     ///
@@ -8372,6 +8866,7 @@ pub trait StoreApiTrait {
     fn get_native_amount_with_http_info(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<rust_decimal::Decimal>, crate::Error>>;
     /// The request of the `get_native_amount` operation, built and not sent.
     ///
@@ -8379,6 +8874,7 @@ pub trait StoreApiTrait {
     fn get_native_amount_as_request(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_native_amount` operation with its body unread and undecoded.
     ///
@@ -8386,6 +8882,7 @@ pub trait StoreApiTrait {
     fn get_native_amount_with_streaming_response(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_native_values` operation.
     ///
@@ -8393,6 +8890,7 @@ pub trait StoreApiTrait {
     fn get_native_values(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<NativeValues, crate::Error>>;
     /// The `get_native_values` operation with its status code, headers and body.
     ///
@@ -8400,6 +8898,7 @@ pub trait StoreApiTrait {
     fn get_native_values_with_http_info(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<NativeValues>, crate::Error>>;
     /// The request of the `get_native_values` operation, built and not sent.
     ///
@@ -8407,6 +8906,7 @@ pub trait StoreApiTrait {
     fn get_native_values_as_request(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_native_values` operation with its body unread and undecoded.
     ///
@@ -8414,6 +8914,7 @@ pub trait StoreApiTrait {
     fn get_native_values_with_streaming_response(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_order_by_id` operation.
     ///
@@ -8423,6 +8924,7 @@ pub trait StoreApiTrait {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<Order, crate::Error>>;
     /// The `get_order_by_id` operation with its status code, headers and body.
     ///
@@ -8432,6 +8934,7 @@ pub trait StoreApiTrait {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, crate::Error>>;
     /// The request of the `get_order_by_id` operation, built and not sent.
     ///
@@ -8441,6 +8944,7 @@ pub trait StoreApiTrait {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_order_by_id` operation with its body unread and undecoded.
     ///
@@ -8450,6 +8954,7 @@ pub trait StoreApiTrait {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_order_by_tracking_id` operation.
     ///
@@ -8458,6 +8963,7 @@ pub trait StoreApiTrait {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<Order, crate::Error>>;
     /// The `get_order_by_tracking_id` operation with its status code, headers and body.
     ///
@@ -8466,6 +8972,7 @@ pub trait StoreApiTrait {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, crate::Error>>;
     /// The request of the `get_order_by_tracking_id` operation, built and not sent.
     ///
@@ -8474,6 +8981,7 @@ pub trait StoreApiTrait {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_order_by_tracking_id` operation with its body unread and undecoded.
     ///
@@ -8482,6 +8990,7 @@ pub trait StoreApiTrait {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_stock_item` operation.
     ///
@@ -8489,6 +8998,7 @@ pub trait StoreApiTrait {
     fn get_stock_item(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<StockItem, crate::Error>>;
     /// The `get_stock_item` operation with its status code, headers and body.
     ///
@@ -8496,6 +9006,7 @@ pub trait StoreApiTrait {
     fn get_stock_item_with_http_info(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<StockItem>, crate::Error>>;
     /// The request of the `get_stock_item` operation, built and not sent.
     ///
@@ -8503,6 +9014,7 @@ pub trait StoreApiTrait {
     fn get_stock_item_as_request(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_stock_item` operation with its body unread and undecoded.
     ///
@@ -8510,6 +9022,7 @@ pub trait StoreApiTrait {
     fn get_stock_item_with_streaming_response(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_swatch` operation.
     ///
@@ -8517,6 +9030,7 @@ pub trait StoreApiTrait {
     fn get_swatch(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<Swatch, crate::Error>>;
     /// The `get_swatch` operation with its status code, headers and body.
     ///
@@ -8524,6 +9038,7 @@ pub trait StoreApiTrait {
     fn get_swatch_with_http_info(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Swatch>, crate::Error>>;
     /// The request of the `get_swatch` operation, built and not sent.
     ///
@@ -8531,6 +9046,7 @@ pub trait StoreApiTrait {
     fn get_swatch_as_request(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_swatch` operation with its body unread and undecoded.
     ///
@@ -8538,6 +9054,7 @@ pub trait StoreApiTrait {
     fn get_swatch_with_streaming_response(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_swatch_groups` operation.
     ///
@@ -8545,6 +9062,7 @@ pub trait StoreApiTrait {
     fn get_swatch_groups(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Swatch>>, crate::Error>>;
     /// The `get_swatch_groups` operation with its status code, headers and body.
     ///
@@ -8552,15 +9070,15 @@ pub trait StoreApiTrait {
     fn get_swatch_groups_with_http_info(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
-    ) -> impl Future<
-        Output = Result<ApiResult<Vec<std::collections::HashMap<String, Swatch>>>, crate::Error>,
-    >;
+
+    ) -> impl Future<Output = Result<ApiResult<Vec<std::collections::HashMap<String, Swatch>>>, crate::Error>>;
     /// The request of the `get_swatch_groups` operation, built and not sent.
     ///
     /// - Tags: store
     fn get_swatch_groups_as_request(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_swatch_groups` operation with its body unread and undecoded.
     ///
@@ -8568,6 +9086,7 @@ pub trait StoreApiTrait {
     fn get_swatch_groups_with_streaming_response(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_timestamp_groups` operation.
     ///
@@ -8575,30 +9094,23 @@ pub trait StoreApiTrait {
     fn get_timestamp_groups(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
-    ) -> impl Future<
-        Output = Result<
-            Vec<std::collections::HashMap<String, crate::date_time::DateTime>>,
-            crate::Error,
-        >,
-    >;
+
+    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>, crate::Error>>;
     /// The `get_timestamp_groups` operation with its status code, headers and body.
     ///
     /// - Tags: store
     fn get_timestamp_groups_with_http_info(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
-    ) -> impl Future<
-        Output = Result<
-            ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>,
-            crate::Error,
-        >,
-    >;
+
+    ) -> impl Future<Output = Result<ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>, crate::Error>>;
     /// The request of the `get_timestamp_groups` operation, built and not sent.
     ///
     /// - Tags: store
     fn get_timestamp_groups_as_request(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_timestamp_groups` operation with its body unread and undecoded.
     ///
@@ -8606,6 +9118,7 @@ pub trait StoreApiTrait {
     fn get_timestamp_groups_with_streaming_response(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_tree` operation.
     ///
@@ -8613,6 +9126,7 @@ pub trait StoreApiTrait {
     fn get_tree(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<TreeNode, crate::Error>>;
     /// The `get_tree` operation with its status code, headers and body.
     ///
@@ -8620,6 +9134,7 @@ pub trait StoreApiTrait {
     fn get_tree_with_http_info(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<TreeNode>, crate::Error>>;
     /// The request of the `get_tree` operation, built and not sent.
     ///
@@ -8627,6 +9142,7 @@ pub trait StoreApiTrait {
     fn get_tree_as_request(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_tree` operation with its body unread and undecoded.
     ///
@@ -8634,6 +9150,7 @@ pub trait StoreApiTrait {
     fn get_tree_with_streaming_response(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_workspace` operation.
     ///
@@ -8642,6 +9159,7 @@ pub trait StoreApiTrait {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<Workspace, crate::Error>>;
     /// The `get_workspace` operation with its status code, headers and body.
     ///
@@ -8650,6 +9168,7 @@ pub trait StoreApiTrait {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Workspace>, crate::Error>>;
     /// The request of the `get_workspace` operation, built and not sent.
     ///
@@ -8658,6 +9177,7 @@ pub trait StoreApiTrait {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_workspace` operation with its body unread and undecoded.
     ///
@@ -8666,6 +9186,7 @@ pub trait StoreApiTrait {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `head_memo` operation.
     ///
@@ -8674,6 +9195,7 @@ pub trait StoreApiTrait {
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `head_memo` operation with its status code, headers and body.
     ///
@@ -8682,6 +9204,7 @@ pub trait StoreApiTrait {
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `head_memo` operation, built and not sent.
     ///
@@ -8690,6 +9213,7 @@ pub trait StoreApiTrait {
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_native_amounts` operation.
     ///
@@ -8697,6 +9221,7 @@ pub trait StoreApiTrait {
     fn list_native_amounts(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<Vec<rust_decimal::Decimal>, crate::Error>>;
     /// The `list_native_amounts` operation with its status code, headers and body.
     ///
@@ -8704,6 +9229,7 @@ pub trait StoreApiTrait {
     fn list_native_amounts_with_http_info(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<rust_decimal::Decimal>>, crate::Error>>;
     /// The request of the `list_native_amounts` operation, built and not sent.
     ///
@@ -8711,6 +9237,7 @@ pub trait StoreApiTrait {
     fn list_native_amounts_as_request(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `list_native_amounts` operation with its body unread and undecoded.
     ///
@@ -8718,6 +9245,7 @@ pub trait StoreApiTrait {
     fn list_native_amounts_with_streaming_response(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `lookup_account` operation.
     ///
@@ -8725,6 +9253,7 @@ pub trait StoreApiTrait {
     fn lookup_account(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<Account, crate::Error>>;
     /// The `lookup_account` operation with its status code, headers and body.
     ///
@@ -8732,6 +9261,7 @@ pub trait StoreApiTrait {
     fn lookup_account_with_http_info(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Account>, crate::Error>>;
     /// The request of the `lookup_account` operation, built and not sent.
     ///
@@ -8739,6 +9269,7 @@ pub trait StoreApiTrait {
     fn lookup_account_as_request(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `lookup_account` operation with its body unread and undecoded.
     ///
@@ -8746,6 +9277,7 @@ pub trait StoreApiTrait {
     fn lookup_account_with_streaming_response(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `options_memo` operation.
     ///
@@ -8754,6 +9286,7 @@ pub trait StoreApiTrait {
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `options_memo` operation with its status code, headers and body.
     ///
@@ -8762,6 +9295,7 @@ pub trait StoreApiTrait {
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `options_memo` operation, built and not sent.
     ///
@@ -8770,6 +9304,7 @@ pub trait StoreApiTrait {
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `patch_memo` operation.
     ///
@@ -8779,6 +9314,7 @@ pub trait StoreApiTrait {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<Memo, crate::Error>>;
     /// The `patch_memo` operation with its status code, headers and body.
     ///
@@ -8788,6 +9324,7 @@ pub trait StoreApiTrait {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Memo>, crate::Error>>;
     /// The request of the `patch_memo` operation, built and not sent.
     ///
@@ -8797,6 +9334,7 @@ pub trait StoreApiTrait {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `patch_memo` operation with its body unread and undecoded.
     ///
@@ -8806,6 +9344,7 @@ pub trait StoreApiTrait {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `place_order` operation.
     ///
@@ -8815,6 +9354,7 @@ pub trait StoreApiTrait {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<Order, crate::Error>>;
     /// The `place_order` operation with its status code, headers and body.
     ///
@@ -8824,6 +9364,7 @@ pub trait StoreApiTrait {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, crate::Error>>;
     /// The request of the `place_order` operation, built and not sent.
     ///
@@ -8833,6 +9374,7 @@ pub trait StoreApiTrait {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `place_order` operation with its body unread and undecoded.
     ///
@@ -8842,6 +9384,7 @@ pub trait StoreApiTrait {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `plan_shelves` operation.
     ///
@@ -8849,6 +9392,7 @@ pub trait StoreApiTrait {
     fn plan_shelves(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<File2, crate::Error>>;
     /// The `plan_shelves` operation with its status code, headers and body.
     ///
@@ -8856,6 +9400,7 @@ pub trait StoreApiTrait {
     fn plan_shelves_with_http_info(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<File2>, crate::Error>>;
     /// The request of the `plan_shelves` operation, built and not sent.
     ///
@@ -8863,6 +9408,7 @@ pub trait StoreApiTrait {
     fn plan_shelves_as_request(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `plan_shelves` operation with its body unread and undecoded.
     ///
@@ -8870,6 +9416,7 @@ pub trait StoreApiTrait {
     fn plan_shelves_with_streaming_response(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `reserve_stock` operation.
     ///
@@ -8877,6 +9424,7 @@ pub trait StoreApiTrait {
     fn reserve_stock(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<ReserveStockResponse, crate::Error>>;
     /// The `reserve_stock` operation with its status code, headers and body.
     ///
@@ -8884,6 +9432,7 @@ pub trait StoreApiTrait {
     fn reserve_stock_with_http_info(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ReserveStockResponse>, crate::Error>>;
     /// The request of the `reserve_stock` operation, built and not sent.
     ///
@@ -8891,6 +9440,7 @@ pub trait StoreApiTrait {
     fn reserve_stock_as_request(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `reserve_stock` operation with its body unread and undecoded.
     ///
@@ -8898,6 +9448,7 @@ pub trait StoreApiTrait {
     fn reserve_stock_with_streaming_response(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `search_store` operation.
     ///
@@ -8905,6 +9456,7 @@ pub trait StoreApiTrait {
     fn search_store(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<Vec<Order>, crate::Error>>;
     /// The `search_store` operation with its status code, headers and body.
     ///
@@ -8912,6 +9464,7 @@ pub trait StoreApiTrait {
     fn search_store_with_http_info(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Order>>, crate::Error>>;
     /// The request of the `search_store` operation, built and not sent.
     ///
@@ -8919,6 +9472,7 @@ pub trait StoreApiTrait {
     fn search_store_as_request(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `search_store` operation with its body unread and undecoded.
     ///
@@ -8926,6 +9480,7 @@ pub trait StoreApiTrait {
     fn search_store_with_streaming_response(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `submit_allowance` operation.
     ///
@@ -8935,6 +9490,7 @@ pub trait StoreApiTrait {
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `submit_allowance` operation with its status code, headers and body.
     ///
@@ -8944,6 +9500,7 @@ pub trait StoreApiTrait {
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `submit_allowance` operation, built and not sent.
     ///
@@ -8953,6 +9510,7 @@ pub trait StoreApiTrait {
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `submit_ticket` operation.
     ///
@@ -8961,6 +9519,7 @@ pub trait StoreApiTrait {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<SubmitTicket, crate::Error>>;
     /// The `submit_ticket` operation with its status code, headers and body.
     ///
@@ -8969,6 +9528,7 @@ pub trait StoreApiTrait {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<SubmitTicket>, crate::Error>>;
     /// The request of the `submit_ticket` operation, built and not sent.
     ///
@@ -8977,6 +9537,7 @@ pub trait StoreApiTrait {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `submit_ticket` operation with its body unread and undecoded.
     ///
@@ -8985,6 +9546,7 @@ pub trait StoreApiTrait {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `submit_ticket_0` operation.
     ///
@@ -8992,6 +9554,7 @@ pub trait StoreApiTrait {
     fn submit_ticket_0(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `submit_ticket_0` operation with its status code, headers and body.
     ///
@@ -8999,6 +9562,7 @@ pub trait StoreApiTrait {
     fn submit_ticket_0_with_http_info(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `submit_ticket_0` operation, built and not sent.
     ///
@@ -9006,6 +9570,7 @@ pub trait StoreApiTrait {
     fn submit_ticket_0_as_request(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `tickets_settings` operation.
     ///
@@ -9014,6 +9579,7 @@ pub trait StoreApiTrait {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<TicketSettings, crate::Error>>;
     /// The `tickets_settings` operation with its status code, headers and body.
     ///
@@ -9022,6 +9588,7 @@ pub trait StoreApiTrait {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<TicketSettings>, crate::Error>>;
     /// The request of the `tickets_settings` operation, built and not sent.
     ///
@@ -9030,6 +9597,7 @@ pub trait StoreApiTrait {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `tickets_settings` operation with its body unread and undecoded.
     ///
@@ -9038,6 +9606,7 @@ pub trait StoreApiTrait {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `trace_memo` operation.
     ///
@@ -9046,6 +9615,7 @@ pub trait StoreApiTrait {
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>>;
     /// The `trace_memo` operation with its status code, headers and body.
     ///
@@ -9054,6 +9624,7 @@ pub trait StoreApiTrait {
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>>;
     /// The request of the `trace_memo` operation, built and not sent.
     ///
@@ -9062,6 +9633,7 @@ pub trait StoreApiTrait {
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `watch_notices` operation as a stream; it has no buffered form.
     ///
@@ -9123,130 +9695,227 @@ impl StoreApiTrait for StoreApi {
     fn audit_shelves(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<AuditShelvesResponse, crate::Error>> {
-        StoreApi::audit_shelves(self, options)
+        StoreApi::audit_shelves(
+            self,
+            options,
+
+        )
     }
 
     fn audit_shelves_with_http_info(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<AuditShelvesResponse>, crate::Error>> {
-        StoreApi::audit_shelves_with_http_info(self, options)
+        StoreApi::audit_shelves_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn audit_shelves_as_request(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::audit_shelves_as_request(self, options)
+        StoreApi::audit_shelves_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn audit_shelves_with_streaming_response(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::audit_shelves_with_streaming_response(self, options)
+        StoreApi::audit_shelves_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn auditr153(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        StoreApi::auditr153(self, options)
+        StoreApi::auditr153(
+            self,
+            options,
+
+        )
     }
 
     fn auditr153_with_http_info(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        StoreApi::auditr153_with_http_info(self, options)
+        StoreApi::auditr153_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn auditr153_as_request(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::auditr153_as_request(self, options)
+        StoreApi::auditr153_as_request(
+            self,
+            options,
+
+        )
     }
     fn count_shelves(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<CountShelvesResponse, crate::Error>> {
-        StoreApi::count_shelves(self, options)
+        StoreApi::count_shelves(
+            self,
+            options,
+
+        )
     }
 
     fn count_shelves_with_http_info(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<CountShelvesResponse>, crate::Error>> {
-        StoreApi::count_shelves_with_http_info(self, options)
+        StoreApi::count_shelves_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn count_shelves_as_request(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::count_shelves_as_request(self, options)
+        StoreApi::count_shelves_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn count_shelves_with_streaming_response(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::count_shelves_with_streaming_response(self, options)
+        StoreApi::count_shelves_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn create_account(
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<Account, crate::Error>> {
-        StoreApi::create_account(self, account, options)
+        StoreApi::create_account(
+            self,
+            account,
+            options,
+
+        )
     }
 
     fn create_account_with_http_info(
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Account>, crate::Error>> {
-        StoreApi::create_account_with_http_info(self, account, options)
+        StoreApi::create_account_with_http_info(
+            self,
+            account,
+            options,
+
+        )
     }
 
     fn create_account_as_request(
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::create_account_as_request(self, account, options)
+        StoreApi::create_account_as_request(
+            self,
+            account,
+            options,
+
+        )
     }
 
     fn create_account_with_streaming_response(
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::create_account_with_streaming_response(self, account, options)
+        StoreApi::create_account_with_streaming_response(
+            self,
+            account,
+            options,
+
+        )
     }
     fn delete_order(
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        StoreApi::delete_order(self, order_id, options)
+        StoreApi::delete_order(
+            self,
+            order_id,
+            options,
+
+        )
     }
 
     fn delete_order_with_http_info(
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        StoreApi::delete_order_with_http_info(self, order_id, options)
+        StoreApi::delete_order_with_http_info(
+            self,
+            order_id,
+            options,
+
+        )
     }
 
     fn delete_order_as_request(
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::delete_order_as_request(self, order_id, options)
+        StoreApi::delete_order_as_request(
+            self,
+            order_id,
+            options,
+
+        )
     }
     fn export_order_lines_stream(
         &self,
@@ -9254,7 +9923,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<JsonLinesStream<Order>, crate::Error>> {
-        StoreApi::export_order_lines_stream(self, options, stream_options)
+        StoreApi::export_order_lines_stream(
+            self,
+            options,
+
+            stream_options,
+        )
     }
 
     fn export_order_lines_stream_as_request(
@@ -9263,7 +9937,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::export_order_lines_stream_as_request(self, options, stream_options)
+        StoreApi::export_order_lines_stream_as_request(
+            self,
+            options,
+
+            stream_options,
+        )
     }
     fn export_order_parts_stream(
         &self,
@@ -9271,7 +9950,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<JsonLinesStream<Order>, crate::Error>> {
-        StoreApi::export_order_parts_stream(self, options, stream_options)
+        StoreApi::export_order_parts_stream(
+            self,
+            options,
+
+            stream_options,
+        )
     }
 
     fn export_order_parts_stream_as_request(
@@ -9280,7 +9964,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::export_order_parts_stream_as_request(self, options, stream_options)
+        StoreApi::export_order_parts_stream_as_request(
+            self,
+            options,
+
+            stream_options,
+        )
     }
     fn export_orders_stream(
         &self,
@@ -9288,7 +9977,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<JsonLinesStream<Order>, crate::Error>> {
-        StoreApi::export_orders_stream(self, options, stream_options)
+        StoreApi::export_orders_stream(
+            self,
+            options,
+
+            stream_options,
+        )
     }
 
     fn export_orders_stream_as_request(
@@ -9297,7 +9991,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::export_orders_stream_as_request(self, options, stream_options)
+        StoreApi::export_orders_stream_as_request(
+            self,
+            options,
+
+            stream_options,
+        )
     }
     fn export_orders_sequence_stream(
         &self,
@@ -9305,7 +10004,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<JsonLinesStream<Order>, crate::Error>> {
-        StoreApi::export_orders_sequence_stream(self, options, stream_options)
+        StoreApi::export_orders_sequence_stream(
+            self,
+            options,
+
+            stream_options,
+        )
     }
 
     fn export_orders_sequence_stream_as_request(
@@ -9314,61 +10018,106 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::export_orders_sequence_stream_as_request(self, options, stream_options)
+        StoreApi::export_orders_sequence_stream_as_request(
+            self,
+            options,
+
+            stream_options,
+        )
     }
     fn export_shelves(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<ExportShelvesResponse, crate::Error>> {
-        StoreApi::export_shelves(self, options)
+        StoreApi::export_shelves(
+            self,
+            options,
+
+        )
     }
 
     fn export_shelves_with_http_info(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ExportShelvesResponse>, crate::Error>> {
-        StoreApi::export_shelves_with_http_info(self, options)
+        StoreApi::export_shelves_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn export_shelves_as_request(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::export_shelves_as_request(self, options)
+        StoreApi::export_shelves_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn export_shelves_with_streaming_response(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::export_shelves_with_streaming_response(self, options)
+        StoreApi::export_shelves_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn follow_orders(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<Order, crate::Error>> {
-        StoreApi::follow_orders(self, options)
+        StoreApi::follow_orders(
+            self,
+            options,
+
+        )
     }
 
     fn follow_orders_with_http_info(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, crate::Error>> {
-        StoreApi::follow_orders_with_http_info(self, options)
+        StoreApi::follow_orders_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn follow_orders_as_request(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::follow_orders_as_request(self, options)
+        StoreApi::follow_orders_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn follow_orders_with_streaming_response(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::follow_orders_with_streaming_response(self, options)
+        StoreApi::follow_orders_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn follow_orders_stream(
         &self,
@@ -9376,7 +10125,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<SseStream<Order>, crate::Error>> {
-        StoreApi::follow_orders_stream(self, options, stream_options)
+        StoreApi::follow_orders_stream(
+            self,
+            options,
+
+            stream_options,
+        )
     }
 
     fn follow_orders_stream_as_request(
@@ -9385,185 +10139,317 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::follow_orders_stream_as_request(self, options, stream_options)
+        StoreApi::follow_orders_stream_as_request(
+            self,
+            options,
+
+            stream_options,
+        )
     }
     fn get_audit_trail(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>> {
-        StoreApi::get_audit_trail(self, options)
+        StoreApi::get_audit_trail(
+            self,
+            options,
+
+        )
     }
 
     fn get_audit_trail_with_http_info(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>> {
-        StoreApi::get_audit_trail_with_http_info(self, options)
+        StoreApi::get_audit_trail_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_audit_trail_as_request(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_audit_trail_as_request(self, options)
+        StoreApi::get_audit_trail_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_audit_trail_with_streaming_response(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_audit_trail_with_streaming_response(self, options)
+        StoreApi::get_audit_trail_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_by_swatch(
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<Category, crate::Error>> {
-        StoreApi::get_by_swatch(self, path_swatch, options)
+        StoreApi::get_by_swatch(
+            self,
+            path_swatch,
+            options,
+
+        )
     }
 
     fn get_by_swatch_with_http_info(
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Category>, crate::Error>> {
-        StoreApi::get_by_swatch_with_http_info(self, path_swatch, options)
+        StoreApi::get_by_swatch_with_http_info(
+            self,
+            path_swatch,
+            options,
+
+        )
     }
 
     fn get_by_swatch_as_request(
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_by_swatch_as_request(self, path_swatch, options)
+        StoreApi::get_by_swatch_as_request(
+            self,
+            path_swatch,
+            options,
+
+        )
     }
 
     fn get_by_swatch_with_streaming_response(
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_by_swatch_with_streaming_response(self, path_swatch, options)
+        StoreApi::get_by_swatch_with_streaming_response(
+            self,
+            path_swatch,
+            options,
+
+        )
     }
     fn get_defaults(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<Defaults, crate::Error>> {
-        StoreApi::get_defaults(self, options)
+        StoreApi::get_defaults(
+            self,
+            options,
+
+        )
     }
 
     fn get_defaults_with_http_info(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Defaults>, crate::Error>> {
-        StoreApi::get_defaults_with_http_info(self, options)
+        StoreApi::get_defaults_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_defaults_as_request(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_defaults_as_request(self, options)
+        StoreApi::get_defaults_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_defaults_with_streaming_response(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_defaults_with_streaming_response(self, options)
+        StoreApi::get_defaults_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_department(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<Department, crate::Error>> {
-        StoreApi::get_department(self, options)
+        StoreApi::get_department(
+            self,
+            options,
+
+        )
     }
 
     fn get_department_with_http_info(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Department>, crate::Error>> {
-        StoreApi::get_department_with_http_info(self, options)
+        StoreApi::get_department_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_department_as_request(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_department_as_request(self, options)
+        StoreApi::get_department_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_department_with_streaming_response(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_department_with_streaming_response(self, options)
+        StoreApi::get_department_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_grouped_categories(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
-    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Category>>, crate::Error>>
-    {
-        StoreApi::get_grouped_categories(self, options)
+
+    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Category>>, crate::Error>> {
+        StoreApi::get_grouped_categories(
+            self,
+            options,
+
+        )
     }
 
     fn get_grouped_categories_with_http_info(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
-    ) -> impl Future<
-        Output = Result<ApiResult<Vec<std::collections::HashMap<String, Category>>>, crate::Error>,
-    > {
-        StoreApi::get_grouped_categories_with_http_info(self, options)
+
+    ) -> impl Future<Output = Result<ApiResult<Vec<std::collections::HashMap<String, Category>>>, crate::Error>> {
+        StoreApi::get_grouped_categories_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_grouped_categories_as_request(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_grouped_categories_as_request(self, options)
+        StoreApi::get_grouped_categories_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_grouped_categories_with_streaming_response(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_grouped_categories_with_streaming_response(self, options)
+        StoreApi::get_grouped_categories_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_inventory(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<std::collections::HashMap<String, i32>, crate::Error>> {
-        StoreApi::get_inventory(self, options)
+        StoreApi::get_inventory(
+            self,
+            options,
+
+        )
     }
 
     fn get_inventory_with_http_info(
         &self,
         options: Option<&GetInventoryOptions>,
-    ) -> impl Future<Output = Result<ApiResult<std::collections::HashMap<String, i32>>, crate::Error>>
-    {
-        StoreApi::get_inventory_with_http_info(self, options)
+
+    ) -> impl Future<Output = Result<ApiResult<std::collections::HashMap<String, i32>>, crate::Error>> {
+        StoreApi::get_inventory_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_inventory_as_request(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_inventory_as_request(self, options)
+        StoreApi::get_inventory_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_inventory_with_streaming_response(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_inventory_with_streaming_response(self, options)
+        StoreApi::get_inventory_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_ledger_entry(
         &self,
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, crate::Error>> {
-        StoreApi::get_ledger_entry(self, account_id, path_param, options)
+        StoreApi::get_ledger_entry(
+            self,
+            account_id,
+            path_param,
+            options,
+
+        )
     }
 
     fn get_ledger_entry_with_http_info(
@@ -9571,8 +10457,15 @@ impl StoreApiTrait for StoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, crate::Error>> {
-        StoreApi::get_ledger_entry_with_http_info(self, account_id, path_param, options)
+        StoreApi::get_ledger_entry_with_http_info(
+            self,
+            account_id,
+            path_param,
+            options,
+
+        )
     }
 
     fn get_ledger_entry_as_request(
@@ -9580,8 +10473,15 @@ impl StoreApiTrait for StoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_ledger_entry_as_request(self, account_id, path_param, options)
+        StoreApi::get_ledger_entry_as_request(
+            self,
+            account_id,
+            path_param,
+            options,
+
+        )
     }
 
     fn get_ledger_entry_with_streaming_response(
@@ -9589,43 +10489,77 @@ impl StoreApiTrait for StoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_ledger_entry_with_streaming_response(self, account_id, path_param, options)
+        StoreApi::get_ledger_entry_with_streaming_response(
+            self,
+            account_id,
+            path_param,
+            options,
+
+        )
     }
     fn get_matrix(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<Vec<Vec<i32>>, crate::Error>> {
-        StoreApi::get_matrix(self, options)
+        StoreApi::get_matrix(
+            self,
+            options,
+
+        )
     }
 
     fn get_matrix_with_http_info(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Vec<i32>>>, crate::Error>> {
-        StoreApi::get_matrix_with_http_info(self, options)
+        StoreApi::get_matrix_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_matrix_as_request(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_matrix_as_request(self, options)
+        StoreApi::get_matrix_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_matrix_with_streaming_response(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_matrix_with_streaming_response(self, options)
+        StoreApi::get_matrix_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_memo(
         &self,
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<Memo, crate::Error>> {
-        StoreApi::get_memo(self, memo_id, server, options)
+        StoreApi::get_memo(
+            self,
+            memo_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_memo_with_http_info(
@@ -9633,8 +10567,15 @@ impl StoreApiTrait for StoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Memo>, crate::Error>> {
-        StoreApi::get_memo_with_http_info(self, memo_id, server, options)
+        StoreApi::get_memo_with_http_info(
+            self,
+            memo_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_memo_as_request(
@@ -9642,8 +10583,15 @@ impl StoreApiTrait for StoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_memo_as_request(self, memo_id, server, options)
+        StoreApi::get_memo_as_request(
+            self,
+            memo_id,
+            server,
+            options,
+
+        )
     }
 
     fn get_memo_with_streaming_response(
@@ -9651,411 +10599,700 @@ impl StoreApiTrait for StoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_memo_with_streaming_response(self, memo_id, server, options)
+        StoreApi::get_memo_with_streaming_response(
+            self,
+            memo_id,
+            server,
+            options,
+
+        )
     }
     fn get_native_amount(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<rust_decimal::Decimal, crate::Error>> {
-        StoreApi::get_native_amount(self, options)
+        StoreApi::get_native_amount(
+            self,
+            options,
+
+        )
     }
 
     fn get_native_amount_with_http_info(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<rust_decimal::Decimal>, crate::Error>> {
-        StoreApi::get_native_amount_with_http_info(self, options)
+        StoreApi::get_native_amount_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_native_amount_as_request(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_native_amount_as_request(self, options)
+        StoreApi::get_native_amount_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_native_amount_with_streaming_response(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_native_amount_with_streaming_response(self, options)
+        StoreApi::get_native_amount_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_native_values(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<NativeValues, crate::Error>> {
-        StoreApi::get_native_values(self, options)
+        StoreApi::get_native_values(
+            self,
+            options,
+
+        )
     }
 
     fn get_native_values_with_http_info(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<NativeValues>, crate::Error>> {
-        StoreApi::get_native_values_with_http_info(self, options)
+        StoreApi::get_native_values_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_native_values_as_request(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_native_values_as_request(self, options)
+        StoreApi::get_native_values_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_native_values_with_streaming_response(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_native_values_with_streaming_response(self, options)
+        StoreApi::get_native_values_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_order_by_id(
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<Order, crate::Error>> {
-        StoreApi::get_order_by_id(self, order_id, options)
+        StoreApi::get_order_by_id(
+            self,
+            order_id,
+            options,
+
+        )
     }
 
     fn get_order_by_id_with_http_info(
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, crate::Error>> {
-        StoreApi::get_order_by_id_with_http_info(self, order_id, options)
+        StoreApi::get_order_by_id_with_http_info(
+            self,
+            order_id,
+            options,
+
+        )
     }
 
     fn get_order_by_id_as_request(
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_order_by_id_as_request(self, order_id, options)
+        StoreApi::get_order_by_id_as_request(
+            self,
+            order_id,
+            options,
+
+        )
     }
 
     fn get_order_by_id_with_streaming_response(
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_order_by_id_with_streaming_response(self, order_id, options)
+        StoreApi::get_order_by_id_with_streaming_response(
+            self,
+            order_id,
+            options,
+
+        )
     }
     fn get_order_by_tracking_id(
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<Order, crate::Error>> {
-        StoreApi::get_order_by_tracking_id(self, tracking_id, options)
+        StoreApi::get_order_by_tracking_id(
+            self,
+            tracking_id,
+            options,
+
+        )
     }
 
     fn get_order_by_tracking_id_with_http_info(
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, crate::Error>> {
-        StoreApi::get_order_by_tracking_id_with_http_info(self, tracking_id, options)
+        StoreApi::get_order_by_tracking_id_with_http_info(
+            self,
+            tracking_id,
+            options,
+
+        )
     }
 
     fn get_order_by_tracking_id_as_request(
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_order_by_tracking_id_as_request(self, tracking_id, options)
+        StoreApi::get_order_by_tracking_id_as_request(
+            self,
+            tracking_id,
+            options,
+
+        )
     }
 
     fn get_order_by_tracking_id_with_streaming_response(
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_order_by_tracking_id_with_streaming_response(self, tracking_id, options)
+        StoreApi::get_order_by_tracking_id_with_streaming_response(
+            self,
+            tracking_id,
+            options,
+
+        )
     }
     fn get_stock_item(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<StockItem, crate::Error>> {
-        StoreApi::get_stock_item(self, options)
+        StoreApi::get_stock_item(
+            self,
+            options,
+
+        )
     }
 
     fn get_stock_item_with_http_info(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<StockItem>, crate::Error>> {
-        StoreApi::get_stock_item_with_http_info(self, options)
+        StoreApi::get_stock_item_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_stock_item_as_request(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_stock_item_as_request(self, options)
+        StoreApi::get_stock_item_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_stock_item_with_streaming_response(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_stock_item_with_streaming_response(self, options)
+        StoreApi::get_stock_item_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_swatch(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<Swatch, crate::Error>> {
-        StoreApi::get_swatch(self, options)
+        StoreApi::get_swatch(
+            self,
+            options,
+
+        )
     }
 
     fn get_swatch_with_http_info(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Swatch>, crate::Error>> {
-        StoreApi::get_swatch_with_http_info(self, options)
+        StoreApi::get_swatch_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_swatch_as_request(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_swatch_as_request(self, options)
+        StoreApi::get_swatch_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_swatch_with_streaming_response(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_swatch_with_streaming_response(self, options)
+        StoreApi::get_swatch_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_swatch_groups(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
-    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Swatch>>, crate::Error>>
-    {
-        StoreApi::get_swatch_groups(self, options)
+
+    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Swatch>>, crate::Error>> {
+        StoreApi::get_swatch_groups(
+            self,
+            options,
+
+        )
     }
 
     fn get_swatch_groups_with_http_info(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
-    ) -> impl Future<
-        Output = Result<ApiResult<Vec<std::collections::HashMap<String, Swatch>>>, crate::Error>,
-    > {
-        StoreApi::get_swatch_groups_with_http_info(self, options)
+
+    ) -> impl Future<Output = Result<ApiResult<Vec<std::collections::HashMap<String, Swatch>>>, crate::Error>> {
+        StoreApi::get_swatch_groups_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_swatch_groups_as_request(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_swatch_groups_as_request(self, options)
+        StoreApi::get_swatch_groups_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_swatch_groups_with_streaming_response(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_swatch_groups_with_streaming_response(self, options)
+        StoreApi::get_swatch_groups_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_timestamp_groups(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
-    ) -> impl Future<
-        Output = Result<
-            Vec<std::collections::HashMap<String, crate::date_time::DateTime>>,
-            crate::Error,
-        >,
-    > {
-        StoreApi::get_timestamp_groups(self, options)
+
+    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>, crate::Error>> {
+        StoreApi::get_timestamp_groups(
+            self,
+            options,
+
+        )
     }
 
     fn get_timestamp_groups_with_http_info(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
-    ) -> impl Future<
-        Output = Result<
-            ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>,
-            crate::Error,
-        >,
-    > {
-        StoreApi::get_timestamp_groups_with_http_info(self, options)
+
+    ) -> impl Future<Output = Result<ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>, crate::Error>> {
+        StoreApi::get_timestamp_groups_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_timestamp_groups_as_request(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_timestamp_groups_as_request(self, options)
+        StoreApi::get_timestamp_groups_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_timestamp_groups_with_streaming_response(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_timestamp_groups_with_streaming_response(self, options)
+        StoreApi::get_timestamp_groups_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_tree(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<TreeNode, crate::Error>> {
-        StoreApi::get_tree(self, options)
+        StoreApi::get_tree(
+            self,
+            options,
+
+        )
     }
 
     fn get_tree_with_http_info(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<TreeNode>, crate::Error>> {
-        StoreApi::get_tree_with_http_info(self, options)
+        StoreApi::get_tree_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn get_tree_as_request(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_tree_as_request(self, options)
+        StoreApi::get_tree_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn get_tree_with_streaming_response(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_tree_with_streaming_response(self, options)
+        StoreApi::get_tree_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn get_workspace(
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<Workspace, crate::Error>> {
-        StoreApi::get_workspace(self, quote, options)
+        StoreApi::get_workspace(
+            self,
+            quote,
+            options,
+
+        )
     }
 
     fn get_workspace_with_http_info(
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Workspace>, crate::Error>> {
-        StoreApi::get_workspace_with_http_info(self, quote, options)
+        StoreApi::get_workspace_with_http_info(
+            self,
+            quote,
+            options,
+
+        )
     }
 
     fn get_workspace_as_request(
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::get_workspace_as_request(self, quote, options)
+        StoreApi::get_workspace_as_request(
+            self,
+            quote,
+            options,
+
+        )
     }
 
     fn get_workspace_with_streaming_response(
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::get_workspace_with_streaming_response(self, quote, options)
+        StoreApi::get_workspace_with_streaming_response(
+            self,
+            quote,
+            options,
+
+        )
     }
     fn head_memo(
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        StoreApi::head_memo(self, memo_id, options)
+        StoreApi::head_memo(
+            self,
+            memo_id,
+            options,
+
+        )
     }
 
     fn head_memo_with_http_info(
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        StoreApi::head_memo_with_http_info(self, memo_id, options)
+        StoreApi::head_memo_with_http_info(
+            self,
+            memo_id,
+            options,
+
+        )
     }
 
     fn head_memo_as_request(
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::head_memo_as_request(self, memo_id, options)
+        StoreApi::head_memo_as_request(
+            self,
+            memo_id,
+            options,
+
+        )
     }
     fn list_native_amounts(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<Vec<rust_decimal::Decimal>, crate::Error>> {
-        StoreApi::list_native_amounts(self, options)
+        StoreApi::list_native_amounts(
+            self,
+            options,
+
+        )
     }
 
     fn list_native_amounts_with_http_info(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<rust_decimal::Decimal>>, crate::Error>> {
-        StoreApi::list_native_amounts_with_http_info(self, options)
+        StoreApi::list_native_amounts_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn list_native_amounts_as_request(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::list_native_amounts_as_request(self, options)
+        StoreApi::list_native_amounts_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn list_native_amounts_with_streaming_response(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::list_native_amounts_with_streaming_response(self, options)
+        StoreApi::list_native_amounts_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn lookup_account(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<Account, crate::Error>> {
-        StoreApi::lookup_account(self, options)
+        StoreApi::lookup_account(
+            self,
+            options,
+
+        )
     }
 
     fn lookup_account_with_http_info(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Account>, crate::Error>> {
-        StoreApi::lookup_account_with_http_info(self, options)
+        StoreApi::lookup_account_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn lookup_account_as_request(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::lookup_account_as_request(self, options)
+        StoreApi::lookup_account_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn lookup_account_with_streaming_response(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::lookup_account_with_streaming_response(self, options)
+        StoreApi::lookup_account_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn options_memo(
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        StoreApi::options_memo(self, memo_id, options)
+        StoreApi::options_memo(
+            self,
+            memo_id,
+            options,
+
+        )
     }
 
     fn options_memo_with_http_info(
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        StoreApi::options_memo_with_http_info(self, memo_id, options)
+        StoreApi::options_memo_with_http_info(
+            self,
+            memo_id,
+            options,
+
+        )
     }
 
     fn options_memo_as_request(
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::options_memo_as_request(self, memo_id, options)
+        StoreApi::options_memo_as_request(
+            self,
+            memo_id,
+            options,
+
+        )
     }
     fn patch_memo(
         &self,
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<Memo, crate::Error>> {
-        StoreApi::patch_memo(self, memo_id, memo, options)
+        StoreApi::patch_memo(
+            self,
+            memo_id,
+            memo,
+            options,
+
+        )
     }
 
     fn patch_memo_with_http_info(
@@ -10063,8 +11300,15 @@ impl StoreApiTrait for StoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Memo>, crate::Error>> {
-        StoreApi::patch_memo_with_http_info(self, memo_id, memo, options)
+        StoreApi::patch_memo_with_http_info(
+            self,
+            memo_id,
+            memo,
+            options,
+
+        )
     }
 
     fn patch_memo_as_request(
@@ -10072,8 +11316,15 @@ impl StoreApiTrait for StoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::patch_memo_as_request(self, memo_id, memo, options)
+        StoreApi::patch_memo_as_request(
+            self,
+            memo_id,
+            memo,
+            options,
+
+        )
     }
 
     fn patch_memo_with_streaming_response(
@@ -10081,248 +11332,438 @@ impl StoreApiTrait for StoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::patch_memo_with_streaming_response(self, memo_id, memo, options)
+        StoreApi::patch_memo_with_streaming_response(
+            self,
+            memo_id,
+            memo,
+            options,
+
+        )
     }
     fn place_order(
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<Order, crate::Error>> {
-        StoreApi::place_order(self, order, options)
+        StoreApi::place_order(
+            self,
+            order,
+            options,
+
+        )
     }
 
     fn place_order_with_http_info(
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, crate::Error>> {
-        StoreApi::place_order_with_http_info(self, order, options)
+        StoreApi::place_order_with_http_info(
+            self,
+            order,
+            options,
+
+        )
     }
 
     fn place_order_as_request(
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::place_order_as_request(self, order, options)
+        StoreApi::place_order_as_request(
+            self,
+            order,
+            options,
+
+        )
     }
 
     fn place_order_with_streaming_response(
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::place_order_with_streaming_response(self, order, options)
+        StoreApi::place_order_with_streaming_response(
+            self,
+            order,
+            options,
+
+        )
     }
     fn plan_shelves(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<File2, crate::Error>> {
-        StoreApi::plan_shelves(self, options)
+        StoreApi::plan_shelves(
+            self,
+            options,
+
+        )
     }
 
     fn plan_shelves_with_http_info(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<File2>, crate::Error>> {
-        StoreApi::plan_shelves_with_http_info(self, options)
+        StoreApi::plan_shelves_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn plan_shelves_as_request(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::plan_shelves_as_request(self, options)
+        StoreApi::plan_shelves_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn plan_shelves_with_streaming_response(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::plan_shelves_with_streaming_response(self, options)
+        StoreApi::plan_shelves_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn reserve_stock(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<ReserveStockResponse, crate::Error>> {
-        StoreApi::reserve_stock(self, options)
+        StoreApi::reserve_stock(
+            self,
+            options,
+
+        )
     }
 
     fn reserve_stock_with_http_info(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ReserveStockResponse>, crate::Error>> {
-        StoreApi::reserve_stock_with_http_info(self, options)
+        StoreApi::reserve_stock_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn reserve_stock_as_request(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::reserve_stock_as_request(self, options)
+        StoreApi::reserve_stock_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn reserve_stock_with_streaming_response(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::reserve_stock_with_streaming_response(self, options)
+        StoreApi::reserve_stock_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn search_store(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<Vec<Order>, crate::Error>> {
-        StoreApi::search_store(self, options)
+        StoreApi::search_store(
+            self,
+            options,
+
+        )
     }
 
     fn search_store_with_http_info(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Order>>, crate::Error>> {
-        StoreApi::search_store_with_http_info(self, options)
+        StoreApi::search_store_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn search_store_as_request(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::search_store_as_request(self, options)
+        StoreApi::search_store_as_request(
+            self,
+            options,
+
+        )
     }
 
     fn search_store_with_streaming_response(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::search_store_with_streaming_response(self, options)
+        StoreApi::search_store_with_streaming_response(
+            self,
+            options,
+
+        )
     }
     fn submit_allowance(
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        StoreApi::submit_allowance(self, allowance, options)
+        StoreApi::submit_allowance(
+            self,
+            allowance,
+            options,
+
+        )
     }
 
     fn submit_allowance_with_http_info(
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        StoreApi::submit_allowance_with_http_info(self, allowance, options)
+        StoreApi::submit_allowance_with_http_info(
+            self,
+            allowance,
+            options,
+
+        )
     }
 
     fn submit_allowance_as_request(
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::submit_allowance_as_request(self, allowance, options)
+        StoreApi::submit_allowance_as_request(
+            self,
+            allowance,
+            options,
+
+        )
     }
     fn submit_ticket(
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<SubmitTicket, crate::Error>> {
-        StoreApi::submit_ticket(self, submit_ticket, options)
+        StoreApi::submit_ticket(
+            self,
+            submit_ticket,
+            options,
+
+        )
     }
 
     fn submit_ticket_with_http_info(
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<SubmitTicket>, crate::Error>> {
-        StoreApi::submit_ticket_with_http_info(self, submit_ticket, options)
+        StoreApi::submit_ticket_with_http_info(
+            self,
+            submit_ticket,
+            options,
+
+        )
     }
 
     fn submit_ticket_as_request(
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::submit_ticket_as_request(self, submit_ticket, options)
+        StoreApi::submit_ticket_as_request(
+            self,
+            submit_ticket,
+            options,
+
+        )
     }
 
     fn submit_ticket_with_streaming_response(
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::submit_ticket_with_streaming_response(self, submit_ticket, options)
+        StoreApi::submit_ticket_with_streaming_response(
+            self,
+            submit_ticket,
+            options,
+
+        )
     }
     fn submit_ticket_0(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        StoreApi::submit_ticket_0(self, options)
+        StoreApi::submit_ticket_0(
+            self,
+            options,
+
+        )
     }
 
     fn submit_ticket_0_with_http_info(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        StoreApi::submit_ticket_0_with_http_info(self, options)
+        StoreApi::submit_ticket_0_with_http_info(
+            self,
+            options,
+
+        )
     }
 
     fn submit_ticket_0_as_request(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::submit_ticket_0_as_request(self, options)
+        StoreApi::submit_ticket_0_as_request(
+            self,
+            options,
+
+        )
     }
     fn tickets_settings(
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<TicketSettings, crate::Error>> {
-        StoreApi::tickets_settings(self, ticket_code, options)
+        StoreApi::tickets_settings(
+            self,
+            ticket_code,
+            options,
+
+        )
     }
 
     fn tickets_settings_with_http_info(
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<TicketSettings>, crate::Error>> {
-        StoreApi::tickets_settings_with_http_info(self, ticket_code, options)
+        StoreApi::tickets_settings_with_http_info(
+            self,
+            ticket_code,
+            options,
+
+        )
     }
 
     fn tickets_settings_as_request(
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::tickets_settings_as_request(self, ticket_code, options)
+        StoreApi::tickets_settings_as_request(
+            self,
+            ticket_code,
+            options,
+
+        )
     }
 
     fn tickets_settings_with_streaming_response(
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        StoreApi::tickets_settings_with_streaming_response(self, ticket_code, options)
+        StoreApi::tickets_settings_with_streaming_response(
+            self,
+            ticket_code,
+            options,
+
+        )
     }
     fn trace_memo(
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        StoreApi::trace_memo(self, memo_id, options)
+        StoreApi::trace_memo(
+            self,
+            memo_id,
+            options,
+
+        )
     }
 
     fn trace_memo_with_http_info(
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        StoreApi::trace_memo_with_http_info(self, memo_id, options)
+        StoreApi::trace_memo_with_http_info(
+            self,
+            memo_id,
+            options,
+
+        )
     }
 
     fn trace_memo_as_request(
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::trace_memo_as_request(self, memo_id, options)
+        StoreApi::trace_memo_as_request(
+            self,
+            memo_id,
+            options,
+
+        )
     }
     fn watch_notices_stream(
         &self,
@@ -10330,7 +11771,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<SseStream<String>, crate::Error>> {
-        StoreApi::watch_notices_stream(self, options, stream_options)
+        StoreApi::watch_notices_stream(
+            self,
+            options,
+
+            stream_options,
+        )
     }
 
     fn watch_notices_stream_as_request(
@@ -10339,7 +11785,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::watch_notices_stream_as_request(self, options, stream_options)
+        StoreApi::watch_notices_stream_as_request(
+            self,
+            options,
+
+            stream_options,
+        )
     }
     fn watch_order_envelopes_stream(
         &self,
@@ -10347,7 +11798,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<SseStream<Order>, crate::Error>> {
-        StoreApi::watch_order_envelopes_stream(self, options, stream_options)
+        StoreApi::watch_order_envelopes_stream(
+            self,
+            options,
+
+            stream_options,
+        )
     }
 
     fn watch_order_envelopes_stream_as_request(
@@ -10356,7 +11812,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::watch_order_envelopes_stream_as_request(self, options, stream_options)
+        StoreApi::watch_order_envelopes_stream_as_request(
+            self,
+            options,
+
+            stream_options,
+        )
     }
     fn watch_orders_stream(
         &self,
@@ -10364,7 +11825,12 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<SseStream<Order>, crate::Error>> {
-        StoreApi::watch_orders_stream(self, options, stream_options)
+        StoreApi::watch_orders_stream(
+            self,
+            options,
+
+            stream_options,
+        )
     }
 
     fn watch_orders_stream_as_request(
@@ -10373,6 +11839,11 @@ impl StoreApiTrait for StoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        StoreApi::watch_orders_stream_as_request(self, options, stream_options)
+        StoreApi::watch_orders_stream_as_request(
+            self,
+            options,
+
+            stream_options,
+        )
     }
 }

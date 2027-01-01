@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,6 +12,7 @@ package com.example.petstore.models;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /** SlotChoice. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
     using = SlotChoice.SlotChoiceDeserializer.class)
 public class SlotChoice {
@@ -22,10 +22,9 @@ public class SlotChoice {
    * used so that primitive/array/generic variants — e.g. String, byte[],
    * List<String> — are representable; List<String>.class is not legal Java. */
   private static final java.util.List<com.fasterxml.jackson.core.type.TypeReference<?>>
-      ONE_OF_SCHEMAS =
-          java.util.List.of(
-              new com.fasterxml.jackson.core.type.TypeReference<TextChoice>() {},
-              new com.fasterxml.jackson.core.type.TypeReference<NumberChoice>() {});
+      ONE_OF_SCHEMAS = java.util.List.of(
+    new com.fasterxml.jackson.core.type.TypeReference<TextChoice>() {}, new com.fasterxml.jackson.core.type.TypeReference<NumberChoice>() {}
+  );
 
   private Object actualInstance;
 
@@ -177,7 +176,7 @@ public class SlotChoice {
           return new SlotChoice(value);
         } catch (Exception ignored) {
           /* This union variant did not match; try the next. A total
-          no-match throws after the loop. */
+             no-match throws after the loop. */
         }
       }
       /* No schema in the union matched — throw rather than silently store
@@ -186,7 +185,9 @@ public class SlotChoice {
        * no-match (Python, Swift, Dart, Go, Rust, ...) and with this SDK's
        * own anyOf path, so data-shape bugs surface loudly. */
       throw com.fasterxml.jackson.databind.exc.MismatchedInputException.from(
-          p, SlotChoice.class, "JSON did not match any schema in the SlotChoice union: " + node);
+          p,
+          SlotChoice.class,
+          "JSON did not match any schema in the SlotChoice union: " + node);
     }
   }
 }

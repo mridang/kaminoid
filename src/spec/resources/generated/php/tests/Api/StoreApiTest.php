@@ -65,8 +65,8 @@ function newHeaderCapturingStoreApi(): array
     /** @var array<string, string> $headers */
     $headers = [];
     $captured->headers = $headers;
-    $client = new readonly class ($captured) implements \PetstoreClient\ApiClient {
-        public function __construct(private \stdClass $captured)
+    $client = new class($captured) implements \PetstoreClient\ApiClient {
+        public function __construct(private readonly \stdClass $captured)
         {
         }
 
@@ -74,11 +74,9 @@ function newHeaderCapturingStoreApi(): array
         {
         }
 
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
         {
             $this->captured->headers = $headers;
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             return new \PetstoreClient\ApiHttpResponse(200, '{}', new ResponseHeaders(['Content-Type' => 'application/json']));
         }
     };
@@ -90,9 +88,9 @@ function newHeaderCapturingStoreApi(): array
 test('an operation uses the first scheme of its security requirement that the client holds', function (): void {
     /** @var \ArrayObject<string, mixed> $captured */
     $captured = new \ArrayObject(['headers' => []]);
-    $client = new readonly class ($captured) implements \PetstoreClient\ApiClient {
+    $client = new class($captured) implements \PetstoreClient\ApiClient {
         /** @param \ArrayObject<string, mixed> $captured */
-        public function __construct(private \ArrayObject $captured)
+        public function __construct(private readonly \ArrayObject $captured)
         {
         }
 
@@ -100,12 +98,10 @@ test('an operation uses the first scheme of its security requirement that the cl
         {
         }
 
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
         {
             $this->captured['headers'] = $headers;
 
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             return new \PetstoreClient\ApiHttpResponse(200, '{"id":1}', new ResponseHeaders(['Content-Type' => 'application/json']));
         }
     };
@@ -143,7 +139,6 @@ test('an options object for an operation with no parameters accepts timeout head
 
 test('an invalid per call timeout retry count or header set is refused with an argument error', function (): void {
     expect(fn () => new GetInventoryOptions(timeout: 0))
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid timeout: must be a positive number of milliseconds (got 0)');
     expect(fn () => new GetInventoryOptions(maxRetries: -1))
         ->toThrow(\InvalidArgumentException::class, 'Invalid maxRetries: must be a non-negative integer (got -1)');
@@ -208,9 +203,9 @@ test('place order without an argument sends no body', function (): void {
     /** @var \ArrayObject<string, mixed> $captured */
     $captured = new \ArrayObject(['body' => 'unset', 'headers' => []]);
 
-    $client = new readonly class ($captured) implements \PetstoreClient\ApiClient {
+    $client = new class($captured) implements \PetstoreClient\ApiClient {
         /** @param \ArrayObject<string, mixed> $captured */
-        public function __construct(private \ArrayObject $captured)
+        public function __construct(private readonly \ArrayObject $captured)
         {
         }
 
@@ -218,13 +213,11 @@ test('place order without an argument sends no body', function (): void {
         {
         }
 
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
         {
             $this->captured['body'] = $body;
             $this->captured['headers'] = $headers;
 
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             return new \PetstoreClient\ApiHttpResponse(200, '{"id":1}', new ResponseHeaders(['Content-Type' => 'application/json']));
         }
     };
@@ -313,7 +306,6 @@ test('placing an order that fails with a server error raises the server error', 
     expect(fn () => $api->placeOrder($order))->toThrow(ServerException::class);
 })->group('operations118');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('get Order By Id picks the status specific error class for each typed status route', function (int $status, string $expectedClass): void {
     /* The typed mock routes answer getOrderById with each status and a JSON
      * body, so the error is decoded through the real operation. */
@@ -369,7 +361,6 @@ test('a 200 response from reserve Stock decodes as the existing reservation', fu
     expect($union->asReservationReceipt())->toBeNull();
 })->group('operations129');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the response status selects which declared variant decodes a response and a misfit is refused', function (): void {
     $api = newStoreApiForMock(201, 'application/json', '{"reservationId":31,"quantity":4}');
 
@@ -387,7 +378,6 @@ test('each union variant has a typed constructor or factory and a typed accessor
     expect($union->asReservationReceipt())->toBeNull();
 })->group('unions044');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a content query parameter that cannot be serialized raises a serialization error sending nothing', function (): void {
     $client = new \PetstoreClient\Test\CapturingApiClient();
     $api = new StoreApi(apiClient: $client, config: Configuration::builder()->baseUrl('http://localhost')->build());
@@ -436,7 +426,6 @@ function newCapturingStoreApi(): array
         {
         }
 
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
         {
             $this->captured->url = $url;
@@ -520,7 +509,6 @@ test('test get order by tracking id puts the lowercase uuid in the path', functi
         ),
     );
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($captured->url)->toStartWith('http://api.invalid/store/order/by-tracking/123e4567-e89b-12d3-a456-426614174000?');
 })->group('operations124');
 
@@ -541,7 +529,6 @@ test('create Account sends the write Only password and decodes the read Only id'
     [$api, $captured] = newCapturingStoreApi();
 
     try {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $api->createAccount(new \PetstoreClient\Models\Account('ada', null, new \PetstoreClient\SecretString('hunter2')));
     } catch (\Throwable) {
         // The canned reply has no username, so decoding it may fail; only the request matters.
@@ -587,6 +574,7 @@ test('get timestamp groups decodes date time leaves into Date', function (): voi
     expect($group)->toBeInstanceOf(\Ds\Map::class);
     $at = $group->get('at');
     expect($at)->toBeInstanceOf(\DateTime::class);
+    assert($at instanceof \DateTime);
     expect($at->getTimestamp())->toBe(1705312800);
 })->group('operations115');
 
@@ -657,7 +645,6 @@ test('get stock item decodes the int enum and the nested arrays', function (): v
     expect($item->matrix?->toArray()[1]->toArray())->toBe([3]);
 })->group('operations112');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a response body is checked only against the schema of its own status code', function (int $status, string $body): void {
     $api = newStoreApiForMock($status, 'application/json', $body);
 
@@ -680,9 +667,9 @@ test('an operation whose parameters are all optional runs with no arguments and 
     /** @var \ArrayObject<string, mixed> $captured */
     $captured = new \ArrayObject(['url' => '']);
 
-    $client = new readonly class ($captured) implements \PetstoreClient\ApiClient {
+    $client = new class($captured) implements \PetstoreClient\ApiClient {
         /** @param \ArrayObject<string, mixed> $captured */
-        public function __construct(private \ArrayObject $captured)
+        public function __construct(private readonly \ArrayObject $captured)
         {
         }
 
@@ -690,12 +677,10 @@ test('an operation whose parameters are all optional runs with no arguments and 
         {
         }
 
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
         {
             $this->captured['url'] = $url;
 
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             return new \PetstoreClient\ApiHttpResponse(200, '{}', new ResponseHeaders(['Content-Type' => 'application/json']));
         }
     };
@@ -716,7 +701,6 @@ test('a success status no declared response names decodes as the operations unio
 })->group('misc048');
 
 test('operations declaring different body types per success status decode each by its own status', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $api = newStoreApiForMock(201, 'application/json', '{"receiptCode":"C1","expiresAt":"2030-01-01T00:00:00.000+00:00"}');
 
     $union = $api->reserveStock();
@@ -731,15 +715,12 @@ test('a binary success body beside a JSON one is the bytes member of the union',
         expect($file->getActualInstance())->toBe('shelf');
     }
     foreach ([202, 203] as $status) {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $accepted = newStoreApiForMock($status, 'application/json', '{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}')->exportShelves();
         expect($accepted->isReservationReceipt())->toBeTrue();
     }
 })->group('serialization861');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a response body is decoded with the schema of its own status code so other bodies are refused', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $api = newStoreApiForMock(200, 'application/json', '{"receiptCode":"C1","expiresAt":"2030-01-01T00:00:00.000+00:00"}');
 
     expect(fn () => $api->reserveStock())
@@ -747,7 +728,6 @@ test('a response body is decoded with the schema of its own status code so other
 })->group('misc080');
 
 test('a success response is decoded by the decoder for the status code actually received', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $api = newStoreApiForMock(201, 'application/json', '{"receiptCode":"C1","expiresAt":"2030-01-01T00:00:00.000+00:00"}');
 
     $union = $api->reserveStock();
@@ -793,13 +773,11 @@ function newMethodRecordingStoreApi(): array
         {
         }
 
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
         {
             $this->recorded->methods[] = $method;
             $this->recorded->urls[] = $url;
             if ($method === 'GET' || $method === 'PATCH') {
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                 return new \PetstoreClient\ApiHttpResponse(200, '{"memoId":"m1"}', new ResponseHeaders(['Content-Type' => 'application/json']));
             }
             return new \PetstoreClient\ApiHttpResponse($method === 'HEAD' ? 200 : 204, '', new ResponseHeaders([]));
@@ -829,10 +807,8 @@ test('typed response headers read each declared header in its type leaving absen
 })->group('headers501');
 
 test('a response header that does not parse as its declared type raises a serialization error', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): GetMemoResponseHeaders => GetMemoResponseHeaders::from(new ResponseHeaders(['x-revision' => 'seven'])))
         ->toThrow(SerializationException::class, "Response header 'X-Revision' is not a valid integer: 'seven'");
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): GetMemoResponseHeaders => GetMemoResponseHeaders::from(new ResponseHeaders(['x-revision' => '3000000000'])))
         ->toThrow(SerializationException::class, "Response header 'X-Revision' is not a valid integer: '3000000000'");
 })->group('headers502');
@@ -844,12 +820,10 @@ test('a date-time response header is read into the date-time type', function ():
 })->group('headers800');
 
 test('a date-time response header that is not rfc3339 raises a serialization error', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): GetMemoResponseHeaders => GetMemoResponseHeaders::from(new ResponseHeaders(['x-expires-at' => 'soon'])))
         ->toThrow(SerializationException::class, "Response header 'X-Expires-At' is not a valid date-time: 'soon'");
 })->group('headers801');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a header declared on a 404 response is read in its declared type whatever the case of its name, and an absent one stays empty', function (): void {
     $headers = GetMemo404ResponseHeaders::from(new ResponseHeaders(['x-request-id' => 'r1', 'RETRY-AFTER' => '7']));
 
@@ -859,7 +833,6 @@ test('a header declared on a 404 response is read in its declared type whatever 
     expect(GetMemo404ResponseHeaders::from(new ResponseHeaders([]))->retryAfter)->toBeNull();
 })->group('headers802');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a header declared on a 5XX response is read in its declared type, and an absent one stays empty', function (): void {
     $headers = GetMemoServerResponseHeaders::from(new ResponseHeaders(['x-trace-id' => 't1']));
 
@@ -903,7 +876,6 @@ function newUnavailableStoreApi(): array
     return [new StoreApi(new \PetstoreClient\Test\StubbedDefaultApiClient($http), $config), $log];
 }
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an operation whose document turns retries off is sent once whatever max retries and shouldRetry say', function (): void {
     [$api, $log] = newUnavailableStoreApi();
     $account = new \PetstoreClient\Models\Account('ada', null, new \PetstoreClient\SecretString('p'));
@@ -919,7 +891,6 @@ test('the shouldRetry of the per call options decides for that call only', funct
     [$api, $log] = newUnavailableStoreApi();
     $swatch = \PetstoreClient\Models\Swatch::BLUE;
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => $api->getBySwatch($swatch, new \PetstoreClient\Api\Options\GetBySwatchOptions(shouldRetry: static fn (): bool => false)))
         ->toThrow(\PetstoreClient\Errors\ServiceUnavailableException::class);
     expect(count($log))->toBe(1);

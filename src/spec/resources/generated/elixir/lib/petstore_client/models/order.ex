@@ -18,16 +18,16 @@ defmodule PetstoreClient.Models.Order do
     @moduledoc "Allowed values of Order.status"
 
     @typedoc "One of the allowed enum atoms for Order.status."
-    @type t :: :placed | :approved | :delivered
+    @type t :: :"placed" | :"approved" | :"delivered"
 
     @doc "Represents the value \"placed\"."
-    def placed, do: :placed
+    def placed, do: :"placed"
 
     @doc "Represents the value \"approved\"."
-    def approved, do: :approved
+    def approved, do: :"approved"
 
     @doc "Represents the value \"delivered\"."
-    def delivered, do: :delivered
+    def delivered, do: :"delivered"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -37,9 +37,9 @@ defmodule PetstoreClient.Models.Order do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:placed), do: "placed"
-    def value(:approved), do: "approved"
-    def value(:delivered), do: "delivered"
+    def value(:"placed"), do: "placed"
+    def value(:"approved"), do: "approved"
+    def value(:"delivered"), do: "delivered"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -47,9 +47,9 @@ defmodule PetstoreClient.Models.Order do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("placed"), do: :placed
-    def from_value("approved"), do: :approved
-    def from_value("delivered"), do: :delivered
+    def from_value("placed"), do: :"placed"
+    def from_value("approved"), do: :"approved"
+    def from_value("delivered"), do: :"delivered"
     def from_value(value), do: {:error, value}
   end
 
@@ -162,4 +162,5 @@ defmodule PetstoreClient.Models.Order do
       status: "Enum<placed=placed,approved=approved,delivered=delivered>"
     }
   end
+
 end

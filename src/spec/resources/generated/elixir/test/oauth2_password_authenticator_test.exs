@@ -5,18 +5,13 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
     defstruct [:agent]
 
     def new(responses) do
-      {:ok, agent} =
-        Agent.start_link(fn ->
-          %{responses: responses, last_url: nil, last_body: nil, last_headers: nil, requests: []}
-        end)
-
+      {:ok, agent} = Agent.start_link(fn -> %{responses: responses, last_url: nil, last_body: nil, last_headers: nil, requests: []} end)
       %__MODULE__{agent: agent}
     end
 
     def send_request(%__MODULE__{agent: agent}, _method, url, headers, body) do
       Agent.get_and_update(agent, fn state ->
         [response | rest] = state.responses
-
         new_state = %{
           state
           | responses: rest,
@@ -25,7 +20,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
             last_headers: headers,
             requests: state.requests ++ [{url, body}]
         }
-
         {response, new_state}
       end)
     end
@@ -51,25 +45,18 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
   describe "OAuth2PasswordAuthenticator" do
     @tag bhv: "authoauthtwopassword951"
     test "a client id, client secret, username or password with a control character is refused when the authenticator is built" do
-      for {id, secret, user, pass, credential} <- [
-            {"a\r\nb", "secret", "user", "pass", "client id"},
-            {"id", "a\nb", "user", "pass", "client secret"},
-            {"id", "secret", "a\0b", "pass", "username"},
-            {"id", "secret", "user", "a\r\nb", "password"}
-          ] do
-        assert_raise ArgumentError,
-                     "OAuth2 #{credential} must not contain CR, LF, or NUL characters",
-                     fn ->
-                       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-                         "https://api.example.com",
-                         id,
-                         secret,
-                         "https://auth.example.com/token",
-                         user,
-                         pass,
-                         ["read"]
-                       )
-                     end
+      for {id, secret, user, pass, credential} <- [{"a\r\nb", "secret", "user", "pass", "client id"}, {"id", "a\nb", "user", "pass", "client secret"}, {"id", "secret", "a\0b", "pass", "username"}, {"id", "secret", "user", "a\r\nb", "password"}] do
+        assert_raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters", fn ->
+          PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+            "https://api.example.com",
+            id,
+            secret,
+            "https://auth.example.com/token",
+            user,
+            pass,
+            ["read"]
+          )
+        end
       end
     end
 
@@ -108,18 +95,15 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword014"
     test "the token request uses the password grant type" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
+        }
+      ])
 
       auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
@@ -129,18 +113,15 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword016"
     test "the token request carries the username and password" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
+        }
+      ])
 
       auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
@@ -151,18 +132,15 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwoclientcred011"
     test "the token request carries the client id and client secret" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
+        }
+      ])
 
       auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
@@ -173,18 +151,15 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwoclientcred008"
     test "the access token is returned as a bearer authorization header" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok-pwd", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok-pwd", "expires_in" => 3600})
+        }
+      ])
 
       auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       headers = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
@@ -193,27 +168,19 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword019"
     test "uses refresh token on subsequent calls" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => "ref1",
-                "expires_in" => 0
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 0})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
+        }
+      ])
 
       auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       # First call uses password grant
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
@@ -227,27 +194,19 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword009"
     test "refresh in body mode carries the client credentials" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => "ref1",
-                "expires_in" => 0
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 0})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
+        }
+      ])
 
       auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
@@ -262,37 +221,28 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword008"
     test "refresh in basic mode carries the basic header and no client id" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => "ref1",
-                "expires_in" => 0
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 0})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
+        }
+      ])
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-          "https://api.example.com",
-          "my-client-id",
-          "my-client-secret",
-          "https://auth.example.com/token",
-          "testuser",
-          "testpass",
-          ["read"],
-          client_auth_method: :basic
-        )
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+        "https://api.example.com",
+        "my-client-id",
+        "my-client-secret",
+        "https://auth.example.com/token",
+        "testuser",
+        "testpass",
+        ["read"],
+        client_auth_method: :basic
+      )
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
@@ -308,22 +258,16 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword022"
     test "the password wrapper sends the first grant to the token URL and refreshes at its URL" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => "ref1",
-                "expires_in" => 0
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 0})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
+        }
+      ])
 
       auth =
         PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator.new(
@@ -334,8 +278,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
           "s3cret"
         )
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
       assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/oauth/token"
@@ -346,37 +289,28 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword017"
     test "the first grant goes to token Url and the refresh grant to refresh Url" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => "ref1",
-                "expires_in" => 0
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 0})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
+        }
+      ])
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-          "https://api.example.com",
-          "my-client-id",
-          "my-client-secret",
-          "https://auth.example.com/token",
-          "testuser",
-          "testpass",
-          ["read"],
-          refresh_url: "https://auth.example.com/refresh"
-        )
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+        "https://api.example.com",
+        "my-client-id",
+        "my-client-secret",
+        "https://auth.example.com/token",
+        "testuser",
+        "testpass",
+        ["read"],
+        refresh_url: "https://auth.example.com/refresh"
+      )
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
       assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/token"
@@ -387,36 +321,27 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword006"
     test "the password refresh grant goes to the refresh URL and falls back to the token URL" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => "ref1",
-                "expires_in" => 0
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 0})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
+        }
+      ])
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-          "https://api.example.com",
-          "my-client-id",
-          "my-client-secret",
-          "https://auth.example.com/token",
-          "testuser",
-          "testpass",
-          ["read"]
-        )
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+        "https://api.example.com",
+        "my-client-id",
+        "my-client-secret",
+        "https://auth.example.com/token",
+        "testuser",
+        "testpass",
+        ["read"]
+      )
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
@@ -427,50 +352,39 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword010"
     test "rejected refresh re runs the password grant" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => "ref1",
-                "expires_in" => 0
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 400,
-            body: Jason.encode!(%{"error" => "invalid_grant"})
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok3", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 0})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 400,
+          body: Jason.encode!(%{"error" => "invalid_grant"})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok3", "expires_in" => 3600})
+        }
+      ])
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-          "https://api.example.com",
-          "my-client-id",
-          "my-client-secret",
-          "https://auth.example.com/token",
-          "testuser",
-          "testpass",
-          ["read"],
-          refresh_url: "https://auth.example.com/refresh"
-        )
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+        "https://api.example.com",
+        "my-client-id",
+        "my-client-secret",
+        "https://auth.example.com/token",
+        "testuser",
+        "testpass",
+        ["read"],
+        refresh_url: "https://auth.example.com/refresh"
+      )
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
       headers = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
       assert headers["Authorization"] == "Bearer tok3"
 
-      assert [_first, {refresh_url, refresh}, {retry_url, retry}] =
-               FakeApiClient.requests(fake_client)
-
+      assert [_first, {refresh_url, refresh}, {retry_url, retry}] = FakeApiClient.requests(fake_client)
       assert refresh_url == "https://auth.example.com/refresh"
       assert URI.decode_query(refresh)["grant_type"] == "refresh_token"
       assert retry_url == "https://auth.example.com/token"
@@ -479,27 +393,19 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword021"
     test "the password grant token request body uses a fixed parameter order" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => "ref1",
-                "expires_in" => 0
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 0})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
+        }
+      ])
 
       auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
@@ -516,27 +422,23 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword015"
     test "sends scopes with spaces as plus in the token body" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
+        }
+      ])
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-          "https://api.example.com",
-          "id~*!'()",
-          "my-client-secret",
-          "https://auth.example.com/token",
-          "testuser",
-          "testpass",
-          ["read", "write"]
-        )
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+        "https://api.example.com",
+        "id~*!'()",
+        "my-client-secret",
+        "https://auth.example.com/token",
+        "testuser",
+        "testpass",
+        ["read", "write"]
+      )
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
@@ -547,27 +449,23 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwoclientcred006"
     test "the password token body keeps tilde literal and percent encodes reserved punctuation" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "at", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "at", "expires_in" => 3600})
+        }
+      ])
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-          "https://api.example.com",
-          "id~*!'()",
-          "secret~*!'()",
-          "https://auth.example.com/token",
-          "user~*!'()",
-          "pass~*!'()",
-          ["read"]
-        )
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+        "https://api.example.com",
+        "id~*!'()",
+        "secret~*!'()",
+        "https://auth.example.com/token",
+        "user~*!'()",
+        "pass~*!'()",
+        ["read"]
+      )
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
@@ -579,28 +477,24 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwoclientcred001"
     test "basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "at", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "at", "expires_in" => 3600})
+        }
+      ])
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-          "https://api.example.com",
-          "id~*!'()",
-          "secret~*!'()",
-          "https://auth.example.com/token",
-          "testuser",
-          "testpass",
-          ["read"],
-          client_auth_method: :basic
-        )
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+        "https://api.example.com",
+        "id~*!'()",
+        "secret~*!'()",
+        "https://auth.example.com/token",
+        "testuser",
+        "testpass",
+        ["read"],
+        client_auth_method: :basic
+      )
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
@@ -612,8 +506,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
     test "the authenticator reports the host it was configured with" do
       auth = create_authenticator()
 
-      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.host(auth) ==
-               "https://api.example.com"
+      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.host(auth) == "https://api.example.com"
     end
 
     @tag bhv: "authoauthtwoclientcred002"
@@ -623,28 +516,24 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       # urlencoded BEFORE being joined with ':' and base64-encoded.
       # Verifies a client_id with `+` and a secret with `&` are encoded
       # (not raw) before the colon-join + base64.
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "at", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "at", "expires_in" => 3600})
+        }
+      ])
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-          "https://api.example.com",
-          "id+with/special",
-          "secret&with=stuff",
-          "https://auth.example.com/token",
-          "testuser",
-          "testpass",
-          ["read"],
-          client_auth_method: :basic
-        )
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+        "https://api.example.com",
+        "id+with/special",
+        "secret&with=stuff",
+        "https://auth.example.com/token",
+        "testuser",
+        "testpass",
+        ["read"],
+        client_auth_method: :basic
+      )
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
@@ -660,39 +549,26 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
 
     @tag bhv: "authoauthtwopassword004"
     test "invalidate access token keeps the refresh token and refreshes with it" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body:
-              Jason.encode!(%{
-                "access_token" => "tok1",
-                "refresh_token" => "ref1",
-                "expires_in" => 3600
-              })
-          },
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-          }
-        ])
+      fake_client = FakeApiClient.new([
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 3600})
+        },
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
+        }
+      ])
 
       auth = create_authenticator()
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
-
-      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)[
-               "Authorization"
-             ] ==
+      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)["Authorization"] ==
                "Bearer tok1"
 
-      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.invalidate_access_token(auth) ==
-               :ok
+      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.invalidate_access_token(auth) == :ok
 
-      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)[
-               "Authorization"
-             ] ==
+      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)["Authorization"] ==
                "Bearer tok2"
 
       assert [{_, first}, {_, second}] = FakeApiClient.requests(fake_client)
@@ -719,7 +595,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert shown =~ ~s(token_url: "https://auth.example.com/token")
       assert shown =~ ~s(username: "testuser")
     end
-
     @tag bhv: "auth051"
     test "the password grant posts to the token URL and refreshes at the refresh URL" do
       fake_client =
@@ -731,10 +606,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
         ])
 
       auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
-
+      auth = PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
       assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/token"
@@ -746,10 +618,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
     test "the password authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication" do
       fake_client =
         FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: ~s({"access_token":"tok1","expires_in":3600})
-          },
+          %PetstoreClient.ApiHttpResponse{status_code: 200, body: ~s({"access_token":"tok1","expires_in":3600})},
           %PetstoreClient.ApiHttpResponse{status_code: 200, body: ""}
         ])
 
@@ -758,27 +627,16 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       auth =
         create_authenticator()
         |> PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(fake_client)
-        |> PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_token_params(%{
-          "audience" => "a"
-        })
-        |> PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_token_listener(
-          &send(test_pid, {:saved, PetstoreClient.SecretString.expose(&1.access_token)})
-        )
+        |> PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_token_params(%{"audience" => "a"})
+        |> PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_token_listener(&send(test_pid, {:saved, PetstoreClient.SecretString.expose(&1.access_token)}))
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
       assert_received {:saved, "tok1"}
       assert String.ends_with?(FakeApiClient.last_body(fake_client), "&audience=a")
 
-      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.revoke_token(
-               auth,
-               "https://auth.example.com/revoke"
-             ) == :ok
-
+      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.revoke_token(auth, "https://auth.example.com/revoke") == :ok
       assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/revoke"
-
-      assert FakeApiClient.last_body(fake_client) ==
-               "client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token"
-
+      assert FakeApiClient.last_body(fake_client) == "client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token"
       assert FakeApiClient.last_headers(fake_client)["Authorization"] == nil
     end
   end

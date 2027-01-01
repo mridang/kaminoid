@@ -14,9 +14,9 @@ import '../object_serializer.dart';
 enum DossierClassificationTemplateEnum {
   /// Represents the value 'confidential'.
   confidential('confidential'),
-
   /// Represents the value 'open'.
-  open('open');
+  open('open'),
+  ;
 
   final String value;
   const DossierClassificationTemplateEnum(this.value);
@@ -25,9 +25,7 @@ enum DossierClassificationTemplateEnum {
   static DossierClassificationTemplateEnum fromJson(String value) {
     return DossierClassificationTemplateEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum DossierClassificationTemplateEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum DossierClassificationTemplateEnum"),
     );
   }
 
@@ -40,21 +38,16 @@ enum DossierClassificationTemplateEnum {
 class DossierClassification {
   final DossierClassificationTemplateEnum? template;
 
-  const DossierClassification({this.template});
+  const DossierClassification({
+    this.template,
+  });
 
   /// Creates a [DossierClassification] from a JSON map.
   factory DossierClassification.fromJson(Map<String, dynamic> json) {
     try {
-      return DossierClassification(
-        template: decodeAt(
-          '\$template',
-          () => json['\$template'] != null
-              ? DossierClassificationTemplateEnum.fromJson(
-                  json['\$template'] as String,
-                )
-              : null,
-        ),
-      );
+    return DossierClassification(
+      template: decodeAt('\$template', () => json['\$template'] != null ? DossierClassificationTemplateEnum.fromJson(json['\$template'] as String) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierClassification', e);
     }
@@ -74,12 +67,11 @@ class DossierClassification {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  DossierClassification copyWith({Object? template = copyUnset}) {
+  DossierClassification copyWith({
+    Object? template = copyUnset,
+  }) {
     return DossierClassification(
-      template: copyField<DossierClassificationTemplateEnum>(
-        template,
-        this.template,
-      ),
+      template: copyField<DossierClassificationTemplateEnum>(template, this.template),
     );
   }
 
@@ -90,7 +82,8 @@ class DossierClassification {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is DossierClassification && template == other.template;
+    return other is DossierClassification &&
+        template == other.template;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

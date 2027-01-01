@@ -64,7 +64,7 @@ func buildNotImplementedModelException(method, path string, statusCode int, head
 		return statusFallback(method, path, statusCode, headers, body, messageField, description, nil)
 	}
 	parent.errorBody = &decoded
-	typed := &NotImplementedModelException{NotImplementedException: *parent, body: &decoded}
+	typed := &NotImplementedModelException{ NotImplementedException: *parent, body: &decoded}
 	typed.AttachRequest(method, path)
 	return typed
 }

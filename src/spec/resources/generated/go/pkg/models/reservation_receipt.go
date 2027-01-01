@@ -20,7 +20,7 @@ type ReservationReceipt struct {
 	// Example: rcpt-77
 	ReceiptCode string `json:"receiptCode"`
 	// Example: 2030-01-01T00:00:00Z
-	ExpiresAt DateTime         `json:"expiresAt"`
+	ExpiresAt DateTime `json:"expiresAt"`
 	Treatment *TreatmentChoice `json:"treatment,omitempty"`
 }
 
@@ -71,7 +71,7 @@ func (o ReservationReceipt) WithoutTreatment() ReservationReceipt {
 func NewReservationReceipt(receiptCode string, expiresAt DateTime) *ReservationReceipt {
 	return &ReservationReceipt{
 		ReceiptCode: receiptCode,
-		ExpiresAt:   expiresAt,
+		ExpiresAt: expiresAt,
 	}
 }
 

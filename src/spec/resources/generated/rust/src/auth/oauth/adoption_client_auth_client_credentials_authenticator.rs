@@ -37,23 +37,11 @@ impl AdoptionClientAuthClientCredentialsAuthenticator {
         client_id: Option<&str>,
         client_secret: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let client_id = crate::auth::resolve_credential(
-            client_id,
-            "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID",
-        )?;
+        let client_id = crate::auth::resolve_credential(client_id, "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID")?;
         let client_id = client_id.as_str();
-        let client_secret = crate::auth::resolve_credential(
-            client_secret,
-            "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET",
-        )?;
+        let client_secret = crate::auth::resolve_credential(client_secret, "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET")?;
         let client_secret = client_secret.as_str();
-        Ok(Self(OAuth2ClientCredentialsAuthenticator::new(
-            host,
-            client_id,
-            client_secret,
-            "https://auth.example.com/oauth/token",
-            vec!["adoptions:read".to_string()],
-        )?))
+        Ok(Self(OAuth2ClientCredentialsAuthenticator::new(host, client_id, client_secret, "https://auth.example.com/oauth/token", vec!["adoptions:read".to_string()])?))
     }
 }
 
@@ -61,9 +49,7 @@ impl AdoptionClientAuthClientCredentialsAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for AdoptionClientAuthClientCredentialsAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("AdoptionClientAuthClientCredentialsAuthenticator")
-            .field(&self.0)
-            .finish()
+        f.debug_tuple("AdoptionClientAuthClientCredentialsAuthenticator").field(&self.0).finish()
     }
 }
 
@@ -84,7 +70,9 @@ impl crate::auth::Authenticator for AdoptionClientAuthClientCredentialsAuthentic
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
+                + Send
+                + 'a,
         >,
     > {
         self.0.auth_headers()

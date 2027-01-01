@@ -11,13 +11,13 @@ import Foundation
 
 /// DossierFormType is an enumeration of allowed values.
 public enum DossierFormType: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
-  case dossierformtypeunknown = "DOSSIER_FORM_TYPE_UNKNOWN"
-  case dossierformtypeshort = "DOSSIER_FORM_TYPE_SHORT"
-  case dossierformtypelong = "DOSSIER_FORM_TYPE_LONG"
+    case dossierformtypeunknown = "DOSSIER_FORM_TYPE_UNKNOWN"
+    case dossierformtypeshort = "DOSSIER_FORM_TYPE_SHORT"
+    case dossierformtypelong = "DOSSIER_FORM_TYPE_LONG"
 
-  /// The wire value (`"active"`, `2`), not the case name, so interpolating
-  /// the enum prints what the server sees.
-  public var description: String {
-    return "\(rawValue)"
-  }
+    /// The wire value (`"active"`, `2`), not the case name, so interpolating
+    /// the enum prints what the server sees.
+    public var description: String {
+        return "\(rawValue)"
+    }
 }

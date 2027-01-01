@@ -17,51 +17,43 @@ defmodule PetstoreClient.Models.Availability do
   """
 
   @typedoc "One of the allowed enum atoms for Availability."
-  @type t :: :available | :sold | :on_hold | :oclock | :a_b | :eq | :x
+  @type t :: :"available" | :"sold" | :"on_hold" | :"oclock" | :"a_b" | :"eq" | :"x"
   @doc "Represents the value \"Available\"."
-  def available, do: :available
+  def available, do: :"available"
 
   @doc "Represents the value \"Sold\"."
-  def sold, do: :sold
+  def sold, do: :"sold"
 
   @doc "Represents the value \"on-hold\"."
-  def on_hold, do: :on_hold
+  def on_hold, do: :"on_hold"
 
   @doc "Represents the value \"o'clock\"."
-  def oclock, do: :oclock
+  def oclock, do: :"oclock"
 
   @doc "Represents the value \"a\\\\b\"."
-  def a_b, do: :a_b
+  def a_b, do: :"a_b"
 
   @doc "Represents the value \"$eq\"."
-  def eq, do: :eq
+  def eq, do: :"eq"
 
   @doc "Represents the value \"\\\#{x}\"."
-  def x, do: :x
+  def x, do: :"x"
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
   def all_values do
-    [
-      __MODULE__.available(),
-      __MODULE__.sold(),
-      __MODULE__.on_hold(),
-      __MODULE__.oclock(),
-      __MODULE__.a_b(),
-      __MODULE__.eq(),
-      __MODULE__.x()
-    ]
+    [__MODULE__.available(), __MODULE__.sold(), __MODULE__.on_hold(), __MODULE__.oclock(), __MODULE__.a_b(), __MODULE__.eq(), __MODULE__.x()]
   end
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:available), do: "Available"
-  def value(:sold), do: "Sold"
-  def value(:on_hold), do: "on-hold"
-  def value(:oclock), do: "o'clock"
-  def value(:a_b), do: "a\\b"
-  def value(:eq), do: "$eq"
-  def value(:x), do: "\#{x}"
+  def value(:"available"), do: "Available"
+  def value(:"sold"), do: "Sold"
+  def value(:"on_hold"), do: "on-hold"
+  def value(:"oclock"), do: "o'clock"
+  def value(:"a_b"), do: "a\\b"
+  def value(:"eq"), do: "$eq"
+  def value(:"x"), do: "\#{x}"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -73,12 +65,12 @@ defmodule PetstoreClient.Models.Availability do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("Available"), do: :available
-  def from_value("Sold"), do: :sold
-  def from_value("on-hold"), do: :on_hold
-  def from_value("o'clock"), do: :oclock
-  def from_value("a\\b"), do: :a_b
-  def from_value("$eq"), do: :eq
-  def from_value("\#{x}"), do: :x
+  def from_value("Available"), do: :"available"
+  def from_value("Sold"), do: :"sold"
+  def from_value("on-hold"), do: :"on_hold"
+  def from_value("o'clock"), do: :"oclock"
+  def from_value("a\\b"), do: :"a_b"
+  def from_value("$eq"), do: :"eq"
+  def from_value("\#{x}"), do: :"x"
   def from_value(value), do: {:error, value}
 end

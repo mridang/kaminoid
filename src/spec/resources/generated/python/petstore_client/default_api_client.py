@@ -82,19 +82,18 @@ except ImportError:
 _ACTIVE = threading.local()
 """The cancellation handle of the request the current thread is sending."""
 
-_ADMITTED: contextvars.ContextVar[Optional["DefaultApiClient"]] = (
-    contextvars.ContextVar("admitted_api_client", default=None)
+_ADMITTED: contextvars.ContextVar[Optional['DefaultApiClient']] = contextvars.ContextVar(
+    'admitted_api_client', default=None
 )
 """The client whose in-flight call the current task (and its worker threads) belongs to."""
 
-_CLOSED_MESSAGE = "ApiClient has been closed and can no longer send requests"
+_CLOSED_MESSAGE = 'ApiClient has been closed and can no longer send requests'
 
 # How often the idle watchdog of a streamed body looks at the clock while a read is armed.
 _WATCHDOG_TICK_SECONDS = 0.05
 
 _DECODE_INPUT_CHUNK = 256
 """Compressed bytes fed to a decoder at a time when it has no output limit of its own."""
-
 
 class _Exchange(NamedTuple):
     """One request for a transport to send; the answer is its response with the body unread."""
@@ -106,13 +105,11 @@ class _Exchange(NamedTuple):
     timeout: Optional[float]
     opened: List[OpenedBody]
 
-
 class _Drain(NamedTuple):
     """A redirect response for a transport to read to its end, before the deadline, and let go of."""
 
     response: Any
     deadline: Optional[float]
-
 
 _Steps = Generator[Union[_Exchange, _Drain], Any, Any]
 """The header phase of a call as the steps it needs a transport for.
@@ -121,17 +118,14 @@ The rules of a call (its headers, its redirects, its errors) are written once, a
 only performs the steps: urllib3 on the calling thread, or httpx2 on the event loop.
 """
 
-
 class _OpenStream(Protocol):
     """An open streamed body that the client can cancel."""
 
     def cancel(self) -> None: ...
 
-
 class _BodyTooLarge(Exception):
     """Raised inside the body read when ``max_response_bytes`` is passed; the caller turns it
     into :class:`ResponseTooLargeException` with the response's status and headers."""
-
 
 def _too_large(response: Any, limit: int) -> ResponseTooLargeException:
     """The error for a buffered body that passed ``limit``, after the connection was dropped."""
@@ -142,12 +136,10 @@ def _too_large(response: Any, limit: int) -> ResponseTooLargeException:
         response_headers=_response_headers(response.headers),
     )
 
-
 def _is_tls_failure(error: NetworkException) -> bool:
     """A certificate or handshake failure will fail the same way again."""
     cause = error.__cause__
     return isinstance(cause, (ssl.SSLError, urllib3.exceptions.SSLError))
-
 
 class RequestHandle:
     """Lets another thread abort one in-flight request.
@@ -178,7 +170,7 @@ class RequestHandle:
             self._sock = None
             cancelled = self._cancelled
         if cancelled:
-            raise RuntimeError("The call was cancelled")
+            raise RuntimeError('The call was cancelled')
 
     def attach_socket(self, sock: Any) -> None:
         """Record the socket the connection just opened.
@@ -195,7 +187,7 @@ class RequestHandle:
         with self._lock:
             connection = self._connection
             sock = self._sock
-        return sock if sock is not None else getattr(connection, "sock", None)
+        return sock if sock is not None else getattr(connection, 'sock', None)
 
     def detach(self) -> None:
         """Forget the connection once the request is finished."""
@@ -210,32 +202,28 @@ class RequestHandle:
             connection = self._connection
             sock = self._sock
         if sock is None and connection is not None:
-            sock = getattr(connection, "sock", None)
+            sock = getattr(connection, 'sock', None)
         if sock is not None:
             try:
                 sock.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
 
-
 def _attach_to_active_request(connection: Any) -> None:
-    handle: Optional[RequestHandle] = getattr(_ACTIVE, "handle", None)
+    handle: Optional[RequestHandle] = getattr(_ACTIVE, 'handle', None)
     if handle is not None:
         handle.attach(connection)
 
-
 def _remember_socket(connection: Any) -> None:
-    handle: Optional[RequestHandle] = getattr(_ACTIVE, "handle", None)
+    handle: Optional[RequestHandle] = getattr(_ACTIVE, 'handle', None)
     if handle is not None:
-        handle.attach_socket(getattr(connection, "sock", None))
-
+        handle.attach_socket(getattr(connection, 'sock', None))
 
 def _abort_if_cancelled(connection: Any) -> None:
-    handle: Optional[RequestHandle] = getattr(_ACTIVE, "handle", None)
+    handle: Optional[RequestHandle] = getattr(_ACTIVE, 'handle', None)
     if handle is not None and handle.cancelled:
         connection.close()
-        raise RuntimeError("The call was cancelled")
-
+        raise RuntimeError('The call was cancelled')
 
 class _CancellableHTTPConnection(urllib3.connection.HTTPConnection):
     """Plain connection that registers itself with the active request handle."""
@@ -249,7 +237,6 @@ class _CancellableHTTPConnection(urllib3.connection.HTTPConnection):
         _remember_socket(self)
         _abort_if_cancelled(self)
 
-
 class _CancellableHTTPSConnection(urllib3.connection.HTTPSConnection):
     """TLS connection that registers itself with the active request handle."""
 
@@ -262,14 +249,11 @@ class _CancellableHTTPSConnection(urllib3.connection.HTTPSConnection):
         _remember_socket(self)
         _abort_if_cancelled(self)
 
-
 class _CancellableHTTPConnectionPool(urllib3.connectionpool.HTTPConnectionPool):
     ConnectionCls = _CancellableHTTPConnection
 
-
 class _CancellableHTTPSConnectionPool(urllib3.connectionpool.HTTPSConnectionPool):
     ConnectionCls = _CancellableHTTPSConnection
-
 
 def _network_exception(error: urllib3.exceptions.HTTPError) -> NetworkException:
     """Classify a urllib3 transport failure as a network error or a timeout.
@@ -294,60 +278,44 @@ def _network_exception(error: urllib3.exceptions.HTTPError) -> NetworkException:
         return NetworkTimeoutException(message=message)
     return NetworkException(message=message)
 
-
 _RETRY_BASE_DELAY_S = 0.5
 _RETRY_MAX_DELAY_S = 8.0
 _RETRY_AFTER_CAP_S = 60.0
-_RETRY_AFTER_SECONDS = re.compile(r"[0-9]+(?:\.[0-9]+)?")
-_HTTP_MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec"
-_HTTP_MONTH = r"(?P<month>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
-_HTTP_TIME = r"(?P<hour>[01][0-9]|2[0-3]):(?P<minute>[0-5][0-9]):(?P<second>[0-5][0-9])"
+_RETRY_AFTER_SECONDS = re.compile(r'[0-9]+(?:\.[0-9]+)?')
+_HTTP_MONTHS = 'JanFebMarAprMayJunJulAugSepOctNovDec'
+_HTTP_MONTH = r'(?P<month>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)'
+_HTTP_TIME = r'(?P<hour>[01][0-9]|2[0-3]):(?P<minute>[0-5][0-9]):(?P<second>[0-5][0-9])'
 _HTTP_DATES = (
     # An IMF-fixdate, an RFC 850 date and an asctime date.
     re.compile(
-        r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?P<day>[0-9]{2}) "
-        + _HTTP_MONTH
-        + r" (?P<year>[0-9]{4}) "
-        + _HTTP_TIME
-        + r" GMT"
+        r'(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?P<day>[0-9]{2}) '
+        + _HTTP_MONTH + r' (?P<year>[0-9]{4}) ' + _HTTP_TIME + r' GMT'
     ),
     re.compile(
-        r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (?P<day>[0-9]{2})-"
-        + _HTTP_MONTH
-        + r"-(?P<year>[0-9]{2}) "
-        + _HTTP_TIME
-        + r" GMT"
+        r'(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (?P<day>[0-9]{2})-'
+        + _HTTP_MONTH + r'-(?P<year>[0-9]{2}) ' + _HTTP_TIME + r' GMT'
     ),
     re.compile(
-        r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) "
-        + _HTTP_MONTH
-        + r" (?P<day>[ 0-9][0-9]) "
-        + _HTTP_TIME
-        + r" (?P<year>[0-9]{4})"
+        r'(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) '
+        + _HTTP_MONTH + r' (?P<day>[ 0-9][0-9]) ' + _HTTP_TIME + r' (?P<year>[0-9]{4})'
     ),
 )
 
 # Methods that may be sent again after a connection drops with no response (RFC 9110 9.2.2).
 # A POST or PATCH is sent once, because the server may already have acted on it.
-_IDEMPOTENT_METHODS = frozenset(
-    {"GET", "HEAD", "OPTIONS", "TRACE", "PUT", "DELETE", "QUERY"}
-)
+_IDEMPOTENT_METHODS = frozenset({'GET', 'HEAD', 'OPTIONS', 'TRACE', 'PUT', 'DELETE', 'QUERY'})
 
 # The methods that never get an idempotency key, because they are safe to repeat (D450).
-_SAFE_METHODS = frozenset(
-    [
-        "GET",
-        "HEAD",
-        "OPTIONS",
-        "TRACE",
-    ]
-)
-
+_SAFE_METHODS = frozenset([
+    'GET',
+    'HEAD',
+    'OPTIONS',
+    'TRACE',
+])
 
 def _is_retryable_status(status: int) -> bool:
     """Statuses worth retrying: 408, 409, 429 and 500 to 599 except 501."""
     return status in (408, 409, 429) or (500 <= status <= 599 and status != 501)
-
 
 def _should_retry(status: int, hint: Optional[str] = None) -> bool:
     """Whether a response is worth another attempt.
@@ -357,41 +325,37 @@ def _should_retry(status: int, hint: Optional[str] = None) -> bool:
     """
     if status < 400:
         return False
-    text = (hint or "").strip().lower()
-    if text == "true":
+    text = (hint or '').strip().lower()
+    if text == 'true':
         return True
-    if text == "false":
+    if text == 'false':
         return False
     return _is_retryable_status(status)
-
 
 def _http_date(text: str, now: float) -> Optional[float]:
     """The epoch seconds of an HTTP date (RFC 9110 section 5.6.7), or ``None`` when it is not one.
 
     The two-digit year of an RFC 850 date is the latest one that is at most 50 years ahead of ``now``.
     """
-    date = next(
-        (found for form in _HTTP_DATES if (found := form.fullmatch(text))), None
-    )
+    date = next((found for form in _HTTP_DATES if (found := form.fullmatch(text))), None)
     if date is None:
         return None
-    year = int(date["year"])
-    if len(date["year"]) == 2:
+    year = int(date['year'])
+    if len(date['year']) == 2:
         limit = datetime.fromtimestamp(now, timezone.utc).year + 50
         year = limit - (limit - year) % 100
     try:
         return datetime(
             year,
-            _HTTP_MONTHS.index(date["month"]) // 3 + 1,
-            int(date["day"]),
-            int(date["hour"]),
-            int(date["minute"]),
-            int(date["second"]),
+            _HTTP_MONTHS.index(date['month']) // 3 + 1,
+            int(date['day']),
+            int(date['hour']),
+            int(date['minute']),
+            int(date['second']),
             tzinfo=timezone.utc,
         ).timestamp()
     except ValueError:
         return None
-
 
 def _retry_after_seconds(retry_after: Optional[str], *, now: float) -> Optional[float]:
     """Seconds a ``Retry-After`` header asks to wait, capped at 60 s.
@@ -399,7 +363,7 @@ def _retry_after_seconds(retry_after: Optional[str], *, now: float) -> Optional[
     The value is digits with an optional fraction, or an HTTP date in one of its three
     forms. ``None`` when the header is absent or anything else.
     """
-    header = (retry_after or "").strip()
+    header = (retry_after or '').strip()
     if _RETRY_AFTER_SECONDS.fullmatch(header):
         return min(float(header), _RETRY_AFTER_CAP_S)
     when = _http_date(header, now)
@@ -407,18 +371,16 @@ def _retry_after_seconds(retry_after: Optional[str], *, now: float) -> Optional[
         return None
     return min(max(when - now, 0.0), _RETRY_AFTER_CAP_S)
 
-
 def _retry_after_ms_seconds(retry_after_ms: Optional[str]) -> Optional[float]:
     """Seconds a ``Retry-After-Ms`` header asks to wait, capped at 60 s.
 
     The value is milliseconds, digits with an optional fraction. ``None`` when the header is
     absent or anything else.
     """
-    header = (retry_after_ms or "").strip()
+    header = (retry_after_ms or '').strip()
     if not _RETRY_AFTER_SECONDS.fullmatch(header):
         return None
     return min(float(int(float(header))) / 1000.0, _RETRY_AFTER_CAP_S)
-
 
 def _retry_delay(
     attempt: int,
@@ -450,9 +412,7 @@ def _retry_delay(
     base = min(_RETRY_BASE_DELAY_S * 2 ** min(attempt, 10), _RETRY_MAX_DELAY_S)
     return base * (1.0 - 0.25 * (random.random() if jitter is None else jitter))
 
-
-_HEADER_CONTROL_CHARACTER = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")
-
+_HEADER_CONTROL_CHARACTER = re.compile(r'[\x00-\x08\x0a-\x1f\x7f]')
 
 def _refuse_unsafe_header_values(headers: Mapping[str, str]) -> None:
     """Refuse a header value that is not visible ASCII, spaces or tabs, whatever set it, before anything is sent.
@@ -464,26 +424,17 @@ def _refuse_unsafe_header_values(headers: Mapping[str, str]) -> None:
         if _HEADER_CONTROL_CHARACTER.search(text):
             raise ValueError(f"Invalid value for header '{name}'")
         if not text.isascii():
-            raise ValueError(
-                f"Header '{name}' contains a character outside visible ASCII; the value is not shown"
-            )
-
+            raise ValueError(f"Header '{name}' contains a character outside visible ASCII; the value is not shown")
 
 def _has_header(headers: Mapping[str, str], name: str) -> bool:
     """Whether ``headers`` holds ``name`` under ASCII case-folding."""
     wanted = name.lower()
     return any(key.lower() == wanted for key in headers)
 
-
-def _without_headers(
-    headers: Mapping[str, str], names: Sequence[str]
-) -> Dict[str, str]:
+def _without_headers(headers: Mapping[str, str], names: Sequence[str]) -> Dict[str, str]:
     """A copy of ``headers`` without those that ``names`` lists, in any case (D961)."""
     left_out = {name.lower() for name in names}
-    return {
-        name: value for name, value in headers.items() if name.lower() not in left_out
-    }
-
+    return {name: value for name, value in headers.items() if name.lower() not in left_out}
 
 def _pool_manager_follows_redirects(pool_manager: Any) -> bool:
     """Whether a caller-supplied pool manager has redirect retries switched on.
@@ -492,12 +443,11 @@ def _pool_manager_follows_redirects(pool_manager: Any) -> bool:
     keyword. A ``Retry`` whose ``redirect`` is ``False`` or ``0`` does not
     follow redirects; any other ``Retry`` does.
     """
-    pool_kwargs = getattr(pool_manager, "connection_pool_kw", None)
+    pool_kwargs = getattr(pool_manager, 'connection_pool_kw', None)
     if not isinstance(pool_kwargs, dict):
         return False
-    retries = pool_kwargs.get("retries")
+    retries = pool_kwargs.get('retries')
     return isinstance(retries, urllib3.Retry) and retries.redirect not in (False, 0)
-
 
 def _redact_url(url: str) -> str:
     """The URL as it may appear in a diagnostic.
@@ -506,17 +456,16 @@ def _redact_url(url: str) -> str:
     and user information are dropped, because a query string can hold an API
     key and user information can carry a password.
     """
-    text = url.split("#", 1)[0].split("?", 1)[0]
-    authority = text.find("://")
+    text = url.split('#', 1)[0].split('?', 1)[0]
+    authority = text.find('://')
     if authority > 0:
         start = authority + 3
-        slash = text.find("/", start)
+        slash = text.find('/', start)
         end = len(text) if slash < 0 else slash
-        at = text.rfind("@", start, end)
+        at = text.rfind('@', start, end)
         if at >= 0:
-            text = text[:start] + text[at + 1 :]
+            text = text[:start] + text[at + 1:]
     return text
-
 
 def _has_content(body: Any) -> bool:
     """Whether a request body carries bytes: ``None`` and a zero-length body carry none."""
@@ -528,13 +477,11 @@ def _has_content(body: Any) -> bool:
         return body.length != 0
     return True
 
-
 def _remove_header(headers: Dict[str, str], name: str) -> None:
     """Drop every spelling of ``name`` from ``headers`` (ASCII case-folding)."""
     wanted = name.lower()
     for key in [key for key in headers if key.lower() == wanted]:
         del headers[key]
-
 
 def _merge_headers(headers: Dict[str, str], overrides: Mapping[str, str]) -> None:
     """Merge ``overrides`` into ``headers``, replacing a name written in any case.
@@ -546,7 +493,6 @@ def _merge_headers(headers: Dict[str, str], overrides: Mapping[str, str]) -> Non
     for name, value in overrides.items():
         _remove_header(headers, name)
         headers[name] = value
-
 
 def _response_headers(headers: Any, exclude: Tuple[str, ...] = ()) -> ResponseHeaders:
     """The lines of a urllib3 header collection as a :class:`ResponseHeaders` (D13).
@@ -560,14 +506,9 @@ def _response_headers(headers: Any, exclude: Tuple[str, ...] = ()) -> ResponseHe
         for name in headers.keys():
             if name.lower() in dropped:
                 continue
-            values = (
-                headers.getlist(name)
-                if hasattr(headers, "getlist")
-                else [headers[name]]
-            )
+            values = headers.getlist(name) if hasattr(headers, 'getlist') else [headers[name]]
             lines.extend((name, value) for value in values)
     return ResponseHeaders(lines)
-
 
 def _built_in_encodings() -> str:
     """Return a comma-separated string of the codecs this client decodes without a registered decoder.
@@ -578,13 +519,12 @@ def _built_in_encodings() -> str:
     Returns:
         Built-in encoding names for the Accept-Encoding header.
     """
-    encodings = ["gzip", "deflate"]
+    encodings = ['gzip', 'deflate']
     if _brotli is not None:
-        encodings.append("br")
+        encodings.append('br')
     if _zstandard is not None:
-        encodings.append("zstd")
-    return ", ".join(encodings)
-
+        encodings.append('zstd')
+    return ', '.join(encodings)
 
 def _supported_encodings(decoders: Mapping[str, Callable[[bytes], bytes]]) -> str:
     """Return the built-in codecs, then each registered decoder name not already listed (D205).
@@ -595,12 +535,11 @@ def _supported_encodings(decoders: Mapping[str, Callable[[bytes], bytes]]) -> st
     Returns:
         Supported encoding names for the Accept-Encoding header of a buffered call.
     """
-    encodings = _built_in_encodings().split(", ")
+    encodings = _built_in_encodings().split(', ')
     for registered in decoders:
         if registered not in encodings:
             encodings.append(registered)
-    return ", ".join(encodings)
-
+    return ', '.join(encodings)
 
 def _charset_from_content_type(content_type: str) -> Optional[str]:
     """Extract the charset parameter from a Content-Type header value.
@@ -612,12 +551,11 @@ def _charset_from_content_type(content_type: str) -> Optional[str]:
     """
     if not content_type:
         return None
-    for parameter in content_type.split(";")[1:]:
-        name, separator, value = parameter.partition("=")
-        if separator and name.strip().lower() == "charset":
+    for parameter in content_type.split(';')[1:]:
+        name, separator, value = parameter.partition('=')
+        if separator and name.strip().lower() == 'charset':
             return value.strip().strip('"').strip() or None
     return None
-
 
 def _resolve_utf16_charset(charset: str, data: bytes) -> str:
     """Resolve a bare ``utf-16`` label to an explicit byte order.
@@ -638,13 +576,12 @@ def _resolve_utf16_charset(charset: str, data: bytes) -> str:
     codec auto-detects the byte order and strips the mark; only the BOM-less
     case is rewritten to ``utf-16-be``.
     """
-    normalized = charset.lower().replace("_", "-")
-    if normalized not in ("utf-16", "utf16"):
+    normalized = charset.lower().replace('_', '-')
+    if normalized not in ('utf-16', 'utf16'):
         return charset
-    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+    if data[:2] in (b'\xff\xfe', b'\xfe\xff'):
         return charset
-    return "utf-16-be"
-
+    return 'utf-16-be'
 
 def _decode_with_charset(data: bytes, content_type: str) -> str:
     """Decode bytes using the charset from a Content-Type header.
@@ -653,13 +590,12 @@ def _decode_with_charset(data: bytes, content_type: str) -> str:
     ``errors='replace'`` so malformed bytes never raise. A BOM-less
     ``utf-16`` body is decoded as big-endian per RFC 2781.
     """
-    charset = _charset_from_content_type(content_type) or "utf-8"
+    charset = _charset_from_content_type(content_type) or 'utf-8'
     charset = _resolve_utf16_charset(charset, data)
     try:
-        return data.decode(charset, errors="replace")
+        return data.decode(charset, errors='replace')
     except LookupError:
-        return data.decode("utf-8", errors="replace")
-
+        return data.decode('utf-8', errors='replace')
 
 def _is_replayable_body(body: Any) -> bool:
     """A body can be sent again only if no part of it is a single-use stream."""
@@ -680,7 +616,6 @@ def _is_replayable_body(body: Any) -> bool:
         return all(_is_replayable_body(part) for part in body.parts)
     return True
 
-
 def _sanitize_multipart_filename(filename: str) -> Tuple[str, Optional[str]]:
     """Sanitize a multipart filename for use in a Content-Disposition header.
 
@@ -691,28 +626,24 @@ def _sanitize_multipart_filename(filename: str) -> Tuple[str, Optional[str]]:
 
     Raises ``ValueError`` if the filename contains CR, LF, or NUL.
     """
-    if any(ch in filename for ch in ("\r", "\n", "\x00")):
-        raise ValueError(
-            "multipart filename must not contain CR, LF, or NUL characters"
-        )
+    if any(ch in filename for ch in ('\r', '\n', '\x00')):
+        raise ValueError('multipart filename must not contain CR, LF, or NUL characters')
     try:
-        filename.encode("ascii")
+        filename.encode('ascii')
         is_ascii = True
     except UnicodeEncodeError:
         is_ascii = False
     if is_ascii:
-        escaped = filename.replace("\\", "\\\\").replace('"', '\\"')
+        escaped = filename.replace('\\', '\\\\').replace('"', '\\"')
         return escaped, None
     # One '_' per code point that is non-ASCII or a control character, so the
     # fallback matches the other SDKs ('r_sum_.pdf', never 'r?sum?.pdf').
-    ascii_fallback = "".join(
-        "_" if ord(ch) > 0x7E or ord(ch) < 0x20 or ord(ch) == 0x7F else ch
-        for ch in filename
+    ascii_fallback = ''.join(
+        '_' if ord(ch) > 0x7E or ord(ch) < 0x20 or ord(ch) == 0x7F else ch for ch in filename
     )
-    ascii_fallback = ascii_fallback.replace("\\", "\\\\").replace('"', '\\"')
-    rfc5987 = "UTF-8''" + _url_quote(filename, safe="")
+    ascii_fallback = ascii_fallback.replace('\\', '\\\\').replace('"', '\\"')
+    rfc5987 = "UTF-8''" + _url_quote(filename, safe='')
     return ascii_fallback, rfc5987
-
 
 def _sanitize_multipart_field_name(name: str) -> str:
     """Sanitize a multipart field name for a Content-Disposition header.
@@ -726,62 +657,58 @@ def _sanitize_multipart_field_name(name: str) -> str:
 
     Raises ``ValueError`` if the name contains CR, LF, or NUL.
     """
-    if any(ch in name for ch in ("\r", "\n", "\x00")):
-        raise ValueError(
-            "multipart field name must not contain CR, LF, or NUL characters"
-        )
-    return name.replace("\\", "\\\\").replace('"', '\\"')
-
+    if any(ch in name for ch in ('\r', '\n', '\x00')):
+        raise ValueError('multipart field name must not contain CR, LF, or NUL characters')
+    return name.replace('\\', '\\\\').replace('"', '\\"')
 
 _FILE_MEDIA_TYPES = {
-    "png": "image/png",
-    "jpg": "image/jpeg",
-    "jpeg": "image/jpeg",
-    "gif": "image/gif",
-    "webp": "image/webp",
-    "avif": "image/avif",
-    "heic": "image/heic",
-    "bmp": "image/bmp",
-    "svg": "image/svg+xml",
-    "tif": "image/tiff",
-    "tiff": "image/tiff",
-    "ico": "image/x-icon",
-    "pdf": "application/pdf",
-    "json": "application/json",
-    "xml": "application/xml",
-    "yaml": "application/yaml",
-    "yml": "application/yaml",
-    "zip": "application/zip",
-    "gz": "application/gzip",
-    "gzip": "application/gzip",
-    "tar": "application/x-tar",
-    "7z": "application/x-7z-compressed",
-    "rtf": "application/rtf",
-    "txt": "text/plain",
-    "md": "text/markdown",
-    "csv": "text/csv",
-    "html": "text/html",
-    "htm": "text/html",
-    "css": "text/css",
-    "js": "text/javascript",
-    "mp3": "audio/mpeg",
-    "m4a": "audio/mp4",
-    "aac": "audio/aac",
-    "flac": "audio/flac",
-    "wav": "audio/wav",
-    "ogg": "audio/ogg",
-    "mp4": "video/mp4",
-    "webm": "video/webm",
-    "mov": "video/quicktime",
-    "avi": "video/x-msvideo",
-    "doc": "application/msword",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "xls": "application/vnd.ms-excel",
-    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "ppt": "application/vnd.ms-powerpoint",
-    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'gif': 'image/gif',
+    'webp': 'image/webp',
+    'avif': 'image/avif',
+    'heic': 'image/heic',
+    'bmp': 'image/bmp',
+    'svg': 'image/svg+xml',
+    'tif': 'image/tiff',
+    'tiff': 'image/tiff',
+    'ico': 'image/x-icon',
+    'pdf': 'application/pdf',
+    'json': 'application/json',
+    'xml': 'application/xml',
+    'yaml': 'application/yaml',
+    'yml': 'application/yaml',
+    'zip': 'application/zip',
+    'gz': 'application/gzip',
+    'gzip': 'application/gzip',
+    'tar': 'application/x-tar',
+    '7z': 'application/x-7z-compressed',
+    'rtf': 'application/rtf',
+    'txt': 'text/plain',
+    'md': 'text/markdown',
+    'csv': 'text/csv',
+    'html': 'text/html',
+    'htm': 'text/html',
+    'css': 'text/css',
+    'js': 'text/javascript',
+    'mp3': 'audio/mpeg',
+    'm4a': 'audio/mp4',
+    'aac': 'audio/aac',
+    'flac': 'audio/flac',
+    'wav': 'audio/wav',
+    'ogg': 'audio/ogg',
+    'mp4': 'video/mp4',
+    'webm': 'video/webm',
+    'mov': 'video/quicktime',
+    'avi': 'video/x-msvideo',
+    'doc': 'application/msword',
+    'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'xls': 'application/vnd.ms-excel',
+    'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'ppt': 'application/vnd.ms-powerpoint',
+    'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 }
-
 
 def _guess_content_type(filename: Optional[str]) -> str:
     """Return the media type of a multipart file part from the extension of its name.
@@ -789,30 +716,21 @@ def _guess_content_type(filename: Optional[str]) -> str:
     Every SDK carries the same table and asks neither the platform nor a library, so a name has one
     type on every host. A missing or unknown extension is ``application/octet-stream``.
     """
-    _, dot, extension = (filename or "").rpartition(".")
-    return _FILE_MEDIA_TYPES.get(
-        extension.lower() if dot else "", "application/octet-stream"
-    )
-
+    _, dot, extension = (filename or '').rpartition('.')
+    return _FILE_MEDIA_TYPES.get(extension.lower() if dot else '', 'application/octet-stream')
 
 def _is_text_content_type(content_type: str) -> bool:
     """Return True if the content type represents text that can be decoded as UTF-8."""
-    media_type = content_type.split(";")[0].strip().lower()
+    media_type = content_type.split(';')[0].strip().lower()
     if not media_type:
         return True
-    if media_type.startswith("text/"):
+    if media_type.startswith('text/'):
         return True
-    return (
-        media_type
-        in (
-            "application/json",
-            "application/xml",
-            "application/javascript",
-        )
-        or media_type.endswith("+json")
-        or media_type.endswith("+xml")
-    )
-
+    return media_type in (
+        'application/json',
+        'application/xml',
+        'application/javascript',
+    ) or media_type.endswith('+json') or media_type.endswith('+xml')
 
 class _StreamBody:
     """An open streamed response body, tracked by the client so ``close()`` can cancel it.
@@ -830,7 +748,7 @@ class _StreamBody:
 
     def __init__(
         self,
-        client: "DefaultApiClient",
+        client: 'DefaultApiClient',
         response: Any,
         handle: RequestHandle,
         idle_seconds: Optional[float],
@@ -884,7 +802,7 @@ class _StreamBody:
             threading.Thread(
                 target=self._watch,
                 args=(arm, self._clock.monotonic(), self._idle_seconds),
-                name="idle-watchdog",
+                name='idle-watchdog',
                 daemon=True,
             ).start()
         try:
@@ -894,14 +812,14 @@ class _StreamBody:
 
     def _idle_message(self) -> str:
         """The message of a read that outlived the idle timeout, the same text in every SDK."""
-        return f"The response body was silent for {int(round((self._idle_seconds or 0.0) * 1000))} ms"
+        return f'The response body was silent for {int(round((self._idle_seconds or 0.0) * 1000))} ms'
 
     def _read(self, size: int = -1) -> bytes:
         if self._cancelled:
             raise RuntimeError(_CLOSED_MESSAGE)
         self._check_call_cancelled()
         if self._aborted:
-            raise ValueError("I/O operation on a closed stream")
+            raise ValueError('I/O operation on a closed stream')
         try:
             if size < 0:
                 chunks = []
@@ -910,9 +828,9 @@ class _StreamBody:
                     if not part:
                         break
                     chunks.append(part)
-                data = b"".join(chunks)
+                data = b''.join(chunks)
             else:
-                data = self._response.read1(size, decode_content=True) or b""
+                data = self._response.read1(size, decode_content=True) or b''
         except Exception as error:
             if self._cancelled:
                 raise RuntimeError(_CLOSED_MESSAGE) from error
@@ -920,24 +838,20 @@ class _StreamBody:
                 raise NetworkTimeoutException(message=self._idle_message()) from error
             self._check_call_cancelled()
             if self._aborted:
-                raise ValueError("I/O operation on a closed stream") from error
+                raise ValueError('I/O operation on a closed stream') from error
             self._abort()
             if isinstance(error, urllib3.exceptions.DecodeError):
                 # The body arrived but its Content-Encoding is corrupt: a response problem with
                 # the real status, as for a buffered call, never a lost connection.
-                encoding = (
-                    self._response.headers.get("content-encoding") or ""
-                ).lower()
+                encoding = (self._response.headers.get('content-encoding') or '').lower()
                 raise ApiException(
                     status_code=self._response.status,
-                    message=f"Failed to decompress {encoding} response body: {error}",
+                    message=f'Failed to decompress {encoding} response body: {error}',
                     response_headers=_response_headers(self._response.headers),
                 ) from error
             if isinstance(error, (urllib3.exceptions.TimeoutError, TimeoutError)):
                 # The socket timeout of a streamed body is the idle timeout.
-                message = (
-                    str(error) if self._idle_seconds is None else self._idle_message()
-                )
+                message = str(error) if self._idle_seconds is None else self._idle_message()
                 raise NetworkTimeoutException(message=message) from error
             raise StreamException(message=str(error)) from error
         self._check_call_cancelled()
@@ -959,7 +873,7 @@ class _StreamBody:
             self._call_cancelled = True
             self._abort()
         if self._call_cancelled:
-            raise RuntimeError("The call was cancelled")
+            raise RuntimeError('The call was cancelled')
 
     def _finish(self) -> None:
         """The body ended: its connection has gone back to the pool, so nothing may touch it."""
@@ -973,7 +887,7 @@ class _StreamBody:
         self._done.set()
         self._aborted = True
         self._unbind()
-        if getattr(self._response, "connection", None) is not None:
+        if getattr(self._response, 'connection', None) is not None:
             self._handle.cancel()
         else:
             self._handle.detach()
@@ -996,7 +910,6 @@ class _StreamBody:
         """Called by the client's ``close()``: abort, and make the next read raise the closed-client error."""
         self._cancelled = True
         self.close()
-
 
 class DefaultApiClient:
     """Default implementation of :class:`ApiClient` using urllib3.
@@ -1060,9 +973,9 @@ class DefaultApiClient:
         if pool_manager is not None:
             if _pool_manager_follows_redirects(pool_manager):
                 raise ValueError(
-                    "A caller-supplied pool_manager follows redirects on its own, but the SDK "
-                    "manages redirects itself; set follow_redirects and max_redirects on "
-                    "TransportOptions and remove the redirect retries from the pool manager"
+                    'A caller-supplied pool_manager follows redirects on its own, but the SDK '
+                    'manages redirects itself; set follow_redirects and max_redirects on '
+                    'TransportOptions and remove the redirect retries from the pool manager'
                 )
             _assert_pool_manager_compatible(
                 pool_manager,
@@ -1077,7 +990,7 @@ class DefaultApiClient:
             # but the async facade runs requests concurrently through
             # `asyncio.to_thread`, so every request past the first would open a
             # connection and discard it on return.
-            kwargs: Dict[str, Any] = {"maxsize": 10}
+            kwargs: Dict[str, Any] = {'maxsize': 10}
 
             # --- TLS / SSL ---
             if transport_options.ca_cert_path:
@@ -1091,12 +1004,8 @@ class DefaultApiClient:
                     ctx.load_verify_locations(cafile=transport_options.ca_cert_path)
                 except ssl.SSLError as e:
                     # D79: a file with no PEM block says so, in the words of every SDK.
-                    with open(transport_options.ca_cert_path, "rb") as handle:
-                        cause = (
-                            str(e)
-                            if b"-----BEGIN " in handle.read()
-                            else "no PEM blocks found"
-                        )
+                    with open(transport_options.ca_cert_path, 'rb') as handle:
+                        cause = str(e) if b'-----BEGIN ' in handle.read() else 'no PEM blocks found'
                     raise ValueError(
                         f'failed to parse CA certificate from "{transport_options.ca_cert_path}": {cause}'
                     ) from e
@@ -1105,11 +1014,11 @@ class DefaultApiClient:
                         f'failed to read CA certificate from "{transport_options.ca_cert_path}": {e}'
                     ) from e
             if not transport_options.verify_ssl:
-                kwargs["cert_reqs"] = "CERT_NONE"
+                kwargs['cert_reqs'] = 'CERT_NONE'
                 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
             elif transport_options.ca_cert_path:
-                kwargs["ca_certs"] = transport_options.ca_cert_path
-                kwargs["cert_reqs"] = "CERT_REQUIRED"
+                kwargs['ca_certs'] = transport_options.ca_cert_path
+                kwargs['cert_reqs'] = 'CERT_REQUIRED'
 
             # --- Proxy ---
             if transport_options.proxy:
@@ -1125,30 +1034,26 @@ class DefaultApiClient:
                 parsed_proxy = urlsplit(transport_options.proxy)
                 if parsed_proxy.username is not None:
                     user = _url_unquote(parsed_proxy.username)
-                    pwd = _url_unquote(parsed_proxy.password or "")
+                    pwd = _url_unquote(parsed_proxy.password or '')
                     # Build the header manually rather than via
                     # ``urllib3.util.make_headers`` (which is untyped and trips
                     # mypy's no-untyped-call in strict mode). Same wire result:
                     # ``Proxy-Authorization: Basic base64(user:pass)``.
                     _proxy_token = base64.b64encode(
-                        f"{user}:{pwd}".encode("utf-8")
-                    ).decode("ascii")
-                    kwargs["proxy_headers"] = {
-                        "proxy-authorization": f"Basic {_proxy_token}"
+                        f'{user}:{pwd}'.encode('utf-8')
+                    ).decode('ascii')
+                    kwargs['proxy_headers'] = {
+                        'proxy-authorization': f'Basic {_proxy_token}'
                     }
-                self._pool_manager = urllib3.ProxyManager(
-                    transport_options.proxy, **kwargs
-                )
+                self._pool_manager = urllib3.ProxyManager(transport_options.proxy, **kwargs)
             else:
                 self._pool_manager = urllib3.PoolManager(**kwargs)
             self._pool_manager.pool_classes_by_scheme = {
-                "http": _CancellableHTTPConnectionPool,
-                "https": _CancellableHTTPSConnectionPool,
+                'http': _CancellableHTTPConnectionPool,
+                'https': _CancellableHTTPSConnectionPool,
             }
 
-    def _idempotency_headers(
-        self, method: str, omitted: Sequence[str]
-    ) -> Dict[str, str]:
+    def _idempotency_headers(self, method: str, omitted: Sequence[str]) -> Dict[str, str]:
         """The generated idempotency key of one new call, as a header map (D450).
 
         Empty when the options name no idempotency header, the method is safe to
@@ -1157,11 +1062,7 @@ class DefaultApiClient:
         :class:`BaseApi` asks for it once and sends it on every attempt.
         """
         name = self._transport_options.idempotency_header
-        if (
-            name is None
-            or method.upper() in _SAFE_METHODS
-            or self._has_default(name, omitted)
-        ):
+        if name is None or method.upper() in _SAFE_METHODS or self._has_default(name, omitted):
             return {}
         return {name: str(uuid.uuid4())}
 
@@ -1178,18 +1079,12 @@ class DefaultApiClient:
 
         A default ``Content-Encoding`` header says that the caller encodes them already.
         """
-        return self._transport_options.compress_requests and not self._has_default(
-            "Content-Encoding", omitted
-        )
+        return self._transport_options.compress_requests and not self._has_default('Content-Encoding', omitted)
 
     def _default_headers(self, omitted: Sequence[str]) -> Dict[str, str]:
         """The default headers of the pool manager and of the transport, without the ``omitted`` ones."""
         return _without_headers(
-            {
-                **dict(self._pool_manager.headers or {}),
-                **self._transport_options.default_headers,
-            },
-            omitted,
+            {**dict(self._pool_manager.headers or {}), **self._transport_options.default_headers}, omitted
         )
 
     def _has_default(self, name: str, omitted: Sequence[str]) -> bool:
@@ -1268,7 +1163,7 @@ class DefaultApiClient:
             if release:
                 self._release()
 
-    def __enter__(self) -> "DefaultApiClient":
+    def __enter__(self) -> 'DefaultApiClient':
         return self
 
     def __exit__(
@@ -1327,11 +1222,7 @@ class DefaultApiClient:
             handle = RequestHandle()
         options = self._transport_options
         retries = 0
-        if (
-            not handle._single_attempt
-            and method.upper() in _IDEMPOTENT_METHODS
-            and _is_replayable_body(body)
-        ):
+        if not handle._single_attempt and method.upper() in _IDEMPOTENT_METHODS and _is_replayable_body(body):
             retries = options.max_retries
         if deadline is None and options.timeout is not None and retries > 0:
             deadline = self._clock.monotonic() + options.timeout / 1000.0
@@ -1342,32 +1233,17 @@ class DefaultApiClient:
             failure: Optional[NetworkException] = None
             try:
                 response = self._send_once(
-                    method,
-                    url,
-                    headers,
-                    body,
-                    no_redirect,
-                    handle,
-                    deadline,
-                    no_default_headers,
-                    omit_default_headers,
+                    method, url, headers, body, no_redirect, handle, deadline, no_default_headers, omit_default_headers
                 )
                 if attempt >= retries or not _is_retryable_status(response.status_code):
                     return response
-                retry_after = response.headers.get("retry-after")
+                retry_after = response.headers.get('retry-after')
             except NetworkException as error:
-                if (
-                    attempt >= retries
-                    or isinstance(error, NetworkTimeoutException)
-                    or _is_tls_failure(error)
-                ):
+                if attempt >= retries or isinstance(error, NetworkTimeoutException) or _is_tls_failure(error):
                     raise
                 failure = error
             delay = _retry_delay(
-                attempt,
-                retry_after,
-                now=self._clock.now().timestamp(),
-                jitter=None if options.jitter else 0.0,
+                attempt, retry_after, now=self._clock.now().timestamp(), jitter=None if options.jitter else 0.0
             )
             if deadline is not None and self._clock.monotonic() + delay >= deadline:
                 if response is not None:
@@ -1397,18 +1273,11 @@ class DefaultApiClient:
             unbind = self._bind_client_token(handle)
             try:
                 response = self._send(
-                    method,
-                    url,
-                    headers,
-                    body,
-                    no_redirect,
-                    deadline,
-                    no_default_headers,
-                    omit_default_headers,
+                    method, url, headers, body, no_redirect, deadline, no_default_headers, omit_default_headers
                 )
             except Exception as error:
                 if handle.cancelled:
-                    raise RuntimeError("The call was cancelled") from error
+                    raise RuntimeError('The call was cancelled') from error
                 raise
             finally:
                 unbind()
@@ -1417,7 +1286,7 @@ class DefaultApiClient:
                 with self._lock:
                     self._inflight.discard(handle)
             if handle.cancelled:
-                raise RuntimeError("The call was cancelled")
+                raise RuntimeError('The call was cancelled')
             return response
 
     def send_streaming(
@@ -1460,11 +1329,7 @@ class DefaultApiClient:
         Raises:
             RuntimeError: If the client is closed, or the request was cancelled.
         """
-        idle_ms = (
-            self._transport_options.idle_timeout
-            if idle_timeout is None
-            else idle_timeout
-        )
+        idle_ms = self._transport_options.idle_timeout if idle_timeout is None else idle_timeout
         idle_seconds = idle_ms / 1000.0 if idle_ms else None
         with self._in_flight():
             if handle is None:
@@ -1478,18 +1343,9 @@ class DefaultApiClient:
             response: Any = None
             try:
                 response = self._open(
-                    method,
-                    url,
-                    headers,
-                    body,
-                    False,
-                    deadline,
-                    streamed=True,
-                    omit_default_headers=omit_default_headers,
+                    method, url, headers, body, False, deadline, streamed=True, omit_default_headers=omit_default_headers
                 )
-                content_encoding = (
-                    response.headers.get("content-encoding") or ""
-                ).lower()
+                content_encoding = (response.headers.get('content-encoding') or '').lower()
                 self._require_decoder(response, content_encoding)
                 opened = _StreamBody(self, response, handle, idle_seconds, self._clock)
                 with self._lock:
@@ -1497,13 +1353,13 @@ class DefaultApiClient:
                         raise RuntimeError(_CLOSED_MESSAGE)
                     self._streams.add(opened)
                 if handle.cancelled:
-                    raise RuntimeError("The call was cancelled")
+                    raise RuntimeError('The call was cancelled')
                 # The body is decoded as it is read, so the headers describe the body the
                 # caller receives, not the encoded bytes on the wire (D92).
                 response_headers = _response_headers(
                     response.headers,
-                    exclude=("content-encoding", "content-length")
-                    if content_encoding not in ("", "identity")
+                    exclude=('content-encoding', 'content-length')
+                    if content_encoding not in ('', 'identity')
                     else (),
                 )
                 # The body is part of the call: the client-level cancellation stays bound
@@ -1520,7 +1376,7 @@ class DefaultApiClient:
                 elif response is not None:
                     self._abort_response(response)
                 if was_cancelled:
-                    raise RuntimeError("The call was cancelled") from error
+                    raise RuntimeError('The call was cancelled') from error
                 raise
             finally:
                 if not bound_to_body:
@@ -1627,21 +1483,19 @@ class DefaultApiClient:
     @staticmethod
     def _require_decoder(response: Any, encoding: str) -> None:
         """Refuse a Content-Encoding this client cannot decode, as a buffered call does."""
-        if encoding in ("", "identity", "gzip", "x-gzip", "deflate"):
+        if encoding in ('', 'identity', 'gzip', 'x-gzip', 'deflate'):
             return
-        if encoding not in ("br", "zstd"):
+        if encoding not in ('br', 'zstd'):
             raise ApiException(
                 status_code=response.status,
                 message=f"Unsupported Content-Encoding '{encoding}'",
                 response_headers=_response_headers(response.headers),
             )
-        if (encoding == "br" and _brotli is None) or (
-            encoding == "zstd" and _zstandard is None
-        ):
+        if (encoding == 'br' and _brotli is None) or (encoding == 'zstd' and _zstandard is None):
             raise ApiException(
                 status_code=response.status,
                 message=(
-                    f"Failed to decompress {encoding} response body: "
+                    f'Failed to decompress {encoding} response body: '
                     f"Unsupported Content-Encoding '{encoding}'"
                 ),
                 response_headers=_response_headers(response.headers),
@@ -1686,16 +1540,14 @@ class DefaultApiClient:
     def _perform(self, step: Union[_Exchange, _Drain]) -> Any:
         """Do one step of a call with urllib3."""
         if isinstance(step, _Drain):
-            self._release_response(
-                step.response, self._transport_options.max_response_bytes
-            )
+            self._release_response(step.response, self._transport_options.max_response_bytes)
             return None
         request_kwargs: Dict[str, Any] = {}
         if step.timeout is not None:
-            request_kwargs["timeout"] = urllib3.Timeout(total=step.timeout)
+            request_kwargs['timeout'] = urllib3.Timeout(total=step.timeout)
         # urllib3's own redirect handling is off; see _redirecting.
-        request_kwargs["redirect"] = False
-        request_kwargs["retries"] = urllib3.Retry(
+        request_kwargs['redirect'] = False
+        request_kwargs['retries'] = urllib3.Retry(
             total=0,
             redirect=0,
             status=0,
@@ -1761,34 +1613,30 @@ class DefaultApiClient:
         # for the API, such as an Authorization or API-key header, must never
         # reach the identity provider. A caller-supplied pool manager's own
         # default headers are left off too, because they are defaults as well.
-        merged_headers: Dict[str, str] = (
-            {} if no_default_headers else self._default_headers(omit_default_headers)
-        )
+        merged_headers: Dict[str, str] = {} if no_default_headers else self._default_headers(omit_default_headers)
         _merge_headers(merged_headers, headers)
 
         # Header names are case-insensitive (RFC 9110 section 5.1): any case
         # variant the caller set, even with an empty value, wins and nothing
         # is injected next to it.
         if self._transport_options.user_agent is not None and not _has_header(
-            merged_headers, "User-Agent"
+            merged_headers, 'User-Agent'
         ):
-            merged_headers["User-Agent"] = self._transport_options.user_agent
-        elif self._transport_options.user_agent is None and not _has_header(
-            merged_headers, "User-Agent"
-        ):
+            merged_headers['User-Agent'] = self._transport_options.user_agent
+        elif self._transport_options.user_agent is None and not _has_header(merged_headers, 'User-Agent'):
             # urllib3 adds its own User-Agent to a request that carries none; the
             # skip marker is how a cleared user agent is left off the wire.
-            merged_headers["User-Agent"] = str(getattr(urllib3.util, "SKIP_HEADER"))
+            merged_headers['User-Agent'] = str(getattr(urllib3.util, 'SKIP_HEADER'))
 
         if self._transport_options.inject_request_id and not _has_header(
-            merged_headers, "X-Request-ID"
+            merged_headers, 'X-Request-ID'
         ):
-            merged_headers["X-Request-ID"] = str(uuid.uuid4())
+            merged_headers['X-Request-ID'] = str(uuid.uuid4())
 
-        if not _has_header(merged_headers, "Accept-Encoding"):
+        if not _has_header(merged_headers, 'Accept-Encoding'):
             # D205: a registered decoder decodes a whole buffered body, so a streamed call
             # advertises only the built-in codecs.
-            merged_headers["Accept-Encoding"] = (
+            merged_headers['Accept-Encoding'] = (
                 _built_in_encodings()
                 if streamed
                 else _supported_encodings(self._transport_options.content_decoders)
@@ -1805,31 +1653,31 @@ class DefaultApiClient:
             # would fall through to the empty-body branch and upload nothing.
             encoded_body = bytes(body)
         elif isinstance(body, str):
-            encoded_body = body.encode("utf-8")
+            encoded_body = body.encode('utf-8')
         elif isinstance(body, BodySource):
             encoded_body = body
         else:
             encoded_body = None
-            _remove_header(merged_headers, "Content-Type")
+            _remove_header(merged_headers, 'Content-Type')
 
         if isinstance(encoded_body, BodySource):
             # Sent as it is read, never buffered: a known length is a Content-Length and an
             # unknown one is chunked. The framing headers are the source's, not the caller's.
             # A multipart body with a file part streamed from a source is framed the same way.
-            _remove_header(merged_headers, "Content-Length")
-            _remove_header(merged_headers, "Transfer-Encoding")
+            _remove_header(merged_headers, 'Content-Length')
+            _remove_header(merged_headers, 'Transfer-Encoding')
             source_length = encoded_body.length
             if source_length is not None:
-                merged_headers["Content-Length"] = str(source_length)
+                merged_headers['Content-Length'] = str(source_length)
 
         # Some servers / WAFs treat POST/PUT/PATCH with no body and
         # no Content-Length as malformed (411 Length Required) or
         # behave inconsistently. Emit an explicit `Content-Length: 0`
         # on body-bearing verbs when the body is None, matching
         # Kotlin's `ByteArray(0)` and the other 11 SDKs.
-        if encoded_body is None and method.upper() in ("POST", "PUT", "PATCH"):
-            if not _has_header(merged_headers, "Content-Length"):
-                merged_headers["Content-Length"] = "0"
+        if encoded_body is None and method.upper() in ('POST', 'PUT', 'PATCH'):
+            if not _has_header(merged_headers, 'Content-Length'):
+                merged_headers['Content-Length'] = '0'
 
         _refuse_unsafe_header_values(merged_headers)
 
@@ -1842,7 +1690,7 @@ class DefaultApiClient:
             timeout_seconds = deadline_at - self._clock.monotonic()
             if timeout_seconds <= 0:
                 raise NetworkTimeoutException(
-                    message="The call timed out before it was sent"
+                    message='The call timed out before it was sent'
                 )
             deadline = deadline_at
         elif self._transport_options.timeout is not None:
@@ -1869,9 +1717,7 @@ class DefaultApiClient:
         # implementations.
         opened: List[OpenedBody] = []
         try:
-            response = yield _Exchange(
-                method, url, merged_headers, encoded_body, timeout_seconds, opened
-            )
+            response = yield _Exchange(method, url, merged_headers, encoded_body, timeout_seconds, opened)
 
             # no_redirect means "do not follow redirects; return the 3xx
             # response as-is" -- not "throw on redirect". When redirects are
@@ -1893,7 +1739,7 @@ class DefaultApiClient:
             # An unparseable request URL is a caller mistake, not a network
             # failure: urllib3 reports it as an HTTPError subclass, so it is
             # caught before the network handler below.
-            raise ValueError(f"Invalid request URL: {url}: {e}") from e
+            raise ValueError(f'Invalid request URL: {url}: {e}') from e
         except urllib3.exceptions.HTTPError as e:
             raise _network_exception(e) from e
         finally:
@@ -1914,9 +1760,7 @@ class DefaultApiClient:
         except (OSError, AttributeError):
             return None
 
-    def _read_within(
-        self, response: Any, deadline: Optional[float], limit: Optional[int] = None
-    ) -> bytes:
+    def _read_within(self, response: Any, deadline: Optional[float], limit: Optional[int] = None) -> bytes:
         """Read the whole body before ``deadline``, the instant the call must end by.
 
         The socket timeout is reset to what remains of the budget before every read, so
@@ -1929,17 +1773,15 @@ class DefaultApiClient:
         Raises:
             ResponseTooLargeException: If the body passes ``limit``.
         """
-        read1 = getattr(response, "read1", None)
+        read1 = getattr(response, 'read1', None)
         if read1 is None and limit is not None:
             # A response from a supplied pool manager without read1 still reads in bounded pieces.
             read1 = response.read
         if (deadline is None and limit is None) or read1 is None:
             # No budget and no limit, or a response from a supplied pool manager that reads only as a whole.
             return bytes(response.read())
-        handle = getattr(_ACTIVE, "handle", None)
-        sock = DefaultApiClient._live_socket(
-            getattr(getattr(response, "connection", None), "sock", None)
-        )
+        handle = getattr(_ACTIVE, 'handle', None)
+        sock = DefaultApiClient._live_socket(getattr(getattr(response, 'connection', None), 'sock', None))
         if sock is None and handle is not None:
             # A response that ended the connection leaves only the handle holding its socket; a
             # socket kept from an earlier attempt of a retried call is closed and is skipped.
@@ -1952,7 +1794,7 @@ class DefaultApiClient:
                 if remaining <= 0:
                     DefaultApiClient._abort_response(response)
                     raise NetworkTimeoutException(
-                        message="Request timed out: the timeout budget was used up while the response body was read"
+                        message='Request timed out: the timeout budget was used up while the response body was read'
                     )
                 # The read that ends a closed connection closes its socket, so the next
                 # pass finds it gone; there is nothing left to bound then.
@@ -1961,7 +1803,7 @@ class DefaultApiClient:
                     sock.settimeout(remaining)
             chunk = read1(65536 if limit is None else min(65536, limit + 1 - total))
             if not chunk:
-                return b"".join(chunks)
+                return b''.join(chunks)
             total += len(chunk)
             if limit is not None and total > limit:
                 raise _too_large(response, limit)
@@ -2001,9 +1843,7 @@ class DefaultApiClient:
         # trickles the body cannot hold the call past the budget one socket read at a time.
         deadline = deadline_at
         if deadline is None and self._transport_options.timeout is not None:
-            deadline = (
-                self._clock.monotonic() + self._transport_options.timeout / 1000.0
-            )
+            deadline = self._clock.monotonic() + self._transport_options.timeout / 1000.0
         response = self._open(
             method,
             url,
@@ -2037,18 +1877,12 @@ class DefaultApiClient:
         # with a real response, so it surfaces as an ApiException
         # carrying that response's status -- never a NetworkException and
         # never a raw gzip.BadGzipFile / zlib.error / OSError.
-        content_encoding = (response.headers.get("content-encoding") or "").lower()
+        content_encoding = (response.headers.get('content-encoding') or '').lower()
         decoders = self._transport_options.content_decoders
         # Refused before any decode, so an empty body with an unknown
         # encoding is not passed through as if it were identity.
         if content_encoding.strip() not in decoders and content_encoding not in (
-            "",
-            "identity",
-            "gzip",
-            "x-gzip",
-            "deflate",
-            "br",
-            "zstd",
+            '', 'identity', 'gzip', 'x-gzip', 'deflate', 'br', 'zstd'
         ):
             raise ApiException(
                 status_code=response.status,
@@ -2056,9 +1890,7 @@ class DefaultApiClient:
                 response_headers=_response_headers(response.headers),
             )
         try:
-            decompressed = self._decompress_body(
-                raw_data, content_encoding, limit, decoders
-            )
+            decompressed = self._decompress_body(raw_data, content_encoding, limit, decoders)
         except _BodyTooLarge:
             assert limit is not None
             raise _too_large(response, limit) from None
@@ -2071,11 +1903,11 @@ class DefaultApiClient:
             # as a group and re-raised as the SDK's uniform ApiException.
             raise ApiException(
                 status_code=response.status,
-                message=f"Failed to decompress {content_encoding} response body: {e}",
+                message=f'Failed to decompress {content_encoding} response body: {e}',
                 response_headers=_response_headers(response.headers),
             ) from e
 
-        content_type = response.headers.get("content-type") or ""
+        content_type = response.headers.get('content-type') or ''
         # Empty bodies flow through the same content-type decode path as the
         # other 11 SDKs rather than short-circuiting to ''. For an empty body
         # _decode_with_charset returns '' and base64-encoding empty bytes also
@@ -2084,7 +1916,7 @@ class DefaultApiClient:
         response_body = (
             _decode_with_charset(decompressed, content_type)
             if _is_text_content_type(content_type)
-            else base64.b64encode(decompressed).decode("ascii")
+            else base64.b64encode(decompressed).decode('ascii')
         )
         # Gap BE+BF: response header names are normalised to lowercase so callers
         # can look them up consistently regardless of the casing the server used
@@ -2096,14 +1928,12 @@ class DefaultApiClient:
         # the caller receives, not the encoded bytes on the wire.
         response_headers = _response_headers(
             response.headers,
-            exclude=("content-encoding", "content-length")
-            if raw_data and content_encoding not in ("", "identity")
+            exclude=('content-encoding', 'content-length')
+            if raw_data and content_encoding not in ('', 'identity')
             else (),
         )
 
-        return ApiHttpResponse(
-            status_code=response.status, body=response_body, headers=response_headers
-        )
+        return ApiHttpResponse(status_code=response.status, body=response_body, headers=response_headers)
 
     # Sensitive headers that MUST be stripped on a cross-origin redirect
     # to avoid leaking bearer tokens / cookies / proxy credentials to an
@@ -2113,24 +1943,22 @@ class DefaultApiClient:
     # are merged in at codegen time so an API key sent in a custom header
     # (e.g. ``X-API-Key``) is also treated as a credential and stripped on
     # a cross-origin hop, matching the canonical SDKs.
-    _SENSITIVE_HEADERS: FrozenSet[str] = frozenset(
-        [
-            "authorization",
-            "cookie",
-            "proxy-authenticate",
-            "proxy-authorization",
-            "set-cookie",
-            "www-authenticate",
-            "x-api-key",
-            "x-internal-key",
-            "x-legacy'n&key",
-        ]
-    )
+    _SENSITIVE_HEADERS: FrozenSet[str] = frozenset([
+        'authorization',
+        'cookie',
+        'proxy-authenticate',
+        'proxy-authorization',
+        'set-cookie',
+        'www-authenticate',
+        'x-api-key',
+        'x-internal-key',
+        'x-legacy\'n&key',
+    ])
 
     # Body-related headers that must be cleared when the follow-up has
     # no body (303 coercion, or 301/302 demotion of POST -> GET).
     _BODY_HEADERS: FrozenSet[str] = frozenset(
-        ["content-type", "content-length", "content-encoding"]
+        ['content-type', 'content-length', 'content-encoding']
     )
 
     _REDIRECT_STATUSES: FrozenSet[int] = frozenset([301, 302, 303, 307, 308])
@@ -2184,7 +2012,7 @@ class DefaultApiClient:
         current_headers: Dict[str, str] = dict(initial_headers)
         unusable_location = False
         while response.status in self._REDIRECT_STATUSES and redirects_remaining > 0:
-            location = response.headers.get("location") if response.headers else None
+            location = response.headers.get('location') if response.headers else None
             if not location:
                 break
 
@@ -2197,12 +2025,12 @@ class DefaultApiClient:
 
             # Guard 1: scheme allowlist.
             parsed_next = urlsplit(next_url)
-            scheme = (parsed_next.scheme or "").lower()
-            if scheme not in ("http", "https"):
+            scheme = (parsed_next.scheme or '').lower()
+            if scheme not in ('http', 'https'):
                 yield _Drain(response, deadline)
                 raise ApiException(
                     status_code=response.status,
-                    message=f"Refusing to follow redirect to non-HTTP(S) URL: {_redact_url(next_url)}",
+                    message=f'Refusing to follow redirect to non-HTTP(S) URL: {_redact_url(next_url)}',
                     response_headers=_response_headers(response.headers),
                 )
 
@@ -2226,8 +2054,8 @@ class DefaultApiClient:
                 raise ApiException(
                     status_code=response.status,
                     message=(
-                        f"Refusing to replay request body across HTTPS->HTTP "
-                        f"redirect: {_redact_url(current_url)} -> {_redact_url(next_url)}"
+                        f'Refusing to replay request body across HTTPS->HTTP '
+                        f'redirect: {_redact_url(current_url)} -> {_redact_url(next_url)}'
                     ),
                     response_headers=_response_headers(response.headers),
                 )
@@ -2238,13 +2066,13 @@ class DefaultApiClient:
             status_code = response.status
             upper_method = current_method.upper()
             if status_code == 303:
-                rewrite = upper_method != "HEAD"
+                rewrite = upper_method != 'HEAD'
             elif status_code in (301, 302):
-                rewrite = upper_method == "POST"
+                rewrite = upper_method == 'POST'
             else:
                 rewrite = False
             if rewrite:
-                next_method = "GET"
+                next_method = 'GET'
                 next_body = None
             else:
                 next_method = current_method
@@ -2256,18 +2084,15 @@ class DefaultApiClient:
                     yield _Drain(response, deadline)
                     raise ApiException(
                         status_code=response.status,
-                        message="Refusing to replay a streamed request body",
+                        message='Refusing to replay a streamed request body',
                         response_headers=_response_headers(response.headers),
                     )
 
             next_headers: Dict[str, str] = dict(current_headers)
             if not same_origin:
                 call_names = {
-                    (name or "").lower()
-                    for name in (
-                        self._transport_options.idempotency_header,
-                        self._transport_options.attempt_header,
-                    )
+                    (name or '').lower()
+                    for name in (self._transport_options.idempotency_header, self._transport_options.attempt_header)
                 }
                 # Guard 2: strip Authorization / Cookie /
                 # Proxy-Authorization on cross-origin hops, including
@@ -2303,7 +2128,7 @@ class DefaultApiClient:
                 timeout = deadline - self._clock.monotonic()
                 if timeout <= 0:
                     raise NetworkTimeoutException(
-                        message="Request timed out: the timeout budget was used up before the redirect was followed"
+                        message='Request timed out: the timeout budget was used up before the redirect was followed'
                     )
 
             response = yield _Exchange(
@@ -2325,12 +2150,12 @@ class DefaultApiClient:
             not unusable_location
             and response.status in self._REDIRECT_STATUSES
             and response.headers
-            and response.headers.get("location")
+            and response.headers.get('location')
         ):
             yield _Drain(response, deadline)
             raise ApiException(
                 status_code=response.status,
-                message=f"Too many redirects (exceeded {max_redirects})",
+                message=f'Too many redirects (exceeded {max_redirects})',
                 response_headers=_response_headers(response.headers),
             )
 
@@ -2398,9 +2223,10 @@ class DefaultApiClient:
         """
         original = urlsplit(original_url)
         redirect = urlsplit(redirect_url)
-        return (original.scheme or "").lower() == "https" and (
-            redirect.scheme or ""
-        ).lower() == "http"
+        return (
+            (original.scheme or '').lower() == 'https'
+            and (redirect.scheme or '').lower() == 'http'
+        )
 
     @staticmethod
     def _effective_port(scheme: str, port: Optional[int]) -> int:
@@ -2412,7 +2238,7 @@ class DefaultApiClient:
         """
         if port is not None:
             return port
-        return 443 if scheme.lower() == "https" else 80
+        return 443 if scheme.lower() == 'https' else 80
 
     @classmethod
     def _same_origin(cls, original_url: str, redirect_url: str) -> bool:
@@ -2435,35 +2261,32 @@ class DefaultApiClient:
             return False
         if original.hostname.lower() != redirect.hostname.lower():
             return False
-        return cls._effective_port(
-            original.scheme, original.port
-        ) == cls._effective_port(redirect.scheme, redirect.port)
+        return (
+            cls._effective_port(original.scheme, original.port)
+            == cls._effective_port(redirect.scheme, redirect.port)
+        )
 
     @classmethod
-    def _encode_multipart(
-        cls, headers: Dict[str, str], body: Any
-    ) -> Union[bytes, BodySource]:
+    def _encode_multipart(cls, headers: Dict[str, str], body: Any) -> Union[bytes, BodySource]:
         """Encode the parts of a multipart body and write its ``Content-Type``, boundary included, in ``headers``."""
         # Imported lazily: value_serializer imports the models, which import this module's package.
         from petstore_client.value_serializer import OrderedParts
 
         boundary = str(uuid.uuid4())
-        multipart_type = "multipart/form-data"
+        multipart_type = 'multipart/form-data'
         for header_name, header_value in headers.items():
-            if header_name.lower() == "content-type":
-                declared = header_value.split(";", 1)[0].strip().lower()
-                if re.fullmatch(r"multipart/[a-z0-9!#$&^_.+-]+", declared):
+            if header_name.lower() == 'content-type':
+                declared = header_value.split(';', 1)[0].strip().lower()
+                if re.fullmatch(r'multipart/[a-z0-9!#$&^_.+-]+', declared):
                     multipart_type = declared
-        _remove_header(headers, "Content-Type")
-        headers["Content-Type"] = f"{multipart_type}; boundary={boundary}"
+        _remove_header(headers, 'Content-Type')
+        headers['Content-Type'] = f'{multipart_type}; boundary={boundary}'
         if isinstance(body, OrderedParts):
             return cls._build_ordered_multipart_body(body.parts, boundary)
         return cls._build_multipart_body(body, boundary)
 
     @classmethod
-    def _build_multipart_body(
-        cls, form_parts: Dict[str, Any], boundary: str
-    ) -> Union[bytes, BodySource]:
+    def _build_multipart_body(cls, form_parts: Dict[str, Any], boundary: str) -> Union[bytes, BodySource]:
         """Build a multipart/form-data body from a dict of form parts.
 
         A body with no file part from a :class:`BodySource` is built in memory and returned as
@@ -2488,15 +2311,13 @@ class DefaultApiClient:
                     pieces.extend(cls._multipart_pieces(name, item, boundary))
             else:
                 pieces.extend(cls._multipart_pieces(name, value, boundary))
-        pieces.append(f"--{boundary}--\r\n".encode("utf-8"))
+        pieces.append(f'--{boundary}--\r\n'.encode('utf-8'))
         if any(isinstance(piece, BodySource) for piece in pieces):
             return BodySource._composed(pieces)
-        return b"".join(piece for piece in pieces if isinstance(piece, bytes))
+        return b''.join(piece for piece in pieces if isinstance(piece, bytes))
 
     @classmethod
-    def _build_ordered_multipart_body(
-        cls, parts: List[Any], boundary: str
-    ) -> Union[bytes, BodySource]:
+    def _build_ordered_multipart_body(cls, parts: List[Any], boundary: str) -> Union[bytes, BodySource]:
         """Build a multipart/form-data body from an ordered list of unnamed parts (OpenAPI 3.2, D287).
 
         Each part is sent with the encoding of its position and carries no name in its
@@ -2514,15 +2335,13 @@ class DefaultApiClient:
             if part is None:
                 continue
             pieces.extend(cls._unnamed_pieces(part, boundary))
-        pieces.append(f"--{boundary}--\r\n".encode("utf-8"))
+        pieces.append(f'--{boundary}--\r\n'.encode('utf-8'))
         if any(isinstance(piece, BodySource) for piece in pieces):
             return BodySource._composed(pieces)
-        return b"".join(piece for piece in pieces if isinstance(piece, bytes))
+        return b''.join(piece for piece in pieces if isinstance(piece, bytes))
 
     @classmethod
-    def _unnamed_pieces(
-        cls, value: Any, boundary: str
-    ) -> List[Union[bytes, BodySource]]:
+    def _unnamed_pieces(cls, value: Any, boundary: str) -> List[Union[bytes, BodySource]]:
         """The pieces of one unnamed part: no name, and a filename only when its source carries one, so a file part
         is application/octet-stream unless its source or its encoding has a Content-Type (D287, D960)."""
         # Imported lazily for the same cycle as the model branch in _multipart_pieces.
@@ -2541,16 +2360,11 @@ class DefaultApiClient:
         if isinstance(value, tuple) and len(value) == 2:
             value = value[1]
         if isinstance(value, (BodySource, bytes)):
-            return cls._file_pieces(
-                None,
-                value.filename if isinstance(value, BodySource) else None,
-                value,
-                boundary,
-            )
-        pieces = cls._multipart_pieces("", value, boundary)
+            return cls._file_pieces(None, value.filename if isinstance(value, BodySource) else None, value, boundary)
+        pieces = cls._multipart_pieces('', value, boundary)
         head = pieces[0]
         if isinstance(head, bytes):
-            pieces[0] = head.replace(b'; name=""', b"", 1)
+            pieces[0] = head.replace(b'; name=""', b'', 1)
         return pieces
 
     @staticmethod
@@ -2559,7 +2373,7 @@ class DefaultApiClient:
         # The field NAME is preserved as raw UTF-8 (only quote/backslash
         # escaped) -- it must NOT be ASCII-folded to '?', which is what
         # _sanitize_multipart_filename does for the filename fallback.
-        disposition = "form-data"
+        disposition = 'form-data'
         if name is not None:
             disposition += f'; name="{_sanitize_multipart_field_name(name)}"'
         if filename is not None:
@@ -2570,9 +2384,7 @@ class DefaultApiClient:
         return disposition
 
     @staticmethod
-    def _apply_part_encoding(
-        part: bytes, content_type: Optional[str], headers: Mapping[str, str]
-    ) -> bytes:
+    def _apply_part_encoding(part: bytes, content_type: Optional[str], headers: Mapping[str, str]) -> bytes:
         """Write a part's declared Content-Type and part headers (its Encoding Object).
 
         The declared Content-Type replaces the one the part was built with, or
@@ -2587,19 +2399,16 @@ class DefaultApiClient:
         Returns:
             The encoded MIME part with those headers.
         """
-        head, separator, payload = part.partition(b"\r\n\r\n")
-        lines = head.decode("utf-8").split("\r\n")
-        kept = [line for line in lines if not line.lower().startswith("content-type:")]
-        own = [line for line in lines if line.lower().startswith("content-type:")]
+        head, separator, payload = part.partition(b'\r\n\r\n')
+        lines = head.decode('utf-8').split('\r\n')
+        kept = [line for line in lines if not line.lower().startswith('content-type:')]
+        own = [line for line in lines if line.lower().startswith('content-type:')]
         if content_type is not None:
-            kept.append(f"Content-Type: {content_type}")
+            kept.append(f'Content-Type: {content_type}')
         else:
             kept.extend(own)
-        kept.extend(
-            f"{header_name}: {header_value}"
-            for header_name, header_value in headers.items()
-        )
-        return "\r\n".join(kept).encode("utf-8") + separator + payload
+        kept.extend(f'{header_name}: {header_value}' for header_name, header_value in headers.items())
+        return '\r\n'.join(kept).encode('utf-8') + separator + payload
 
     @staticmethod
     def _part_type(value: Any, declared: Optional[str]) -> Optional[str]:
@@ -2608,51 +2417,38 @@ class DefaultApiClient:
         chosen = content.content_type if isinstance(content, BodySource) else None
         if chosen is None:
             return declared
-        if any(ch in chosen for ch in ("\r", "\n", "\x00")):
-            raise ValueError(
-                "multipart part content type must not contain CR, LF, or NUL characters"
-            )
+        if any(ch in chosen for ch in ('\r', '\n', '\x00')):
+            raise ValueError('multipart part content type must not contain CR, LF, or NUL characters')
         return chosen
 
     @classmethod
     def _file_pieces(
-        cls,
-        name: Optional[str],
-        filename: Optional[str],
-        content: Union[bytes, BodySource],
-        boundary: str,
+        cls, name: Optional[str], filename: Optional[str], content: Union[bytes, BodySource], boundary: str
     ) -> List[Union[bytes, BodySource]]:
         """The pieces of one file part: its headers, its content and the closing CRLF.
 
         Bytes stay in memory. A :class:`BodySource` is read as the body is sent.
         """
         disposition = cls._build_disposition(name, filename)
-        content_type = cls._part_type(content, None) or _guess_content_type(
-            filename if filename is not None else name
-        )
+        content_type = cls._part_type(content, None) or _guess_content_type(filename if filename is not None else name)
         head = (
-            f"--{boundary}\r\n"
-            f"Content-Disposition: {disposition}\r\n"
-            f"Content-Type: {content_type}\r\n\r\n"
-        ).encode("utf-8")
+            f'--{boundary}\r\n'
+            f'Content-Disposition: {disposition}\r\n'
+            f'Content-Type: {content_type}\r\n\r\n'
+        ).encode('utf-8')
         if isinstance(content, BodySource):
-            return [head, content, b"\r\n"]
-        return [head + content + b"\r\n"]
+            return [head, content, b'\r\n']
+        return [head + content + b'\r\n']
 
     @staticmethod
     def _is_nested(encoding: Any) -> bool:
         """Whether a part's declared Content-Type is multipart, the only type a nested encoding applies to (#69)."""
         content_type = encoding.content_type
-        return (
-            encoding.nested is not None
-            and content_type is not None
-            and content_type.lower().startswith("multipart/")
-        )
+        return encoding.nested is not None and content_type is not None \
+            and content_type.lower().startswith('multipart/')
 
     @classmethod
-    def _nested_pieces(
-        cls, name: Optional[str], value: Any, encoding: Any, boundary: str
-    ) -> List[Union[bytes, BodySource]]:
+    def _nested_pieces(cls, name: Optional[str], value: Any, encoding: Any, boundary: str) -> List[Union[bytes, BodySource]]:
         """The pieces of a part whose nested encoding applies (#69): its head with the nested body's own boundary,
         the nested parts, and their closing delimiter. A positional body takes one unnamed part per item with its
         position's encoding; a named body takes each property of its JSON form with the encoding declared for it.
@@ -2665,67 +2461,47 @@ class DefaultApiClient:
         inner_boundary = str(uuid.uuid4())
         disposition = cls._build_disposition(name, None)
         head = (
-            f"--{boundary}\r\n"
-            f"Content-Disposition: {disposition}\r\n"
-            f"Content-Type: {encoding.content_type}; boundary={inner_boundary}\r\n\r\n"
-        ).encode("utf-8")
-        pieces: List[Union[bytes, BodySource]] = [
-            cls._apply_part_encoding(head, None, encoding.headers)
-        ]
+            f'--{boundary}\r\n'
+            f'Content-Disposition: {disposition}\r\n'
+            f'Content-Type: {encoding.content_type}; boundary={inner_boundary}\r\n\r\n'
+        ).encode('utf-8')
+        pieces: List[Union[bytes, BodySource]] = [cls._apply_part_encoding(head, None, encoding.headers)]
         nested = encoding.nested
         if nested.prefix or nested.item is not None:
             if not isinstance(value, list):
-                raise ValueError("A nested positional encoding needs a list value")
+                raise ValueError('A nested positional encoding needs a list value')
             for index, item in enumerate(value):
                 if item is None:
                     continue
-                position = (
-                    nested.prefix[index] if index < len(nested.prefix) else nested.item
-                )
-                pieces.extend(
-                    cls._unnamed_pieces(
-                        item
-                        if position is None
-                        else EncodedPart(
-                            item,
-                            position.content_type,
-                            position.headers,
-                            position.nested,
-                        ),
-                        inner_boundary,
-                    )
-                )
+                position = nested.prefix[index] if index < len(nested.prefix) else nested.item
+                pieces.extend(cls._unnamed_pieces(
+                    item if position is None
+                    else EncodedPart(item, position.content_type, position.headers, position.nested),
+                    inner_boundary,
+                ))
         else:
             properties = json.loads(ObjectSerializer().serialize(value))
             for key, field in properties.items():
                 declared = nested.named.get(key)
-                for item in field if isinstance(field, list) else [field]:
+                for item in (field if isinstance(field, list) else [field]):
                     if item is None:
                         continue
                     structured = isinstance(item, (dict, list))
                     text = item if isinstance(item, str) else json.dumps(item)
-                    content_type = (
-                        declared.content_type if declared is not None else None
-                    )
+                    content_type = declared.content_type if declared is not None else None
                     if structured and content_type is None:
-                        content_type = "application/json"
+                        content_type = 'application/json'
                     if content_type is None and declared is None:
                         part: Any = text
                     else:
-                        part = EncodedPart(
-                            text,
-                            content_type,
-                            declared.headers if declared is not None else {},
-                        )
+                        part = EncodedPart(text, content_type, declared.headers if declared is not None else {})
                     pieces.extend(cls._multipart_pieces(key, part, inner_boundary))
-        pieces.append(f"--{inner_boundary}--\r\n".encode("utf-8"))
-        pieces.append(b"\r\n")
+        pieces.append(f'--{inner_boundary}--\r\n'.encode('utf-8'))
+        pieces.append(b'\r\n')
         return pieces
 
     @classmethod
-    def _multipart_pieces(
-        cls, name: str, value: Any, boundary: str
-    ) -> List[Union[bytes, BodySource]]:
+    def _multipart_pieces(cls, name: str, value: Any, boundary: str) -> List[Union[bytes, BodySource]]:
         """Build the pieces of a single MIME part for multipart encoding.
 
         Accepts strings, bytes, a :class:`BodySource` (a file part, streamed), ``(filename, content)``
@@ -2766,13 +2542,13 @@ class DefaultApiClient:
             filename, content = value
             if isinstance(content, str):
                 raise TypeError(
-                    f"multipart part {name!r}: str content with explicit filename is not supported; "
-                    f"pass bytes for binary data"
+                    f'multipart part {name!r}: str content with explicit filename is not supported; '
+                    f'pass bytes for binary data'
                 )
             if not isinstance(content, (bytes, BodySource)):
                 raise TypeError(
-                    f"multipart part {name!r}: a file must be bytes or a BodySource; "
-                    f"wrap a binary stream with BodySource.once(stream)"
+                    f'multipart part {name!r}: a file must be bytes or a BodySource; '
+                    f'wrap a binary stream with BodySource.once(stream)'
                 )
             return cls._file_pieces(name, filename, content, boundary)
 
@@ -2785,12 +2561,12 @@ class DefaultApiClient:
             # falling back to application/octet-stream. This matches the
             # cross-language contract shared with go/node/java.
             return cls._file_pieces(name, name, value, boundary)
-        elif hasattr(value, "read"):
+        elif hasattr(value, 'read'):
             raise TypeError(
-                f"multipart part {name!r}: a file object is not accepted; "
-                f"wrap the binary stream with BodySource.once(stream)"
+                f'multipart part {name!r}: a file object is not accepted; '
+                f'wrap the binary stream with BodySource.once(stream)'
             )
-        elif isinstance(value, (dict, list)) or hasattr(value, "model_dump_json"):
+        elif isinstance(value, (dict, list)) or hasattr(value, 'model_dump_json'):
             # A map, a nested list or a model is a JSON part. Route it through the SDK's configured ObjectSerializer
             # rather than pydantic's model_dump_json directly. ObjectSerializer
             # applies the SDK's canonical wire form: WIRE property names (field
@@ -2802,25 +2578,21 @@ class DefaultApiClient:
             # truth for the model part of a multipart body. Imported lazily to
             # avoid a module-load cycle (object_serializer imports models).
             from petstore_client.object_serializer import ObjectSerializer
-
             json_str: str = ObjectSerializer().serialize(value)
             disposition = cls._build_disposition(name, None)
             header = (
-                f"--{boundary}\r\n"
-                f"Content-Disposition: {disposition}\r\n"
-                f"Content-Type: application/json\r\n\r\n"
+                f'--{boundary}\r\n'
+                f'Content-Disposition: {disposition}\r\n'
+                f'Content-Type: application/json\r\n\r\n'
             )
-            return [header.encode("utf-8") + json_str.encode("utf-8") + b"\r\n"]
+            return [header.encode('utf-8') + json_str.encode('utf-8') + b'\r\n']
         else:
             disposition = cls._build_disposition(name, None)
             # Imported lazily for the same cycle as the model branch above.
             from petstore_client.object_serializer import ObjectSerializer
-
             text = ObjectSerializer.stringify(value)
-            part = (
-                f"--{boundary}\r\nContent-Disposition: {disposition}\r\n\r\n{text}\r\n"
-            )
-            return [part.encode("utf-8")]
+            part = f'--{boundary}\r\nContent-Disposition: {disposition}\r\n\r\n{text}\r\n'
+            return [part.encode('utf-8')]
 
     @staticmethod
     def _decompress_body(
@@ -2856,25 +2628,25 @@ class DefaultApiClient:
             if limit is not None and len(decoded) > limit:
                 raise _BodyTooLarge()
             return decoded
-        if limit is not None and encoding not in ("", "identity"):
+        if limit is not None and encoding not in ('', 'identity'):
             return DefaultApiClient._decompress_capped(data, encoding, limit)
-        if encoding in ("gzip", "x-gzip"):
+        if encoding in ('gzip', 'x-gzip'):
             return gzip.decompress(data)
-        if encoding == "deflate":
+        if encoding == 'deflate':
             return zlib.decompress(data)
-        if encoding == "br" and _brotli is not None:
+        if encoding == 'br' and _brotli is not None:
             br_result: bytes = _brotli.decompress(data)
             return br_result
-        if encoding == "zstd" and _zstandard is not None:
+        if encoding == 'zstd' and _zstandard is not None:
             # Stream-decode rather than one-shot decompress: a streaming
             # encoder omits the frame content size, so there is no output size
             # to allocate and any cap would reject a legitimate high-ratio body.
             zstd_stream = _zstandard.ZstdDecompressor().decompressobj()
             zstd_result: bytes = zstd_stream.decompress(data)
             if not zstd_stream.eof:
-                raise ValueError("Truncated zstd frame")
+                raise ValueError('Truncated zstd frame')
             return zstd_result
-        if encoding in ("", "identity"):
+        if encoding in ('', 'identity'):
             return data
         # An unrecognised (or multi-value) Content-Encoding is a response the
         # client cannot honour. Raise — the caller re-raises it as an
@@ -2905,9 +2677,9 @@ class DefaultApiClient:
                 raise _BodyTooLarge()
             chunks.append(chunk)
 
-        if encoding in ("gzip", "x-gzip", "deflate"):
+        if encoding in ('gzip', 'x-gzip', 'deflate'):
             # wbits 31 reads a gzip member, 15 a zlib stream; gzip members may follow each other.
-            wbits = 15 if encoding == "deflate" else 31
+            wbits = 15 if encoding == 'deflate' else 31
             pending = data
             while pending:
                 decoder = zlib.decompressobj(wbits)
@@ -2916,24 +2688,24 @@ class DefaultApiClient:
                     pending = decoder.unconsumed_tail
                 while not decoder.eof:
                     # The input is all in; what remains is output zlib still holds back.
-                    out = decoder.decompress(b"", limit + 1 - total)
+                    out = decoder.decompress(b'', limit + 1 - total)
                     if not out:
                         break
                     take(out)
                 if not decoder.eof:
                     raise ValueError(
-                        "Compressed file ended before the end-of-stream marker was reached"
+                        'Compressed file ended before the end-of-stream marker was reached'
                     )
-                pending = decoder.unused_data if encoding != "deflate" else b""
-                if pending and not pending.strip(b"\x00"):
-                    pending = b""
-            return b"".join(chunks)
-        if encoding == "br" and _brotli is not None:
+                pending = decoder.unused_data if encoding != 'deflate' else b''
+                if pending and not pending.strip(b'\x00'):
+                    pending = b''
+            return b''.join(chunks)
+        if encoding == 'br' and _brotli is not None:
             br_decoder = _brotli.Decompressor()
             try:
                 take(br_decoder.process(data, output_buffer_limit=limit + 1 - total))
                 while not br_decoder.is_finished():
-                    out = br_decoder.process(b"", output_buffer_limit=limit + 1 - total)
+                    out = br_decoder.process(b'', output_buffer_limit=limit + 1 - total)
                     if not out:
                         break
                     take(out)
@@ -2943,17 +2715,17 @@ class DefaultApiClient:
                 total = 0
                 br_decoder = _brotli.Decompressor()
                 for start in range(0, len(data), _DECODE_INPUT_CHUNK):
-                    take(br_decoder.process(data[start : start + _DECODE_INPUT_CHUNK]))
+                    take(br_decoder.process(data[start:start + _DECODE_INPUT_CHUNK]))
             if not br_decoder.is_finished():
-                raise ValueError("Truncated brotli stream")
-            return b"".join(chunks)
-        if encoding == "zstd" and _zstandard is not None:
+                raise ValueError('Truncated brotli stream')
+            return b''.join(chunks)
+        if encoding == 'zstd' and _zstandard is not None:
             zstd_stream = _zstandard.ZstdDecompressor().decompressobj()
             for start in range(0, len(data), _DECODE_INPUT_CHUNK):
-                take(zstd_stream.decompress(data[start : start + _DECODE_INPUT_CHUNK]))
+                take(zstd_stream.decompress(data[start:start + _DECODE_INPUT_CHUNK]))
                 if zstd_stream.eof:
                     break
             if not zstd_stream.eof:
-                raise ValueError("Truncated zstd frame")
-            return b"".join(chunks)
+                raise ValueError('Truncated zstd frame')
+            return b''.join(chunks)
         raise ValueError(f"Unsupported Content-Encoding '{encoding}'")

@@ -15,7 +15,6 @@ from petstore_client.errors import ApiException, ErrorFactory
 from petstore_client.errors.serialization_exception import SerializationException
 from petstore_client.models.member_not_found import MemberNotFound
 
-
 class MemberNotFoundException(NotFoundException):
     """Exception for a response whose body is a ``MemberNotFound``, declared under HTTP
     404."""
@@ -58,9 +57,7 @@ class MemberNotFoundException(NotFoundException):
         A body that does not match the schema yields the status exception with
         the raw body and the decoding failure as its cause.
         """
-        return MemberNotFoundException._build(
-            status_code, headers, body, request_method, request_path, None
-        )
+        return MemberNotFoundException._build(status_code, headers, body, request_method, request_path, None)
 
     @staticmethod
     def _described_factory(description: Optional[str]) -> ErrorFactory:
@@ -92,13 +89,7 @@ class MemberNotFoundException(NotFoundException):
         # The member of the body the document marks as the message, if it marks one.
         marked_field: Optional[str] = None
         status = ApiException._status_error(
-            status_code,
-            headers,
-            body,
-            request_method,
-            request_path,
-            marked_field,
-            description,
+            status_code, headers, body, request_method, request_path, marked_field, description
         )
         if not body:
             return status

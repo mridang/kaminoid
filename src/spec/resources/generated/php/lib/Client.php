@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -182,7 +180,6 @@ class Client implements \PetstoreClient\ClientInterface
      *                                              operation uses the scheme its security requirement names;
      *                                              once any scheme credential is given, an operation whose
      *                                              requirement none of them meets sends no credential.
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param Authenticator|null  $adoptionClientAuth        The credential of the `adoptionClientAuth` security scheme. Each
      *                                              operation uses the scheme its security requirement names;
      *                                              once any scheme credential is given, an operation whose
@@ -232,70 +229,70 @@ class Client implements \PetstoreClient\ClientInterface
         array $defaultQueryParams = []
     ) {
         $schemeAuthenticators = [];
-        if ($petStoreBasic instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($petStoreBasic !== null) {
             $schemeAuthenticators['petStoreBasic'] = $petStoreBasic;
         }
-        if ($adminBasic instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($adminBasic !== null) {
             $schemeAuthenticators['adminBasic'] = $adminBasic;
         }
-        if ($archiveDigest instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($archiveDigest !== null) {
             $schemeAuthenticators['archiveDigest'] = $archiveDigest;
         }
-        if ($petStoreBearer instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($petStoreBearer !== null) {
             $schemeAuthenticators['petStoreBearer'] = $petStoreBearer;
         }
-        if ($serviceToken instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($serviceToken !== null) {
             $schemeAuthenticators['serviceToken'] = $serviceToken;
         }
-        if ($apiKeyHeader instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($apiKeyHeader !== null) {
             $schemeAuthenticators['apiKeyHeader'] = $apiKeyHeader;
         }
-        if ($internalApiKey instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($internalApiKey !== null) {
             $schemeAuthenticators['internalApiKey'] = $internalApiKey;
         }
-        if ($apiKeyQuery instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($apiKeyQuery !== null) {
             $schemeAuthenticators['apiKeyQuery'] = $apiKeyQuery;
         }
-        if ($sessionCookie instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($sessionCookie !== null) {
             $schemeAuthenticators['sessionCookie'] = $sessionCookie;
         }
-        if ($apiKey instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($apiKey !== null) {
             $schemeAuthenticators['api_key'] = $apiKey;
         }
-        if ($machineAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($machineAuth !== null) {
             $schemeAuthenticators['machineAuth'] = $machineAuth;
         }
-        if ($legacyAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($legacyAuth !== null) {
             $schemeAuthenticators['legacyAuth'] = $legacyAuth;
         }
-        if ($userAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($userAuth !== null) {
             $schemeAuthenticators['userAuth'] = $userAuth;
         }
-        if ($browserAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($browserAuth !== null) {
             $schemeAuthenticators['browserAuth'] = $browserAuth;
         }
-        if ($deviceAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($deviceAuth !== null) {
             $schemeAuthenticators['deviceAuth'] = $deviceAuth;
         }
-        if ($adoptionAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($adoptionAuth !== null) {
             $schemeAuthenticators['adoptionAuth'] = $adoptionAuth;
         }
-        if ($pkceAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($pkceAuth !== null) {
             $schemeAuthenticators['pkceAuth'] = $pkceAuth;
         }
-        if ($adoptionClientAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($adoptionClientAuth !== null) {
             $schemeAuthenticators['adoptionClientAuth'] = $adoptionClientAuth;
         }
-        if ($ssoAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($ssoAuth !== null) {
             $schemeAuthenticators['ssoAuth'] = $ssoAuth;
         }
-        if ($partnerAuth instanceof \PetstoreClient\Auth\Authenticator) {
+        if ($partnerAuth !== null) {
             $schemeAuthenticators['partnerAuth'] = $partnerAuth;
         }
         $hostAuthenticator = $authenticator ?? (array_values($schemeAuthenticators)[0] ?? null);
         $transportOptions ??= TransportOptions::builder()->build();
         $this->lifecycle = new ClientLifecycle();
-        $this->sdkOwnsTransport = !$apiClient instanceof \PetstoreClient\ApiClient;
+        $this->sdkOwnsTransport = $apiClient === null;
         $apiClient ??= new DefaultApiClient($transportOptions);
         $this->sdkTransport = $apiClient;
         if ($hostAuthenticator === null) {
@@ -321,22 +318,14 @@ class Client implements \PetstoreClient\ClientInterface
             ->callHook($callHook)
             ->defaultQueryParams($defaultQueryParams)
             ->build();
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $this->requests = new RequestApi($this->sdkTransport, $config, $authenticator, $schemeAuthenticators, $this->lifecycle);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $this->adoptions = new AdoptionsApi($this->sdkTransport, $config, $authenticator, $schemeAuthenticators, $this->lifecycle);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $this->documents = new DocumentsApi($this->sdkTransport, $config, $authenticator, $schemeAuthenticators, $this->lifecycle);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $this->health = new HealthApi($this->sdkTransport, $config, $authenticator, $schemeAuthenticators, $this->lifecycle);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $this->notices = new NoticesApi($this->sdkTransport, $config, $authenticator, $schemeAuthenticators, $this->lifecycle);
         $this->pet = new PetApi($this->sdkTransport, $config, $authenticator, $schemeAuthenticators, $this->lifecycle);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $this->problems = new ProblemsApi($this->sdkTransport, $config, $authenticator, $schemeAuthenticators, $this->lifecycle);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $this->store = new StoreApi($this->sdkTransport, $config, $authenticator, $schemeAuthenticators, $this->lifecycle);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $this->tasks = new TasksApi($this->sdkTransport, $config, $authenticator, $schemeAuthenticators, $this->lifecycle);
     }
 
@@ -390,7 +379,6 @@ class Client implements \PetstoreClient\ClientInterface
 
     /**
      * Sends a request to an endpoint the document does not describe. It goes through the same
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * authentication, default headers and query parameters, call hook, retries, redirects, timeout and errors as a documented
      * call, and returns the status, the headers, the raw body and the decoded JSON of the response.
      *
@@ -425,7 +413,6 @@ class Client implements \PetstoreClient\ClientInterface
 
     /**
      * Closes the client gracefully: a request already sent finishes, and every
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * later request fails with a \LogicException ("ApiClient has been closed and can no longer send requests"). Only the
      * HTTP transport the SDK built itself is released; a transport supplied by
      * the caller is never closed here, the caller owns it and it keeps working
@@ -458,7 +445,6 @@ class Client implements \PetstoreClient\ClientInterface
      *
      * @param string $host API base URL.
      * @param string $accessToken Bearer token.
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param TransportOptions|null $transportOptions Optional HTTP transport configuration (proxy, TLS, timeouts, etc.).
      * @param ApiClient|null $apiClient Optional custom transport (e.g. a {@see Psr18ApiClient}).
      * @param CallHook|null $callHook Optional hook called once around every operation call.
@@ -513,7 +499,6 @@ class Client implements \PetstoreClient\ClientInterface
      * same transport configuration.
      *
      * @param Authenticator $authenticator Provides host URL and auth headers.
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param TransportOptions|null $transportOptions Optional HTTP transport configuration (proxy, TLS, timeouts, etc.).
      * @param ApiClient|null $apiClient Optional custom transport (e.g. a {@see Psr18ApiClient}).
      * @param CallHook|null $callHook Optional hook called once around every operation call.

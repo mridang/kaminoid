@@ -9,22 +9,24 @@
 
 from __future__ import annotations
 
-from typing import Dict, Optional
-
-from pydantic import ConfigDict, Field
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from typing import Dict
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class PortExposure(ApiModel):
     """
     PortExposure
     """
 
-    exposed_ports: Optional[Dict[str, Dict[str, object]]] = Field(
-        default=None, alias="exposedPorts"
-    )
-    marker: Optional[object] = Field(default=None, alias="marker")
+    exposed_ports: Optional[Dict[str, Dict[str, object]]] = Field(default=None, alias='exposedPorts')
+    marker: Optional[object] = Field(default=None, alias='marker')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -39,14 +41,13 @@ class PortExposure(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 PortExposureDict = typing.TypedDict(
-    "PortExposureDict",
+    'PortExposureDict',
     {
-        "exposedPorts": "Optional[Dict[str, Dict[str, object]]]",
-        "marker": "Optional[object]",
+        'exposedPorts': 'Optional[Dict[str, Dict[str, object]]]',
+        'marker': 'Optional[object]',
     },
     total=False,
 )

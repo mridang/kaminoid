@@ -32,7 +32,7 @@ pub struct Truck {
 
 impl Truck {
     /// Creates a new Truck instance with required parameters.
-    pub fn new(plate: String) -> Self {
+    pub fn new(plate: String, ) -> Self {
         Self {
             /* Auto-set discriminator from oneOf mapping. */
             vehicle_type: "truck".to_string(),

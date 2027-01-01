@@ -23,8 +23,7 @@ class SetPetAvatarThumbnailRequest {
 
   /// Wraps an already-decoded value. The value must match one of the
   /// declared oneOf variants; it is re-encoded verbatim by [toJson].
-  const SetPetAvatarThumbnailRequest(Object? actualInstance)
-    : _value = actualInstance;
+  const SetPetAvatarThumbnailRequest(Object? actualInstance) : _value = actualInstance;
 
   /// Returns the resolved variant of the union.
   Object? get actualInstance => _value;
@@ -35,9 +34,7 @@ class SetPetAvatarThumbnailRequest {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize SetPetAvatarThumbnailRequest: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize SetPetAvatarThumbnailRequest: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is Uint8List || v is List<Uint8List> || false)) {
@@ -60,18 +57,13 @@ class SetPetAvatarThumbnailRequest {
     } catch (_) {}
     try {
       return SetPetAvatarThumbnailRequest(
-        ((Object? e) => deserializeArray(
-          e,
-          (Object? e) => decodeBase64(e as String),
-        ))(json),
+        ((Object? e) => deserializeArray(e, (Object? e) => decodeBase64(e as String)))(json),
       );
     } catch (_) {}
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException rather than
        returning a silently-empty union that drops the payload. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for SetPetAvatarThumbnailRequest',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for SetPetAvatarThumbnailRequest');
   }
 
   /// Re-encodes a decoded value to its JSON wire form. Byte values are

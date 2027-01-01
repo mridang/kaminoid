@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,16 +13,20 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** AppendPetNoteRequest. */
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-    builder = AppendPetNoteRequest.Builder.class)
+
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = AppendPetNoteRequest.Builder.class)
 public class AppendPetNoteRequest {
 
-  /** The {@code note} property. */
+  /**
+   * The {@code note} property.
+   */
   @JsonProperty("note")
   @Nullable
   public final String note;
 
-  /** The {@code pinned} property. */
+  /**
+   * The {@code pinned} property.
+   */
   @JsonProperty("pinned")
   @Nullable
   public final Boolean pinned;
@@ -38,8 +41,10 @@ public class AppendPetNoteRequest {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private AppendPetNoteRequest(Builder builder) {
     builder.requireNullableProperties();
-    this.note = builder.note;
-    this.pinned = builder.pinned;
+    this.note =
+        builder.note;
+    this.pinned =
+        builder.pinned;
   }
 
   /**
@@ -52,8 +57,8 @@ public class AppendPetNoteRequest {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -103,7 +108,8 @@ public class AppendPetNoteRequest {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -130,8 +136,7 @@ public class AppendPetNoteRequest {
     if (!(o instanceof AppendPetNoteRequest other)) {
       return false;
     }
-    return java.util.Objects.equals(this.note, other.note)
-        && java.util.Objects.equals(this.pinned, other.pinned);
+    return java.util.Objects.equals(this.note, other.note) && java.util.Objects.equals(this.pinned, other.pinned);
   }
 
   @Override

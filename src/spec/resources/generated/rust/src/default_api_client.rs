@@ -22,26 +22,22 @@ use reqwest::Client;
 use uuid::Uuid;
 
 use crate::api::base_api::{
-    fits_budget, is_idempotent_method, is_retryable_error, jitter_sample, retry_after_of,
-    retry_delay, should_retry,
-};
-use crate::api_client::{
-    insert_header, ordered_multipart_part, remove_header, without_headers, ApiClient,
-    MultipartValue, NestedBody, PartEncoding, RequestBody, RequestOptions,
+    fits_budget, is_idempotent_method, is_retryable_error, jitter_sample, retry_after_of, retry_delay, should_retry,
 };
 use crate::clock::{Clock, SystemClock};
+use crate::api_client::{
+    insert_header, ordered_multipart_part, remove_header, without_headers, ApiClient, MultipartValue, NestedBody, PartEncoding,
+    RequestBody, RequestOptions,
+};
 use crate::errors::api_exception::{ApiException, TransportFailure};
 use crate::errors::configuration_exception::ConfigurationException;
 use crate::platform;
 use crate::platform::StreamDecoder;
 
+use crate::errors::{CancelledException, NetworkException, NetworkTimeoutException, ResponseTooLargeException, StreamException};
 use crate::api_http_response::{ApiHttpResponse, ResponseHeaders};
 use crate::api_stream_response::{ApiStreamResponse, BodyStream};
 use crate::body_source::{BodySource, MultipartPiece};
-use crate::errors::{
-    CancelledException, NetworkException, NetworkTimeoutException, ResponseTooLargeException,
-    StreamException,
-};
 use crate::transport_options::{check_supplied_client, TransportOptions};
 use bytes::Bytes;
 
@@ -59,6 +55,7 @@ pub const SENSITIVE_HEADER_NAMES: &[&str] = &[
     "proxy-authorization",
     "set-cookie",
     "www-authenticate",
+
     "x-api-key",
     "x-internal-key",
     "x-legacy'n&key",
@@ -208,24 +205,18 @@ impl DefaultApiClient {
          * instead of draining the rest. */
         let limit = self.transport_options.max_response_bytes();
         let raw_bytes: Vec<u8> = match limit {
-            None => platform::read_all(response)
-                .await
-                .map_err(|e| {
-                    transport_error_before(e, deadline, self.transport_options.clock().as_ref())
-                })?
+            None => platform::read_all(response).await
+                .map_err(|e| transport_error_before(e, deadline, self.transport_options.clock().as_ref()))?
                 .to_vec(),
             Some(limit) => {
-                if response
-                    .content_length()
-                    .is_some_and(|length| length > limit)
-                {
+                if response.content_length().is_some_and(|length| length > limit) {
                     return Err(too_large(status_code, resp_headers, limit));
                 }
                 let mut read = Vec::new();
                 let mut chunks = platform::into_chunks(response);
-                while let Some(chunk) = next_chunk(&mut chunks).await.map_err(|e| {
-                    transport_error_before(e, deadline, self.transport_options.clock().as_ref())
-                })? {
+                while let Some(chunk) = next_chunk(&mut chunks).await
+                    .map_err(|e| transport_error_before(e, deadline, self.transport_options.clock().as_ref()))?
+                {
                     read.extend_from_slice(&chunk);
                     if exceeds(read.len(), limit) {
                         return Err(too_large(status_code, resp_headers, limit));
@@ -261,15 +252,11 @@ impl DefaultApiClient {
             Err(e) => {
                 return Err(Box::new(ApiException::with_source(
                     status_code,
-                    format!(
-                        "Failed to decompress {} response body: {}",
-                        content_encoding, e
-                    ),
+                    format!("Failed to decompress {} response body: {}", content_encoding, e),
                     None,
                     Some(resp_headers),
                     Arc::new(e),
-                ))
-                    as Box<dyn std::error::Error + Send + Sync>);
+                )) as Box<dyn std::error::Error + Send + Sync>);
             }
         };
         let resp_body = body_text(&resp_bytes, &content_type);
@@ -291,10 +278,7 @@ impl DefaultApiClient {
         body: Option<RequestBody>,
         options: RequestOptions,
         streaming: bool,
-    ) -> Result<
-        (platform::Response, Option<std::time::Instant>),
-        Box<dyn std::error::Error + Send + Sync>,
-    > {
+    ) -> Result<(platform::Response, Option<std::time::Instant>), Box<dyn std::error::Error + Send + Sync>> {
         /* Use-after-close is a wrong call order, reported as
          * ConfigurationException::InvalidState rather than a foreign library
          * error or a silent success. */
@@ -314,10 +298,7 @@ impl DefaultApiClient {
         let mut merged: HashMap<String, String> = if options.no_default_headers {
             HashMap::new()
         } else {
-            without_headers(
-                self.transport_options.default_headers(),
-                &options.omit_default_headers,
-            )
+            without_headers(self.transport_options.default_headers(), &options.omit_default_headers)
         };
         for (k, v) in &headers {
             insert_header(&mut merged, k.clone(), v.clone());
@@ -398,20 +379,16 @@ impl DefaultApiClient {
 
         /* A budget that is already spent is a timeout: nothing is sent. */
         if deadline.is_some_and(|d| clock.instant() >= d) {
-            let cause = std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                "the deadline has already passed",
-            );
+            let cause = std::io::Error::new(std::io::ErrorKind::TimedOut, "the deadline has already passed");
             let api_error = ApiException::transport(
                 TransportFailure::Timeout,
                 "The call timed out before it was sent".to_string(),
                 Arc::new(cause),
             );
-            let failure: Box<dyn std::error::Error + Send + Sync> =
-                match NetworkException::try_from(api_error) {
-                    Ok(network) => Box::new(NetworkTimeoutException::from(network)),
-                    Err(other) => Box::new(other),
-                };
+            let failure: Box<dyn std::error::Error + Send + Sync> = match NetworkException::try_from(api_error) {
+                Ok(network) => Box::new(NetworkTimeoutException::from(network)),
+                Err(other) => Box::new(other),
+            };
             return Err(failure);
         }
 
@@ -470,7 +447,8 @@ impl DefaultApiClient {
             let mut hops = 0usize;
             let mut current_method = method.to_string();
             let mut current_body: Option<Payload> = body_bytes.clone();
-            let mut current_headers: std::collections::HashMap<String, String> = merged.clone();
+            let mut current_headers: std::collections::HashMap<String, String> =
+                merged.clone();
             while is_redirect_status(response.status().as_u16()) && hops < max {
                 let status_code = response.status().as_u16();
                 let location = match response
@@ -482,7 +460,10 @@ impl DefaultApiClient {
                     Some(l) => l,
                     None => break,
                 };
-                let next_url = match current_url.as_ref().and_then(|c| c.join(&location).ok()) {
+                let next_url = match current_url
+                    .as_ref()
+                    .and_then(|c| c.join(&location).ok())
+                {
                     Some(u) => u,
                     None => break,
                 };
@@ -496,8 +477,7 @@ impl DefaultApiClient {
                         non_http_redirect_message(&next_url),
                         Some(ResponseHeaders::from_header_map(response.headers())),
                         None,
-                    ))
-                        as Box<dyn std::error::Error + Send + Sync>);
+                    )) as Box<dyn std::error::Error + Send + Sync>);
                 }
                 let cross_origin = match original_url.as_ref() {
                     Some(orig) => !same_origin(orig, &next_url),
@@ -520,8 +500,7 @@ impl DefaultApiClient {
                         replay_refusal_message(current_url.as_ref(), &url, &next_url),
                         Some(ResponseHeaders::from_header_map(response.headers())),
                         None,
-                    ))
-                        as Box<dyn std::error::Error + Send + Sync>);
+                    )) as Box<dyn std::error::Error + Send + Sync>);
                 }
 
                 /* Pick follow-up method+body per RFC 9110 section 15.4.
@@ -548,8 +527,7 @@ impl DefaultApiClient {
                         "Refusing to replay a streamed request body".to_string(),
                         Some(ResponseHeaders::from_header_map(response.headers())),
                         None,
-                    ))
-                        as Box<dyn std::error::Error + Send + Sync>);
+                    )) as Box<dyn std::error::Error + Send + Sync>);
                 }
 
                 let http_method = next_method.parse::<reqwest::Method>().map_err(|e| {
@@ -558,10 +536,10 @@ impl DefaultApiClient {
                         next_method, e
                     ))) as Box<dyn std::error::Error + Send + Sync>
                 })?;
-                let mut redirect_builder = http_client.request(http_method, next_url.clone());
+                let mut redirect_builder =
+                    http_client.request(http_method, next_url.clone());
                 if let Some(deadline) = deadline.filter(|_| !streaming) {
-                    redirect_builder =
-                        redirect_builder.timeout(remaining_budget(clock.as_ref(), deadline));
+                    redirect_builder = redirect_builder.timeout(remaining_budget(clock.as_ref(), deadline));
                 }
                 let mut redirect_headers = current_headers.clone();
                 if next_body.is_none() {
@@ -585,10 +563,7 @@ impl DefaultApiClient {
                 if cross_origin {
                     /* A credential stripped on a cross-origin hop stays stripped:
                      * a later hop back to the original origin must not restore it. */
-                    let of_the_call = [
-                        self.transport_options.idempotency_header(),
-                        self.transport_options.attempt_header(),
-                    ];
+                    let of_the_call = [self.transport_options.idempotency_header(), self.transport_options.attempt_header()];
                     redirect_headers.retain(|k, _| !is_stripped_header(k, of_the_call));
                 }
                 for (k, v) in &redirect_headers {
@@ -621,8 +596,7 @@ impl DefaultApiClient {
                     format!("Too many redirects (exceeded {})", max),
                     Some(ResponseHeaders::from_header_map(response.headers())),
                     None,
-                ))
-                    as Box<dyn std::error::Error + Send + Sync>);
+                )) as Box<dyn std::error::Error + Send + Sync>);
             }
         }
 
@@ -650,17 +624,13 @@ async fn cancellable<T>(
     call: impl Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
 ) -> Result<T, Box<dyn std::error::Error + Send + Sync>> {
     let tokens: Vec<tokio_util::sync::CancellationToken> = tokens.into_iter().flatten().collect();
-    if tokens
-        .iter()
-        .any(tokio_util::sync::CancellationToken::is_cancelled)
-    {
+    if tokens.iter().any(tokio_util::sync::CancellationToken::is_cancelled) {
         return Err(Box::new(CancelledException::new()));
     }
     if tokens.is_empty() {
         return call.await;
     }
-    let cancelled =
-        futures_util::future::select_all(tokens.iter().map(|token| Box::pin(token.cancelled())));
+    let cancelled = futures_util::future::select_all(tokens.iter().map(|token| Box::pin(token.cancelled())));
     tokio::select! {
         biased;
         _ = cancelled => Err(Box::new(CancelledException::new()) as Box<dyn std::error::Error + Send + Sync>),
@@ -701,8 +671,7 @@ impl ApiClient for DefaultApiClient {
     }
 
     fn compresses_requests(&self, omitted: &[String]) -> bool {
-        self.transport_options.compress_requests()
-            && self.unless_default("Content-Encoding", omitted).is_some()
+        self.transport_options.compress_requests() && self.unless_default("Content-Encoding", omitted).is_some()
     }
 
     fn request_timeout(&self) -> Option<Duration> {
@@ -728,20 +697,8 @@ impl ApiClient for DefaultApiClient {
         url: &str,
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
-    ) -> Pin<
-        Box<
-            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
-                + Send
-                + '_,
-        >,
-    > {
-        self.send_request_with_options(
-            method,
-            url,
-            headers,
-            body,
-            &RequestOptions::new().max_retries(Some(0)),
-        )
+    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+        self.send_request_with_options(method, url, headers, body, &RequestOptions::new().max_retries(Some(0)))
     }
 
     /// Extended `send_request` that honours per-request options.
@@ -763,57 +720,34 @@ impl ApiClient for DefaultApiClient {
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
         options: &RequestOptions,
-    ) -> Pin<
-        Box<
-            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
-                + Send
-                + '_,
-        >,
-    > {
+    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
         let method = method.to_string();
         let url = url.to_string();
         let headers = headers.clone();
         let mut body = body.cloned();
         let mut options = options.clone();
 
-        let tokens = [
-            options.cancellation_token.clone(),
-            self.transport_options.cancellation_token().cloned(),
-        ];
+        let tokens = [options.cancellation_token.clone(), self.transport_options.cancellation_token().cloned()];
         Box::pin(async move {
             cancellable(tokens, async move {
                 let clock = self.transport_options.clock();
                 let max_retries = if is_idempotent_method(&method)
                     && body.as_ref().is_none_or(RequestBody::is_replayable)
                 {
-                    options
-                        .max_retries
-                        .unwrap_or_else(|| self.transport_options.max_retries())
+                    options.max_retries.unwrap_or_else(|| self.transport_options.max_retries())
                 } else {
                     0
                 };
                 /* The attempts share the one end-to-end timeout. */
                 if max_retries > 0 && options.deadline.is_none() {
-                    options.deadline = self
-                        .request_timeout()
-                        .map(|budget| clock.instant() + budget);
+                    options.deadline = self.request_timeout().map(|budget| clock.instant() + budget);
                 }
                 let mut attempt: u32 = 0;
                 loop {
                     /* Only an attempt that another may follow needs a copy of the body. */
-                    let payload = if attempt < max_retries {
-                        body.clone()
-                    } else {
-                        body.take()
-                    };
+                    let payload = if attempt < max_retries { body.clone() } else { body.take() };
                     let sent = self
-                        .send_once(
-                            method.clone(),
-                            url.clone(),
-                            headers.clone(),
-                            payload,
-                            options.clone(),
-                        )
+                        .send_once(method.clone(), url.clone(), headers.clone(), payload, options.clone())
                         .await;
                     if attempt >= max_retries {
                         return sent;
@@ -830,11 +764,7 @@ impl ApiClient for DefaultApiClient {
                         Err(error) if is_retryable_error(error.as_ref()) => None,
                         _ => return sent,
                     };
-                    let delay = retry_delay(
-                        attempt,
-                        retry_after,
-                        jitter_sample(self.transport_options.jitter()),
-                    );
+                    let delay = retry_delay(attempt, retry_after, jitter_sample(self.transport_options.jitter()));
                     if !fits_budget(clock.as_ref(), options.deadline, delay) {
                         return sent;
                     }
@@ -867,13 +797,7 @@ impl ApiClient for DefaultApiClient {
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
         options: &RequestOptions,
-    ) -> Pin<
-        Box<
-            dyn Future<Output = Result<ApiStreamResponse, Box<dyn std::error::Error + Send + Sync>>>
-                + Send
-                + '_,
-        >,
-    > {
+    ) -> Pin<Box<dyn Future<Output = Result<ApiStreamResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
         let method = method.to_string();
         let url = url.to_string();
         let headers = headers.clone();
@@ -881,14 +805,10 @@ impl ApiClient for DefaultApiClient {
         let options = options.clone();
         let idle_override = options.idle_timeout;
 
-        let tokens = [
-            options.cancellation_token.clone(),
-            self.transport_options.cancellation_token().cloned(),
-        ];
+        let tokens = [options.cancellation_token.clone(), self.transport_options.cancellation_token().cloned()];
         /* The body is part of the call: the same tokens stay bound to it until it
          * ends, so cancelling one while the body is open aborts the next read (D202). */
-        let body_tokens: Vec<tokio_util::sync::CancellationToken> =
-            tokens.iter().flatten().cloned().collect();
+        let body_tokens: Vec<tokio_util::sync::CancellationToken> = tokens.iter().flatten().cloned().collect();
         Box::pin(async move {
             cancellable(tokens, async move {
                 let (response, _deadline) = self
@@ -924,9 +844,7 @@ impl ApiClient for DefaultApiClient {
                         decoded_body(body, decoder, encoding, status_code, resp_headers.clone())
                     }
                     Ok(None) => body,
-                    Err(unsupported) => {
-                        failing_body(unsupported, status_code, resp_headers.clone())
-                    }
+                    Err(unsupported) => failing_body(unsupported, status_code, resp_headers.clone()),
                 };
                 Ok(ApiStreamResponse::new(status_code, resp_headers, body))
             })
@@ -994,12 +912,12 @@ fn decompress_body(
         return decoded;
     }
     match token.as_str() {
-        "" | "identity" => Ok(None),
+                "" | "identity" => Ok(None),
         /* An unrecognised (or multi-value) Content-Encoding is a response the
          * client cannot honour. Return an error — the caller wraps it in an
          * ApiException carrying the response status (matching csharp/elixir and the
          * documented contract) rather than returning the body still encoded. */
-        other => Err(std::io::Error::new(
+                other => Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             format!("Unsupported Content-Encoding '{other}'"),
         )),
@@ -1039,11 +957,7 @@ pub(crate) fn error_body_text(raw: &[u8], headers: &mut ResponseHeaders) -> Stri
 /// response arrived.
 fn timed_out_error(message: &str) -> Box<dyn std::error::Error + Send + Sync> {
     let cause = std::io::Error::new(std::io::ErrorKind::TimedOut, message.to_string());
-    let api_error = ApiException::transport(
-        TransportFailure::Timeout,
-        "request timed out".to_string(),
-        Arc::new(cause),
-    );
+    let api_error = ApiException::transport(TransportFailure::Timeout, "request timed out".to_string(), Arc::new(cause));
     match NetworkException::try_from(api_error) {
         Ok(network) => Box::new(NetworkTimeoutException::from(network)),
         Err(other) => Box::new(other),
@@ -1083,7 +997,7 @@ async fn attach_payload(
                     e
                 ))) as Box<dyn std::error::Error + Send + Sync>
             })?;
-            if length == Some(0) {
+                        if length == Some(0) {
                 return Ok(builder.body(Vec::<u8>::new()));
             }
             platform::attach_chunks(builder, chunks, length)
@@ -1102,11 +1016,7 @@ async fn attach_payload(
 /// the wait ran out first. The wait starts only once `work` is not ready when it
 /// is first polled, so a result that is already there never moves the clock.
 /// Waiting on the client's clock lets a test move time instead of sleeping.
-async fn race_clock<T>(
-    work: impl Future<Output = T>,
-    wait: Duration,
-    clock: &dyn Clock,
-) -> Option<T> {
+async fn race_clock<T>(work: impl Future<Output = T>, wait: Duration, clock: &dyn Clock) -> Option<T> {
     tokio::select! {
         biased;
         done = work => Some(done),
@@ -1125,20 +1035,10 @@ async fn send_hop(
     clock: &dyn Clock,
 ) -> Result<platform::Response, Box<dyn std::error::Error + Send + Sync>> {
     match deadline.filter(|_| streaming) {
-        None => platform::send(builder)
-            .await
-            .map_err(|e| transport_error_before(e, deadline, clock)),
-        Some(limit) => match race_clock(
-            platform::send(builder),
-            remaining_budget(clock, limit),
-            clock,
-        )
-        .await
-        {
+        None => platform::send(builder).await.map_err(|e| transport_error_before(e, deadline, clock)),
+        Some(limit) => match race_clock(platform::send(builder), remaining_budget(clock, limit), clock).await {
             Some(sent) => sent.map_err(|e| transport_error_before(e, deadline, clock)),
-            None => Err(timed_out_error(
-                "the response headers did not arrive in time",
-            )),
+            None => Err(timed_out_error("the response headers did not arrive in time")),
         },
     }
 }
@@ -1166,67 +1066,54 @@ fn wire_body(
     tokens: Vec<tokio_util::sync::CancellationToken>,
     clock: Arc<dyn Clock>,
 ) -> BodyStream {
-    Box::pin(futures_util::stream::unfold(
-        Some(platform::into_chunks(response)),
-        move |state| {
-            let closed = closed.clone();
-            let signal = signal.clone();
-            let tokens = tokens.clone();
-            let clock = clock.clone();
-            async move {
-                let mut chunks = state?;
+    Box::pin(futures_util::stream::unfold(Some(platform::into_chunks(response)), move |state| {
+        let closed = closed.clone();
+        let signal = signal.clone();
+        let tokens = tokens.clone();
+        let clock = clock.clone();
+        async move {
+                        let mut chunks = state?;
 
-                /* Created before the flag is read, so a close in between still wakes it. */
-                let cancelled = signal.notified();
-                if closed.load(Ordering::SeqCst) {
-                    return Some((Err(stream_closed_error()), None));
-                }
-                if tokens
-                    .iter()
-                    .any(tokio_util::sync::CancellationToken::is_cancelled)
-                {
-                    return Some((
-                        Err(Box::new(CancelledException::new())
-                            as Box<dyn std::error::Error + Send + Sync>),
-                        None,
-                    ));
-                }
-                /* A token cancelled while the read waits ends it with the cancellation;
-                 * dropping the response then aborts the connection. */
-                let call_cancelled = async {
-                    if tokens.is_empty() {
-                        std::future::pending::<()>().await;
-                    } else {
-                        futures_util::future::select_all(
-                            tokens.iter().map(|token| Box::pin(token.cancelled())),
-                        )
-                        .await;
-                    }
-                };
-                let read = async {
-                    match idle {
-                        Some(gap) => {
-                            match race_clock(next_chunk(&mut chunks), gap, clock.as_ref()).await {
-                                Some(chunk) => chunk.map_err(body_failure),
-                                None => Err(idle_failure(gap)),
-                            }
-                        }
-                        None => next_chunk(&mut chunks).await.map_err(body_failure),
-                    }
-                };
-                let step: Result<Option<bytes::Bytes>, Box<dyn std::error::Error + Send + Sync>> = tokio::select! {
-                    _ = cancelled => Err(stream_closed_error()),
-                    _ = call_cancelled => Err(Box::new(CancelledException::new()) as Box<dyn std::error::Error + Send + Sync>),
-                    chunk = read => chunk,
-                };
-                match step {
-                    Ok(Some(chunk)) => Some((Ok(chunk), Some(chunks))),
-                    Ok(None) => None,
-                    Err(failure) => Some((Err(failure), None)),
-                }
+            /* Created before the flag is read, so a close in between still wakes it. */
+            let cancelled = signal.notified();
+            if closed.load(Ordering::SeqCst) {
+                return Some((Err(stream_closed_error()), None));
             }
-        },
-    ))
+            if tokens.iter().any(tokio_util::sync::CancellationToken::is_cancelled) {
+                return Some((Err(Box::new(CancelledException::new()) as Box<dyn std::error::Error + Send + Sync>), None));
+            }
+            /* A token cancelled while the read waits ends it with the cancellation;
+             * dropping the response then aborts the connection. */
+            let call_cancelled = async {
+                if tokens.is_empty() {
+                    std::future::pending::<()>().await;
+                } else {
+                    futures_util::future::select_all(tokens.iter().map(|token| Box::pin(token.cancelled()))).await;
+                }
+            };
+            let read = async {
+                match idle {
+                                        Some(gap) => {
+                        match race_clock(next_chunk(&mut chunks), gap, clock.as_ref()).await {
+                            Some(chunk) => chunk.map_err(body_failure),
+                            None => Err(idle_failure(gap)),
+                        }
+                    }
+                    None => next_chunk(&mut chunks).await.map_err(body_failure),
+                }
+            };
+            let step: Result<Option<bytes::Bytes>, Box<dyn std::error::Error + Send + Sync>> = tokio::select! {
+                _ = cancelled => Err(stream_closed_error()),
+                _ = call_cancelled => Err(Box::new(CancelledException::new()) as Box<dyn std::error::Error + Send + Sync>),
+                chunk = read => chunk,
+            };
+            match step {
+                Ok(Some(chunk)) => Some((Ok(chunk), Some(chunks))),
+                Ok(None) => None,
+                Err(failure) => Some((Err(failure), None)),
+            }
+        }
+    }))
 }
 
 /// The failure of a body that does not decode: the real status, the response
@@ -1270,16 +1157,10 @@ fn decoded_body(
                         Some(Ok(chunk)) => match decoder.push(&chunk) {
                             Ok(decoded) if decoded.is_empty() => continue,
                             Ok(decoded) => {
-                                return Some((
-                                    Ok(bytes::Bytes::from(decoded)),
-                                    Some((body, decoder)),
-                                ));
+                                return Some((Ok(bytes::Bytes::from(decoded)), Some((body, decoder))));
                             }
                             Err(error) => {
-                                return Some((
-                                    Err(decode_failure(&encoding, error, status_code, &headers)),
-                                    None,
-                                ));
+                                return Some((Err(decode_failure(&encoding, error, status_code, &headers)), None));
                             }
                         },
                         Some(Err(failure)) => return Some((Err(failure), None)),
@@ -1287,10 +1168,7 @@ fn decoded_body(
                             return match decoder.finish() {
                                 Ok(rest) if rest.is_empty() => None,
                                 Ok(rest) => Some((Ok(bytes::Bytes::from(rest)), None)),
-                                Err(error) => Some((
-                                    Err(decode_failure(&encoding, error, status_code, &headers)),
-                                    None,
-                                )),
+                                Err(error) => Some((Err(decode_failure(&encoding, error, status_code, &headers)), None)),
                             };
                         }
                     }
@@ -1421,29 +1299,19 @@ fn is_credential_header(name: &str) -> bool {
 /// attempt number are on every send of the call, although a usual name of them holds
 /// the word `key`. A name in [`SENSITIVE_HEADER_NAMES`] stays a credential.
 fn is_stripped_header(name: &str, of_the_call: [Option<&str>; 2]) -> bool {
-    let kept = of_the_call
-        .into_iter()
-        .flatten()
-        .any(|own| own.eq_ignore_ascii_case(name))
+    let kept = of_the_call.into_iter().flatten().any(|own| own.eq_ignore_ascii_case(name))
         && !SENSITIVE_HEADER_NAMES.contains(&name.to_ascii_lowercase().as_str());
     !kept && is_credential_header(name)
 }
 
 /// D16: the refusal text for a `Location` that is not an http(s) URL.
 fn non_http_redirect_message(next: &reqwest::Url) -> String {
-    format!(
-        "Refusing to follow redirect to non-HTTP(S) URL: {}",
-        redacted_url(next)
-    )
+    format!("Refusing to follow redirect to non-HTTP(S) URL: {}", redacted_url(next))
 }
 
 /// D16: the refusal text for replaying a request body across an HTTPS to HTTP
 /// redirect. `fallback` is the request URL as given, used when it did not parse.
-fn replay_refusal_message(
-    current: Option<&reqwest::Url>,
-    fallback: &str,
-    next: &reqwest::Url,
-) -> String {
+fn replay_refusal_message(current: Option<&reqwest::Url>, fallback: &str, next: &reqwest::Url) -> String {
     let from = match current {
         Some(url) => redacted_url(url),
         None => reqwest::Url::parse(fallback)
@@ -1473,10 +1341,7 @@ pub(crate) fn redacted_url(url: &reqwest::Url) -> String {
 /// anything is sent. The error is a configuration error, not a network failure,
 /// and it does not show the value.
 pub(crate) fn refuse_unsafe_header(name: &str, value: &str) -> Result<(), ConfigurationException> {
-    if value
-        .chars()
-        .any(|c| (c < ' ' && c != '\t') || c == '\u{7f}')
-    {
+    if value.chars().any(|c| (c < ' ' && c != '\t') || c == '\u{7f}') {
         return Err(ConfigurationException::InvalidHeaderValue(format!(
             "Invalid value for header '{}'",
             name
@@ -1600,27 +1465,14 @@ pub(crate) fn frame_multipart(
     let subtype = headers
         .iter()
         .find(|(k, _)| k.eq_ignore_ascii_case("Content-Type"))
-        .map(|(_, v)| {
-            v.split(';')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_ascii_lowercase()
-        })
+        .map(|(_, v)| v.split(';').next().unwrap_or("").trim().to_ascii_lowercase())
         .filter(|t| {
             t.strip_prefix("multipart/").is_some_and(|sub| {
-                !sub.is_empty()
-                    && sub
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || "!#$&^_.+-".contains(c))
+                !sub.is_empty() && sub.chars().all(|c| c.is_ascii_alphanumeric() || "!#$&^_.+-".contains(c))
             })
         })
         .unwrap_or_else(|| "multipart/form-data".to_string());
-    insert_header(
-        headers,
-        "Content-Type".to_string(),
-        format!("{}; boundary={}", subtype, boundary),
-    );
+    insert_header(headers, "Content-Type".to_string(), format!("{}; boundary={}", subtype, boundary));
     Ok(Some(source))
 }
 
@@ -1673,9 +1525,7 @@ pub fn serialize_multipart_body(
         match piece {
             MultipartPiece::Bytes(bytes) => out.extend_from_slice(&bytes),
             MultipartPiece::Source(source) => out.extend_from_slice(
-                source
-                    .in_memory()
-                    .expect("a test part holds its bytes in memory"),
+                source.in_memory().expect("a test part holds its bytes in memory"),
             ),
         }
     }
@@ -1739,15 +1589,12 @@ fn append_multipart_part(
                 .content_type()
                 .or(content_type)
                 .unwrap_or_else(|| filename.map_or("application/octet-stream", mime_for_filename));
-            let filename_directive = filename
-                .map(|filename| format!("; {}", build_filename_directive(filename)))
-                .unwrap_or_default();
+            let filename_directive =
+                filename.map(|filename| format!("; {}", build_filename_directive(filename))).unwrap_or_default();
             out.extend_from_slice(b"--");
             out.extend_from_slice(boundary.as_bytes());
             out.extend_from_slice(b"\r\n");
-            out.extend_from_slice(
-                format!("Content-Disposition: {disposition}{filename_directive}\r\n").as_bytes(),
-            );
+            out.extend_from_slice(format!("Content-Disposition: {disposition}{filename_directive}\r\n").as_bytes());
             write_part_headers(out, Some(mime), headers);
             /* The head is flushed ahead of the file, which is then streamed from its
              * source; its bytes never enter the buffer. */
@@ -1773,11 +1620,7 @@ fn append_multipart_part(
             out.extend_from_slice(boundary.as_bytes());
             out.extend_from_slice(b"\r\n");
             out.extend_from_slice(format!("Content-Disposition: {disposition}\r\n").as_bytes());
-            write_part_headers(
-                out,
-                Some(content_type.unwrap_or("application/json")),
-                headers,
-            );
+            write_part_headers(out, Some(content_type.unwrap_or("application/json")), headers);
             out.extend_from_slice(json.as_bytes());
             out.extend_from_slice(b"\r\n");
         }
@@ -1804,23 +1647,16 @@ fn append_multipart_part(
             out.extend_from_slice(format!("Content-Disposition: {disposition}\r\n").as_bytes());
             write_part_headers(out, Some(nested_type.as_str()), headers);
             match body {
-                NestedBody::Ordered {
-                    items,
-                    prefix,
-                    item: later,
-                } => {
+                NestedBody::Ordered { items, prefix, item: later } => {
                     for (index, item) in items.iter().enumerate() {
                         let wrapped = ordered_multipart_part(item.clone(), index, prefix, *later);
                         append_multipart_part(pieces, out, &inner, None, &wrapped, None, &[])?;
                     }
                 }
                 NestedBody::Named { json, named } => {
-                    let fields: serde_json::Map<String, serde_json::Value> =
-                        serde_json::from_str(json).map_err(|e| {
-                            ConfigurationException::InvalidArgument(format!(
-                                "nested multipart body is not a JSON object: {e}"
-                            ))
-                        })?;
+                    let fields: serde_json::Map<String, serde_json::Value> = serde_json::from_str(json).map_err(|e| {
+                        ConfigurationException::InvalidArgument(format!("nested multipart body is not a JSON object: {e}"))
+                    })?;
                     for (key, field) in &fields {
                         let declared_part: Option<PartEncoding> = named
                             .iter()
@@ -1843,23 +1679,13 @@ fn append_multipart_part(
                         for element in elements {
                             let part = match element {
                                 serde_json::Value::Null => continue,
-                                serde_json::Value::String(text) => {
-                                    MultipartValue::Text(text.clone())
-                                }
+                                serde_json::Value::String(text) => MultipartValue::Text(text.clone()),
                                 serde_json::Value::Object(_) | serde_json::Value::Array(_) => {
                                     MultipartValue::Json(element.to_string())
                                 }
                                 other => MultipartValue::Text(other.to_string()),
                             };
-                            append_multipart_part(
-                                pieces,
-                                out,
-                                &inner,
-                                Some(key.as_str()),
-                                &part,
-                                part_type,
-                                &part_headers,
-                            )?;
+                            append_multipart_part(pieces, out, &inner, Some(key.as_str()), &part, part_type, &part_headers)?;
                         }
                     }
                 }
@@ -1880,15 +1706,7 @@ fn append_multipart_part(
             {
                 validate_multipart_header_text(text)?;
             }
-            append_multipart_part(
-                pieces,
-                out,
-                boundary,
-                name,
-                value,
-                declared.as_deref(),
-                declared_headers,
-            )?;
+            append_multipart_part(pieces, out, boundary, name, value, declared.as_deref(), declared_headers)?;
         }
     }
     Ok(())
@@ -1982,10 +1800,7 @@ pub fn build_filename_directive(filename: &str) -> String {
         .collect();
     let fallback_escaped = fallback.replace('\\', "\\\\").replace('"', "\\\"");
     let encoded = rfc5987_encode_value(filename);
-    format!(
-        "filename=\"{}\"; filename*=UTF-8''{}",
-        fallback_escaped, encoded
-    )
+    format!("filename=\"{}\"; filename*=UTF-8''{}", fallback_escaped, encoded)
 }
 
 /// Percent-encodes every byte that is not an RFC 3986 §2.3 unreserved character,
@@ -1994,8 +1809,11 @@ pub fn rfc5987_encode_value(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = String::with_capacity(bytes.len() * 3);
     for &b in bytes {
-        let is_unreserved =
-            b.is_ascii_alphanumeric() || b == b'-' || b == b'.' || b == b'_' || b == b'~';
+        let is_unreserved = b.is_ascii_alphanumeric()
+            || b == b'-'
+            || b == b'.'
+            || b == b'_'
+            || b == b'~';
         if is_unreserved {
             out.push(b as char);
         } else {
@@ -2158,10 +1976,10 @@ fn is_text_content_type(content_type: &str) -> bool {
 mod tests {
     use super::{
         build_filename_directive, decode_text_body, is_credential_header,
-        is_https_to_http_body_replay, mime_for_filename, non_http_redirect_message, parse_charset,
-        redacted_url, redirect_next_method, replay_refusal_message, same_origin,
-        serialize_multipart_body, validate_multipart_field_name, validate_multipart_filename,
-        SENSITIVE_HEADER_NAMES,
+        is_https_to_http_body_replay,
+        non_http_redirect_message, replay_refusal_message, redacted_url, redirect_next_method, mime_for_filename, parse_charset, same_origin,
+        serialize_multipart_body,
+        validate_multipart_field_name, validate_multipart_filename, SENSITIVE_HEADER_NAMES,
     };
     use crate::api_client::MultipartValue;
     use crate::body_source::BodySource;
@@ -2184,10 +2002,7 @@ mod tests {
 
     impl WaitingClock {
         fn new() -> Self {
-            Self {
-                origin: std::time::Instant::now(),
-                elapsed: Mutex::new(Duration::ZERO),
-            }
+            Self { origin: std::time::Instant::now(), elapsed: Mutex::new(Duration::ZERO) }
         }
 
         fn elapsed(&self) -> Duration {
@@ -2204,10 +2019,7 @@ mod tests {
             self.origin + self.elapsed()
         }
 
-        fn sleep(
-            &self,
-            duration: Duration,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>> {
+        fn sleep(&self, duration: Duration) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'static>> {
             *self.elapsed.lock().unwrap() += duration;
             Box::pin(std::future::ready(()))
         }
@@ -2217,12 +2029,7 @@ mod tests {
     /* bhv: clock004 */
     async fn a_read_that_stays_silent_ends_at_the_idle_gap_on_the_client_clock() {
         let clock = WaitingClock::new();
-        let outcome = race_clock(
-            std::future::pending::<u8>(),
-            Duration::from_millis(300),
-            &clock,
-        )
-        .await;
+        let outcome = race_clock(std::future::pending::<u8>(), Duration::from_millis(300), &clock).await;
         assert_eq!(None, outcome, "the silence outlasted the idle gap");
         assert_eq!(Duration::from_millis(300), clock.elapsed());
     }
@@ -2231,8 +2038,7 @@ mod tests {
     /* bhv: clock003 */
     async fn a_read_that_is_ready_is_returned_without_moving_the_client_clock() {
         let clock = WaitingClock::new();
-        let outcome =
-            race_clock(std::future::ready(7_u8), Duration::from_millis(300), &clock).await;
+        let outcome = race_clock(std::future::ready(7_u8), Duration::from_millis(300), &clock).await;
         assert_eq!(Some(7), outcome);
         assert_eq!(Duration::ZERO, clock.elapsed());
     }
@@ -2240,13 +2046,10 @@ mod tests {
     #[test]
     /* bhv: transport066 */
     fn a_ca_bundle_file_trusts_every_certificate_it_contains() {
-        use crate::platform::root_certificates;
+                use crate::platform::root_certificates;
 
-        let ca = std::fs::read(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/fixtures/certs/ca.pem"
-        ))
-        .expect("failed to read the CA fixture");
+        let ca = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/certs/ca.pem"))
+            .expect("failed to read the CA fixture");
         let mut bundle = ca.clone();
         bundle.extend_from_slice(b"\n");
         bundle.extend_from_slice(&ca);
@@ -2259,9 +2062,8 @@ mod tests {
     #[test]
     /* bhv: errors077 */
     fn a_diagnostic_url_drops_query_userinfo_and_fragment() {
-        let url =
-            reqwest::Url::parse("https://user:secret@api.example.com:8443/v1/items?api_key=k#frag")
-                .expect("valid url");
+        let url = reqwest::Url::parse("https://user:secret@api.example.com:8443/v1/items?api_key=k#frag")
+            .expect("valid url");
         assert_eq!("https://api.example.com:8443/v1/items", redacted_url(&url));
     }
 
@@ -2293,24 +2095,11 @@ mod tests {
     #[test]
     /* bhv: langrust007 */
     fn credential_bearing_headers_are_recognised_by_name_so_their_values_are_redacted_from_logs() {
-        for name in [
-            "Authorization",
-            "COOKIE",
-            "Proxy-Authorization",
-            "X-Tenant-Token",
-            "Api-Key",
-            "X-Client-Secret",
-        ] {
-            assert!(
-                is_credential_header(name),
-                "{name} must be stripped across origins"
-            );
+        for name in ["Authorization", "COOKIE", "Proxy-Authorization", "X-Tenant-Token", "Api-Key", "X-Client-Secret"] {
+            assert!(is_credential_header(name), "{name} must be stripped across origins");
         }
         for name in ["X-Trace", "Accept", "Content-Type", "X-Request-ID"] {
-            assert!(
-                !is_credential_header(name),
-                "{name} must survive a cross-origin hop"
-            );
+            assert!(!is_credential_header(name), "{name} must survive a cross-origin hop");
         }
     }
 
@@ -2324,15 +2113,9 @@ mod tests {
         headers.append("Set-Cookie", "a=1".parse().unwrap());
         headers.append("Set-Cookie", "b=2".parse().unwrap());
         let collected = crate::api_http_response::ResponseHeaders::from_header_map(&headers);
-        assert_eq!(
-            Some("http://b.example/y".to_string()),
-            collected.get("location")
-        );
+        assert_eq!(Some("http://b.example/y".to_string()), collected.get("location"));
         assert_eq!(Some("a=1".to_string()), collected.get("set-cookie"));
-        assert_eq!(
-            vec!["a=1".to_string(), "b=2".to_string()],
-            collected.get_all("set-cookie")
-        );
+        assert_eq!(vec!["a=1".to_string(), "b=2".to_string()], collected.get_all("set-cookie"));
         assert_eq!(2, collected.iter().count());
     }
 
@@ -2361,28 +2144,10 @@ mod tests {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let http = reqwest::Url::parse("http://example.com/x").unwrap();
         for status in [301, 302] {
-            assert!(is_https_to_http_body_replay(
-                status,
-                "POST",
-                Some(&https),
-                &http,
-                true
-            ));
-            assert!(is_https_to_http_body_replay(
-                status,
-                "PUT",
-                Some(&https),
-                &http,
-                true
-            ));
+            assert!(is_https_to_http_body_replay(status, "POST", Some(&https), &http, true));
+            assert!(is_https_to_http_body_replay(status, "PUT", Some(&https), &http, true));
         }
-        assert!(!is_https_to_http_body_replay(
-            303,
-            "POST",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(!is_https_to_http_body_replay(303, "POST", Some(&https), &http, true));
     }
 
     /* A 307 that stays on one scheme, or upgrades HTTP to HTTPS, never sends the body in cleartext. */
@@ -2391,20 +2156,8 @@ mod tests {
     fn a_307_redirect_that_stays_on_one_scheme_or_upgrades_to_https_is_not_refused() {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let http = reqwest::Url::parse("http://example.com/x").unwrap();
-        assert!(!is_https_to_http_body_replay(
-            307,
-            "POST",
-            Some(&https),
-            &https,
-            true
-        ));
-        assert!(!is_https_to_http_body_replay(
-            307,
-            "POST",
-            Some(&http),
-            &https,
-            true
-        ));
+        assert!(!is_https_to_http_body_replay(307, "POST", Some(&https), &https, true));
+        assert!(!is_https_to_http_body_replay(307, "POST", Some(&http), &https, true));
     }
 
     /* A 301 or 302 redirect from HTTPS to plain HTTP that carries a body is refused, while a 303 is followed. */
@@ -2439,96 +2192,28 @@ mod tests {
         let http2 = reqwest::Url::parse("http://example.com/y").unwrap();
 
         /* 307 + body + https->http: must refuse. */
-        assert!(is_https_to_http_body_replay(
-            307,
-            "POST",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(is_https_to_http_body_replay(307, "POST", Some(&https), &http, true));
         /* 308 + body + https->http: must refuse. */
-        assert!(is_https_to_http_body_replay(
-            308,
-            "POST",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(is_https_to_http_body_replay(308, "POST", Some(&https), &http, true));
         /* 307 + NO body: nothing to leak, must NOT refuse. */
-        assert!(!is_https_to_http_body_replay(
-            307,
-            "POST",
-            Some(&https),
-            &http,
-            false
-        ));
+        assert!(!is_https_to_http_body_replay(307, "POST", Some(&https), &http, false));
         /* 307 + body + http->http (no downgrade): must NOT refuse. */
-        assert!(!is_https_to_http_body_replay(
-            307,
-            "POST",
-            Some(&http),
-            &http2,
-            true
-        ));
+        assert!(!is_https_to_http_body_replay(307, "POST", Some(&http), &http2, true));
         /* 307 + body + https->https (no downgrade): must NOT refuse. */
-        assert!(!is_https_to_http_body_replay(
-            307,
-            "POST",
-            Some(&https),
-            &https2,
-            true
-        ));
+        assert!(!is_https_to_http_body_replay(307, "POST", Some(&https), &https2, true));
         /* 302 + body + https->http: must refuse, even though a POST would drop the body. */
-        assert!(is_https_to_http_body_replay(
-            302,
-            "POST",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(is_https_to_http_body_replay(302, "POST", Some(&https), &http, true));
         /* 303 (never carries the body): must NOT refuse. */
-        assert!(!is_https_to_http_body_replay(
-            303,
-            "POST",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(!is_https_to_http_body_replay(303, "POST", Some(&https), &http, true));
         /* 301 + body + https->http: must refuse, even though a POST would drop the body. */
-        assert!(is_https_to_http_body_replay(
-            301,
-            "POST",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(is_https_to_http_body_replay(301, "POST", Some(&https), &http, true));
         /* Missing current_url: cannot prove downgrade, must NOT refuse. */
-        assert!(!is_https_to_http_body_replay(
-            307, "POST", None, &http, true
-        ));
+        assert!(!is_https_to_http_body_replay(307, "POST", None, &http, true));
         /* 301/302 keep the body for a PUT, so the downgrade is refused. */
-        assert!(is_https_to_http_body_replay(
-            302,
-            "PUT",
-            Some(&https),
-            &http,
-            true
-        ));
-        assert!(is_https_to_http_body_replay(
-            301,
-            "PATCH",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(is_https_to_http_body_replay(302, "PUT", Some(&https), &http, true));
+        assert!(is_https_to_http_body_replay(301, "PATCH", Some(&https), &http, true));
         /* 303 never replays a body. */
-        assert!(!is_https_to_http_body_replay(
-            303,
-            "PUT",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(!is_https_to_http_body_replay(303, "PUT", Some(&https), &http, true));
     }
 
     /* A 307 or 308 that keeps the body across an HTTPS to HTTPS hop is replayed. */
@@ -2537,20 +2222,8 @@ mod tests {
     fn a_body_is_replayed_across_an_https_to_https_redirect_because_no_security_is_downgraded() {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let https2 = reqwest::Url::parse("https://example.com/y").unwrap();
-        assert!(!is_https_to_http_body_replay(
-            307,
-            "PUT",
-            Some(&https),
-            &https2,
-            true
-        ));
-        assert!(!is_https_to_http_body_replay(
-            308,
-            "POST",
-            Some(&https),
-            &https2,
-            true
-        ));
+        assert!(!is_https_to_http_body_replay(307, "PUT", Some(&https), &https2, true));
+        assert!(!is_https_to_http_body_replay(308, "POST", Some(&https), &https2, true));
     }
 
     /* A 307 that downgrades HTTPS to HTTP with a PUT body is refused. */
@@ -2559,13 +2232,7 @@ mod tests {
     fn https_to_http_downgrade_refuses_body_replay_on_307() {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let http = reqwest::Url::parse("http://example.com/x").unwrap();
-        assert!(is_https_to_http_body_replay(
-            307,
-            "PUT",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(is_https_to_http_body_replay(307, "PUT", Some(&https), &http, true));
     }
 
     /* A POST body is not replayed across a 307 from HTTPS to HTTP. */
@@ -2574,13 +2241,7 @@ mod tests {
     fn refuses_to_replay_post_body_when_redirected_from_https_to_http() {
         let https = reqwest::Url::parse("https://example.com/x").unwrap();
         let http = reqwest::Url::parse("http://example.com/x").unwrap();
-        assert!(is_https_to_http_body_replay(
-            307,
-            "POST",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(is_https_to_http_body_replay(307, "POST", Some(&https), &http, true));
     }
 
     #[tokio::test]
@@ -2588,9 +2249,7 @@ mod tests {
     async fn a_transport_failure_message_never_shows_the_query_string_of_the_request_url() {
         /* A socket that is bound and never listens refuses the connection. */
         let refused = tokio::net::TcpSocket::new_v4().expect("a socket");
-        refused
-            .bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0)))
-            .expect("failed to bind");
+        refused.bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0))).expect("failed to bind");
         let address = refused.local_addr().expect("local address");
         let err = reqwest::Client::new()
             .get(format!("http://{address}/items?api_key=SECRET"))
@@ -2636,18 +2295,9 @@ mod tests {
     /* bhv: redirects030 */
     fn an_explicit_default_port_is_the_same_origin_as_the_implicit_one() {
         let parse = |s: &str| reqwest::Url::parse(s).unwrap();
-        assert!(same_origin(
-            &parse("https://example.com/a"),
-            &parse("https://example.com:443/b")
-        ));
-        assert!(same_origin(
-            &parse("http://example.com:80/a"),
-            &parse("http://example.com/b")
-        ));
-        assert!(same_origin(
-            &parse("https://Example.COM/a"),
-            &parse("https://example.com/b")
-        ));
+        assert!(same_origin(&parse("https://example.com/a"), &parse("https://example.com:443/b")));
+        assert!(same_origin(&parse("http://example.com:80/a"), &parse("http://example.com/b")));
+        assert!(same_origin(&parse("https://Example.COM/a"), &parse("https://example.com/b")));
     }
 
     /* the credentials are kept on a redirect that stays on the origin, and the
@@ -2656,36 +2306,18 @@ mod tests {
     /* bhv: redirects037 */
     fn a_redirect_to_the_explicit_default_port_of_the_same_origin_keeps_the_authorization_header() {
         let parse = |s: &str| reqwest::Url::parse(s).unwrap();
-        assert!(same_origin(
-            &parse("https://example.com/start"),
-            &parse("https://example.com:443/landed")
-        ));
-        assert!(same_origin(
-            &parse("http://example.com/start"),
-            &parse("http://example.com:80/landed")
-        ));
+        assert!(same_origin(&parse("https://example.com/start"), &parse("https://example.com:443/landed")));
+        assert!(same_origin(&parse("http://example.com/start"), &parse("http://example.com:80/landed")));
     }
 
     #[test]
     /* bhv: redirects034 */
     fn origin_comparison_separates_a_different_scheme_host_or_port() {
         let parse = |s: &str| reqwest::Url::parse(s).unwrap();
-        assert!(!same_origin(
-            &parse("https://example.com/a"),
-            &parse("http://example.com/a")
-        ));
-        assert!(!same_origin(
-            &parse("https://example.com/a"),
-            &parse("https://other.example.com/a")
-        ));
-        assert!(!same_origin(
-            &parse("https://example.com/a"),
-            &parse("https://example.com:8443/a")
-        ));
-        assert!(!same_origin(
-            &parse("http://example.com:80/a"),
-            &parse("https://example.com:443/a")
-        ));
+        assert!(!same_origin(&parse("https://example.com/a"), &parse("http://example.com/a")));
+        assert!(!same_origin(&parse("https://example.com/a"), &parse("https://other.example.com/a")));
+        assert!(!same_origin(&parse("https://example.com/a"), &parse("https://example.com:8443/a")));
+        assert!(!same_origin(&parse("http://example.com:80/a"), &parse("https://example.com:443/a")));
     }
 
     /* ── Per-part MIME sniffing ── */
@@ -2734,21 +2366,14 @@ mod tests {
             let z = text.find("name=\"z\"").unwrap();
             let a = text.find("name=\"a\"").unwrap();
             let m = text.find("name=\"m\"").unwrap();
-            assert!(
-                z < a && a < m,
-                "parts must keep declaration order, got: {}",
-                text
-            );
+            assert!(z < a && a < m, "parts must keep declaration order, got: {}", text);
         }
     }
 
     #[test]
     /* bhv: serializationwire056 */
     fn an_unknown_file_extension_falls_back_to_application_octet_stream() {
-        let fields = [(
-            "payload.zzz".to_string(),
-            MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3])),
-        )];
+        let fields = [("payload.zzz".to_string(), MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3])))];
         let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
         let body_str = String::from_utf8_lossy(&body);
         assert!(
@@ -2761,10 +2386,7 @@ mod tests {
     #[test]
     /* bhv: serializationwire061 */
     fn a_multipart_filename_with_an_embedded_quote_is_backslash_escaped() {
-        let fields = [(
-            "a\"b.txt".to_string(),
-            MultipartValue::File(BodySource::from_bytes(vec![0x01])),
-        )];
+        let fields = [("a\"b.txt".to_string(), MultipartValue::File(BodySource::from_bytes(vec![0x01])))];
         let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
         let body_str = String::from_utf8_lossy(&body);
         assert!(
@@ -2877,38 +2499,21 @@ mod tests {
 
     #[test]
     /* bhv: serializationwire510 */
-    fn a_multipart_decimal_and_secret_are_text_parts_a_list_of_integers_repeats_its_part_and_a_map_is_one_json_part(
-    ) {
+    fn a_multipart_decimal_and_secret_are_text_parts_a_list_of_integers_repeats_its_part_and_a_map_is_one_json_part() {
         let price = rust_decimal::Decimal::new(125, 1);
         let code = crate::secret_string::SecretString::from("abc");
         let labels = std::collections::HashMap::from([("a".to_string(), 1)]);
         let sizes = [1i64, 300]
             .iter()
-            .map(|size| {
-                MultipartValue::Text(
-                    crate::object_serializer::stringify(size).expect("a finite value"),
-                )
-            })
+            .map(|size| MultipartValue::Text(crate::object_serializer::stringify(size).expect("a finite value")))
             .collect();
         let fields = [
-            (
-                "price".to_string(),
-                MultipartValue::Text(
-                    crate::object_serializer::stringify(&price).expect("a finite value"),
-                ),
-            ),
-            (
-                "code".to_string(),
-                MultipartValue::Text(
-                    crate::object_serializer::stringify(&code).expect("a finite value"),
-                ),
-            ),
+            ("price".to_string(), MultipartValue::Text(crate::object_serializer::stringify(&price).expect("a finite value"))),
+            ("code".to_string(), MultipartValue::Text(crate::object_serializer::stringify(&code).expect("a finite value"))),
             ("sizes".to_string(), MultipartValue::List(sizes)),
             (
                 "labels".to_string(),
-                MultipartValue::Json(
-                    crate::object_serializer::serialize(&labels).expect("the map serializes"),
-                ),
+                MultipartValue::Json(crate::object_serializer::serialize(&labels).expect("the map serializes")),
             ),
         ];
         let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
@@ -2929,10 +2534,7 @@ mod tests {
     fn multipart_primitive_parts_are_plain_text_and_only_models_are_json() {
         let fields = [
             ("count".to_string(), MultipartValue::Text("3".to_string())),
-            (
-                "meta".to_string(),
-                MultipartValue::Json("{\"a\":1}".to_string()),
-            ),
+            ("meta".to_string(), MultipartValue::Json("{\"a\":1}".to_string())),
         ];
         let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
         let body_str = String::from_utf8_lossy(&body).into_owned();
@@ -3049,43 +2651,20 @@ mod tests {
     #[test]
     /* bhv: serialization055 */
     fn the_charset_in_a_response_content_type_is_honoured_matched_by_parameter_name_only() {
-        assert_eq!(
-            parse_charset("text/plain; Charset=ISO-8859-1").as_deref(),
-            Some("ISO-8859-1")
-        );
-        assert_eq!(
-            parse_charset("text/plain; charset = utf-8").as_deref(),
-            Some("utf-8")
-        );
-        assert_eq!(
-            parse_charset("text/plain; CHARSET=utf-8").as_deref(),
-            Some("utf-8")
-        );
-        assert_eq!(
-            parse_charset("text/plain; xcharset=utf-8"),
-            None,
-            "a suffix must not match"
-        );
-        assert_eq!(
-            parse_charset("text/plain; mycharset=utf-8"),
-            None,
-            "a suffix must not match"
-        );
+        assert_eq!(parse_charset("text/plain; Charset=ISO-8859-1").as_deref(), Some("ISO-8859-1"));
+        assert_eq!(parse_charset("text/plain; charset = utf-8").as_deref(), Some("utf-8"));
+        assert_eq!(parse_charset("text/plain; CHARSET=utf-8").as_deref(), Some("utf-8"));
+        assert_eq!(parse_charset("text/plain; xcharset=utf-8"), None, "a suffix must not match");
+        assert_eq!(parse_charset("text/plain; mycharset=utf-8"), None, "a suffix must not match");
     }
 
     #[test]
     /* bhv: serialization056 */
-    fn quotes_and_backslashes_in_multipart_names_are_escaped_so_the_part_header_stays_well_formed()
-    {
+    fn quotes_and_backslashes_in_multipart_names_are_escaped_so_the_part_header_stays_well_formed() {
         assert_eq!(super::escape_multipart_field_name(r#"a"b\c"#), r#"a\"b\\c"#);
         let fields = [(r#"x"y"#.to_string(), MultipartValue::Text("v".to_string()))];
-        let body =
-            String::from_utf8_lossy(&serialize_multipart_body(&fields, "B").unwrap()).to_string();
-        assert!(
-            body.contains(r#"name="x\"y""#),
-            "the part header must stay well formed: {}",
-            body
-        );
+        let body = String::from_utf8_lossy(&serialize_multipart_body(&fields, "B").unwrap()).to_string();
+        assert!(body.contains(r#"name="x\"y""#), "the part header must stay well formed: {}", body);
     }
 
     #[test]
@@ -3094,45 +2673,27 @@ mod tests {
         assert!(validate_multipart_field_name("bad\0name").is_err());
         assert!(validate_multipart_field_name("bad\r\nname").is_err());
         assert!(validate_multipart_filename("file\nname.txt").is_err());
-        let fields = [(
-            "upload\0.bin".to_string(),
-            MultipartValue::File(BodySource::from_bytes(vec![1])),
-        )];
-        assert!(
-            serialize_multipart_body(&fields, "B").is_err(),
-            "no body may be produced"
-        );
+        let fields = [("upload\0.bin".to_string(), MultipartValue::File(BodySource::from_bytes(vec![1])))];
+        assert!(serialize_multipart_body(&fields, "B").is_err(), "no body may be produced");
     }
 
     #[test]
     /* bhv: serialization058 */
     fn a_multipart_part_with_no_filename_is_sent_as_application_octet_stream() {
-        let fields = [(
-            "blob".to_string(),
-            MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3])),
-        )];
+        let fields = [("blob".to_string(), MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3])))];
         let body = serialize_multipart_body(&fields, "B").unwrap();
         let text = String::from_utf8_lossy(&body);
-        assert!(
-            text.contains("Content-Type: application/octet-stream\r\n"),
-            "{}",
-            text
-        );
+        assert!(text.contains("Content-Type: application/octet-stream\r\n"), "{}", text);
     }
 
     #[test]
     /* bhv: serialization059 */
-    fn a_byte_stream_or_raw_binary_value_sent_as_a_multipart_part_is_a_file_part_with_exactly_its_bytes(
-    ) {
+    fn a_byte_stream_or_raw_binary_value_sent_as_a_multipart_part_is_a_file_part_with_exactly_its_bytes() {
         let bytes = vec![0u8, 255, 10, 13, 0x41];
-        let fields = [(
-            "upload.bin".to_string(),
-            MultipartValue::File(BodySource::from_bytes(bytes.clone())),
-        )];
+        let fields = [("upload.bin".to_string(), MultipartValue::File(BodySource::from_bytes(bytes.clone())))];
         let body = serialize_multipart_body(&fields, "B").unwrap();
         assert!(
-            body.windows(bytes.len())
-                .any(|window| window == bytes.as_slice()),
+            body.windows(bytes.len()).any(|window| window == bytes.as_slice()),
             "the part must carry its bytes unchanged"
         );
         let text = String::from_utf8_lossy(&body);
@@ -3142,17 +2703,10 @@ mod tests {
     #[test]
     /* bhv: serialization060 */
     fn a_model_sent_as_a_multipart_part_declares_the_application_json_media_type() {
-        let fields = [(
-            "meta".to_string(),
-            MultipartValue::Json("{\"a\":1}".to_string()),
-        )];
+        let fields = [("meta".to_string(), MultipartValue::Json("{\"a\":1}".to_string()))];
         let body = serialize_multipart_body(&fields, "B").unwrap();
         let text = String::from_utf8_lossy(&body);
-        assert!(
-            text.contains("Content-Type: application/json\r\n"),
-            "{}",
-            text
-        );
+        assert!(text.contains("Content-Type: application/json\r\n"), "{}", text);
     }
 
     /* ── multipart-non-ascii-field-name-preserved-utf8 (behavior 5) ──
@@ -3165,10 +2719,7 @@ mod tests {
     /* bhv: serializationwire046 */
     fn a_multipart_field_name_with_non_ascii_characters_stays_utf_8_in_the_part_header() {
         let field_name = "café"; // 'é' is U+00E9 -> UTF-8 0xC3 0xA9
-        let fields = [(
-            field_name.to_string(),
-            MultipartValue::Text("v".to_string()),
-        )];
+        let fields = [(field_name.to_string(), MultipartValue::Text("v".to_string()))];
         let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
 
         /* The raw UTF-8 bytes for "café" must appear verbatim in the body. */
@@ -3189,10 +2740,7 @@ mod tests {
     fn a_non_ascii_multipart_field_name_is_preserved_as_utf_8_in_the_part_header() {
         /* CJK field name on a bytes (file) part — must also survive as UTF-8. */
         let field_name = "日本.png"; // emits image/png too (behavior 4 cross-check)
-        let fields = [(
-            field_name.to_string(),
-            MultipartValue::File(BodySource::from_bytes(vec![0, 1, 2])),
-        )];
+        let fields = [(field_name.to_string(), MultipartValue::File(BodySource::from_bytes(vec![0, 1, 2])))];
         let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
 
         let nihon = "日本".as_bytes(); // E6 97 A5 E6 9C AC
@@ -3239,27 +2787,14 @@ mod tests {
     /* bhv: serializationwire044 */
     fn a_non_ascii_multipart_filename_is_sent_with_an_rfc_5987_encoded_form() {
         let directive = build_filename_directive("日本.pdf");
-        assert!(
-            directive.contains("filename*=UTF-8''"),
-            "expected RFC 5987 filename*=UTF-8'' directive, got: {}",
-            directive
-        );
-        assert!(
-            directive.contains("%E6%97%A5%E6%9C%AC"),
-            "expected percent-encoded UTF-8 bytes for 日本, got: {}",
-            directive
-        );
-        assert!(
-            directive.starts_with("filename=\""),
-            "expected ASCII fallback filename=\"...\" prefix, got: {}",
-            directive
-        );
+        assert!(directive.contains("filename*=UTF-8''"),
+            "expected RFC 5987 filename*=UTF-8'' directive, got: {}", directive);
+        assert!(directive.contains("%E6%97%A5%E6%9C%AC"),
+            "expected percent-encoded UTF-8 bytes for 日本, got: {}", directive);
+        assert!(directive.starts_with("filename=\""),
+            "expected ASCII fallback filename=\"...\" prefix, got: {}", directive);
         let reserved = build_filename_directive("résumé+a&b.pdf");
-        assert!(
-            reserved.ends_with("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"),
-            "got: {}",
-            reserved
-        );
+        assert!(reserved.ends_with("filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"), "got: {}", reserved);
     }
 
     /// A tab is ASCII, so a filename holding one is sent raw, with no filename*= parameter.
@@ -3275,13 +2810,9 @@ mod tests {
     /// fallback filename only; the RFC 5987 value keeps it percent-encoded.
     #[test]
     /* bhv: serializationwire513 */
-    fn a_control_character_in_a_non_ascii_multipart_filename_becomes_an_underscore_in_the_fallback()
-    {
+    fn a_control_character_in_a_non_ascii_multipart_filename_becomes_an_underscore_in_the_fallback() {
         let directive = build_filename_directive("é\tb.txt");
-        assert_eq!(
-            directive,
-            "filename=\"__b.txt\"; filename*=UTF-8''%C3%A9%09b.txt"
-        );
+        assert_eq!(directive, "filename=\"__b.txt\"; filename*=UTF-8''%C3%A9%09b.txt");
     }
 
     /// ASCII-only filenames must NOT emit a filename*= parameter.
@@ -3290,11 +2821,8 @@ mod tests {
     fn multipart_filename_ascii_only_omits_filename_star() {
         let directive = build_filename_directive("file.png");
         assert_eq!(directive, "filename=\"file.png\"");
-        assert!(
-            !directive.contains("filename*="),
-            "ASCII-only filename must not emit filename*=, got: {}",
-            directive
-        );
+        assert!(!directive.contains("filename*="),
+            "ASCII-only filename must not emit filename*=, got: {}", directive);
     }
 
     /* ── Multipart filename / field-name validation ── */
@@ -3311,11 +2839,8 @@ mod tests {
     /* bhv: serializationwire043 */
     fn a_multipart_filename_with_a_cr_or_lf_is_refused_before_sending() {
         for bad in &["a\rb.pdf", "a\nb.pdf", "a\r\nb.pdf", "a\0b.pdf"] {
-            assert!(
-                validate_multipart_filename(bad).is_err(),
-                "expected error for {:?}",
-                bad
-            );
+            assert!(validate_multipart_filename(bad).is_err(),
+                "expected error for {:?}", bad);
         }
         assert!(validate_multipart_filename("file.png").is_ok());
     }
@@ -3328,17 +2853,9 @@ mod tests {
     #[test]
     /* bhv: serializationwire026 */
     fn multipart_field_name_with_crlf_rejected_on_string_value() {
-        for bad in &[
-            "name\rInjected: yes",
-            "name\nInjected: yes",
-            "name\r\nInjected: yes",
-            "name\0Injected",
-        ] {
-            assert!(
-                validate_multipart_field_name(bad).is_err(),
-                "expected validate_multipart_field_name to reject {:?}",
-                bad
-            );
+        for bad in &["name\rInjected: yes", "name\nInjected: yes", "name\r\nInjected: yes", "name\0Injected"] {
+            assert!(validate_multipart_field_name(bad).is_err(),
+                "expected validate_multipart_field_name to reject {:?}", bad);
         }
         assert!(validate_multipart_field_name("description").is_ok());
 
@@ -3351,13 +2868,8 @@ mod tests {
             MultipartValue::Text("value".to_string()),
         )];
         match serialize_multipart_body(&fields, "boundary") {
-            Err(
-                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(_),
-            ) => {}
-            other => panic!(
-                "expected ConfigurationException::InvalidArgument, got {:?}",
-                other
-            ),
+            Err(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(_)) => {}
+            other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other),
         }
     }
 
@@ -3382,8 +2894,7 @@ mod tests {
     /* bhv: serializationwire035 */
     fn a_response_body_with_an_unknown_charset_is_decoded_as_utf_8() {
         /* Unknown charset must not panic and must fall back to UTF-8. */
-        let decoded =
-            decode_text_body("héllo".as_bytes(), "text/plain; charset=not-a-real-charset");
+        let decoded = decode_text_body("héllo".as_bytes(), "text/plain; charset=not-a-real-charset");
         assert_eq!(decoded, "héllo");
         /* parse_charset still surfaces the raw label. */
         assert_eq!(
@@ -3455,18 +2966,15 @@ mod tests {
         let names: Vec<&str> = SENSITIVE_HEADER_NAMES.to_vec();
         assert!(
             names.contains(&"authorization"),
-            "expected 'authorization' in {:?}",
-            names
+            "expected 'authorization' in {:?}", names
         );
         assert!(
             names.contains(&"cookie"),
-            "expected 'cookie' in {:?}",
-            names
+            "expected 'cookie' in {:?}", names
         );
         assert!(
             names.contains(&"proxy-authorization"),
-            "expected 'proxy-authorization' in {:?}",
-            names
+            "expected 'proxy-authorization' in {:?}", names
         );
         for n in SENSITIVE_HEADER_NAMES {
             assert_eq!(*n, n.to_lowercase(), "all entries must be lowercase: {}", n);
@@ -3498,10 +3006,7 @@ mod tests {
     #[test]
     /* bhv: langrust095 */
     fn a_leading_byte_order_mark_stays_in_a_utf_8_text_body() {
-        assert_eq!(
-            decode_text_body(&[0xEF, 0xBB, 0xBF, b'h', b'i'], "text/plain"),
-            "\u{FEFF}hi"
-        );
+        assert_eq!(decode_text_body(&[0xEF, 0xBB, 0xBF, b'h', b'i'], "text/plain"), "\u{FEFF}hi");
         assert_eq!(
             decode_text_body(&[0xEF, 0xBB, 0xBF, b'h', b'i'], "text/plain; charset=utf-8"),
             "\u{FEFF}hi"
@@ -3553,10 +3058,7 @@ mod tests {
     #[test]
     /* bhv: misc099 */
     fn every_multipart_filename_becomes_one_canonical_content_disposition() {
-        assert_eq!(
-            build_filename_directive("report.txt"),
-            "filename=\"report.txt\""
-        );
+        assert_eq!(build_filename_directive("report.txt"), "filename=\"report.txt\"");
         assert_eq!(
             build_filename_directive("r\u{e9}sum\u{e9}.pdf"),
             "filename=\"r_sum_.pdf\"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf"
@@ -3569,18 +3071,9 @@ mod tests {
         let https = reqwest::Url::parse("https://example.com/a").unwrap();
         let https_next = reqwest::Url::parse("https://example.com/b").unwrap();
         let http_next = reqwest::Url::parse("http://example.com/b").unwrap();
-        assert!(
-            super::same_origin(&https, &https_next),
-            "same origin keeps the credentials"
-        );
-        assert!(
-            !super::same_origin(&https, &http_next),
-            "https to http drops the credentials"
-        );
-        assert!(
-            !super::same_origin(&http_next, &https),
-            "http to https drops the credentials"
-        );
+        assert!(super::same_origin(&https, &https_next), "same origin keeps the credentials");
+        assert!(!super::same_origin(&https, &http_next), "https to http drops the credentials");
+        assert!(!super::same_origin(&http_next, &https), "http to https drops the credentials");
     }
 
     #[test]
@@ -3588,13 +3081,7 @@ mod tests {
     fn a_request_with_a_body_fails_with_status_307_when_a_redirect_downgrades_https_to_http() {
         let https = reqwest::Url::parse("https://example.com/secure").unwrap();
         let http = reqwest::Url::parse("http://example.com/insecure").unwrap();
-        assert!(super::is_https_to_http_body_replay(
-            307,
-            "POST",
-            Some(&https),
-            &http,
-            true
-        ));
+        assert!(super::is_https_to_http_body_replay(307, "POST", Some(&https), &http, true));
         assert_eq!(
             super::replay_refusal_message(Some(&https), "", &http),
             "Refusing to replay request body across HTTPS->HTTP redirect: https://example.com/secure -> http://example.com/insecure"
@@ -3606,46 +3093,22 @@ mod tests {
     #[test]
     /* bhv: serialization119 */
     fn a_response_body_decodes_with_its_declared_charset_falling_back_to_utf_8() {
-        assert_eq!(
-            decode_text_body(&[0x63, 0x61, 0x66, 0xE9], "text/plain; charset=ISO-8859-1"),
-            "café"
-        );
-        assert_eq!(
-            decode_text_body("café".as_bytes(), "text/plain; charset=no-such-charset"),
-            "café"
-        );
-        assert_eq!(
-            decode_text_body(&[0x00, 0x41], "text/plain; charset=UTF-16"),
-            "A"
-        );
+        assert_eq!(decode_text_body(&[0x63, 0x61, 0x66, 0xE9], "text/plain; charset=ISO-8859-1"), "café");
+        assert_eq!(decode_text_body("café".as_bytes(), "text/plain; charset=no-such-charset"), "café");
+        assert_eq!(decode_text_body(&[0x00, 0x41], "text/plain; charset=UTF-16"), "A");
     }
 
     #[test]
     /* bhv: serialization120 */
-    fn a_multipart_file_part_takes_its_content_type_from_its_extension_or_octet_stream_if_unknown()
-    {
+    fn a_multipart_file_part_takes_its_content_type_from_its_extension_or_octet_stream_if_unknown() {
         let fields = [
-            (
-                "report.pdf".to_string(),
-                MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3])),
-            ),
-            (
-                "data.unknownext".to_string(),
-                MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3])),
-            ),
+            ("report.pdf".to_string(), MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3]))),
+            ("data.unknownext".to_string(), MultipartValue::File(BodySource::from_bytes(vec![1, 2, 3]))),
         ];
         let body = serialize_multipart_body(&fields, "B").unwrap();
         let text = String::from_utf8_lossy(&body);
-        assert!(
-            text.contains("Content-Type: application/pdf\r\n"),
-            "{}",
-            text
-        );
-        assert!(
-            text.contains("Content-Type: application/octet-stream\r\n"),
-            "{}",
-            text
-        );
+        assert!(text.contains("Content-Type: application/pdf\r\n"), "{}", text);
+        assert!(text.contains("Content-Type: application/octet-stream\r\n"), "{}", text);
         for (name, media_type) in [
             ("table.csv", "text/csv"),
             ("clip.MP4", "video/mp4"),
@@ -3660,15 +3123,10 @@ mod tests {
 
     #[test]
     /* bhv: serialization123 */
-    fn a_multipart_name_with_a_carriage_return_line_feed_or_nul_is_refused_and_a_quote_is_escaped()
-    {
+    fn a_multipart_name_with_a_carriage_return_line_feed_or_nul_is_refused_and_a_quote_is_escaped() {
         for bad in &["a\r\nb", "a\nb", "a\rb", "a\0b"] {
             let fields = [(bad.to_string(), MultipartValue::Text("x".to_string()))];
-            assert!(
-                serialize_multipart_body(&fields, "B").is_err(),
-                "expected refusal for {:?}",
-                bad
-            );
+            assert!(serialize_multipart_body(&fields, "B").is_err(), "expected refusal for {:?}", bad);
         }
         let quoted = [("a\"b".to_string(), MultipartValue::Text("x".to_string()))];
         let body = String::from_utf8(serialize_multipart_body(&quoted, "B").unwrap()).unwrap();
@@ -3677,15 +3135,10 @@ mod tests {
 
     #[test]
     /* bhv: serialization124 */
-    fn a_non_ascii_multipart_filename_is_sent_with_an_ascii_fallback_and_an_rfc_5987_encoded_form()
-    {
+    fn a_non_ascii_multipart_filename_is_sent_with_an_ascii_fallback_and_an_rfc_5987_encoded_form() {
         let directive = build_filename_directive("café.pdf");
         assert!(directive.starts_with("filename=\""), "got: {}", directive);
-        assert!(
-            directive.contains("filename*=UTF-8''caf%C3%A9.pdf"),
-            "got: {}",
-            directive
-        );
+        assert!(directive.contains("filename*=UTF-8''caf%C3%A9.pdf"), "got: {}", directive);
     }
 
     #[test]
@@ -3693,18 +3146,11 @@ mod tests {
     fn primitive_multipart_parts_are_sent_as_plain_text_and_only_model_parts_are_sent_as_json() {
         let fields = [
             ("count".to_string(), MultipartValue::Text("3".to_string())),
-            (
-                "meta".to_string(),
-                MultipartValue::Json("{\"a\":1}".to_string()),
-            ),
+            ("meta".to_string(), MultipartValue::Json("{\"a\":1}".to_string())),
         ];
         let body = serialize_multipart_body(&fields, "B").unwrap();
         let text = String::from_utf8_lossy(&body);
         assert!(text.contains("name=\"count\"\r\n\r\n3\r\n"), "{}", text);
-        assert!(
-            text.contains("Content-Type: application/json\r\n"),
-            "{}",
-            text
-        );
+        assert!(text.contains("Content-Type: application/json\r\n"), "{}", text);
     }
 }

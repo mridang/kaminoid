@@ -49,7 +49,8 @@ func (o Platform) WithoutName() Platform {
 
 // NewPlatform creates a new Platform instance.
 func NewPlatform() *Platform {
-	return &Platform{}
+	return &Platform{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

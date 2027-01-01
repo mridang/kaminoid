@@ -6,85 +6,26 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
   # The authenticator of each security scheme and, for each credential it takes,
   # the argument name and the environment variable it falls back to.
   @schemes [
-    {PetstoreClient.Auth.PetStoreBasicAuthenticator,
-     [
-       {"username", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"},
-       {"password", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD"}
-     ]},
-    {PetstoreClient.Auth.AdminBasicAuthenticator,
-     [
-       {"username", "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME"},
-       {"password", "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD"}
-     ]},
-    {PetstoreClient.Auth.ArchiveDigestAuthenticator,
-     [
-       {"username", "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME"},
-       {"password", "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD"}
-     ]},
-    {PetstoreClient.Auth.PetStoreBearerAuthenticator,
-     [{"token", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"}]},
-    {PetstoreClient.Auth.ServiceTokenAuthenticator,
-     [{"token", "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"}]},
-    {PetstoreClient.Auth.ApiKeyHeaderAuthenticator,
-     [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY"}]},
-    {PetstoreClient.Auth.InternalApiKeyAuthenticator,
-     [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY"}]},
-    {PetstoreClient.Auth.ApiKeyQueryAuthenticator,
-     [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY"}]},
-    {PetstoreClient.Auth.SessionCookieAuthenticator,
-     [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY"}]},
-    {PetstoreClient.Auth.ApiKeySchemeAuthenticator,
-     [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY"}]},
-    {PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator,
-     [
-       {"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID"},
-       {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET"}
-     ]},
-    {PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator,
-     [
-       {"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID"},
-       {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET"},
-       {"username", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME"},
-       {"password", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD"}
-     ]},
-    {PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator,
-     [
-       {"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID"},
-       {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET"},
-       {"redirect_uri", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI"}
-     ]},
-    {PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator,
-     [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID"}]},
-    {PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator,
-     [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID"}]},
-    {PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator,
-     [
-       {"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID"},
-       {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET"},
-       {"redirect_uri", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI"}
-     ]},
-    {PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator,
-     [
-       {"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID"},
-       {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET"},
-       {"redirect_uri", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI"}
-     ]},
-    {PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator,
-     [
-       {"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID"},
-       {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET"}
-     ]},
-    {PetstoreClient.Auth.OAuth.SsoAuthAuthenticator,
-     [
-       {"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID"},
-       {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET"},
-       {"redirect_uri", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI"}
-     ]},
-    {PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator,
-     [
-       {"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID"},
-       {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET"}
-     ]}
+    { PetstoreClient.Auth.PetStoreBasicAuthenticator, [{"username", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"}, {"password", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD"}] },
+    { PetstoreClient.Auth.AdminBasicAuthenticator, [{"username", "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME"}, {"password", "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD"}] },
+    { PetstoreClient.Auth.ArchiveDigestAuthenticator, [{"username", "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME"}, {"password", "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD"}] },
+    { PetstoreClient.Auth.PetStoreBearerAuthenticator, [{"token", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"}] },
+    { PetstoreClient.Auth.ServiceTokenAuthenticator, [{"token", "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"}] },
+    { PetstoreClient.Auth.ApiKeyHeaderAuthenticator, [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY"}] },
+    { PetstoreClient.Auth.InternalApiKeyAuthenticator, [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY"}] },
+    { PetstoreClient.Auth.ApiKeyQueryAuthenticator, [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY"}] },
+    { PetstoreClient.Auth.SessionCookieAuthenticator, [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY"}] },
+    { PetstoreClient.Auth.ApiKeySchemeAuthenticator, [{"api_key", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY"}] },
+    { PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID"}, {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET"}] },
+    { PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID"}, {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET"}, {"username", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME"}, {"password", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD"}] },
+    { PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID"}, {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET"}, {"redirect_uri", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI"}] },
+    { PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID"}] },
+    { PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID"}] },
+    { PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID"}, {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET"}, {"redirect_uri", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI"}] },
+    { PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID"}, {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET"}, {"redirect_uri", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI"}] },
+    { PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID"}, {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET"}] },
+    { PetstoreClient.Auth.OAuth.SsoAuthAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID"}, {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET"}, {"redirect_uri", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI"}] },
+    { PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator, [{"client_id", "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID"}, {"client_secret", "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET"}] }
   ]
 
   # The modules of the schemes that send HTTP Basic credentials; a Digest scheme also takes a
@@ -123,7 +64,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
 
     for {arg, env} <- vars do
       Enum.each(vars, fn {other, other_env} -> System.put_env(other_env, "from-env-" <> other) end)
-
       System.put_env(env, "")
 
       assert_raise ArgumentError, ~r/'#{arg}'.*#{env}/, fn ->
@@ -158,16 +98,8 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
 
       case auth do
         %{__struct__: PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator} ->
-          authenticator =
-            PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
-              auth,
-              %DiscoveryRecorder{}
-            )
-
-          url =
-            PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(
-              authenticator
-            )
+          authenticator = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, %DiscoveryRecorder{})
+          url = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(authenticator)
 
           assert_received {:discovered, discovered_url}
           assert discovered_url == auth.openid_connect_url
@@ -181,20 +113,15 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
 
   defp field_text(auth, name) do
     case Map.fetch!(auth, String.to_atom(name)) do
-      %{__struct__: PetstoreClient.SecretString} = secret ->
-        PetstoreClient.SecretString.expose(secret)
-
-      value ->
-        value
+      %{__struct__: PetstoreClient.SecretString} = secret -> PetstoreClient.SecretString.expose(secret)
+      value -> value
     end
   end
 
   # Runs the body once per scheme with a clean environment; the scheme is named in any failure.
   defp each_scheme(fun) do
     for {module, vars} <- @schemes do
-      Enum.each(@schemes, fn {_m, vs} ->
-        Enum.each(vs, fn {_a, env} -> System.delete_env(env) end)
-      end)
+      Enum.each(@schemes, fn {_m, vs} -> Enum.each(vs, fn {_a, env} -> System.delete_env(env) end) end)
 
       try do
         fun.(module, vars)
@@ -277,10 +204,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
   test "a credential found in no source raises an error that names its variable" do
     each_scheme(fn module, vars ->
       for {arg, env} <- vars do
-        Enum.each(vars, fn {other, other_env} ->
-          System.put_env(other_env, "from-env-" <> other)
-        end)
-
+        Enum.each(vars, fn {other, other_env} -> System.put_env(other_env, "from-env-" <> other) end)
         System.delete_env(env)
 
         assert_raise ArgumentError, ~r/'#{arg}'.*#{env}/, fn ->
@@ -294,10 +218,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
   test "an empty variable counts as unset" do
     each_scheme(fn module, vars ->
       for {arg, env} <- vars do
-        Enum.each(vars, fn {other, other_env} ->
-          System.put_env(other_env, "from-env-" <> other)
-        end)
-
+        Enum.each(vars, fn {other, other_env} -> System.put_env(other_env, "from-env-" <> other) end)
         System.put_env(env, "")
 
         assert_raise ArgumentError, ~r/'#{arg}'.*#{env}/, fn ->
@@ -367,9 +288,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
 
   @tag bhv: "authscheme013"
   test "an empty client credentials environment variable counts as unset and fails naming it" do
-    assert_empty_variables_are_named(
-      PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator
-    )
+    assert_empty_variables_are_named(PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator)
   end
 
   @tag bhv: "authscheme014"
@@ -379,9 +298,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
 
   @tag bhv: "authscheme015"
   test "an empty authorization code environment variable counts as unset and fails naming it" do
-    assert_empty_variables_are_named(
-      PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator
-    )
+    assert_empty_variables_are_named(PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator)
   end
 
   @tag bhv: "authscheme016"
@@ -392,13 +309,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
   # The variables a generic authenticator once fell back to are set, and are not read.
   @tag bhv: "langelixir130"
   test "a generic OAuth 2 authenticator requires its credentials and reads no environment variable" do
-    names = [
-      "SWAGGER_PETSTORE_OPEN_API_3_0_CLIENT_ID",
-      "SWAGGER_PETSTORE_OPEN_API_3_0_CLIENT_SECRET",
-      "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME",
-      "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD"
-    ]
-
+    names = ["SWAGGER_PETSTORE_OPEN_API_3_0_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD"]
     saved = Map.new(names, fn name -> {name, System.get_env(name)} end)
 
     on_exit(fn ->
@@ -412,36 +323,26 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     url = "https://auth.example.com"
 
     calls = [
-      {"client_id", PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator,
-       [@host, nil, "secret", url, []]},
-      {"client_secret", PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator,
-       [@host, "id", nil, url, []]},
-      {"username", PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator,
-       [@host, "id", "secret", url, nil, "pass", []]},
-      {"password", PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator,
-       [@host, "id", "secret", url, "user", nil, []]},
-      {"client_id", PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator,
-       [@host, nil, "secret", url, url, url, []]},
+      {"client_id", PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator, [@host, nil, "secret", url, []]},
+      {"client_secret", PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator, [@host, "id", nil, url, []]},
+      {"username", PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator, [@host, "id", "secret", url, nil, "pass", []]},
+      {"password", PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator, [@host, "id", "secret", url, "user", nil, []]},
+      {"client_id", PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator, [@host, nil, "secret", url, url, url, []]},
       {"client_id", PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator, [@host, nil, url, []]},
-      {"client_id", PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator,
-       [@host, nil, url, url, []]},
-      {"client_id", PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator,
-       [@host, url, nil, "secret", url, []]}
+      {"client_id", PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator, [@host, nil, url, url, []]},
+      {"client_id", PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator, [@host, url, nil, "secret", url, []]}
     ]
 
     for {field, module, args} <- calls do
-      assert_raise ArgumentError,
-                   "Missing the credential '#{field}': pass it as an argument",
-                   fn ->
-                     build(module, args)
-                   end
+      assert_raise ArgumentError, "Missing the credential '#{field}': pass it as an argument", fn ->
+        build(module, args)
+      end
     end
   end
 
   @tag bhv: "authscheme700"
   test "a scheme that declares a metadata URL exposes it as a constant on its wrapper" do
-    assert PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator.metadata_url() ==
-             "https://auth.example.com/.well-known/oauth-authorization-server"
+    assert PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator.metadata_url() == "https://auth.example.com/.well-known/oauth-authorization-server"
   end
 
   describe "generated basic scheme wrappers" do
@@ -472,14 +373,11 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
         auth = apply(module, :new, [@host])
         expected = "Basic " <> Base.encode64("from-env-user:from-env-pass")
 
-        assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(auth)["Authorization"] ==
-                 expected
-
+        assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(auth)["Authorization"] == expected
         refute inspect(auth) =~ "from-env-pass"
       end
     end
   end
-
   describe "generated bearer scheme wrappers" do
     @tag bhv: "authbearer023"
     test "generated bearer scheme wrappers emit a Bearer header and keep their own name" do

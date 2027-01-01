@@ -16,6 +16,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::errors::configuration_exception::ConfigurationException;
 use crate::api_client::ApiClient;
 use crate::auth::http_aware_authenticator::HttpAwareAuthenticator;
 use crate::auth::oauth::oauth2_token::{OAuth2Token, TokenListener};
@@ -23,7 +24,6 @@ use crate::auth::oauth::oauth2_token_manager::{
     parse_expires_in, parse_seconds, OAuth2TokenManager, MAX_EXPIRES_IN_SECONDS,
 };
 use crate::auth::{Authenticator, ChallengeCallback, ChallengeResponder};
-use crate::errors::configuration_exception::ConfigurationException;
 use crate::errors::oauth2_authorization_code_exception::OAuth2AuthorizationCodeException;
 use crate::errors::oauth2_server_exception::OAuth2ServerException;
 use crate::errors::oauth2_token_exception::OAuth2TokenException;
@@ -185,9 +185,7 @@ impl OAuth2DeviceAuthorizationAuthenticator {
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let mut params = HashMap::new();
         params.insert("client_id".to_string(), self.client_id.clone());
-        self.token_manager
-            .revoke_token(revocation_url, &params, &HashMap::new())
-            .await
+        self.token_manager.revoke_token(revocation_url, &params, &HashMap::new()).await
     }
 
     /// Asks the device authorization endpoint for a device code and a user code
@@ -247,10 +245,7 @@ impl OAuth2DeviceAuthorizationAuthenticator {
                 Ok(_) => return Ok(()),
                 Err(error) => error,
             };
-            match error
-                .downcast_ref::<OAuth2ServerException>()
-                .and_then(|e| e.code())
-            {
+            match error.downcast_ref::<OAuth2ServerException>().and_then(|e| e.code()) {
                 Some("authorization_pending") => {}
                 Some("slow_down") => interval += SLOW_DOWN_INCREMENT_SECONDS,
                 _ => return Err(error),
@@ -269,9 +264,9 @@ fn parse_device_authorization(
     };
     let parsed: serde_json::Value = serde_json::from_str(body)
         .map_err(|_| token_error("Device authorization response is not valid JSON".to_string()))?;
-    let fields = parsed.as_object().ok_or_else(|| {
-        token_error("Device authorization response is not a JSON object".to_string())
-    })?;
+    let fields = parsed
+        .as_object()
+        .ok_or_else(|| token_error("Device authorization response is not a JSON object".to_string()))?;
     let required = |name: &str| -> Result<String, Box<dyn Error + Send + Sync>> {
         fields
             .get(name)
@@ -290,9 +285,7 @@ fn parse_device_authorization(
     let verification_uri = required("verification_uri")?;
     /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
     let interval = parse_seconds(fields.get("interval"))
-        .map_or(DEFAULT_POLL_INTERVAL_SECONDS, |seconds| {
-            seconds.min(MAX_EXPIRES_IN_SECONDS)
-        });
+        .map_or(DEFAULT_POLL_INTERVAL_SECONDS, |seconds| seconds.min(MAX_EXPIRES_IN_SECONDS));
     Ok(DeviceAuthorization {
         device_code,
         user_code,
@@ -337,9 +330,7 @@ impl Authenticator for OAuth2DeviceAuthorizationAuthenticator {
         &'a self,
     ) -> Pin<Box<dyn Future<Output = HashMap<String, String>> + Send + 'a>> {
         Box::pin(async move {
-            self.try_auth_headers()
-                .await
-                .unwrap_or_else(|_| HashMap::new())
+            self.try_auth_headers().await.unwrap_or_else(|_| HashMap::new())
         })
     }
 
@@ -351,17 +342,16 @@ impl Authenticator for OAuth2DeviceAuthorizationAuthenticator {
         &'a self,
     ) -> Pin<
         Box<
-            dyn Future<Output = Result<HashMap<String, String>, Box<dyn Error + Send + Sync>>>
-                + Send
+            dyn Future<
+                    Output = Result<HashMap<String, String>, Box<dyn Error + Send + Sync>>,
+                > + Send
                 + 'a,
         >,
     > {
         Box::pin(async move {
             if !self.token_manager.is_exchanged() {
-                return Err(
-                    Box::new(OAuth2AuthorizationCodeException::DeviceTokenNotPolled)
-                        as Box<dyn Error + Send + Sync>,
-                );
+                return Err(Box::new(OAuth2AuthorizationCodeException::DeviceTokenNotPolled)
+                    as Box<dyn Error + Send + Sync>);
             }
             /* With no refresh token held, the manager serves the cached token while it
              * is valid and otherwise fails without sending a request. */
@@ -391,14 +381,9 @@ impl Authenticator for OAuth2DeviceAuthorizationAuthenticator {
         })
     }
 
-    fn invalidate_refused_token<'a>(
-        &'a self,
-        refused_token: &'a str,
-    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn invalidate_refused_token<'a>(&'a self, refused_token: &'a str) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
-            self.token_manager
-                .invalidate_refused_token(refused_token)
-                .await;
+            self.token_manager.invalidate_refused_token(refused_token).await;
             true
         })
     }

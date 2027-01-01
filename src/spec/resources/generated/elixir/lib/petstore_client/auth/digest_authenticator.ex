@@ -41,12 +41,7 @@ defmodule PetstoreClient.Auth.DigestAuthenticator do
     def inspect(auth, opts), do: Inspect.Any.inspect(%{auth | password: "***"}, opts)
   end
 
-  @algorithms %{
-    "MD5" => :md5,
-    "MD5-SESS" => :md5,
-    "SHA-256" => :sha256,
-    "SHA-256-SESS" => :sha256
-  }
+  @algorithms %{"MD5" => :md5, "MD5-SESS" => :md5, "SHA-256" => :sha256, "SHA-256-SESS" => :sha256}
 
   @doc """
   Create a new Digest authenticator.
@@ -109,9 +104,7 @@ defmodule PetstoreClient.Auth.DigestAuthenticator do
   def authorization(%__MODULE__{} = self, method, request_target) do
     taken =
       Agent.get_and_update(self.state, fn
-        %{challenge: nil} = state ->
-          {nil, state}
-
+        %{challenge: nil} = state -> {nil, state}
         %{challenge: challenge, count: count} = state ->
           taken = {challenge, count + 1}
           {taken, %{state | count: count + 1}}
@@ -135,9 +128,7 @@ defmodule PetstoreClient.Auth.DigestAuthenticator do
       |> List.wrap()
       |> Enum.join(", ")
       |> PetstoreClient.Auth.AuthenticationChallenge.parse()
-      |> Enum.find(
-        &(String.downcase(&1.scheme, :ascii) == "digest" and acceptable?(&1.parameters))
-      )
+      |> Enum.find(&(String.downcase(&1.scheme, :ascii) == "digest" and acceptable?(&1.parameters)))
 
     case chosen do
       nil ->
@@ -162,8 +153,7 @@ defmodule PetstoreClient.Auth.DigestAuthenticator do
     qop = Map.get(params, "qop")
 
     (is_nil(algorithm) or Map.has_key?(@algorithms, String.upcase(algorithm))) and
-      (is_nil(qop) or
-         Enum.any?(String.split(qop, ","), &(String.downcase(String.trim(&1)) == "auth")))
+      (is_nil(qop) or Enum.any?(String.split(qop, ","), &(String.downcase(String.trim(&1)) == "auth")))
   end
 
   defp answer(self, challenge, method, request_target, count) do
@@ -172,12 +162,7 @@ defmodule PetstoreClient.Auth.DigestAuthenticator do
     cnonce = self.cnonce_source.()
     nc = count |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(8, "0")
     first = hash.("#{self.username}:#{challenge.realm}:#{self.password}")
-
-    first =
-      if String.ends_with?(name, "-SESS"),
-        do: hash.("#{first}:#{challenge.nonce}:#{cnonce}"),
-        else: first
-
+    first = if String.ends_with?(name, "-SESS"), do: hash.("#{first}:#{challenge.nonce}:#{cnonce}"), else: first
     second = hash.("#{method}:#{request_target}")
 
     response =

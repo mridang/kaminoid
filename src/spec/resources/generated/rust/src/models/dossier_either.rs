@@ -45,9 +45,7 @@ impl serde::Serialize for DossierEither {
             }
         }
         if !self.matches_any() {
-            return Err(S::Error::custom(
-                "DossierEither has no instance to serialize",
-            ));
+            return Err(S::Error::custom("DossierEither has no instance to serialize"));
         }
         serde_json::Value::Object(merged).serialize(serializer)
     }
@@ -77,12 +75,10 @@ impl<'de> serde::Deserialize<'de> for DossierEither {
          * serde_json::Value, so a decimal inside it keeps every digit. */
         let text = crate::object_serializer::json_text(deserializer)?;
         let mut composite = DossierEither::default();
-        if let Some(variant) = crate::object_serializer::matching_json_text::<DossierLetter>(&text)
-        {
+        if let Some(variant) = crate::object_serializer::matching_json_text::<DossierLetter>(&text) {
             composite.dossier_letter = Some(variant);
         }
-        if let Some(variant) = crate::object_serializer::matching_json_text::<DossierParcel>(&text)
-        {
+        if let Some(variant) = crate::object_serializer::matching_json_text::<DossierParcel>(&text) {
             composite.dossier_parcel = Some(variant);
         }
         if !composite.matches_any() {

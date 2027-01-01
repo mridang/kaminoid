@@ -44,9 +44,7 @@ impl<'de> serde::Deserialize<'de> for Tier {
             "s" => Ok(Tier::Small),
             "m" => Ok(Tier::Medium),
             "l" => Ok(Tier::Large),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum Tier"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Tier"))),
         }
     }
 }
@@ -54,6 +52,10 @@ impl<'de> serde::Deserialize<'de> for Tier {
 impl Tier {
     /// Returns all allowed values of Tier.
     pub fn all_values() -> Vec<Tier> {
-        vec![Tier::Small, Tier::Medium, Tier::Large]
+        vec![
+            Tier::Small,
+            Tier::Medium,
+            Tier::Large,
+        ]
     }
 }

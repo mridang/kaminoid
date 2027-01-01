@@ -133,35 +133,22 @@ impl Authenticator for DigestAuthenticator {
 
     fn challenge_authorization(&self, method: &str, request_target: &str) -> Option<String> {
         let (challenge, nc) = {
-            let mut state = self
-                .state
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             let challenge = state.challenge.clone()?;
             state.nc += 1;
             (challenge, format!("{:08x}", state.nc))
         };
         let cnonce = self.cnonce.clone().unwrap_or_else(random_cnonce);
-        let upper = challenge
-            .algorithm
-            .as_deref()
-            .unwrap_or("MD5")
-            .to_ascii_uppercase();
+        let upper = challenge.algorithm.as_deref().unwrap_or("MD5").to_ascii_uppercase();
         let sha256 = upper.starts_with("SHA-256");
         let digest = |text: &str| hex_digest(sha256, text);
-        let mut ha1 = digest(&format!(
-            "{}:{}:{}",
-            self.username, challenge.realm, self.password
-        ));
+        let mut ha1 = digest(&format!("{}:{}:{}", self.username, challenge.realm, self.password));
         if upper.ends_with("-SESS") {
             ha1 = digest(&format!("{}:{}:{}", ha1, challenge.nonce, cnonce));
         }
         let ha2 = digest(&format!("{}:{}", method, request_target));
         let response = if challenge.qop {
-            digest(&format!(
-                "{}:{}:{}:{}:auth:{}",
-                ha1, challenge.nonce, nc, cnonce, ha2
-            ))
+            digest(&format!("{}:{}:{}:{}:auth:{}", ha1, challenge.nonce, nc, cnonce, ha2))
         } else {
             digest(&format!("{}:{}:{}", ha1, challenge.nonce, ha2))
         };
@@ -177,11 +164,7 @@ impl Authenticator for DigestAuthenticator {
         }
         header.push_str(&format!(", response=\"{}\"", response));
         if challenge.qop {
-            header.push_str(&format!(
-                ", qop=auth, nc={}, cnonce=\"{}\"",
-                nc,
-                quote(&cnonce)
-            ));
+            header.push_str(&format!(", qop=auth, nc={}, cnonce=\"{}\"", nc, quote(&cnonce)));
         }
         if let Some(opaque) = &challenge.opaque {
             header.push_str(&format!(", opaque=\"{}\"", quote(opaque)));
@@ -206,17 +189,11 @@ impl Authenticator for DigestAuthenticator {
             }
             let qop = params.get("qop");
             if let Some(qop) = qop {
-                if !qop
-                    .split(',')
-                    .any(|option| option.trim().eq_ignore_ascii_case("auth"))
-                {
+                if !qop.split(',').any(|option| option.trim().eq_ignore_ascii_case("auth")) {
                     continue;
                 }
             }
-            let mut state = self
-                .state
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut state = self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             state.challenge = Some(DigestChallenge {
                 realm: params.get("realm").cloned().unwrap_or_default(),
                 nonce: params.get("nonce").cloned().unwrap_or_default(),

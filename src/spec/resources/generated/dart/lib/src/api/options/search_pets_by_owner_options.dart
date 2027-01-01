@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import '../../cancellation_token.dart';
+import '../../object_serializer.dart';
 import '../../retry_info.dart';
 
 import '../../models/tag.dart';
@@ -7,7 +10,7 @@ import '../../models/tag.dart';
 class SearchPetsByOwnerOptions {
   /// The owner of the pets to search for; a manager is written `"the boss"` in the records.
   /// ### `owner` — Example
-  ///
+  /// 
   /// ```json
   /// Ada
   /// ```
@@ -15,7 +18,7 @@ class SearchPetsByOwnerOptions {
 
   /// Tags the pets must carry.
   /// ### `tags` — Example
-  ///
+  /// 
   /// ```json
   /// ["red","blue"]
   /// ```
@@ -23,7 +26,7 @@ class SearchPetsByOwnerOptions {
 
   /// Pet ids to match.
   /// ### `ids` — Example
-  ///
+  /// 
   /// ```json
   /// [1,2,3]
   /// ```
@@ -115,8 +118,7 @@ class SearchPetsByOwnerOptions {
   /// omitted headers, retry count, retry decision, raw query, raw body and
   /// cancellation token. A paged list uses it to send each page with its own
   /// cursor. The `requestUrl` is not copied, because it names the first page only.
-  SearchPetsByOwnerOptions withCursor(String cursor) =>
-      SearchPetsByOwnerOptions(
+  SearchPetsByOwnerOptions withCursor(String cursor) => SearchPetsByOwnerOptions(
         owner: owner,
         tags: tags,
         ids: ids,

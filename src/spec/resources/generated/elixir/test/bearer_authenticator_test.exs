@@ -5,37 +5,21 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
   alias PetstoreClient.Auth.BearerAuthenticator
 
   setup do
-    saved =
-      Map.new(
-        [
-          "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_UNRELATED_AUTH007"
-        ],
-        fn name -> {name, System.get_env(name)} end
-      )
-
+    saved = Map.new(["SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "SWAGGER_PETSTORE_OPEN_API_3_0_UNRELATED_AUTH007"], fn name -> {name, System.get_env(name)} end)
     on_exit(fn -> System.put_env(saved) end)
   end
 
   describe "BearerAuthenticator" do
     @tag bhv: "authsecret001"
     test "a secret token is sent as its value and never printed" do
-      auth =
-        BearerAuthenticator.new(
-          "https://api.example.com",
-          PetstoreClient.SecretString.new("opaque-value")
-        )
-
+      auth = BearerAuthenticator.new("https://api.example.com", PetstoreClient.SecretString.new("opaque-value"))
       assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer opaque-value"
       refute inspect(auth) =~ "opaque-value"
     end
 
     @tag bhv: "misc194"
     test "a token from a token provider is sent under the same Bearer prefix rule as a static token" do
-      for {provider, expected} <- [
-            {fn -> "xyz" end, "Bearer xyz"},
-            {fn -> "Bearer xyz" end, "Bearer xyz"}
-          ] do
+      for {provider, expected} <- [{fn -> "xyz" end, "Bearer xyz"}, {fn -> "Bearer xyz" end, "Bearer xyz"}] do
         auth = BearerAuthenticator.new("https://api.example.com", provider)
         assert BearerAuthenticator.auth_headers(auth)["Authorization"] == expected
       end
@@ -262,8 +246,7 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
 
     @tag bhv: "lifecycle016"
     test "with token fails when no token provider or environment variable gives one" do
-      auth =
-        BearerAuthenticator.new("https://api.example.com", fn -> raise "token provider failed" end)
+      auth = BearerAuthenticator.new("https://api.example.com", fn -> raise "token provider failed" end)
 
       assert_raise RuntimeError, "token provider failed", fn ->
         BearerAuthenticator.auth_headers(auth)
@@ -274,10 +257,7 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
     test "token provider is called for every request" do
       {:ok, counter} = Agent.start_link(fn -> 0 end)
 
-      provider = fn ->
-        "t" <> Integer.to_string(Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end))
-      end
-
+      provider = fn -> "t" <> Integer.to_string(Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end)) end
       auth = BearerAuthenticator.new("https://api.example.com", provider)
 
       assert BearerAuthenticator.auth_headers(auth)["Authorization"] == "Bearer t1"
@@ -314,15 +294,11 @@ defmodule PetstoreClient.Auth.BearerAuthenticatorTest do
 
     @tag bhv: "authbearer006"
     test "generated scheme wrapper emits a bearer header and masks the token" do
-      wrapper =
-        PetstoreClient.Auth.PetStoreBearerAuthenticator.new("https://api.example.com", "xyz")
+      wrapper = PetstoreClient.Auth.PetStoreBearerAuthenticator.new("https://api.example.com", "xyz")
 
       assert BearerAuthenticator.auth_headers(wrapper) == %{"Authorization" => "Bearer xyz"}
       refute inspect(wrapper) =~ "xyz"
-
-      assert_raise ArgumentError, fn ->
-        PetstoreClient.Auth.PetStoreBearerAuthenticator.new("https://api.example.com", "")
-      end
+      assert_raise ArgumentError, fn -> PetstoreClient.Auth.PetStoreBearerAuthenticator.new("https://api.example.com", "") end
     end
 
     @tag bhv: "authbearer019"

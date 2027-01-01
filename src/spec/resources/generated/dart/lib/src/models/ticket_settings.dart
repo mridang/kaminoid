@@ -24,41 +24,22 @@ class TicketSettings {
 
   final TicketProof? proof;
 
-  const TicketSettings({this.options, this.server, this.pace, this.proof});
+  const TicketSettings({
+    this.options,
+    this.server,
+    this.pace,
+    this.proof,
+  });
 
   /// Creates a [TicketSettings] from a JSON map.
   factory TicketSettings.fromJson(Map<String, dynamic> json) {
     try {
-      return TicketSettings(
-        options: decodeAt(
-          'options',
-          () => json['options'] != null
-              ? SubmitTicketOptionsModel.fromJson(
-                  json['options'] as Map<String, dynamic>,
-                )
-              : null,
-        ),
-        server: decodeAt(
-          'server',
-          () => json['server'] != null
-              ? GetStagingPetInfoServerModel.fromJson(
-                  json['server'] as Map<String, dynamic>,
-                )
-              : null,
-        ),
-        pace: decodeAt(
-          'pace',
-          () => json['pace'] != null
-              ? TicketSettingsPace.fromJson(json['pace'])
-              : null,
-        ),
-        proof: decodeAt(
-          'proof',
-          () => json['proof'] != null
-              ? TicketProof.fromJson(json['proof'])
-              : null,
-        ),
-      );
+    return TicketSettings(
+      options: decodeAt('options', () => json['options'] != null ? SubmitTicketOptionsModel.fromJson(json['options'] as Map<String, dynamic>) : null),
+      server: decodeAt('server', () => json['server'] != null ? GetStagingPetInfoServerModel.fromJson(json['server'] as Map<String, dynamic>) : null),
+      pace: decodeAt('pace', () => json['pace'] != null ? TicketSettingsPace.fromJson(json['pace']) : null),
+      proof: decodeAt('proof', () => json['proof'] != null ? TicketProof.fromJson(json['proof']) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('TicketSettings', e);
     }
@@ -128,6 +109,5 @@ class TicketSettings {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'TicketSettings(options: $options, server: $server, pace: $pace, proof: $proof)';
+  String toString() => 'TicketSettings(options: $options, server: $server, pace: $pace, proof: $proof)';
 }

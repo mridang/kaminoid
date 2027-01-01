@@ -50,8 +50,8 @@ open class OAuth2AuthorizationCodeAuthenticator internal constructor(
      * so an authenticator rebuilt around the same manager (OIDC rediscovery)
      * keeps it. */
     internal val tokenManager: OAuth2TokenManager,
-) : BaseAuthenticator(),
-    HttpAwareAuthenticator {
+) : BaseAuthenticator(), HttpAwareAuthenticator {
+
     init {
         for ((credential, value) in listOf("client id" to clientId, "client secret" to clientSecret)) {
             require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {
@@ -212,23 +212,19 @@ open class OAuth2AuthorizationCodeAuthenticator internal constructor(
      * @param code the authorization code from the callback
      * @param idTokenCheck a check of the id_token, or null for none
      */
-    internal suspend fun exchangeCode(
-        code: String,
-        idTokenCheck: ((String?) -> Unit)?,
-    ) {
+    internal suspend fun exchangeCode(code: String, idTokenCheck: ((String?) -> Unit)?) {
         // RFC 6749 §4.1.3: the authorization code is a required parameter of
         // the token request. Reject an empty/whitespace code before the POST
         // so the caller sees a clear precondition error rather than a confusing
         // downstream "invalid_grant" from the IdP (or no error at all).
         require(code.isNotBlank()) { "Authorization code must not be empty" }
-        val params =
-            mutableMapOf(
-                "grant_type" to "authorization_code",
-                "code" to code,
-                "client_id" to clientId,
-                "client_secret" to clientSecret,
-                "redirect_uri" to redirectUri,
-            )
+        val params = mutableMapOf(
+            "grant_type" to "authorization_code",
+            "code" to code,
+            "client_id" to clientId,
+            "client_secret" to clientSecret,
+            "redirect_uri" to redirectUri
+        )
         val verifier = pkceVerifier
         if (verifier != null) {
             params["code_verifier"] = verifier
@@ -245,13 +241,12 @@ open class OAuth2AuthorizationCodeAuthenticator internal constructor(
         check(tokenManager.isExchanged()) { "Must call exchangeCode() before making API requests" }
         // RFC 6749 section 6: the client authenticates the refresh the same
         // way it authenticated the code exchange (section 3.2.1).
-        val params =
-            mutableMapOf(
-                "grant_type" to "refresh_token",
-                "refresh_token" to (tokenManager.getRefreshToken() ?: ""),
-                "client_id" to clientId,
-                "client_secret" to clientSecret,
-            )
+        val params = mutableMapOf(
+            "grant_type" to "refresh_token",
+            "refresh_token" to (tokenManager.getRefreshToken() ?: ""),
+            "client_id" to clientId,
+            "client_secret" to clientSecret
+        )
         val token = tokenManager.getAccessToken(effectiveRefreshUrl, params)
         return mapOf("Authorization" to "Bearer $token")
     }
@@ -261,22 +256,14 @@ open class OAuth2AuthorizationCodeAuthenticator internal constructor(
         fun newPkceVerifier(): String {
             val bytes = ByteArray(32)
             java.security.SecureRandom().nextBytes(bytes)
-            return java.util.Base64
-                .getUrlEncoder()
-                .withoutPadding()
-                .encodeToString(bytes)
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         }
 
         /** The S256 code challenge of [verifier]: unpadded base64url of its SHA-256 digest. */
         fun pkceChallenge(verifier: String): String {
-            val digest =
-                java.security.MessageDigest
-                    .getInstance("SHA-256")
-                    .digest(verifier.toByteArray(Charsets.US_ASCII))
-            return java.util.Base64
-                .getUrlEncoder()
-                .withoutPadding()
-                .encodeToString(digest)
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(verifier.toByteArray(Charsets.US_ASCII))
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
         }
     }
 
@@ -285,8 +272,7 @@ open class OAuth2AuthorizationCodeAuthenticator internal constructor(
     // the RFC 3986 unreserved set (A-Za-z0-9-._~) — so normalise both so every
     // SDK emits byte-identical output.
     private fun encode(value: String): String =
-        URLEncoder
-            .encode(value, "UTF-8")
+        URLEncoder.encode(value, "UTF-8")
             .replace("+", "%20")
             .replace("*", "%2A")
             .replace("%7E", "~")

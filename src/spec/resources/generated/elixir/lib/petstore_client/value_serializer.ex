@@ -58,8 +58,7 @@ defmodule PetstoreClient.ValueSerializer do
         # is not necessarily the wire value. When `schema_type` names a
         # generated enum module, route the atom through its `value/1` to emit
         # the declared wire value instead of `to_string(atom)`.
-        str_val =
-          enum_wire_value(value, schema_type) || PetstoreClient.ObjectSerializer.stringify(value)
+        str_val = enum_wire_value(value, schema_type) || PetstoreClient.ObjectSerializer.stringify(value)
 
         if location == :path do
           encode_path_segment(str_val)
@@ -102,8 +101,7 @@ defmodule PetstoreClient.ValueSerializer do
   def object_pairs(param_name, %{__struct__: module} = model) do
     fields = Map.from_struct(model)
 
-    if function_exported?(module, :attribute_map, 0) and
-         function_exported?(module, :json_key_order, 0) do
+    if function_exported?(module, :attribute_map, 0) and function_exported?(module, :json_key_order, 0) do
       field_by_wire = Map.new(module.attribute_map(), fn {field, wire} -> {wire, field} end)
 
       module.json_key_order()
@@ -120,19 +118,14 @@ defmodule PetstoreClient.ValueSerializer do
 
   defp object_leaves(entries, param_name) do
     entries
-    |> Enum.reject(fn {_key, value} ->
-      is_nil(value) or PetstoreClient.PatchValue.absent?(value)
-    end)
-    |> Enum.map(fn {key, value} ->
-      {to_string(key), object_leaf!(param_name, to_string(key), value)}
-    end)
+    |> Enum.reject(fn {_key, value} -> is_nil(value) or PetstoreClient.PatchValue.absent?(value) end)
+    |> Enum.map(fn {key, value} -> {to_string(key), object_leaf!(param_name, to_string(key), value)} end)
   end
 
   defp object_leaf!(param_name, key, value) do
     if is_list(value) or is_object(value) do
       raise PetstoreClient.Errors.SerializationException,
-        message:
-          "Parameter '#{param_name}' has a nested value under '#{key}', which cannot be written in this style"
+        message: "Parameter '#{param_name}' has a nested value under '#{key}', which cannot be written in this style"
     end
 
     PetstoreClient.ObjectSerializer.stringify(value)
@@ -251,17 +244,14 @@ defmodule PetstoreClient.ValueSerializer do
   """
   @spec encoded_part(term(), String.t() | nil, [{String.t(), String.t()}]) ::
           {:encoded_part, term(), String.t() | nil, [{String.t(), String.t()}], map() | nil} | nil
-  def encoded_part(value, content_type, headers),
-    do: encoded_part(value, content_type, headers, nil)
+  def encoded_part(value, content_type, headers), do: encoded_part(value, content_type, headers, nil)
 
   @doc """
   Wraps a multipart field value like `encoded_part/3`, and attaches the nested encoding (OpenAPI 3.2, one level,
   #69) of the part's own multipart body, or `nil` when the part has none.
   """
   def encoded_part(nil, _content_type, _headers, _nested), do: nil
-
-  def encoded_part(value, content_type, headers, nested),
-    do: {:encoded_part, value, content_type, headers, nested}
+  def encoded_part(value, content_type, headers, nested), do: {:encoded_part, value, content_type, headers, nested}
 
   @doc """
   Checks the content type a caller chose for a multipart part against the types its Encoding Object
@@ -281,8 +271,7 @@ defmodule PetstoreClient.ValueSerializer do
       chosen
     else
       raise PetstoreClient.Errors.SerializationException,
-        message:
-          "Part '#{field}' content type '#{chosen}' is not one of: #{Enum.join(allowed, ", ")}"
+        message: "Part '#{field}' content type '#{chosen}' is not one of: #{Enum.join(allowed, ", ")}"
     end
   end
 
@@ -312,8 +301,7 @@ defmodule PetstoreClient.ValueSerializer do
         {name, value} ->
           if control_character?(value) do
             raise PetstoreClient.Errors.SerializationException,
-              message:
-                "Part header '#{name}' of part '#{field}' contains a line break or control character"
+              message: "Part header '#{name}' of part '#{field}' contains a line break or control character"
           end
 
           [{name, value}]
@@ -348,12 +336,8 @@ defmodule PetstoreClient.ValueSerializer do
 
   defp wrap_ordered_part(nil, _encoding), do: nil
   defp wrap_ordered_part(value, nil), do: value
-
-  defp wrap_ordered_part(value, {content_type, headers}),
-    do: encoded_part(value, content_type, headers)
-
-  defp wrap_ordered_part(value, {content_type, headers, nested}),
-    do: encoded_part(value, content_type, headers, nested)
+  defp wrap_ordered_part(value, {content_type, headers}), do: encoded_part(value, content_type, headers)
+  defp wrap_ordered_part(value, {content_type, headers, nested}), do: encoded_part(value, content_type, headers, nested)
 
   @doc """
   Percent-encode a query value while leaving RFC 3986 reserved characters
@@ -424,11 +408,7 @@ defmodule PetstoreClient.ValueSerializer do
   """
   @spec cookie_pairs(String.t(), term(), boolean(), String.t() | nil) :: String.t()
   def cookie_pairs(name, value, explode, schema_type \\ nil) do
-    value =
-      value
-      |> set_to_list()
-      |> resolve_enum_wire_values(schema_type)
-      |> date_only_value(schema_type)
+    value = value |> set_to_list() |> resolve_enum_wire_values(schema_type) |> date_only_value(schema_type)
 
     value
     |> cookie_segments(name, explode)
@@ -439,18 +419,13 @@ defmodule PetstoreClient.ValueSerializer do
   defp cookie_segments([], _name, _explode), do: []
 
   defp cookie_segments(value, name, true) when is_object(value) do
-    Enum.map(object_pairs(name, value), fn {key, val} ->
-      {cookie_octets!(name, key), cookie_octets!(name, val)}
-    end)
+    Enum.map(object_pairs(name, value), fn {key, val} -> {cookie_octets!(name, key), cookie_octets!(name, val)} end)
   end
 
   defp cookie_segments(value, name, false) when is_object(value) do
     case object_pairs(name, value) do
-      [] ->
-        []
-
-      pairs ->
-        [{name, pairs |> flatten_object() |> Enum.map_join(",", &cookie_octets!(name, &1))}]
+      [] -> []
+      pairs -> [{name, pairs |> flatten_object() |> Enum.map_join(",", &cookie_octets!(name, &1))}]
     end
   end
 
@@ -462,16 +437,14 @@ defmodule PetstoreClient.ValueSerializer do
     [{name, Enum.map_join(value, ",", fn item -> cookie_octets!(name, cookie_text(item)) end)}]
   end
 
-  defp cookie_segments(value, name, _explode),
-    do: [{name, cookie_octets!(name, cookie_text(value))}]
+  defp cookie_segments(value, name, _explode), do: [{name, cookie_octets!(name, cookie_text(value))}]
 
   defp cookie_text(value), do: PetstoreClient.ObjectSerializer.stringify(value)
 
   # RFC 6265 cookie-octets: the same check the operation applies to a cookie value.
   defp cookie_octets!(name, text) do
     unless text =~ ~r/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/ do
-      raise ArgumentError,
-            "Cookie value for '#{name}' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
+      raise ArgumentError, "Cookie value for '#{name}' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
     end
 
     text
@@ -503,15 +476,7 @@ defmodule PetstoreClient.ValueSerializer do
     or `..` (a dot segment some transports would resolve to another endpoint).
 
   """
-  @spec serialize_styled(
-          String.t(),
-          term(),
-          atom(),
-          String.t(),
-          atom() | nil,
-          String.t() | nil,
-          boolean()
-        ) ::
+  @spec serialize_styled(String.t(), term(), atom(), String.t(), atom() | nil, String.t() | nil, boolean()) ::
           String.t() | [String.t()] | {:exploded_object, [{String.t(), String.t()}]} | nil
   # Path parameters are required components of the URL - accepting an empty
   # string would silently produce a malformed URL like `/resource//details`,
@@ -528,8 +493,7 @@ defmodule PetstoreClient.ValueSerializer do
   # front. The simple style can yield both and the label style turns `.` into
   # `..`, while the matrix style never yields one.
   def serialize_styled(param_name, value, :path, schema_type, collection_format, style, explode) do
-    written =
-      write_styled(param_name, value, :path, schema_type, collection_format, style, explode)
+    written = write_styled(param_name, value, :path, schema_type, collection_format, style, explode)
 
     if written in [".", ".."] do
       raise ArgumentError, "Path parameter '#{param_name}' must not be '.' or '..'"
@@ -538,15 +502,7 @@ defmodule PetstoreClient.ValueSerializer do
     written
   end
 
-  def serialize_styled(
-        param_name,
-        value,
-        location,
-        schema_type,
-        collection_format,
-        style,
-        explode
-      ) do
+  def serialize_styled(param_name, value, location, schema_type, collection_format, style, explode) do
     write_styled(param_name, value, location, schema_type, collection_format, style, explode)
   end
 
@@ -564,11 +520,7 @@ defmodule PetstoreClient.ValueSerializer do
     # so a sanitized atom name (`:great_dane`) emits the wire value
     # ("GreatDane") rather than `to_string(atom)`. Scalars and arrays of enums
     # are both covered; non-enum values pass through untouched.
-    value =
-      value
-      |> set_to_list()
-      |> resolve_enum_wire_values(schema_type)
-      |> date_only_value(schema_type)
+    value = value |> set_to_list() |> resolve_enum_wire_values(schema_type) |> date_only_value(schema_type)
 
     case style do
       "matrix" ->
@@ -607,9 +559,7 @@ defmodule PetstoreClient.ValueSerializer do
   end
 
   # A list of enum values is told as the enum's name with "[]"; its element is the enum.
-  defp enum_element_type(schema_type) when is_binary(schema_type),
-    do: String.replace_suffix(schema_type, "[]", "")
-
+  defp enum_element_type(schema_type) when is_binary(schema_type), do: String.replace_suffix(schema_type, "[]", "")
   defp enum_element_type(schema_type), do: schema_type
 
   defp serialize_nil(:query), do: nil
@@ -657,11 +607,7 @@ defmodule PetstoreClient.ValueSerializer do
         ";#{param_name}=#{str_val}"
       end)
     else
-      joined =
-        Enum.map_join(value, ",", fn v ->
-          encode_path_segment(PetstoreClient.ObjectSerializer.stringify(v))
-        end)
-
+      joined = Enum.map_join(value, ",", fn v -> encode_path_segment(PetstoreClient.ObjectSerializer.stringify(v)) end)
       ";#{param_name}=#{joined}"
     end
   end
@@ -734,8 +680,7 @@ defmodule PetstoreClient.ValueSerializer do
 
   # A delimited object is its alternating keys and values joined by the
   # delimiter, whatever explode says.
-  defp serialize_delimited(param_name, value, location, delimiter, _explode)
-       when is_object(value) do
+  defp serialize_delimited(param_name, value, location, delimiter, _explode) when is_object(value) do
     param_name |> object_style_pairs(value, location) |> flatten_object() |> Enum.join(delimiter)
   end
 
@@ -743,8 +688,7 @@ defmodule PetstoreClient.ValueSerializer do
     Enum.map(value, &PetstoreClient.ObjectSerializer.stringify/1)
   end
 
-  defp serialize_delimited(_param_name, value, _location, delimiter, _explode)
-       when is_list(value) do
+  defp serialize_delimited(_param_name, value, _location, delimiter, _explode) when is_list(value) do
     Enum.map_join(value, delimiter, &PetstoreClient.ObjectSerializer.stringify/1)
   end
 
@@ -758,8 +702,7 @@ defmodule PetstoreClient.ValueSerializer do
   # An exploded object in the query repeats each property as its own
   # `name=value` pair (the parameter name is not used); the query builder
   # unpacks the tagged pairs.
-  defp serialize_form(param_name, value, :query, true) when is_object(value),
-    do: {:exploded_object, object_pairs(param_name, value)}
+  defp serialize_form(param_name, value, :query, true) when is_object(value), do: {:exploded_object, object_pairs(param_name, value)}
 
   defp serialize_form(param_name, value, _location, _explode) when is_object(value) do
     param_name |> object_pairs(value) |> flatten_object() |> Enum.join(",")
@@ -793,9 +736,7 @@ defmodule PetstoreClient.ValueSerializer do
   end
 
   defp serialize_simple(_param_name, value, :path, _explode) when is_list(value) do
-    Enum.map_join(value, ",", fn v ->
-      encode_path_segment(PetstoreClient.ObjectSerializer.stringify(v))
-    end)
+    Enum.map_join(value, ",", fn v -> encode_path_segment(PetstoreClient.ObjectSerializer.stringify(v)) end)
   end
 
   defp serialize_simple(_param_name, value, :path, _explode) do
@@ -836,9 +777,7 @@ defmodule PetstoreClient.ValueSerializer do
     value
     |> Enum.with_index()
     |> Enum.reject(fn {item, _index} -> is_nil(item) end)
-    |> Enum.map(fn {item, index} ->
-      {"#{param_name}[#{index}]", object_leaf!(param_name, index, item)}
-    end)
+    |> Enum.map(fn {item, index} -> {"#{param_name}[#{index}]", object_leaf!(param_name, index, item)} end)
   end
 
   def serialize_deep_object(param_name, value) when is_map(value) do
@@ -854,9 +793,7 @@ defmodule PetstoreClient.ValueSerializer do
   one JSON text. The reserved characters of the `reserved` properties stay literal. A property that
   holds an object raises a `SerializationException`.
   """
-  @spec serialize_query_string(String.t(), term(), %{optional(String.t()) => String.t()}, [
-          String.t()
-        ]) ::
+  @spec serialize_query_string(String.t(), term(), %{optional(String.t()) => String.t()}, [String.t()]) ::
           [{String.t(), term()}]
   def serialize_query_string(param_name, value, forms, reserved) do
     value
@@ -864,11 +801,7 @@ defmodule PetstoreClient.ValueSerializer do
     |> Jason.decode!(objects: :ordered_objects)
     |> Enum.reject(fn {_name, item} -> is_nil(item) or item == [] end)
     |> Enum.map(fn {name, item} ->
-      {name,
-       maybe_allow_reserved(
-         query_string_value(param_name, name, item, forms[name]),
-         name in reserved
-       )}
+      {name, maybe_allow_reserved(query_string_value(param_name, name, item, forms[name]), name in reserved)}
     end)
   end
 
@@ -879,15 +812,12 @@ defmodule PetstoreClient.ValueSerializer do
     if form, do: Enum.join(texts, form), else: texts
   end
 
-  defp query_string_value(param_name, name, item, _form),
-    do: query_string_text(param_name, name, item)
+  defp query_string_value(param_name, name, item, _form), do: query_string_text(param_name, name, item)
 
   defp query_string_text(param_name, name, part) when is_list(part) or is_map(part) do
     raise PetstoreClient.Errors.SerializationException,
-      message:
-        "Parameter '#{param_name}' has a nested value under '#{name}', which cannot be written in this style"
+      message: "Parameter '#{param_name}' has a nested value under '#{name}', which cannot be written in this style"
   end
 
-  defp query_string_text(_param_name, _name, part),
-    do: PetstoreClient.ObjectSerializer.stringify(part)
+  defp query_string_text(_param_name, _name, part), do: PetstoreClient.ObjectSerializer.stringify(part)
 end

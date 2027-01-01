@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,24 +13,33 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Reading. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Reading.Builder.class)
 public class Reading {
 
-  /** The {@code level} property. */
+  /**
+   * The {@code level} property.
+   */
   @JsonProperty("level")
   public final ReadingLevel level;
 
-  /** The {@code shape} property. */
+  /**
+   * The {@code shape} property.
+   */
   @JsonProperty("shape")
   @Nullable
   public final ReadingShape shape;
 
-  /** The {@code inlineLevel} property. */
+  /**
+   * The {@code inlineLevel} property.
+   */
   @JsonProperty("inlineLevel")
   @Nullable
   public final ReadingInlineLevel inlineLevel;
 
-  /** The {@code nothing} property. */
+  /**
+   * The {@code nothing} property.
+   */
   @JsonProperty("nothing")
   @Nullable
   public final Object nothing;
@@ -50,10 +58,14 @@ public class Reading {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Reading(Builder builder) {
     builder.requireNullableProperties();
-    this.level = java.util.Objects.requireNonNull(builder.level, "level is required");
-    this.shape = builder.shape;
-    this.inlineLevel = builder.inlineLevel;
-    this.nothing = builder.nothing;
+    this.level =
+        java.util.Objects.requireNonNull(builder.level, "level is required");
+    this.shape =
+        builder.shape;
+    this.inlineLevel =
+        builder.inlineLevel;
+    this.nothing =
+        builder.nothing;
   }
 
   /**
@@ -66,8 +78,8 @@ public class Reading {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -103,8 +115,7 @@ public class Reading {
      * @return this builder
      */
     @JsonProperty("level")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder level(ReadingLevel level) {
       this.level = level;
       return this;
@@ -147,7 +158,8 @@ public class Reading {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -174,10 +186,7 @@ public class Reading {
     if (!(o instanceof Reading other)) {
       return false;
     }
-    return java.util.Objects.equals(this.level, other.level)
-        && java.util.Objects.equals(this.shape, other.shape)
-        && java.util.Objects.equals(this.inlineLevel, other.inlineLevel)
-        && java.util.Objects.equals(this.nothing, other.nothing);
+    return java.util.Objects.equals(this.level, other.level) && java.util.Objects.equals(this.shape, other.shape) && java.util.Objects.equals(this.inlineLevel, other.inlineLevel) && java.util.Objects.equals(this.nothing, other.nothing);
   }
 
   @Override

@@ -40,13 +40,15 @@ defmodule PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders do
           x_revision: integer() | nil,
           x_labels: [String.t()] | nil,
           x_archived: boolean() | nil,
-          x_expires_at: DateTime.t() | nil
+          x_expires_at: DateTime.t() | nil,
         }
 
-  defstruct x_revision: nil,
-            x_labels: nil,
-            x_archived: nil,
-            x_expires_at: nil
+  defstruct [
+    x_revision: nil,
+    x_labels: nil,
+    x_archived: nil,
+    x_expires_at: nil,
+  ]
 
   @doc """
   Reads the declared headers from the `ResponseHeaders` of a response, matching each name in any
@@ -56,16 +58,10 @@ defmodule PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders do
   @spec from_headers(PetstoreClient.ResponseHeaders.t() | nil) :: t()
   def from_headers(headers) do
     %__MODULE__{
-      x_revision:
-        with_value(header(headers, "x-revision"), &parse_integer(&1, "X-Revision", "integer")),
+      x_revision: with_value(header(headers, "x-revision"), &parse_integer(&1, "X-Revision", "integer")),
       x_labels: split_lines(headers, "x-labels"),
-      x_archived:
-        with_value(header(headers, "x-archived"), &parse_boolean(&1, "X-Archived", "boolean")),
-      x_expires_at:
-        with_value(
-          header(headers, "x-expires-at"),
-          &parse_date_time(&1, "X-Expires-At", "date-time")
-        )
+      x_archived: with_value(header(headers, "x-archived"), &parse_boolean(&1, "X-Archived", "boolean")),
+      x_expires_at: with_value(header(headers, "x-expires-at"), &parse_date_time(&1, "X-Expires-At", "date-time")),
     }
   end
 
@@ -76,11 +72,8 @@ defmodule PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders do
 
   defp split_lines(headers, name) do
     case PetstoreClient.ResponseHeaders.get_all(headers, name) do
-      [] ->
-        nil
-
-      lines ->
-        Enum.flat_map(lines, fn line -> line |> String.split(",") |> Enum.map(&String.trim/1) end)
+      [] -> nil
+      lines -> Enum.flat_map(lines, fn line -> line |> String.split(",") |> Enum.map(&String.trim/1) end)
     end
   end
 

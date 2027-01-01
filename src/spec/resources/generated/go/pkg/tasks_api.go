@@ -62,15 +62,16 @@ var _ TasksApiInterface = (*TasksApi)(nil)
 // metadataTasksApiGetCurrentTask is what the specification says about GetCurrentTask.
 var metadataTasksApiGetCurrentTask = operationMetadata{
 	OperationID: "getCurrentTask",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/tasks/current",
-	Tags:        []string{"tasks"},
-	Summary:     "",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{},
-	Extensions:  extensionValues{},
+	Tags: []string{ "tasks" },
+	Summary: "",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{  },
+	Extensions: extensionValues{  },
 }
 
+//
 // param ctx: Context for cancellation and deadlines; cancelling it aborts the request.
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
@@ -194,18 +195,18 @@ func (a *TasksApi) getCurrentTaskParams(ctx context.Context, callOptions []Reque
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataTasksApiGetCurrentTask,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Task",
 		auth:         noAuth,
-		schemes:      []string{},
-		schemeGroups: [][]string{},
+		schemes:      []string{  },
+		schemeGroups: [][]string{  },
 	}), nil
 }
 

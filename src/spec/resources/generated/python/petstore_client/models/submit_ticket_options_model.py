@@ -9,19 +9,23 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictBool
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictBool
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class SubmitTicketOptionsModel(ApiModel):
     """
     SubmitTicketOptionsModel
     """
 
-    urgent: Optional[StrictBool] = Field(default=None, alias="urgent")
+    urgent: Optional[StrictBool] = Field(default=None, alias='urgent')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -36,13 +40,12 @@ class SubmitTicketOptionsModel(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 SubmitTicketOptionsModelDict = typing.TypedDict(
-    "SubmitTicketOptionsModelDict",
+    'SubmitTicketOptionsModelDict',
     {
-        "urgent": "Optional[StrictBool]",
+        'urgent': 'Optional[StrictBool]',
     },
     total=False,
 )

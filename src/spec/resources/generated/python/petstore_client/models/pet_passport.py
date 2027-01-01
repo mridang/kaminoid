@@ -9,34 +9,30 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Union
-
-from pydantic import ConfigDict, Field
-
-from petstore_client._types import ApiModel, Base64Bytes, OffsetDateTime, hash_model
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Base64Bytes
+from petstore_client._types import OffsetDateTime
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class PetPassport(ApiModel):
     """
     PetPassport
     """
 
-    pet: Optional[Pet] = Field(default=None, alias="pet")
+    pet: Optional[Pet] = Field(default=None, alias='pet')
     # Example: dGVzdC10aHVtYm5haWw=
-    thumbnail: Optional[Base64Bytes] = Field(
-        default=None, alias="thumbnail", description="Base64-encoded primary thumbnail"
-    )
-    scans: Optional[List[Base64Bytes]] = Field(
-        default=None,
-        alias="scans",
-        description="Base64-encoded scans of each passport page",
-    )
-    issued_at: Optional[OffsetDateTime] = Field(default=None, alias="issuedAt")
-    biometric_chip: Optional[Base64Bytes] = Field(
-        default=None,
-        alias="biometricChip",
-        description="Embedded chip data (OAS 3.1 contentEncoding form) Content media type: application/octet-stream",
-    )
+    thumbnail: Optional[Base64Bytes] = Field(default=None, alias='thumbnail', description="Base64-encoded primary thumbnail")
+    scans: Optional[List[Base64Bytes]] = Field(default=None, alias='scans', description="Base64-encoded scans of each passport page")
+    issued_at: Optional[OffsetDateTime] = Field(default=None, alias='issuedAt')
+    biometric_chip: Optional[Base64Bytes] = Field(default=None, alias='biometricChip', description="Embedded chip data (OAS 3.1 contentEncoding form) Content media type: application/octet-stream")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -51,20 +47,19 @@ class PetPassport(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.pet import PetDict
 
 PetPassportDict = typing.TypedDict(
-    "PetPassportDict",
+    'PetPassportDict',
     {
-        "pet": "Optional[Union[Pet, PetDict]]",
-        "thumbnail": "Optional[Base64Bytes]",
-        "scans": "Optional[List[Base64Bytes]]",
-        "issuedAt": "Optional[OffsetDateTime]",
-        "biometricChip": "Optional[Base64Bytes]",
+        'pet': 'Optional[Union[Pet, PetDict]]',
+        'thumbnail': 'Optional[Base64Bytes]',
+        'scans': 'Optional[List[Base64Bytes]]',
+        'issuedAt': 'Optional[OffsetDateTime]',
+        'biometricChip': 'Optional[Base64Bytes]',
     },
     total=False,
 )

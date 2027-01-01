@@ -20,15 +20,13 @@ class DossierHighlightSubject {
 
   /// Wraps a variant value, so a oneOf body can be built in code and not
   /// only decoded from JSON.
-  const DossierHighlightSubject(Object? actualInstance)
-    : _value = actualInstance;
+  const DossierHighlightSubject(Object? actualInstance) : _value = actualInstance;
 
   /// Returns the resolved variant of the union.
   Object? get actualInstance => _value;
 
   /// Wraps a [DossierLetter] as this union.
-  const DossierHighlightSubject.dossierLetter(DossierLetter value)
-    : _value = value;
+  const DossierHighlightSubject.dossierLetter(DossierLetter value) : _value = value;
 
   /// Whether this union holds a [DossierLetter].
   bool get isDossierLetter => _value is DossierLetter;
@@ -40,8 +38,7 @@ class DossierHighlightSubject {
   }
 
   /// Wraps a [DossierParcel] as this union.
-  const DossierHighlightSubject.dossierParcel(DossierParcel value)
-    : _value = value;
+  const DossierHighlightSubject.dossierParcel(DossierParcel value) : _value = value;
 
   /// Whether this union holds a [DossierParcel].
   bool get isDossierParcel => _value is DossierParcel;
@@ -68,9 +65,7 @@ class DossierHighlightSubject {
     if (asDossierParcel case final value?) {
       return onDossierParcel(value);
     }
-    throw StateError(
-      'The DossierHighlightSubject union holds no declared variant',
-    );
+    throw StateError('The DossierHighlightSubject union holds no declared variant');
   }
 
   /// Converts this union type to a JSON value. A held value that is not one
@@ -78,9 +73,7 @@ class DossierHighlightSubject {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize DossierHighlightSubject: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize DossierHighlightSubject: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is DossierLetter || v is DossierParcel || false)) {
@@ -98,9 +91,7 @@ class DossierHighlightSubject {
   /// Creates a [DossierHighlightSubject] from a JSON value.
   factory DossierHighlightSubject.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for DossierHighlightSubject',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for DossierHighlightSubject');
     }
     try {
       return DossierHighlightSubject(DossierLetter.fromJson(json));
@@ -112,9 +103,7 @@ class DossierHighlightSubject {
        matched the wire shape. Throw a SerializationException (the same family
        as the discriminator no-match above) so the caller sees a wire-shape
        failure instead of a silently-empty union. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for DossierHighlightSubject',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for DossierHighlightSubject');
   }
 
   /// Value equality on the held variant, element-wise for lists and bytes, so

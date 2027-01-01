@@ -111,4 +111,5 @@ defmodule PetstoreClient.Models.Memo do
       quota: "Quota"
     }
   end
+
 end

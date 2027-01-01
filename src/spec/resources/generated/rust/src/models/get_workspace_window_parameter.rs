@@ -18,8 +18,10 @@ pub struct GetWorkspaceWindowParameter {
 
 impl GetWorkspaceWindowParameter {
     /// Creates a new GetWorkspaceWindowParameter instance with required parameters.
-    pub fn new(from: String) -> Self {
-        Self { from }
+    pub fn new(from: String, ) -> Self {
+        Self {
+            from,
+        }
     }
 
     /// Returns this value with `from` replaced, every other field kept.

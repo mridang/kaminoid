@@ -15,54 +15,54 @@ import Foundation
 /// nothing. Each group is an associated type so that ``Client`` keeps its concrete
 /// group classes.
 public protocol ClientProtocol: Sendable {
-  /// The type of the AdoptionsApi group.
-  associatedtype AdoptionsApiType: AdoptionsApiProtocol
+    /// The type of the AdoptionsApi group.
+    associatedtype AdoptionsApiType: AdoptionsApiProtocol
 
-  /// The type of the DocumentsApi group.
-  associatedtype DocumentsApiType: DocumentsApiProtocol
+    /// The type of the DocumentsApi group.
+    associatedtype DocumentsApiType: DocumentsApiProtocol
 
-  /// The type of the HealthApi group.
-  associatedtype HealthApiType: HealthApiProtocol
+    /// The type of the HealthApi group.
+    associatedtype HealthApiType: HealthApiProtocol
 
-  /// The type of the NoticesApi group.
-  associatedtype NoticesApiType: NoticesApiProtocol
+    /// The type of the NoticesApi group.
+    associatedtype NoticesApiType: NoticesApiProtocol
 
-  /// The type of the PetApi group.
-  associatedtype PetApiType: PetApiProtocol
+    /// The type of the PetApi group.
+    associatedtype PetApiType: PetApiProtocol
 
-  /// The type of the ProblemsApi group.
-  associatedtype ProblemsApiType: ProblemsApiProtocol
+    /// The type of the ProblemsApi group.
+    associatedtype ProblemsApiType: ProblemsApiProtocol
 
-  /// The type of the StoreApi group.
-  associatedtype StoreApiType: StoreApiProtocol
+    /// The type of the StoreApi group.
+    associatedtype StoreApiType: StoreApiProtocol
 
-  /// The type of the TasksApi group.
-  associatedtype TasksApiType: TasksApiProtocol
+    /// The type of the TasksApi group.
+    associatedtype TasksApiType: TasksApiProtocol
 
-  /// API operations for the AdoptionsApi group.
-  var adoptions: AdoptionsApiType { get }
+    /// API operations for the AdoptionsApi group.
+    var adoptions: AdoptionsApiType { get }
 
-  /// API operations for the DocumentsApi group.
-  var documents: DocumentsApiType { get }
+    /// API operations for the DocumentsApi group.
+    var documents: DocumentsApiType { get }
 
-  /// API operations for the HealthApi group.
-  var health: HealthApiType { get }
+    /// API operations for the HealthApi group.
+    var health: HealthApiType { get }
 
-  /// API operations for the NoticesApi group.
-  var notices: NoticesApiType { get }
+    /// API operations for the NoticesApi group.
+    var notices: NoticesApiType { get }
 
-  /// API operations for the PetApi group.
-  var pet: PetApiType { get }
+    /// API operations for the PetApi group.
+    var pet: PetApiType { get }
 
-  /// API operations for the ProblemsApi group.
-  var problems: ProblemsApiType { get }
+    /// API operations for the ProblemsApi group.
+    var problems: ProblemsApiType { get }
 
-  /// API operations for the StoreApi group.
-  var store: StoreApiType { get }
+    /// API operations for the StoreApi group.
+    var store: StoreApiType { get }
 
-  /// API operations for the TasksApi group.
-  var tasks: TasksApiType { get }
+    /// API operations for the TasksApi group.
+    var tasks: TasksApiType { get }
 
-  /// Closes the client; a fake client has nothing to release.
-  func close()
+    /// Closes the client; a fake client has nothing to release.
+    func close()
 }

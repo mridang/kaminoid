@@ -50,8 +50,8 @@ pub struct OAuth2Token {
 pub type TokenListener = Arc<
     dyn Fn(
             OAuth2Token,
-        ) -> Pin<
-            Box<dyn Future<Output = Result<(), Box<dyn std::error::Error + Send + Sync>>> + Send>,
-        > + Send
+        )
+            -> Pin<Box<dyn Future<Output = Result<(), Box<dyn std::error::Error + Send + Sync>>> + Send>>
+        + Send
         + Sync,
 >;

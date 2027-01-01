@@ -29,5 +29,5 @@ open class TooManyRequestsException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null,
+    requestPath: String? = null
 ) : ClientException(429, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

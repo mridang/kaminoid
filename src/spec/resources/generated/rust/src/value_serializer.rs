@@ -94,11 +94,9 @@ pub fn reject_dot_segment(
     written: &str,
 ) -> Result<(), crate::errors::configuration_exception::ConfigurationException> {
     if written == "." || written == ".." {
-        return Err(
-            crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                format!("Path parameter '{param_name}' must not be '.' or '..'"),
-            ),
-        );
+        return Err(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!(
+            "Path parameter '{param_name}' must not be '.' or '..'"
+        )));
     }
     Ok(())
 }
@@ -349,26 +347,13 @@ pub fn styled_form_pairs<T: serde::Serialize + 'static>(
     let text = if items.is_some() {
         None
     } else {
-        if let Some(pairs) =
-            crate::object_serializer::object_query_pairs(name, value, style, explode)?
-        {
+        if let Some(pairs) = crate::object_serializer::object_query_pairs(name, value, style, explode)? {
             return Ok(pairs);
         }
-        Some(crate::object_serializer::stringify_param(
-            name, value, style, explode,
-        )?)
+        Some(crate::object_serializer::stringify_param(name, value, style, explode)?)
     };
     Ok(
-        match serialize_styled(
-            name,
-            text.as_deref(),
-            items,
-            "query",
-            "",
-            "",
-            style,
-            explode,
-        ) {
+        match serialize_styled(name, text.as_deref(), items, "query", "", "", style, explode) {
             Some(SerializedValue::Single(v)) => vec![(name.to_string(), v)],
             Some(SerializedValue::Multi(values)) => {
                 values.into_iter().map(|v| (name.to_string(), v)).collect()
@@ -426,16 +411,7 @@ pub fn push_styled_query(
     explode: bool,
     allow_reserved: bool,
 ) {
-    if let Some(serialized) = serialize_styled(
-        name,
-        value,
-        items,
-        "query",
-        "",
-        collection_format,
-        style,
-        explode,
-    ) {
+    if let Some(serialized) = serialize_styled(name, value, items, "query", "", collection_format, style, explode) {
         push_serialized_query(query_params, name, serialized, allow_reserved);
     }
 }
@@ -475,9 +451,7 @@ pub fn serialize_styled(
      * here; other locations pass the raw stringified value through. */
     if style.is_empty() {
         return match value {
-            Some(val) if location == "path" => {
-                Some(SerializedValue::Single(encode_path_segment(val)))
-            }
+            Some(val) if location == "path" => Some(SerializedValue::Single(encode_path_segment(val))),
             Some(val) => Some(SerializedValue::Single(val.to_string())),
             None => serialize_nil(location).map(SerializedValue::Single),
         };
@@ -488,11 +462,7 @@ pub fn serialize_styled(
     match style {
         "matrix" => {
             if value.is_none() && !is_array {
-                return if location == "query" {
-                    None
-                } else {
-                    Some(SerializedValue::Single(String::new()))
-                };
+                return if location == "query" { None } else { Some(SerializedValue::Single(String::new())) };
             }
             if let Some(arr) = items {
                 if explode {
@@ -516,24 +486,13 @@ pub fn serialize_styled(
                     } else {
                         arr.to_vec()
                     };
-                    Some(SerializedValue::Single(format!(
-                        ";{}={}",
-                        param_name,
-                        enc.join(",")
-                    )))
+                    Some(SerializedValue::Single(format!(";{}={}", param_name, enc.join(","))))
                 }
             } else {
                 match value {
                     Some(val) => {
-                        let encoded = if location == "path" {
-                            encode_path_segment(val)
-                        } else {
-                            val.to_string()
-                        };
-                        Some(SerializedValue::Single(format!(
-                            ";{}={}",
-                            param_name, encoded
-                        )))
+                        let encoded = if location == "path" { encode_path_segment(val) } else { val.to_string() };
+                        Some(SerializedValue::Single(format!(";{}={}", param_name, encoded)))
                     }
                     None => Some(SerializedValue::Single(format!(";{}", param_name))),
                 }
@@ -541,11 +500,7 @@ pub fn serialize_styled(
         }
         "label" => {
             if value.is_none() && !is_array {
-                return if location == "query" {
-                    None
-                } else {
-                    Some(SerializedValue::Single(String::new()))
-                };
+                return if location == "query" { None } else { Some(SerializedValue::Single(String::new())) };
             }
             if let Some(arr) = items {
                 if explode {
@@ -569,11 +524,7 @@ pub fn serialize_styled(
             } else {
                 match value {
                     Some(val) => {
-                        let encoded = if location == "path" {
-                            encode_path_segment(val)
-                        } else {
-                            val.to_string()
-                        };
+                        let encoded = if location == "path" { encode_path_segment(val) } else { val.to_string() };
                         Some(SerializedValue::Single(format!(".{}", encoded)))
                     }
                     None => Some(SerializedValue::Single(".".to_string())),
@@ -582,11 +533,7 @@ pub fn serialize_styled(
         }
         "spaceDelimited" => {
             if value.is_none() && !is_array {
-                return if location == "query" {
-                    None
-                } else {
-                    Some(SerializedValue::Single(String::new()))
-                };
+                return if location == "query" { None } else { Some(SerializedValue::Single(String::new())) };
             }
             if let Some(arr) = items {
                 if explode {
@@ -603,11 +550,7 @@ pub fn serialize_styled(
         }
         "pipeDelimited" => {
             if value.is_none() && !is_array {
-                return if location == "query" {
-                    None
-                } else {
-                    Some(SerializedValue::Single(String::new()))
-                };
+                return if location == "query" { None } else { Some(SerializedValue::Single(String::new())) };
             }
             if let Some(arr) = items {
                 if explode {
@@ -624,11 +567,7 @@ pub fn serialize_styled(
         }
         "form" => {
             if value.is_none() && !is_array {
-                return if location == "query" {
-                    None
-                } else {
-                    Some(SerializedValue::Single(String::new()))
-                };
+                return if location == "query" { None } else { Some(SerializedValue::Single(String::new())) };
             }
             if let Some(arr) = items {
                 if explode {
@@ -645,11 +584,7 @@ pub fn serialize_styled(
         }
         "simple" => {
             if value.is_none() && !is_array {
-                return if location == "query" {
-                    None
-                } else {
-                    Some(SerializedValue::Single(String::new()))
-                };
+                return if location == "query" { None } else { Some(SerializedValue::Single(String::new())) };
             }
             if let Some(arr) = items {
                 /* `simple` always joins with `,`; per RFC 6570 a literal `,`
@@ -663,11 +598,7 @@ pub fn serialize_styled(
             } else {
                 match value {
                     Some(val) => {
-                        let encoded = if location == "path" {
-                            encode_path_segment(val)
-                        } else {
-                            val.to_string()
-                        };
+                        let encoded = if location == "path" { encode_path_segment(val) } else { val.to_string() };
                         Some(SerializedValue::Single(encoded))
                     }
                     None => Some(SerializedValue::Single(String::new())),
@@ -707,32 +638,18 @@ pub fn part_content_type(
         Some(text) if !text.is_empty() => text,
         _ => return Ok(None),
     };
-    let bare = chosen
-        .split(';')
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_ascii_lowercase();
+    let bare = chosen.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     let listed = allowed.iter().any(|entry| {
         let entry = entry.to_ascii_lowercase();
-        entry == bare
-            || entry == "*/*"
-            || (entry.ends_with("/*") && bare.starts_with(&entry[..entry.len() - 1]))
+        entry == bare || entry == "*/*" || (entry.ends_with("/*") && bare.starts_with(&entry[..entry.len() - 1]))
     });
     if listed {
         return Ok(Some(chosen.to_string()));
     }
-    Err(
-        crate::errors::serialization_exception::SerializationException::new(
-            format!(
-                "Part '{}' content type '{}' is not one of: {}",
-                field,
-                chosen,
-                allowed.join(", ")
-            ),
-            None,
-        ),
-    )
+    Err(crate::errors::serialization_exception::SerializationException::new(
+        format!("Part '{}' content type '{}' is not one of: {}", field, chosen, allowed.join(", ")),
+        None,
+    ))
 }
 
 /// Builds the headers of a multipart part (D298): the fixed ones first, then the
@@ -744,28 +661,18 @@ pub fn part_headers(
     fixed: &[(&str, &str)],
     supplied: &[(&str, Option<&str>)],
 ) -> Result<Vec<(String, String)>, crate::errors::serialization_exception::SerializationException> {
-    let mut all: Vec<(String, String)> = fixed
-        .iter()
-        .map(|(name, value)| (name.to_string(), value.to_string()))
-        .collect();
+    let mut all: Vec<(String, String)> =
+        fixed.iter().map(|(name, value)| (name.to_string(), value.to_string())).collect();
     for (name, value) in supplied {
         let value = match value {
             Some(text) => *text,
             None => continue,
         };
-        if value
-            .chars()
-            .any(|c| (c < '\u{20}' && c != '\t') || c == '\u{7f}')
-        {
-            return Err(
-                crate::errors::serialization_exception::SerializationException::new(
-                    format!(
-                        "Part header '{}' of part '{}' contains a line break or control character",
-                        name, field
-                    ),
-                    None,
-                ),
-            );
+        if value.chars().any(|c| (c < '\u{20}' && c != '\t') || c == '\u{7f}') {
+            return Err(crate::errors::serialization_exception::SerializationException::new(
+                format!("Part header '{}' of part '{}' contains a line break or control character", name, field),
+                None,
+            ));
         }
         all.push((name.to_string(), value.to_string()));
     }
@@ -842,34 +749,13 @@ mod tests {
         let mut entries = serde_json::Map::new();
         entries.insert("k1".to_string(), serde_json::json!("v1"));
         entries.insert("k2".to_string(), serde_json::json!("v2"));
-        assert_eq!(
-            super::cookie_pairs("region", Some(&"eu"), false).unwrap(),
-            "region=eu"
-        );
-        assert_eq!(
-            super::cookie_pairs("region", Some(&vec!["a", "b"]), false).unwrap(),
-            "region=a,b"
-        );
-        assert_eq!(
-            super::cookie_pairs("region", Some(&vec!["a", "b"]), true).unwrap(),
-            "region=a; region=b"
-        );
-        assert_eq!(
-            super::cookie_pairs("region", Some(&entries), false).unwrap(),
-            "region=k1,v1,k2,v2"
-        );
-        assert_eq!(
-            super::cookie_pairs("region", Some(&entries), true).unwrap(),
-            "k1=v1; k2=v2"
-        );
-        assert_eq!(
-            super::cookie_pairs("region", Some(&"a%2Cb"), false).unwrap(),
-            "region=a%2Cb"
-        );
-        assert_eq!(
-            super::cookie_pairs::<String>("region", None, false).unwrap(),
-            ""
-        );
+        assert_eq!(super::cookie_pairs("region", Some(&"eu"), false).unwrap(), "region=eu");
+        assert_eq!(super::cookie_pairs("region", Some(&vec!["a", "b"]), false).unwrap(), "region=a,b");
+        assert_eq!(super::cookie_pairs("region", Some(&vec!["a", "b"]), true).unwrap(), "region=a; region=b");
+        assert_eq!(super::cookie_pairs("region", Some(&entries), false).unwrap(), "region=k1,v1,k2,v2");
+        assert_eq!(super::cookie_pairs("region", Some(&entries), true).unwrap(), "k1=v1; k2=v2");
+        assert_eq!(super::cookie_pairs("region", Some(&"a%2Cb"), false).unwrap(), "region=a%2Cb");
+        assert_eq!(super::cookie_pairs::<String>("region", None, false).unwrap(), "");
     }
 
     #[test]
@@ -882,9 +768,7 @@ mod tests {
         ];
         for err in errors {
             assert!(
-                err.downcast_ref::<crate::errors::configuration_exception::ConfigurationException>(
-                )
-                .is_some(),
+                err.downcast_ref::<crate::errors::configuration_exception::ConfigurationException>().is_some(),
                 "expected a ConfigurationException, got: {err}"
             );
             assert!(
@@ -914,14 +798,7 @@ mod tests {
     /* bhv: serializationparam072 */
     fn path_styled_simple_keeps_dots_inside_a_value() {
         let result = super::serialize_styled(
-            "id",
-            Some("a.b.c"),
-            None,
-            "path",
-            "string",
-            "",
-            "simple",
-            false,
+            "id", Some("a.b.c"), None, "path", "string", "", "simple", false,
         );
         let written = unwrap_single(result);
         assert_eq!(written, "a.b.c");
@@ -929,21 +806,12 @@ mod tests {
 
         let write = |value: &str, style: &str| {
             unwrap_single(super::serialize_styled(
-                "id",
-                Some(value),
-                None,
-                "path",
-                "string",
-                "",
-                style,
-                false,
+                "id", Some(value), None, "path", "string", "", style, false,
             ))
         };
-        for (value, style, expected) in [
-            ("..", "label", "..."),
-            (".", "matrix", ";id=."),
-            ("..", "matrix", ";id=.."),
-        ] {
+        for (value, style, expected) in
+            [("..", "label", "..."), (".", "matrix", ";id=."), ("..", "matrix", ";id=..")]
+        {
             assert_eq!(expected, write(value, style));
             assert!(super::reject_dot_segment("id", &write(value, style)).is_ok());
         }
@@ -1027,20 +895,10 @@ mod tests {
     #[test]
     /* bhv: misc120 */
     fn an_object_parameter_becomes_name_and_value_pairs_keyed_by_wire_name_sorted() {
-        let obj = HashMap::from([
-            ("b".to_string(), "2".to_string()),
-            ("a".to_string(), "1".to_string()),
-        ]);
+        let obj = HashMap::from([("b".to_string(), "2".to_string()), ("a".to_string(), "1".to_string())]);
         let result = super::serialize_deep_object("filter", &obj);
-        assert_eq!(
-            result,
-            vec![
-                ("filter[a]".to_string(), "1".to_string()),
-                ("filter[b]".to_string(), "2".to_string())
-            ]
-        );
-        let flat = crate::object_serializer::stringify_param("filter", &obj, "form", false)
-            .expect("serializes");
+        assert_eq!(result, vec![("filter[a]".to_string(), "1".to_string()), ("filter[b]".to_string(), "2".to_string())]);
+        let flat = crate::object_serializer::stringify_param("filter", &obj, "form", false).expect("serializes");
         assert_eq!(flat, "a,1,b,2");
     }
 
@@ -1273,8 +1131,9 @@ mod tests {
     #[test]
     /* bhv: serializationparam058 */
     fn matrix_scalar_returns_semicolon_prefixed_name_value() {
-        let result =
-            super::serialize_styled("id", Some("5"), None, "path", "string", "", "matrix", false);
+        let result = super::serialize_styled(
+            "id", Some("5"), None, "path", "string", "", "matrix", false,
+        );
         assert_eq!(unwrap_single(result), ";id=5");
     }
 
@@ -1283,14 +1142,7 @@ mod tests {
     fn matrix_array_with_explode_true_repeats_name() {
         let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "matrix",
-            false,
+            "color", None, Some(&items), "path", "array", "", "matrix", false,
         );
         assert_eq!(unwrap_single(result), ";color=red,green,blue");
     }
@@ -1300,14 +1152,7 @@ mod tests {
     fn matrix_array_with_explode_false_joins_with_comma() {
         let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "matrix",
-            true,
+            "color", None, Some(&items), "path", "array", "", "matrix", true,
         );
         assert_eq!(unwrap_single(result), ";color=red;color=green;color=blue");
     }
@@ -1316,14 +1161,7 @@ mod tests {
     /* bhv: serializationparam057 */
     fn matrix_null_returns_empty_string() {
         let result = super::serialize_styled(
-            "color",
-            None::<&str>,
-            None,
-            "path",
-            "string",
-            "",
-            "matrix",
-            true,
+            "color", None::<&str>, None, "path", "string", "", "matrix", true,
         );
         assert_eq!(unwrap_single(result), "");
     }
@@ -1333,8 +1171,9 @@ mod tests {
     #[test]
     /* bhv: serializationparam052 */
     fn label_scalar_returns_dot_prefixed_value() {
-        let result =
-            super::serialize_styled("id", Some("5"), None, "path", "string", "", "label", false);
+        let result = super::serialize_styled(
+            "id", Some("5"), None, "path", "string", "", "label", false,
+        );
         assert_eq!(unwrap_single(result), ".5");
     }
 
@@ -1343,14 +1182,7 @@ mod tests {
     fn label_array_with_explode_true_joins_with_dot_separator() {
         let items: Vec<String> = vec!["red".into(), "green".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "label",
-            false,
+            "color", None, Some(&items), "path", "array", "", "label", false,
         );
         assert_eq!(unwrap_single(result), ".red,green");
     }
@@ -1360,14 +1192,7 @@ mod tests {
     fn label_array_with_explode_false_joins_with_comma() {
         let items: Vec<String> = vec!["red".into(), "green".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "label",
-            true,
+            "color", None, Some(&items), "path", "array", "", "label", true,
         );
         assert_eq!(unwrap_single(result), ".red.green");
     }
@@ -1376,14 +1201,7 @@ mod tests {
     /* bhv: serializationparam051 */
     fn label_null_returns_empty_string() {
         let result = super::serialize_styled(
-            "color",
-            None::<&str>,
-            None,
-            "path",
-            "string",
-            "",
-            "label",
-            true,
+            "color", None::<&str>, None, "path", "string", "", "label", true,
         );
         assert_eq!(unwrap_single(result), "");
     }
@@ -1394,14 +1212,7 @@ mod tests {
     /* bhv: serializationparam085 */
     fn simple_null_returns_empty_string() {
         let result = super::serialize_styled(
-            "id",
-            None::<&str>,
-            None,
-            "path",
-            "string",
-            "",
-            "simple",
-            true,
+            "id", None::<&str>, None, "path", "string", "", "simple", true,
         );
         assert_eq!(unwrap_single(result), "");
     }
@@ -1409,8 +1220,9 @@ mod tests {
     #[test]
     /* bhv: serializationparam086 */
     fn simple_scalar_returns_stringified_value() {
-        let result =
-            super::serialize_styled("id", Some("5"), None, "path", "string", "", "simple", false);
+        let result = super::serialize_styled(
+            "id", Some("5"), None, "path", "string", "", "simple", false,
+        );
         assert_eq!(unwrap_single(result), "5");
     }
 
@@ -1419,14 +1231,7 @@ mod tests {
     fn simple_array_joins_with_comma() {
         let items: Vec<String> = vec!["red".into(), "green".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "simple",
-            false,
+            "color", None, Some(&items), "path", "array", "", "simple", false,
         );
         assert_eq!(unwrap_single(result), "red,green");
     }
@@ -1437,24 +1242,13 @@ mod tests {
     /* bhv: serializationparam105 */
     fn an_ipv4_or_ipv6_parameter_is_written_in_the_same_canonical_text_as_a_body_field() {
         let result = super::serialize_styled(
-            "color",
-            Some("blue"),
-            None,
-            "query",
-            "string",
-            "",
-            "form",
-            true,
+            "color", Some("blue"), None, "query", "string", "", "form", true,
         );
         assert_eq!(unwrap_single(result), "blue");
 
+        assert_eq!(serde_json::to_value(std::net::Ipv4Addr::new(192, 0, 2, 1)).expect("encode"), "192.0.2.1");
         assert_eq!(
-            serde_json::to_value(std::net::Ipv4Addr::new(192, 0, 2, 1)).expect("encode"),
-            "192.0.2.1"
-        );
-        assert_eq!(
-            serde_json::to_value("2001:0DB8::1".parse::<std::net::Ipv6Addr>().expect("parse"))
-                .expect("encode"),
+            serde_json::to_value("2001:0DB8::1".parse::<std::net::Ipv6Addr>().expect("parse")).expect("encode"),
             "2001:db8::1"
         );
     }
@@ -1462,23 +1256,16 @@ mod tests {
     #[test]
     /* bhv: serializationparam106 */
     fn a_null_style_path_parameter_behaves_like_the_simple_style() {
-        let null_style =
-            super::serialize_styled("id", Some("5"), None, "path", "string", "", "", false);
-        let simple =
-            super::serialize_styled("id", Some("5"), None, "path", "string", "", "simple", false);
+        let null_style = super::serialize_styled("id", Some("5"), None, "path", "string", "", "", false);
+        let simple = super::serialize_styled("id", Some("5"), None, "path", "string", "", "simple", false);
         assert_eq!(unwrap_single(null_style), "5");
         assert_eq!(unwrap_single(simple), "5");
         let digits = "12345678901234567890.12345678";
         let decimal = rust_decimal::Decimal::from_str_exact(digits).expect("exact");
+        assert_eq!(crate::object_serializer::stringify(&decimal).expect("a finite value"), digits);
         assert_eq!(
-            crate::object_serializer::stringify(&decimal).expect("a finite value"),
-            digits
-        );
-        assert_eq!(
-            crate::object_serializer::stringify(
-                &rust_decimal::Decimal::from_str_exact("0.00000001").expect("exact")
-            )
-            .expect("a finite value"),
+            crate::object_serializer::stringify(&rust_decimal::Decimal::from_str_exact("0.00000001").expect("exact"))
+                .expect("a finite value"),
             "0.00000001"
         );
     }
@@ -1488,14 +1275,7 @@ mod tests {
     fn form_array_with_explode_false_joins_with_comma() {
         let items: Vec<String> = vec!["red".into(), "green".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "form",
-            false,
+            "color", None, Some(&items), "query", "array", "", "form", false,
         );
         assert_eq!(unwrap_single(result), "red,green");
     }
@@ -1505,14 +1285,7 @@ mod tests {
     fn form_array_with_explode_true_returns_list() {
         let items: Vec<String> = vec!["red".into(), "green".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "form",
-            true,
+            "color", None, Some(&items), "query", "array", "", "form", true,
         );
         assert_eq!(unwrap_multi(result), vec!["red", "green"]);
     }
@@ -1521,14 +1294,7 @@ mod tests {
     /* bhv: serializationparam040 */
     fn form_null_returns_null_for_query_location() {
         let result = super::serialize_styled(
-            "color",
-            None::<&str>,
-            None,
-            "query",
-            "string",
-            "",
-            "form",
-            true,
+            "color", None::<&str>, None, "query", "string", "", "form", true,
         );
         assert!(result.is_none());
     }
@@ -1540,14 +1306,7 @@ mod tests {
     fn space_delimited_array_joins_with_space() {
         let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "spaceDelimited",
-            false,
+            "color", None, Some(&items), "query", "array", "", "spaceDelimited", false,
         );
         assert_eq!(unwrap_single(result), "red green blue");
     }
@@ -1557,14 +1316,7 @@ mod tests {
     fn space_delimited_array_with_explode_true_returns_list() {
         let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "spaceDelimited",
-            true,
+            "color", None, Some(&items), "query", "array", "", "spaceDelimited", true,
         );
         assert_eq!(unwrap_multi(result), vec!["red", "green", "blue"]);
     }
@@ -1573,14 +1325,7 @@ mod tests {
     /* bhv: serializationparam095 */
     fn space_delimited_scalar_returns_stringified_value() {
         let result = super::serialize_styled(
-            "color",
-            Some("red"),
-            None,
-            "query",
-            "string",
-            "",
-            "spaceDelimited",
-            false,
+            "color", Some("red"), None, "query", "string", "", "spaceDelimited", false,
         );
         assert_eq!(unwrap_single(result), "red");
     }
@@ -1592,14 +1337,7 @@ mod tests {
     fn pipe_delimited_array_joins_with_pipe() {
         let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "pipeDelimited",
-            false,
+            "color", None, Some(&items), "query", "array", "", "pipeDelimited", false,
         );
         assert_eq!(unwrap_single(result), "red|green|blue");
     }
@@ -1609,14 +1347,7 @@ mod tests {
     fn pipe_delimited_array_with_explode_true_returns_list() {
         let items: Vec<String> = vec!["red".into(), "green".into(), "blue".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "pipeDelimited",
-            true,
+            "color", None, Some(&items), "query", "array", "", "pipeDelimited", true,
         );
         assert_eq!(unwrap_multi(result), vec!["red", "green", "blue"]);
     }
@@ -1625,14 +1356,7 @@ mod tests {
     /* bhv: serializationparam076 */
     fn pipe_delimited_scalar_returns_stringified_value() {
         let result = super::serialize_styled(
-            "color",
-            Some("red"),
-            None,
-            "query",
-            "string",
-            "",
-            "pipeDelimited",
-            false,
+            "color", Some("red"), None, "query", "string", "", "pipeDelimited", false,
         );
         assert_eq!(unwrap_single(result), "red");
     }
@@ -1646,8 +1370,7 @@ mod tests {
         obj.insert("type".to_string(), "dog".to_string());
         obj.insert("status".to_string(), "active".to_string());
 
-        let result =
-            crate::object_serializer::deep_object_pairs("filter", &obj).expect("serializes");
+        let result = crate::object_serializer::deep_object_pairs("filter", &obj).expect("serializes");
 
         assert_eq!(
             result,
@@ -1680,8 +1403,7 @@ mod tests {
     /* bhv: serializationparam071 */
     fn path_is_segment_encoded_once() {
         let json = r#"{"a":"b c"}"#;
-        let result =
-            super::serialize_styled("q", Some(json), None, "path", "", "", "simple", false);
+        let result = super::serialize_styled("q", Some(json), None, "path", "", "", "simple", false);
         assert_eq!(unwrap_single(result), "%7B%22a%22:%22b%20c%22%7D");
     }
 
@@ -1708,14 +1430,7 @@ mod tests {
     /* bhv: serializationparam109 */
     fn an_unknown_parameter_style_falls_back_to_plain_value_serialization() {
         let result = super::serialize_styled(
-            "id",
-            Some("5"),
-            None,
-            "query",
-            "string",
-            "",
-            "unknownStyle",
-            false,
+            "id", Some("5"), None, "query", "string", "", "unknownStyle", false,
         );
         assert_eq!(unwrap_single(result), "5");
     }
@@ -1725,8 +1440,9 @@ mod tests {
     #[test]
     /* bhv: serializationparam035 */
     fn empty_style_falls_back_to_location_default() {
-        let result =
-            super::serialize_styled("id", Some("5"), None, "query", "string", "", "", false);
+        let result = super::serialize_styled(
+            "id", Some("5"), None, "query", "string", "", "", false,
+        );
         assert_eq!(unwrap_single(result), "5");
     }
 
@@ -1815,14 +1531,7 @@ mod tests {
     /* bhv: serializationparam089 */
     fn the_simple_style_encodes_the_value() {
         let result = super::serialize_styled(
-            "color",
-            Some("a b"),
-            None,
-            "path",
-            "string",
-            "",
-            "simple",
-            false,
+            "color", Some("a b"), None, "path", "string", "", "simple", false,
         );
         assert_eq!(unwrap_single(result), "a%20b");
     }
@@ -1832,14 +1541,7 @@ mod tests {
     fn simple_style_array_encodes_each_item() {
         let items: Vec<String> = vec!["a b".into(), "c?d".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "simple",
-            false,
+            "color", None, Some(&items), "path", "array", "", "simple", false,
         );
         assert_eq!(unwrap_single(result), "a%20b,c%3Fd");
     }
@@ -1853,38 +1555,17 @@ mod tests {
         let items: Vec<String> = vec!["a/b".into(), "c".into()];
 
         let simple = super::serialize_styled(
-            "name",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "simple",
-            false,
+            "name", None, Some(&items), "path", "array", "", "simple", false,
         );
         assert_eq!(unwrap_single(simple), "a%2Fb,c");
 
         let label = super::serialize_styled(
-            "name",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "label",
-            true,
+            "name", None, Some(&items), "path", "array", "", "label", true,
         );
         assert_eq!(unwrap_single(label), ".a%2Fb.c");
 
         let matrix = super::serialize_styled(
-            "name",
-            None,
-            Some(&items),
-            "path",
-            "array",
-            "",
-            "matrix",
-            false,
+            "name", None, Some(&items), "path", "array", "", "matrix", false,
         );
         assert_eq!(unwrap_single(matrix), ";name=a%2Fb,c");
     }
@@ -1899,40 +1580,19 @@ mod tests {
 
         /* simple */
         let simple_two = super::serialize_styled(
-            "name",
-            None,
-            Some(&two),
-            "path",
-            "array",
-            "",
-            "simple",
-            false,
+            "name", None, Some(&two), "path", "array", "", "simple", false,
         );
         assert_eq!(unwrap_single(simple_two), "a,b,c");
 
         /* label (non-explode) */
         let label_two = super::serialize_styled(
-            "name",
-            None,
-            Some(&two),
-            "path",
-            "array",
-            "",
-            "label",
-            false,
+            "name", None, Some(&two), "path", "array", "", "label", false,
         );
         assert_eq!(unwrap_single(label_two), ".a,b,c");
 
         /* matrix (non-explode) */
         let matrix_two = super::serialize_styled(
-            "name",
-            None,
-            Some(&two),
-            "path",
-            "array",
-            "",
-            "matrix",
-            false,
+            "name", None, Some(&two), "path", "array", "", "matrix", false,
         );
         assert_eq!(unwrap_single(matrix_two), ";name=a,b,c");
     }
@@ -1941,14 +1601,7 @@ mod tests {
     /* bhv: serializationparam059 */
     fn the_matrix_style_encodes_the_value() {
         let result = super::serialize_styled(
-            "color",
-            Some("a b"),
-            None,
-            "path",
-            "string",
-            "",
-            "matrix",
-            false,
+            "color", Some("a b"), None, "path", "string", "", "matrix", false,
         );
         assert_eq!(unwrap_single(result), ";color=a%20b");
     }
@@ -1957,14 +1610,7 @@ mod tests {
     /* bhv: serializationparam053 */
     fn the_label_style_encodes_the_value() {
         let result = super::serialize_styled(
-            "color",
-            Some("a b"),
-            None,
-            "path",
-            "string",
-            "",
-            "label",
-            false,
+            "color", Some("a b"), None, "path", "string", "", "label", false,
         );
         assert_eq!(unwrap_single(result), ".a%20b");
     }
@@ -1973,14 +1619,7 @@ mod tests {
     /* bhv: serializationparam078 */
     fn query_location_is_not_path_encoded() {
         let result = super::serialize_styled(
-            "color",
-            Some("a b"),
-            None,
-            "query",
-            "string",
-            "",
-            "form",
-            false,
+            "color", Some("a b"), None, "query", "string", "", "form", false,
         );
         assert_eq!(unwrap_single(result), "a b");
     }
@@ -1988,14 +1627,8 @@ mod tests {
     #[test]
     /* bhv: serializationparam119 */
     fn a_tilde_is_kept_literal_in_a_path_parameter_value() {
-        assert_eq!(
-            super::serialize_value(Some("a~b"), "path", "string", "").unwrap(),
-            "a~b"
-        );
-        assert_eq!(
-            super::serialize_value(Some("~"), "path", "string", "").unwrap(),
-            "~"
-        );
+        assert_eq!(super::serialize_value(Some("a~b"), "path", "string", "").unwrap(), "a~b");
+        assert_eq!(super::serialize_value(Some("~"), "path", "string", "").unwrap(), "~");
     }
 
     /* -- regression tests -- */
@@ -2004,14 +1637,7 @@ mod tests {
     /* bhv: serializationparam041 */
     fn form_scalar_with_explode_true_returns_string_not_list() {
         let result = super::serialize_styled(
-            "color",
-            Some("blue"),
-            None,
-            "query",
-            "string",
-            "",
-            "form",
-            true,
+            "color", Some("blue"), None, "query", "string", "", "form", true,
         );
         match result {
             Some(super::SerializedValue::Single(s)) => assert_eq!(s, "blue"),
@@ -2023,14 +1649,7 @@ mod tests {
     /* bhv: serializationparam087 */
     fn simple_scalar_url_encodes_path_value() {
         let result = super::serialize_styled(
-            "name",
-            Some("hello world"),
-            None,
-            "path",
-            "string",
-            "",
-            "simple",
-            false,
+            "name", Some("hello world"), None, "path", "string", "", "simple", false,
         );
         assert_eq!(unwrap_single(result), "hello%20world");
     }
@@ -2040,14 +1659,7 @@ mod tests {
     fn form_single_element_array_with_explode_true_returns_list() {
         let items: Vec<String> = vec!["red".into()];
         let result = super::serialize_styled(
-            "color",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "form",
-            true,
+            "color", None, Some(&items), "query", "array", "", "form", true,
         );
         assert_eq!(unwrap_multi(result), vec!["red"]);
     }
@@ -2101,38 +1713,18 @@ mod tests {
     /* bhv: serializationparam073 */
     fn a_path_value_is_percent_encoded_exactly_once_never_twice() {
         let space = super::serialize_styled(
-            "id",
-            Some("a b"),
-            None,
-            "path",
-            "string",
-            "",
-            "simple",
-            false,
+            "id", Some("a b"), None, "path", "string", "", "simple", false,
         );
         let space = unwrap_single(space);
         assert_eq!(space, "a%20b");
-        assert!(
-            !space.contains("%2520"),
-            "space was double-encoded: {space}"
-        );
+        assert!(!space.contains("%2520"), "space was double-encoded: {space}");
 
         let slash = super::serialize_styled(
-            "id",
-            Some("a/b"),
-            None,
-            "path",
-            "string",
-            "",
-            "simple",
-            false,
+            "id", Some("a/b"), None, "path", "string", "", "simple", false,
         );
         let slash = unwrap_single(slash);
         assert_eq!(slash, "a%2Fb");
-        assert!(
-            !slash.contains("%252F"),
-            "slash was double-encoded: {slash}"
-        );
+        assert!(!slash.contains("%252F"), "slash was double-encoded: {slash}");
     }
 
     /* The value serializer must NEVER panic on an empty path value (error
@@ -2144,8 +1736,9 @@ mod tests {
     #[test]
     /* bhv: serializationparam033 */
     fn an_empty_string_path_parameter_is_refused() {
-        let result =
-            super::serialize_styled("id", Some(""), None, "path", "string", "", "simple", false);
+        let result = super::serialize_styled(
+            "id", Some(""), None, "path", "string", "", "simple", false,
+        );
         match result {
             Some(super::SerializedValue::Single(s)) => assert_eq!(s, ""),
             other => panic!("expected Some(Single(\"\")), got {other:?}"),
@@ -2211,26 +1804,14 @@ mod tests {
     fn a_path_value_keeps_unreserved_and_sub_delimiter_characters_literal_and_encodes_the_rest() {
         let literal = ";=,:@!$&'()*+~-._";
         assert_eq!(super::encode_path_segment(literal), literal);
-        assert_eq!(
-            super::encode_path_segment("a/b c?d#e%f"),
-            "a%2Fb%20c%3Fd%23e%25f"
-        );
+        assert_eq!(super::encode_path_segment("a/b c?d#e%f"), "a%2Fb%20c%3Fd%23e%25f");
     }
 
     #[test]
     /* bhv: misc082 */
     fn an_enum_value_given_in_a_path_query_or_header_parameter_is_sent_as_its_wire_value() {
         for location in ["path", "query", "header"] {
-            let value = serialize_styled(
-                "status",
-                Some("sold"),
-                None,
-                location,
-                "string",
-                "",
-                "simple",
-                false,
-            );
+            let value = serialize_styled("status", Some("sold"), None, location, "string", "", "simple", false);
             assert_eq!(unwrap_single(value), "sold", "location {}", location);
         }
     }
@@ -2240,23 +1821,8 @@ mod tests {
     fn a_set_optional_scalar_parameter_sends_its_value_in_every_location_and_style() {
         for location in ["path", "query", "header"] {
             for style in ["simple", "form"] {
-                let value = serialize_styled(
-                    "limit",
-                    Some("20"),
-                    None,
-                    location,
-                    "integer",
-                    "",
-                    style,
-                    false,
-                );
-                assert_eq!(
-                    unwrap_single(value),
-                    "20",
-                    "location {} style {}",
-                    location,
-                    style
-                );
+                let value = serialize_styled("limit", Some("20"), None, location, "integer", "", style, false);
+                assert_eq!(unwrap_single(value), "20", "location {} style {}", location, style);
             }
         }
     }
@@ -2265,26 +1831,14 @@ mod tests {
     /* bhv: misc086 */
     fn a_container_element_holding_json_text_is_taken_as_its_own_value_and_never_decoded_twice() {
         let items = vec![r#"{"a":1}"#.to_string()];
-        let got = unwrap_single(serialize_styled(
-            "tags",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "form",
-            false,
-        ));
+        let got = unwrap_single(serialize_styled("tags", None, Some(&items), "query", "array", "", "form", false));
         assert!(got.contains(r#"{"a":1}"#), "got: {}", got);
     }
 
     #[test]
     /* bhv: misc253 */
     fn an_allow_reserved_query_value_still_percent_encodes_hash_and_bracket_characters() {
-        assert_eq!(
-            super::encode_query_allowing_reserved("a/b#c[d]"),
-            "a/b%23c%5Bd%5D"
-        );
+        assert_eq!(super::encode_query_allowing_reserved("a/b#c[d]"), "a/b%23c%5Bd%5D");
     }
     /* -- wire-form parity for query arrays and path values (chunk 14) -- */
 
@@ -2292,16 +1846,7 @@ mod tests {
     /* bhv: serialization106 */
     fn a_non_exploded_array_or_set_query_parameter_joins_its_values_with_commas() {
         let items: Vec<String> = vec!["a".into(), "b".into()];
-        let result = super::serialize_styled(
-            "tags",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "form",
-            false,
-        );
+        let result = super::serialize_styled("tags", None, Some(&items), "query", "array", "", "form", false);
         assert_eq!(unwrap_single(result), "a,b");
     }
 
@@ -2309,48 +1854,21 @@ mod tests {
     /* bhv: serialization107 */
     fn an_exploded_array_or_set_query_parameter_repeats_its_key_once_for_each_element() {
         let items: Vec<String> = vec!["a".into(), "b".into()];
-        let result = super::serialize_styled(
-            "tags",
-            None,
-            Some(&items),
-            "query",
-            "array",
-            "",
-            "form",
-            true,
-        );
+        let result = super::serialize_styled("tags", None, Some(&items), "query", "array", "", "form", true);
         assert_eq!(unwrap_multi(result), vec!["a".to_string(), "b".to_string()]);
     }
 
     #[test]
     /* bhv: serialization108 */
     fn a_parameter_with_no_declared_style_uses_the_default_style_for_its_location() {
-        let result = super::serialize_styled(
-            "id",
-            Some("hello world"),
-            None,
-            "path",
-            "string",
-            "",
-            "",
-            false,
-        );
+        let result = super::serialize_styled("id", Some("hello world"), None, "path", "string", "", "", false);
         assert_eq!(unwrap_single(result), "hello%20world");
     }
 
     #[test]
     /* bhv: serialization109 */
     fn a_string_path_parameter_is_percent_encoded_exactly_once_in_the_final_request_url() {
-        let result = super::serialize_styled(
-            "id",
-            Some("a%b"),
-            None,
-            "path",
-            "string",
-            "",
-            "simple",
-            false,
-        );
+        let result = super::serialize_styled("id", Some("a%b"), None, "path", "string", "", "simple", false);
         assert_eq!(unwrap_single(result), "a%25b");
     }
 
@@ -2359,28 +1877,21 @@ mod tests {
     #[test]
     /* bhv: serialization110 */
     fn an_absent_or_null_value_is_sent_as_null_in_the_query_and_as_an_empty_value_elsewhere() {
-        assert_eq!(
-            super::serialize_value(None::<&str>, "path", "string", "").unwrap(),
-            ""
-        );
+        assert_eq!(super::serialize_value(None::<&str>, "path", "string", "").unwrap(), "");
         assert!(super::serialize_value(None::<&str>, "query", "string", "").is_none());
     }
 
     #[test]
     /* bhv: serialization111 */
     fn only_rfc_3986_unreserved_characters_stay_literal_and_every_other_character_is_encoded() {
-        assert_eq!(
-            super::encode_path_segment("a~b-._z \u{e9}"),
-            "a~b-._z%20%C3%A9"
-        );
+        assert_eq!(super::encode_path_segment("a~b-._z \u{e9}"), "a~b-._z%20%C3%A9");
     }
 
     #[test]
     /* bhv: serialization118 */
     fn a_date_time_query_or_path_parameter_keeps_its_full_time_and_offset_not_just_the_date() {
-        let rendered =
-            super::serialize_value(Some("2024-01-15T13:45:30+00:00"), "query", "string", "")
-                .unwrap();
+        let rendered = super::serialize_value(Some("2024-01-15T13:45:30+00:00"), "query", "string", "")
+            .unwrap();
         assert!(rendered.contains("T13:45:30"), "got: {}", rendered);
         assert!(rendered.ends_with("+00:00"), "got: {}", rendered);
     }
@@ -2388,16 +1899,12 @@ mod tests {
     #[test]
     /* bhv: misc232 */
     fn a_string_path_parameter_in_explicit_simple_style_percent_encodes_slashes() {
-        assert_eq!(
-            Some("a%2Fb".to_string()),
-            serialize_value(Some("a/b"), "path", "string", "")
-        );
+        assert_eq!(Some("a%2Fb".to_string()), serialize_value(Some("a/b"), "path", "string", ""));
     }
 
     #[test]
     /* bhv: misc233 */
-    fn a_cookie_parameter_carrying_a_json_model_is_fully_percent_encoded_colons_and_dots_included()
-    {
+    fn a_cookie_parameter_carrying_a_json_model_is_fully_percent_encoded_colons_and_dots_included() {
         assert_eq!(
             Some("%7B%22a%22%3A1%2E5%7D".to_string()),
             serialize_value(Some("{\"a\":1.5}"), "cookie", "string", "")
@@ -2407,9 +1914,6 @@ mod tests {
     #[test]
     /* bhv: misc238 */
     fn a_number_query_parameter_is_serialized_as_a_plain_number_in_the_request() {
-        assert_eq!(
-            Some("2.5".to_string()),
-            serialize_value(Some("2.5"), "query", "number", "")
-        );
+        assert_eq!(Some("2.5".to_string()), serialize_value(Some("2.5"), "query", "number", ""));
     }
 }

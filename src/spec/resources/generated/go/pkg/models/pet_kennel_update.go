@@ -17,9 +17,9 @@ import (
 
 // PetKennelUpdate is a model class generated from the OpenAPI schema.
 type PetKennelUpdate struct {
-	Kind    string           `json:"kind"`
+	Kind string `json:"kind"`
 	Address Nullable[string] `json:"address,omitzero"`
-	Doors   Nullable[int32]  `json:"doors,omitzero"`
+	Doors Nullable[int32] `json:"doors,omitzero"`
 }
 
 // Equal reports whether this PetKennelUpdate is value-equal to other.

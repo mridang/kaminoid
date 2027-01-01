@@ -49,7 +49,8 @@ func (o GetStagingPetInfoServerModel) WithoutRegion() GetStagingPetInfoServerMod
 
 // NewGetStagingPetInfoServerModel creates a new GetStagingPetInfoServerModel instance.
 func NewGetStagingPetInfoServerModel() *GetStagingPetInfoServerModel {
-	return &GetStagingPetInfoServerModel{}
+	return &GetStagingPetInfoServerModel{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

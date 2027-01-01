@@ -12,19 +12,16 @@
 /// PetKeeperUpdate is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub struct PetKeeperUpdate {
-    #[serde(
-        rename = "phone",
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::object_serializer::three_state::deserialize"
-    )]
+    #[serde(rename = "phone", default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::object_serializer::three_state::deserialize")]
     pub phone: Option<Option<String>>,
 }
 
 impl PetKeeperUpdate {
     /// Creates a new PetKeeperUpdate instance with required parameters.
     pub fn new() -> Self {
-        Self { phone: None }
+        Self {
+            phone: None,
+        }
     }
 
     /// Returns this value with `phone` replaced, every other field kept.

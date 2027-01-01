@@ -22,7 +22,7 @@ from .oauth2_token import OAuth2Token
 from .oauth2_token_manager import OAuth2TokenManager
 
 # The grant type of a device access token request (RFC 8628 section 3.4).
-_DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+_DEVICE_CODE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code'
 
 # The polling interval, in seconds, when the server names none (RFC 8628 section 3.2).
 _DEFAULT_INTERVAL_S = 5
@@ -32,7 +32,6 @@ _SLOW_DOWN_S = 5
 
 # The seconds between two looks at the cancellation while waiting for the next poll.
 _CANCELLATION_CHECK_S = 0.25
-
 
 @dataclass(frozen=True)
 class DeviceAuthorization:
@@ -57,7 +56,6 @@ class DeviceAuthorization:
     verification_uri_complete: Optional[str]
     expires_in: int
     interval: int
-
 
 class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
     """Authenticator for the OAuth2 Device Authorization Grant (RFC 8628).
@@ -96,10 +94,8 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
             refresh_url: Token refresh endpoint URL. If ``None``, falls back
                 to ``token_url``.
         """
-        if any(c in ("\r", "\n", "\x00") for c in client_id):
-            raise ValueError(
-                "OAuth2 client id must not contain CR, LF, or NUL characters"
-            )
+        if any(c in ('\r', '\n', '\x00') for c in client_id):
+            raise ValueError('OAuth2 client id must not contain CR, LF, or NUL characters')
         self._host = host
         self._client_id = client_id
         self._device_authorization_url = device_authorization_url
@@ -121,9 +117,7 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
         """
         self._token_manager.set_token_params(params)
 
-    def set_token_listener(
-        self, listener: Optional[Callable[[OAuth2Token], None]]
-    ) -> None:
+    def set_token_listener(self, listener: Optional[Callable[[OAuth2Token], None]]) -> None:
         """Set the function told of every token this authenticator obtains.
 
         It is called after a grant or a refresh, so that the token can be
@@ -173,7 +167,7 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
             ValueError: If there is no revocation URL, before anything is sent.
             OAuth2ServerException: If the server refuses; the token is then kept.
         """
-        self._token_manager.revoke_token(revocation_url, {"client_id": self._client_id})
+        self._token_manager.revoke_token(revocation_url, {'client_id': self._client_id})
 
     def invalidate_access_token(self) -> None:
         """Drop the cached access token, keeping the refresh token.
@@ -211,38 +205,32 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
             OAuth2ServerException: If the endpoint answers with a non-2xx status.
             OAuth2TokenException: If the endpoint answers 2xx with an unusable body.
         """
-        params = {"client_id": self._client_id}
+        params = {'client_id': self._client_id}
         if self._scopes:
-            params["scope"] = " ".join(self._scopes)
+            params['scope'] = ' '.join(self._scopes)
         body = self._token_manager._post_form(self._device_authorization_url, params)
         try:
             data: Any = json.loads(body)
         except ValueError:
-            raise OAuth2TokenException(
-                "Device authorization response is not valid JSON"
-            ) from None
+            raise OAuth2TokenException('Device authorization response is not valid JSON') from None
         if not isinstance(data, dict):
-            raise OAuth2TokenException(
-                "Device authorization response is not a JSON object"
-            )
+            raise OAuth2TokenException('Device authorization response is not a JSON object')
         fields: Dict[str, str] = {}
-        for name in ("device_code", "user_code", "verification_uri"):
+        for name in ('device_code', 'user_code', 'verification_uri'):
             value = data.get(name)
             if not isinstance(value, str) or not value:
                 raise OAuth2TokenException(
-                    f"Device authorization response missing or empty {name} field"
+                    f'Device authorization response missing or empty {name} field'
                 )
             fields[name] = value
-        complete = data.get("verification_uri_complete")
-        parsed_interval = OAuth2TokenManager._parse_seconds(data.get("interval"))
+        complete = data.get('verification_uri_complete')
+        parsed_interval = OAuth2TokenManager._parse_seconds(data.get('interval'))
         return DeviceAuthorization(
-            device_code=fields["device_code"],
-            user_code=fields["user_code"],
-            verification_uri=fields["verification_uri"],
-            verification_uri_complete=complete
-            if isinstance(complete, str) and complete
-            else None,
-            expires_in=OAuth2TokenManager._parse_expires_in(data.get("expires_in")),
+            device_code=fields['device_code'],
+            user_code=fields['user_code'],
+            verification_uri=fields['verification_uri'],
+            verification_uri_complete=complete if isinstance(complete, str) and complete else None,
+            expires_in=OAuth2TokenManager._parse_expires_in(data.get('expires_in')),
             # A missing, negative or malformed interval is the default of 5 seconds (D403).
             interval=(
                 _DEFAULT_INTERVAL_S if parsed_interval is None else parsed_interval
@@ -250,9 +238,7 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
         )
 
     def poll_for_token(
-        self,
-        authorization: DeviceAuthorization,
-        cancellation_token: Optional[CancellationToken] = None,
+        self, authorization: DeviceAuthorization, cancellation_token: Optional[CancellationToken] = None
     ) -> None:
         """Poll the token endpoint until the user approves the device.
 
@@ -277,30 +263,28 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
         while True:
             if self._clock.monotonic() - started + interval > authorization.expires_in:
                 raise OAuth2TokenException(
-                    "Device authorization expired before the user approved it"
+                    'Device authorization expired before the user approved it'
                 )
             self._wait(interval, cancellation_token)
             try:
                 self._token_manager.exchange(
                     self._token_url,
                     {
-                        "grant_type": _DEVICE_CODE_GRANT,
-                        "client_id": self._client_id,
-                        "device_code": authorization.device_code,
+                        'grant_type': _DEVICE_CODE_GRANT,
+                        'client_id': self._client_id,
+                        'device_code': authorization.device_code,
                     },
                 )
                 return
             except OAuth2ServerException as error:
-                if error.code == "authorization_pending":
+                if error.code == 'authorization_pending':
                     continue
-                if error.code == "slow_down":
+                if error.code == 'slow_down':
                     interval += _SLOW_DOWN_S
                     continue
                 raise
 
-    def _wait(
-        self, seconds: float, cancellation_token: Optional[CancellationToken]
-    ) -> None:
+    def _wait(self, seconds: float, cancellation_token: Optional[CancellationToken]) -> None:
         """Wait before a poll, in short steps when the caller can cancel it."""
         if cancellation_token is None:
             self._clock.sleep(seconds)
@@ -311,7 +295,7 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
             self._clock.sleep(step)
             left -= step
         if cancellation_token.is_cancelled:
-            raise RuntimeError("The call was cancelled")
+            raise RuntimeError('The call was cancelled')
 
     def get_host(self) -> str:
         """Returns the base URL of the API."""
@@ -327,14 +311,14 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
             Dict with the Authorization header.
         """
         if not self._token_manager.exchanged:
-            raise RuntimeError("Must call poll_for_token() before making API requests")
+            raise RuntimeError('Must call poll_for_token() before making API requests')
         params = {
-            "grant_type": "refresh_token",
-            "refresh_token": self._token_manager.refresh_token or "",
-            "client_id": self._client_id,
+            'grant_type': 'refresh_token',
+            'refresh_token': self._token_manager.refresh_token or '',
+            'client_id': self._client_id,
         }
         token = self._token_manager.get_access_token(self._refresh_url, params)
-        return {"Authorization": f"Bearer {token}"}
+        return {'Authorization': f'Bearer {token}'}
 
     def __repr__(self) -> str:
         """A public client holds no secret; the session's tokens are never shown."""

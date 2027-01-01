@@ -20,8 +20,10 @@ pub struct AdoptionOutcome {
 
 impl AdoptionOutcome {
     /// Creates a new AdoptionOutcome instance with required parameters.
-    pub fn new(result: AdoptionResult) -> Self {
-        Self { result }
+    pub fn new(result: AdoptionResult, ) -> Self {
+        Self {
+            result,
+        }
     }
 
     /// Returns this value with `result` replaced, every other field kept.

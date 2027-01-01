@@ -12,22 +12,23 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiClient
+import com.example.petstore.errors.ApiException
 import com.example.petstore.ApiResult
 import com.example.petstore.BuiltRequest
 import com.example.petstore.ByteStream
 import com.example.petstore.Configuration
-import com.example.petstore.api.options.GetCurrentTaskOptions
+import com.example.petstore.ObjectSerializer
+import com.example.petstore.ValueSerializer
 import com.example.petstore.auth.Authenticator
 import com.example.petstore.auth.NoAuth
-import com.example.petstore.errors.ApiException
 import com.example.petstore.models.Task
+import com.example.petstore.api.options.GetCurrentTaskOptions
 
 /**
  * TasksApi provides methods for the Tasks API group.
  */
-class TasksApi :
-    BaseApi,
-    TasksApiInterface {
+class TasksApi : BaseApi, TasksApiInterface {
+
     constructor() : super()
 
     constructor(apiClient: ApiClient, config: Configuration) : super(apiClient, config)
@@ -42,7 +43,7 @@ class TasksApi :
     ) : super(apiClient, config, authenticator, schemeAuthenticators)
 
     /**
-     *
+     * 
      *
      * - Tags: tasks
      * @return Task
@@ -58,8 +59,8 @@ class TasksApi :
         security = [],
         extensions = [],
     )
-    override suspend fun getCurrentTask(options: GetCurrentTaskOptions?): Task =
-        getCurrentTaskWithHttpInfo(
+    override suspend fun getCurrentTask(options: GetCurrentTaskOptions?): Task {
+        return getCurrentTaskWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -69,6 +70,7 @@ class TasksApi :
                 result.rawBody,
             )
         }
+    }
 
     /**
      * The getCurrentTask operation, with its status code, headers and body.
@@ -85,10 +87,11 @@ class TasksApi :
         security = [],
         extensions = [],
     )
-    override suspend fun getCurrentTaskWithHttpInfo(options: GetCurrentTaskOptions?): ApiResult<Task> =
-        invokeForResult<Task>(
-            getCurrentTaskDescribed(options),
+    override suspend fun getCurrentTaskWithHttpInfo(options: GetCurrentTaskOptions?): ApiResult<Task> {
+        return invokeForResult<Task>(
+                getCurrentTaskDescribed(options),
         )
+    }
 
     /**
      * Builds the request of [getCurrentTask] without sending it: the method, the URL, the headers with the credential and the body.
@@ -105,32 +108,33 @@ class TasksApi :
         security = [],
         extensions = [],
     )
-    override suspend fun getCurrentTaskAsRequest(options: GetCurrentTaskOptions?): BuiltRequest = buildRequest(getCurrentTaskDescribed(options))
+    override suspend fun getCurrentTaskAsRequest(options: GetCurrentTaskOptions?): BuiltRequest =
+        buildRequest(getCurrentTaskDescribed(options))
 
-    // Checks the arguments of getCurrentTask and describes its call, for every method that sends or builds it.
+    /* Checks the arguments of getCurrentTask and describes its call, for every method that sends or builds it. */
     private fun getCurrentTaskDescribed(options: GetCurrentTaskOptions?): DescribedCall {
         var path = "/tasks/current"
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-            "GET",
-            path,
-            queryParams,
-            headerParams,
-            null,
-            listOf("application/json"),
-            "application/json",
-            NoAuth,
-            timeout = options?.timeout,
-            maxRetries = options?.maxRetries,
-            headers = options?.headers,
-            rawQuery = options?.rawQuery,
-            rawBody = options?.rawBody,
-            omitHeaders = options?.omitHeaders,
-            requestUrl = options?.requestUrl,
-            shouldRetry = options?.shouldRetry,
-            operation = "TasksApi.getCurrentTask",
-            metadata = GET_CURRENT_TASK_METADATA,
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                listOf("application/json"),
+                "application/json",
+                NoAuth,
+                timeout = options?.timeout,
+                maxRetries = options?.maxRetries,
+                headers = options?.headers,
+                rawQuery = options?.rawQuery,
+                rawBody = options?.rawBody,
+                omitHeaders = options?.omitHeaders,
+                requestUrl = options?.requestUrl,
+                shouldRetry = options?.shouldRetry,
+                operation = "TasksApi.getCurrentTask",
+                metadata = GET_CURRENT_TASK_METADATA,
         )
     }
 
@@ -149,7 +153,8 @@ class TasksApi :
         security = [],
         extensions = [],
     )
-    override suspend fun getCurrentTaskWithStreamingResponse(options: GetCurrentTaskOptions?): ByteStream = openStream(getCurrentTaskDescribed(options))
+    override suspend fun getCurrentTaskWithStreamingResponse(options: GetCurrentTaskOptions?): ByteStream =
+        openStream(getCurrentTaskDescribed(options))
 
     private companion object {
         private val GET_CURRENT_TASK_METADATA =

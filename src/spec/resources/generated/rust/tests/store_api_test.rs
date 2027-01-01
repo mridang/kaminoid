@@ -20,10 +20,10 @@ use std::thread;
 
 use raw_server::RefusedPort;
 
-use petstore::api::options::*;
-use petstore::api::*;
-use petstore::models::*;
 use petstore::*;
+use petstore::api::*;
+use petstore::api::options::*;
+use petstore::models::*;
 
 fn new_store_api_for_integration() -> StoreApi {
     let base_url = testcontainers_helper::chasm_url();
@@ -62,12 +62,7 @@ fn new_store_api_for_mock(status: u16, content_type: &str, body: &str) -> StoreA
     });
 
     let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let client = DefaultApiClient::new(Some(
-        TransportOptions::builder()
-            .max_retries(0)
-            .build()
-            .expect("valid transport options"),
-    ));
+    let client = DefaultApiClient::new(Some(TransportOptions::builder().max_retries(0).build().expect("valid transport options")));
     StoreApi::new(Arc::new(client), config, None)
 }
 
@@ -95,17 +90,7 @@ impl petstore::api_client::ApiClient for RecordingApiClient {
         url: &str,
         headers: &HashMap<String, String>,
         body: Option<&petstore::api_client::RequestBody>,
-    ) -> std::pin::Pin<
-        Box<
-            dyn std::future::Future<
-                    Output = Result<
-                        petstore::api_http_response::ApiHttpResponse,
-                        Box<dyn std::error::Error + Send + Sync>,
-                    >,
-                > + Send
-                + '_,
-        >,
-    > {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<petstore::api_http_response::ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
         *self.url.lock().unwrap() = url.to_string();
         *self.headers.lock().unwrap() = headers.clone();
         *self.body.lock().unwrap() = match body {
@@ -113,15 +98,11 @@ impl petstore::api_client::ApiClient for RecordingApiClient {
             _ => None,
         };
         Box::pin(async {
-            Ok(petstore::api_http_response::ApiHttpResponse::new(
-                200,
-                "{}".to_string(),
-                petstore::ResponseHeaders::from({
-                    let mut h = HashMap::new();
-                    h.insert("Content-Type".to_string(), "application/json".to_string());
-                    h
-                }),
-            ))
+            Ok(petstore::api_http_response::ApiHttpResponse::new(200, "{}".to_string(), petstore::ResponseHeaders::from({
+                let mut h = HashMap::new();
+                h.insert("Content-Type".to_string(), "application/json".to_string());
+                h
+            })))
         })
     }
 }
@@ -130,16 +111,11 @@ impl petstore::api_client::ApiClient for RecordingApiClient {
 /* bhv: operations126 */
 async fn place_order_without_an_argument_sends_no_body() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let _ = api.place_order_with_http_info(None, None).await;
     let headers = client.headers.lock().unwrap();
-    assert!(
-        headers.contains_key("Accept"),
-        "expected the request to be dispatched"
-    );
+    assert!(headers.contains_key("Accept"), "expected the request to be dispatched");
     assert!(
         client.body.lock().unwrap().is_none(),
         "an omitted optional body must not be sent as a JSON null"
@@ -157,17 +133,10 @@ async fn place_order_without_an_argument_sends_no_body() {
 /* bhv: operations097 */
 async fn content_json_query_param_is_the_object_serializer_output() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
-    let q = PhotoMetadata {
-        caption: Some("a/b<\u{e9}".to_string()),
-        ..PhotoMetadata::new()
-    };
-    let _ = api
-        .search_store(Some(&SearchStoreOptions::new().q(q)))
-        .await;
+    let q = PhotoMetadata { caption: Some("a/b<\u{e9}".to_string()), ..PhotoMetadata::new() };
+    let _ = api.search_store(Some(&SearchStoreOptions::new().q(q))).await;
     let url = client.url.lock().unwrap().clone();
     assert!(
         url.contains("q=%7B%22caption%22%3A%22a%2Fb%3C%C3%A9%22%7D"),
@@ -180,18 +149,12 @@ async fn content_json_query_param_is_the_object_serializer_output() {
 /// and no request is sent (never an empty `q=` value).
 #[tokio::test]
 /* bhv: operations128 */
-async fn a_content_query_parameter_that_cannot_be_serialized_raises_a_serialization_error_sending_nothing(
-) {
+async fn a_content_query_parameter_that_cannot_be_serialized_raises_a_serialization_error_sending_nothing() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let q = PhotoMetadata {
-        location: Some(PhotoMetadataLocation {
-            lat: Some(f64::NAN),
-            ..PhotoMetadataLocation::new()
-        }),
+        location: Some(PhotoMetadataLocation { lat: Some(f64::NAN), ..PhotoMetadataLocation::new() }),
         ..PhotoMetadata::new()
     };
     let err = api
@@ -199,40 +162,27 @@ async fn a_content_query_parameter_that_cannot_be_serialized_raises_a_serializat
         .await
         .expect_err("a non-finite float must fail serialization");
     assert!(
-        err.downcast_ref::<petstore::errors::serialization_exception::SerializationException>()
-            .is_some(),
+        err.downcast_ref::<petstore::errors::serialization_exception::SerializationException>().is_some(),
         "expected a SerializationException, got: {}",
         err
     );
-    assert!(
-        client.url.lock().unwrap().is_empty(),
-        "no request may be sent"
-    );
+    assert!(client.url.lock().unwrap().is_empty(), "no request may be sent");
 }
 
 #[tokio::test]
 /* bhv: operations121 */
 async fn search_store_sends_the_content_header_x_filter_as_the_object_serializer_json() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
-    let _ = api
-        .place_order_with_http_info(Some(Order::new()), None)
-        .await;
+    let _ = api.place_order_with_http_info(Some(Order::new()), None).await;
     let body = client.body.lock().unwrap();
     assert!(
         body.as_ref().is_some_and(|b| b.starts_with(b"{")),
         "a supplied body must be sent as a JSON object"
     );
     assert_eq!(
-        client
-            .headers
-            .lock()
-            .unwrap()
-            .get("Content-Type")
-            .map(|s| s.as_str()),
+        client.headers.lock().unwrap().get("Content-Type").map(|s| s.as_str()),
         Some("application/json")
     );
 }
@@ -250,11 +200,7 @@ async fn getting_the_inventory_returns_the_counts_by_status() {
 async fn get_inventory_with_http_info_returns_the_full_result_with_its_status_code() {
     let api = new_store_api_for_integration();
     let result = api.get_inventory_with_http_info(None).await;
-    assert!(
-        result.is_ok(),
-        "GetInventoryWithHttpInfo failed: {:?}",
-        result.err()
-    );
+    assert!(result.is_ok(), "GetInventoryWithHttpInfo failed: {:?}", result.err());
     let result = result.unwrap();
     assert!(result.status_code() >= 200 && result.status_code() < 300);
     assert!(result.data().is_some());
@@ -265,7 +211,11 @@ async fn get_inventory_with_http_info_returns_the_full_result_with_its_status_co
 async fn getting_an_order_by_id_returns_that_order() {
     let api = new_store_api_for_integration();
     let result = api.get_order_by_id(1, None).await;
-    assert!(result.is_ok(), "GetOrderById failed: {:?}", result.err());
+    assert!(
+        result.is_ok(),
+        "GetOrderById failed: {:?}",
+        result.err()
+    );
 }
 
 #[tokio::test]
@@ -273,11 +223,7 @@ async fn getting_an_order_by_id_returns_that_order() {
 async fn get_order_by_id_with_http_info_returns_the_full_result_with_its_status_code() {
     let api = new_store_api_for_integration();
     let result = api.get_order_by_id_with_http_info(1, None).await;
-    assert!(
-        result.is_ok(),
-        "GetOrderByIdWithHttpInfo failed: {:?}",
-        result.err()
-    );
+    assert!(result.is_ok(), "GetOrderByIdWithHttpInfo failed: {:?}", result.err());
     let result = result.unwrap();
     assert!(result.status_code() >= 200 && result.status_code() < 300);
     assert!(result.data().is_some());
@@ -289,11 +235,7 @@ async fn place_order_with_http_info_returns_the_full_result_with_its_status_code
     let api = new_store_api_for_integration();
     let order = Order::new();
     let result = api.place_order_with_http_info(Some(order), None).await;
-    assert!(
-        result.is_ok(),
-        "PlaceOrderWithHttpInfo failed: {:?}",
-        result.err()
-    );
+    assert!(result.is_ok(), "PlaceOrderWithHttpInfo failed: {:?}", result.err());
     let result = result.unwrap();
     assert!(result.status_code() >= 200 && result.status_code() < 300);
     assert!(result.data().is_some());
@@ -319,7 +261,11 @@ async fn deleting_an_order_sends_the_delete_request() {
 #[tokio::test]
 /* bhv: operations106 */
 async fn getting_an_order_that_is_not_found_raises_the_not_found_error() {
-    let api = new_store_api_for_mock(404, "application/json", r#"{"message":"Order not found"}"#);
+    let api = new_store_api_for_mock(
+        404,
+        "application/json",
+        r#"{"message":"Order not found"}"#,
+    );
 
     let err = api
         .get_order_by_id(99999, None)
@@ -345,11 +291,7 @@ async fn get_order_by_id_picks_the_status_specific_error_class_for_each_typed_st
             .max_retries(0)
             .build()
             .expect("valid transport options");
-        let api = StoreApi::new(
-            Arc::new(DefaultApiClient::new(Some(transport))),
-            config,
-            None,
-        );
+        let api = StoreApi::new(Arc::new(DefaultApiClient::new(Some(transport))), config, None);
 
         let err = api
             .get_order_by_id(1, None)
@@ -395,19 +337,18 @@ async fn placing_an_order_that_fails_with_a_server_error_raises_the_server_error
         .expect_err("expected error for server error response");
     let server_error = err
         .downcast_ref::<InternalServerErrorException>()
-        .unwrap_or_else(|| {
-            panic!(
-                "a 500 must be an InternalServerErrorException, got: {}",
-                err
-            )
-        });
+        .unwrap_or_else(|| panic!("a 500 must be an InternalServerErrorException, got: {}", err));
     assert_eq!(server_error.server_error().api_error().status_code(), 500);
 }
 
 #[tokio::test]
 /* bhv: operations100 */
 async fn deleting_an_order_that_is_not_found_raises_the_not_found_error() {
-    let api = new_store_api_for_mock(404, "application/json", r#"{"message":"Order not found"}"#);
+    let api = new_store_api_for_mock(
+        404,
+        "application/json",
+        r#"{"message":"Order not found"}"#,
+    );
 
     let err = api
         .delete_order(99999, None)
@@ -438,9 +379,15 @@ async fn get_grouped_categories_deserializes_nested_leaves_to_typed_models() {
         .await
         .expect("GetGroupedCategories failed");
 
-    let first: &Category = result[0].get("a").expect("expected key `a` in first map");
+    let first: &Category = result[0]
+        .get("a")
+        .expect("expected key `a` in first map");
     assert_eq!(first.id, Some(1), "leaf id mismatch");
-    assert_eq!(first.name, Some("Dogs".to_string()), "leaf name mismatch");
+    assert_eq!(
+        first.name,
+        Some("Dogs".to_string()),
+        "leaf name mismatch"
+    );
 }
 
 /// An array of integer arrays decodes into nested integer vectors.
@@ -448,10 +395,7 @@ async fn get_grouped_categories_deserializes_nested_leaves_to_typed_models() {
 /* bhv: operations109 */
 async fn get_matrix_decodes_an_array_of_integer_arrays() {
     let api = new_store_api_for_mock(200, "application/json", "[[1,2],[3]]");
-    assert_eq!(
-        api.get_matrix(None).await.expect("get_matrix failed"),
-        vec![vec![1, 2], vec![3]]
-    );
+    assert_eq!(api.get_matrix(None).await.expect("get_matrix failed"), vec![vec![1, 2], vec![3]]);
 }
 
 /// A bare named enum decodes into its member.
@@ -459,21 +403,19 @@ async fn get_matrix_decodes_an_array_of_integer_arrays() {
 /* bhv: operations113 */
 async fn get_swatch_decodes_a_bare_enum() {
     let api = new_store_api_for_mock(200, "application/json", r#""green""#);
-    assert_eq!(
-        api.get_swatch(None).await.expect("get_swatch failed"),
-        Swatch::Green
-    );
+    assert_eq!(api.get_swatch(None).await.expect("get_swatch failed"), Swatch::Green);
 }
 
 /// An array of maps of enum leaves decodes into typed Swatch values.
 #[tokio::test]
 /* bhv: operations114 */
 async fn get_swatch_groups_decodes_enum_leaves_into_swatch() {
-    let api = new_store_api_for_mock(200, "application/json", r#"[{"a":"red"},{"b":"blue"}]"#);
-    let groups = api
-        .get_swatch_groups(None)
-        .await
-        .expect("get_swatch_groups failed");
+    let api = new_store_api_for_mock(
+        200,
+        "application/json",
+        r#"[{"a":"red"},{"b":"blue"}]"#,
+    );
+    let groups = api.get_swatch_groups(None).await.expect("get_swatch_groups failed");
     assert_eq!(groups.len(), 2);
     assert_eq!(groups[0].get("a"), Some(&Swatch::Red));
     assert_eq!(groups[1].get("b"), Some(&Swatch::Blue));
@@ -488,10 +430,7 @@ async fn get_timestamp_groups_decodes_date_time_leaves_into_date() {
         "application/json",
         r#"[{"at":"2024-01-15T10:30:00Z"}]"#,
     );
-    let stamps = api
-        .get_timestamp_groups(None)
-        .await
-        .expect("get_timestamp_groups failed");
+    let stamps = api.get_timestamp_groups(None).await.expect("get_timestamp_groups failed");
     assert_eq!(stamps.len(), 1);
     assert!(stamps[0].contains_key("at"));
 }
@@ -529,17 +468,11 @@ async fn get_department_decodes_the_mutually_recursive_models() {
         "application/json",
         r#"{"name":"ops","lead":{"name":"ann","department":{"name":"inner"}}}"#,
     );
-    let department = api
-        .get_department(None)
-        .await
-        .expect("get_department failed");
+    let department = api.get_department(None).await.expect("get_department failed");
     assert_eq!(department.name, "ops");
     let lead = department.lead.expect("expected a lead");
     assert_eq!(lead.name, "ann");
-    assert_eq!(
-        lead.department.expect("expected a department").name,
-        "inner"
-    );
+    assert_eq!(lead.department.expect("expected a department").name, "inner");
 }
 
 /// An integer-backed enum decodes from its number, and nested arrays decode.
@@ -566,7 +499,11 @@ async fn get_stock_item_decodes_the_int_enum_and_the_nested_arrays() {
 #[tokio::test]
 /* bhv: operations111 */
 async fn get_order_by_tracking_id_rejects_a_malformed_uuid_before_sending_a_request() {
-    let api = new_store_api_for_mock(200, "application/json", "this is not valid json at all");
+    let api = new_store_api_for_mock(
+        200,
+        "application/json",
+        "this is not valid json at all",
+    );
 
     let err = api
         .get_order_by_id(1, None)
@@ -585,9 +522,7 @@ async fn get_order_by_tracking_id_rejects_a_malformed_uuid_before_sending_a_requ
 /* bhv: operations122 */
 async fn get_by_swatch_sends_the_enum_wire_value_in_the_path_query_and_header() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let opts = GetBySwatchOptions::new()
         .query_swatch(Swatch::Green)
@@ -598,17 +533,9 @@ async fn get_by_swatch_sends_the_enum_wire_value_in_the_path_query_and_header() 
         .expect("get_by_swatch failed");
 
     let url = client.url.lock().unwrap().clone();
+    assert_eq!(url, "http://localhost/store/by-swatch/red?querySwatch=green");
     assert_eq!(
-        url,
-        "http://localhost/store/by-swatch/red?querySwatch=green"
-    );
-    assert_eq!(
-        client
-            .headers
-            .lock()
-            .unwrap()
-            .get("Preferred-Swatch")
-            .map(|s| s.as_str()),
+        client.headers.lock().unwrap().get("Preferred-Swatch").map(|s| s.as_str()),
         Some("blue")
     );
 }
@@ -619,25 +546,16 @@ async fn get_by_swatch_sends_the_enum_wire_value_in_the_path_query_and_header() 
 /* bhv: operations107 */
 async fn get_by_swatch_omits_the_optional_query_parameter_and_header_when_they_are_not_set() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
 
     api.get_by_swatch(Swatch::Red, None)
         .await
         .expect("get_by_swatch failed");
 
-    assert_eq!(
-        client.url.lock().unwrap().as_str(),
-        "http://localhost/store/by-swatch/red"
-    );
+    assert_eq!(client.url.lock().unwrap().as_str(), "http://localhost/store/by-swatch/red");
     assert!(
-        !client
-            .headers
-            .lock()
-            .unwrap()
-            .contains_key("Preferred-Swatch"),
+        !client.headers.lock().unwrap().contains_key("Preferred-Swatch"),
         "an unset optional header must not be sent"
     );
 }
@@ -648,21 +566,14 @@ async fn get_by_swatch_omits_the_optional_query_parameter_and_header_when_they_a
 /* bhv: operations096 */
 async fn an_operation_without_parameters_or_security_takes_per_call_headers() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let opts = PlaceOrderOptions::new().header("X-Trace-Id", "per-call");
 
     let _ = api.place_order(Some(Order::new()), Some(&opts)).await;
 
     assert_eq!(
-        client
-            .headers
-            .lock()
-            .unwrap()
-            .get("X-Trace-Id")
-            .map(|s| s.as_str()),
+        client.headers.lock().unwrap().get("X-Trace-Id").map(|s| s.as_str()),
         Some("per-call"),
         "a per-call header must reach an operation with no parameters or security"
     );
@@ -674,12 +585,10 @@ async fn an_operation_without_parameters_or_security_takes_per_call_headers() {
 /* bhv: operations124 */
 async fn test_get_order_by_tracking_id_puts_the_lowercase_uuid_in_the_path() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
-    let tracking_id =
-        uuid::Uuid::parse_str("E621E1F8-C36C-495A-93FC-0C247A3E6E5F").expect("a valid uuid");
+    let tracking_id = uuid::Uuid::parse_str("E621E1F8-C36C-495A-93FC-0C247A3E6E5F")
+        .expect("a valid uuid");
 
     let options = GetOrderByTrackingIdOptions::new(
         uuid::Uuid::parse_str("1B9D6BCD-BBFD-4B2D-9B5D-AB8DFBBD4BED").expect("a valid uuid"),
@@ -689,9 +598,13 @@ async fn test_get_order_by_tracking_id_puts_the_lowercase_uuid_in_the_path() {
         .await
         .expect("get_order_by_tracking_id failed");
 
-    assert!(client.url.lock().unwrap().starts_with(
-        "http://localhost/store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f?"
-    ));
+    assert!(
+        client
+            .url
+            .lock()
+            .unwrap()
+            .starts_with("http://localhost/store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f?")
+    );
 }
 
 /* D56, F025, F055: a write-only property is sent on the request and a
@@ -700,9 +613,7 @@ async fn test_get_order_by_tracking_id_puts_the_lowercase_uuid_in_the_path() {
 /* bhv: operations098 */
 async fn create_account_sends_the_write_only_password_and_decodes_the_read_only_id() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let mut account = Account::new("u".to_string());
     account.password = Some("p".into());
@@ -711,12 +622,7 @@ async fn create_account_sends_the_write_only_password_and_decodes_the_read_only_
      * fails after the request was dispatched; only the request is asserted. */
     let _ = api.create_account_with_http_info(account, None).await;
 
-    let body = client
-        .body
-        .lock()
-        .unwrap()
-        .clone()
-        .expect("a request body must be sent");
+    let body = client.body.lock().unwrap().clone().expect("a request body must be sent");
     let body = String::from_utf8(body).expect("a JSON body is UTF-8");
     assert!(body.contains(r#""password":"p""#), "got: {}", body);
 }
@@ -781,14 +687,8 @@ async fn reserve_stock_decodes_a_201_body_as_the_new_receipt() {
         .await
         .expect("a 200 must decode");
 
-    assert!(
-        matches!(created, ReserveStockResponse::ReservationReceipt(_)),
-        "{created:?}"
-    );
-    assert!(
-        matches!(existing, ReserveStockResponse::Reservation(_)),
-        "{existing:?}"
-    );
+    assert!(matches!(created, ReserveStockResponse::ReservationReceipt(_)), "{created:?}");
+    assert!(matches!(existing, ReserveStockResponse::Reservation(_)), "{existing:?}");
 }
 
 /* A 200 answer to reserveStock is the existing reservation, not the new receipt:
@@ -801,10 +701,7 @@ async fn a_200_response_from_reserve_stock_decodes_as_the_existing_reservation()
         .reserve_stock(None)
         .await
         .expect("a 200 must decode");
-    assert!(
-        matches!(existing, ReserveStockResponse::Reservation(_)),
-        "{existing:?}"
-    );
+    assert!(matches!(existing, ReserveStockResponse::Reservation(_)), "{existing:?}");
 }
 
 /* A time query parameter keeps its fractional seconds when they are not zero. */
@@ -812,14 +709,10 @@ async fn a_200_response_from_reserve_stock_decodes_as_the_existing_reservation()
 /* bhv: operations139 */
 async fn a_time_query_parameter_keeps_its_fractional_seconds_when_non_zero() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let at = chrono::NaiveTime::from_hms_milli_opt(10, 30, 0, 123).expect("a valid time");
-    let _ = api
-        .search_store(Some(&SearchStoreOptions::new().at(at)))
-        .await;
+    let _ = api.search_store(Some(&SearchStoreOptions::new().at(at))).await;
     let url = client.url.lock().unwrap().clone();
     assert!(
         url.contains("at=10%3A30%3A00.123"),
@@ -853,19 +746,14 @@ fn new_store_api_for_always_503_mock(requests: Arc<Mutex<usize>>) -> StoreApi {
 /* with no retry setting, a failed request is retried twice (three requests). */
 #[tokio::test]
 /* bhv: misc296 */
-async fn by_default_a_failed_request_is_retried_twice_with_backoff_so_three_requests_reach_the_wire(
-) {
+async fn by_default_a_failed_request_is_retried_twice_with_backoff_so_three_requests_reach_the_wire() {
     let requests = Arc::new(Mutex::new(0usize));
     let api = new_store_api_for_always_503_mock(requests.clone());
 
     let result = api.get_inventory(None).await;
 
     assert!(result.is_err(), "the final 503 must surface as an error");
-    assert_eq!(
-        *requests.lock().unwrap(),
-        3,
-        "one attempt plus the two default retries"
-    );
+    assert_eq!(*requests.lock().unwrap(), 3, "one attempt plus the two default retries");
 }
 
 /* a header the caller sets on a call replaces the transport default of the same name on the wire. */
@@ -882,8 +770,7 @@ async fn a_header_set_by_the_caller_is_sent_with_its_own_value_overriding_the_tr
             let mut buf = [0u8; 4096];
             let n = stream.read(&mut buf).unwrap_or(0);
             let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_lowercase());
-            let response =
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}";
+            let response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}";
             let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
         }
     });
@@ -893,38 +780,23 @@ async fn a_header_set_by_the_caller_is_sent_with_its_own_value_overriding_the_tr
         .build()
         .expect("valid transport options");
     let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let api = StoreApi::new(
-        Arc::new(DefaultApiClient::new(Some(transport))),
-        config,
-        None,
-    );
+    let api = StoreApi::new(Arc::new(DefaultApiClient::new(Some(transport))), config, None);
     let opts = PlaceOrderOptions::new().header("X-Request-Source", "caller");
 
     api.place_order(Some(Order::new()), Some(&opts))
         .await
         .expect("a 200 response must succeed");
 
-    let raw = rx
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("request captured");
-    assert!(
-        raw.contains("x-request-source: caller"),
-        "caller value missing: {raw}"
-    );
-    assert!(
-        !raw.contains("x-request-source: transport"),
-        "transport default leaked: {raw}"
-    );
+    let raw = rx.recv_timeout(std::time::Duration::from_secs(5)).expect("request captured");
+    assert!(raw.contains("x-request-source: caller"), "caller value missing: {raw}");
+    assert!(!raw.contains("x-request-source: transport"), "transport default leaked: {raw}");
 }
 
 #[tokio::test]
 /* bhv: options053 */
-async fn per_call_options_such_as_timeout_retry_limit_and_headers_take_effect_on_that_one_call_only(
-) {
+async fn per_call_options_such_as_timeout_retry_limit_and_headers_take_effect_on_that_one_call_only() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let opts = PlaceOrderOptions::new()
         .header("X-Trace-Id", "one-call")
@@ -933,12 +805,7 @@ async fn per_call_options_such_as_timeout_retry_limit_and_headers_take_effect_on
 
     let _ = api.place_order(Some(Order::new()), Some(&opts)).await;
     assert_eq!(
-        client
-            .headers
-            .lock()
-            .unwrap()
-            .get("X-Trace-Id")
-            .map(|s| s.as_str()),
+        client.headers.lock().unwrap().get("X-Trace-Id").map(|s| s.as_str()),
         Some("one-call"),
         "the per-call header must reach the call it was set on"
     );
@@ -955,9 +822,7 @@ async fn per_call_options_such_as_timeout_retry_limit_and_headers_take_effect_on
 /* bhv: options054 */
 async fn an_operation_accepts_per_call_request_options_alongside_its_other_arguments() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let opts = PlaceOrderOptions::new()
         .header("X-Trace-Id", "alongside")
@@ -966,17 +831,9 @@ async fn an_operation_accepts_per_call_request_options_alongside_its_other_argum
 
     let _ = api.place_order(Some(Order::new()), Some(&opts)).await;
 
+    assert_eq!(client.url.lock().unwrap().as_str(), "http://localhost/store/order");
     assert_eq!(
-        client.url.lock().unwrap().as_str(),
-        "http://localhost/store/order"
-    );
-    assert_eq!(
-        client
-            .headers
-            .lock()
-            .unwrap()
-            .get("X-Trace-Id")
-            .map(|s| s.as_str()),
+        client.headers.lock().unwrap().get("X-Trace-Id").map(|s| s.as_str()),
         Some("alongside")
     );
 }
@@ -992,17 +849,12 @@ async fn a_call_made_without_per_call_options_keeps_the_client_timeout_retry_lim
         .expect("valid transport options");
     let client = Arc::new(DefaultApiClient::new(Some(transport)));
     let refused = RefusedPort::bind();
-    let config = ConfigurationBuilder::new()
-        .base_url(&refused.url(""))
-        .build();
+    let config = ConfigurationBuilder::new().base_url(&refused.url("")).build();
     let api = StoreApi::new(client.clone(), config, None);
 
     let _ = api.place_order(Some(Order::new()), None).await;
 
-    assert_eq!(
-        ApiClient::request_timeout(client.as_ref()),
-        Some(std::time::Duration::from_millis(4_000))
-    );
+    assert_eq!(ApiClient::request_timeout(client.as_ref()), Some(std::time::Duration::from_millis(4_000)));
     assert_eq!(ApiClient::max_retries(client.as_ref()), 0);
 }
 
@@ -1011,19 +863,14 @@ async fn a_call_made_without_per_call_options_keeps_the_client_timeout_retry_lim
 /* bhv: options056 */
 async fn a_per_call_timeout_of_zero_or_less_or_a_negative_retry_count_is_refused_before_sending() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let opts = PlaceOrderOptions::new().timeout(std::time::Duration::ZERO);
 
     let result = api.place_order(Some(Order::new()), Some(&opts)).await;
 
     assert!(result.is_err(), "a zero per-call timeout must be refused");
-    assert!(
-        client.url.lock().unwrap().is_empty(),
-        "no request may be sent"
-    );
+    assert!(client.url.lock().unwrap().is_empty(), "no request may be sent");
 }
 
 /* a body is sent with exactly the content type the caller declared, with no charset added. */
@@ -1031,20 +878,13 @@ async fn a_per_call_timeout_of_zero_or_less_or_a_negative_retry_count_is_refused
 /* bhv: serialization010 */
 async fn a_body_is_sent_with_exactly_the_content_type_the_caller_declared_with_no_charset_added() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
 
     let _ = api.place_order(Some(Order::new()), None).await;
 
     assert_eq!(
-        client
-            .headers
-            .lock()
-            .unwrap()
-            .get("Content-Type")
-            .map(|s| s.as_str()),
+        client.headers.lock().unwrap().get("Content-Type").map(|s| s.as_str()),
         Some("application/json"),
         "the declared media type is sent as given, with no charset parameter"
     );
@@ -1055,9 +895,7 @@ async fn a_body_is_sent_with_exactly_the_content_type_the_caller_declared_with_n
 /* bhv: serialization014 */
 async fn a_query_parameter_whose_value_is_empty_or_unset_produces_no_query_entry_at_all() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
 
     api.get_by_swatch(Swatch::Red, Some(&GetBySwatchOptions::new()))
@@ -1065,72 +903,38 @@ async fn a_query_parameter_whose_value_is_empty_or_unset_produces_no_query_entry
         .expect("get_by_swatch failed");
 
     let url = client.url.lock().unwrap().clone();
-    assert!(
-        !url.contains('?'),
-        "no query entry may be written for an unset parameter: {}",
-        url
-    );
+    assert!(!url.contains('?'), "no query entry may be written for an unset parameter: {}", url);
 
-    let _ = api
-        .search_store(Some(&SearchStoreOptions::new().labels(vec![])))
-        .await;
+    let _ = api.search_store(Some(&SearchStoreOptions::new().labels(vec![]))).await;
     let url = client.url.lock().unwrap().clone();
-    assert!(
-        !url.contains('?'),
-        "no query entry may be written for an empty array: {}",
-        url
-    );
+    assert!(!url.contains('?'), "no query entry may be written for an empty array: {}", url);
 
     let pets = PetApi::new(
         client.clone(),
-        ConfigurationBuilder::new()
-            .base_url("http://localhost")
-            .build(),
+        ConfigurationBuilder::new().base_url("http://localhost").build(),
         None,
     );
     let _ = pets
-        .list_pets_after(Some(
-            &ListPetsAfterOptions::new().starting_after(String::new()),
-        ))
+        .list_pets_after(Some(&ListPetsAfterOptions::new().starting_after(String::new())))
         .await;
     let url = client.url.lock().unwrap().clone();
-    assert!(
-        url.ends_with("?starting_after="),
-        "an explicit empty string is sent: {}",
-        url
-    );
+    assert!(url.ends_with("?starting_after="), "an explicit empty string is sent: {}", url);
 }
 
 /* a content-typed parameter is JSON-encoded once, then percent-encoded once for its location. */
 #[tokio::test]
 /* bhv: serialization008 */
-async fn a_content_typed_parameter_is_json_encoded_once_then_encoded_by_its_location_only_as_needed(
-) {
+async fn a_content_typed_parameter_is_json_encoded_once_then_encoded_by_its_location_only_as_needed() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
-    let q = PhotoMetadata {
-        caption: Some("a".to_string()),
-        ..PhotoMetadata::new()
-    };
+    let q = PhotoMetadata { caption: Some("a".to_string()), ..PhotoMetadata::new() };
 
-    let _ = api
-        .search_store(Some(&SearchStoreOptions::new().q(q)))
-        .await;
+    let _ = api.search_store(Some(&SearchStoreOptions::new().q(q))).await;
 
     let url = client.url.lock().unwrap().clone();
-    assert!(
-        url.contains("q=%7B%22caption%22%3A%22a%22%7D"),
-        "expected one JSON encoding: {}",
-        url
-    );
-    assert!(
-        !url.contains("%257B"),
-        "the JSON must not be percent-encoded twice: {}",
-        url
-    );
+    assert!(url.contains("q=%7B%22caption%22%3A%22a%22%7D"), "expected one JSON encoding: {}", url);
+    assert!(!url.contains("%257B"), "the JSON must not be percent-encoded twice: {}", url);
 }
 
 /* the Accept header lists media types without quality weights. */
@@ -1138,26 +942,14 @@ async fn a_content_typed_parameter_is_json_encoded_once_then_encoded_by_its_loca
 /* bhv: headers032 */
 async fn the_accept_header_lists_media_types_without_quality_weights() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
 
     let _ = api.get_inventory(None).await;
 
-    let accept = client
-        .headers
-        .lock()
-        .unwrap()
-        .get("Accept")
-        .cloned()
-        .unwrap_or_default();
+    let accept = client.headers.lock().unwrap().get("Accept").cloned().unwrap_or_default();
     assert!(!accept.is_empty(), "an Accept header must be sent");
-    assert!(
-        !accept.contains("q="),
-        "quality weights must not be sent: {}",
-        accept
-    );
+    assert!(!accept.contains("q="), "quality weights must not be sent: {}", accept);
 }
 
 /* the declared response headers of get_memo are read by name, without case, in their
@@ -1174,11 +966,7 @@ fn typed_response_headers_read_each_declared_header_in_its_type_leaving_absent_o
 
     assert_eq!(
         (Some(7), Some(&["a".to_string(), "b".to_string()][..]), None),
-        (
-            headers.x_revision(),
-            headers.x_labels(),
-            headers.x_archived()
-        )
+        (headers.x_revision(), headers.x_labels(), headers.x_archived())
     );
 
     /* A list header arriving on two lines is read from both. */
@@ -1199,35 +987,24 @@ fn typed_response_headers_read_each_declared_header_in_its_type_leaving_absent_o
 #[test]
 /* bhv: headers502 */
 fn a_response_header_that_does_not_parse_as_its_declared_type_raises_a_serialization_error() {
-    let raw = petstore::ResponseHeaders::from(HashMap::from([(
-        "x-revision".to_string(),
-        "seven".to_string(),
-    )]));
+    let raw = petstore::ResponseHeaders::from(HashMap::from([("x-revision".to_string(), "seven".to_string())]));
 
     let err = GetMemoResponseHeaders::from_headers(&raw).expect_err("seven is not an integer");
 
-    assert_eq!(
-        "Response header 'X-Revision' is not a valid integer: 'seven'",
-        err.message()
-    );
+    assert_eq!("Response header 'X-Revision' is not a valid integer: 'seven'", err.message());
 }
 
 /* a date-time response header is read into the SDK's DateTime. */
 #[test]
 /* bhv: headers800 */
 fn a_date_time_response_header_is_read_into_the_date_time_type() {
-    let raw = petstore::ResponseHeaders::from(HashMap::from([(
-        "x-expires-at".to_string(),
-        "2024-05-06T07:08:09.123+02:00".to_string(),
-    )]));
+    let raw = petstore::ResponseHeaders::from(HashMap::from([("x-expires-at".to_string(), "2024-05-06T07:08:09.123+02:00".to_string())]));
 
     let headers = GetMemoResponseHeaders::from_headers(&raw).expect("the headers parse");
 
     assert_eq!(
         Some(1_714_972_089_123),
-        headers
-            .x_expires_at()
-            .map(|value| value.into_inner().timestamp_millis())
+        headers.x_expires_at().map(|value| value.into_inner().timestamp_millis())
     );
 }
 
@@ -1235,25 +1012,18 @@ fn a_date_time_response_header_is_read_into_the_date_time_type() {
 #[test]
 /* bhv: headers801 */
 fn a_date_time_response_header_that_is_not_rfc3339_raises_a_serialization_error() {
-    let raw = petstore::ResponseHeaders::from(HashMap::from([(
-        "x-expires-at".to_string(),
-        "soon".to_string(),
-    )]));
+    let raw = petstore::ResponseHeaders::from(HashMap::from([("x-expires-at".to_string(), "soon".to_string())]));
 
     let err = GetMemoResponseHeaders::from_headers(&raw).expect_err("soon is not a date-time");
 
-    assert_eq!(
-        "Response header 'X-Expires-At' is not a valid date-time: 'soon'",
-        err.message()
-    );
+    assert_eq!("Response header 'X-Expires-At' is not a valid date-time: 'soon'", err.message());
 }
 
 /* a 404 response header declared on get_memo is read by name, without case, in its
  * declared types, and an absent one is left empty. */
 #[test]
 /* bhv: headers802 */
-fn a_header_declared_on_a_404_response_is_read_in_its_declared_type_whatever_the_case_of_its_name_and_an_absent_one_stays_empty(
-) {
+fn a_header_declared_on_a_404_response_is_read_in_its_declared_type_whatever_the_case_of_its_name_and_an_absent_one_stays_empty() {
     let raw = petstore::ResponseHeaders::from(HashMap::from([
         ("x-request-id".to_string(), "r1".to_string()),
         ("RETRY-AFTER".to_string(), "7".to_string()),
@@ -1264,52 +1034,34 @@ fn a_header_declared_on_a_404_response_is_read_in_its_declared_type_whatever_the
 
     assert_eq!(
         (Some("r1"), Some(7), None, None),
-        (
-            headers.x_request_id(),
-            headers.retry_after(),
-            absent.x_request_id(),
-            absent.retry_after()
-        )
+        (headers.x_request_id(), headers.retry_after(), absent.x_request_id(), absent.retry_after())
     );
 }
 
 /* a 5XX response header declared on get_memo is read by name, without case, and an absent one is left empty. */
 #[test]
 /* bhv: headers803 */
-fn a_header_declared_on_a_5xx_response_is_read_in_its_declared_type_and_an_absent_one_stays_empty()
-{
-    let raw = petstore::ResponseHeaders::from(HashMap::from([(
-        "X-TRACE-ID".to_string(),
-        "t1".to_string(),
-    )]));
+fn a_header_declared_on_a_5xx_response_is_read_in_its_declared_type_and_an_absent_one_stays_empty() {
+    let raw = petstore::ResponseHeaders::from(HashMap::from([("X-TRACE-ID".to_string(), "t1".to_string())]));
     let headers = GetMemoServerResponseHeaders::from_headers(&raw).expect("the headers parse");
     let absent = GetMemoServerResponseHeaders::from_headers(&petstore::ResponseHeaders::default())
         .expect("the headers parse");
 
-    assert_eq!(
-        (Some("t1"), None),
-        (headers.x_trace_id(), absent.x_trace_id())
-    );
+    assert_eq!((Some("t1"), None), (headers.x_trace_id(), absent.x_trace_id()));
 }
 
 /* a call that is dropped before it runs sends no request. */
 #[tokio::test]
 /* bhv: transport068 */
-async fn a_call_whose_cancellation_has_already_happened_raises_the_cancellation_error_and_sends_nothing(
-) {
+async fn a_call_whose_cancellation_has_already_happened_raises_the_cancellation_error_and_sends_nothing() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
 
     let call = api.place_order(Some(Order::new()), None);
     drop(call);
 
-    assert!(
-        client.url.lock().unwrap().is_empty(),
-        "no request may be sent for a call that never ran"
-    );
+    assert!(client.url.lock().unwrap().is_empty(), "no request may be sent for a call that never ran");
 }
 
 /* A 200 answer to reserveStock is checked against the 200 schema only, so a body that fits only
@@ -1325,41 +1077,26 @@ async fn a_response_body_is_checked_only_against_the_schema_of_its_own_status_co
     .reserve_stock(None)
     .await
     .expect_err("a 200 body that matches only the 201 schema must be refused");
-    assert!(
-        err.downcast_ref::<SerializationException>().is_some(),
-        "got: {}",
-        err
-    );
+    assert!(err.downcast_ref::<SerializationException>().is_some(), "got: {}", err);
 }
 
 /* The status code picks the variant, not the shape of the body: a 201 body that fits only the 200
  * reservation is refused with a SerializationException. */
 #[tokio::test]
 /* bhv: unions036 */
-async fn the_response_status_selects_which_declared_variant_decodes_a_response_and_a_misfit_is_refused(
-) {
-    let err = new_store_api_for_mock(
-        201,
-        "application/json",
-        r#"{"reservationId":31,"quantity":4}"#,
-    )
-    .reserve_stock(None)
-    .await
-    .expect_err("a 201 body that matches only the 200 schema must be refused");
-    assert!(
-        err.downcast_ref::<SerializationException>().is_some(),
-        "got: {}",
-        err
-    );
+async fn the_response_status_selects_which_declared_variant_decodes_a_response_and_a_misfit_is_refused() {
+    let err = new_store_api_for_mock(201, "application/json", r#"{"reservationId":31,"quantity":4}"#)
+        .reserve_stock(None)
+        .await
+        .expect_err("a 201 body that matches only the 200 schema must be refused");
+    assert!(err.downcast_ref::<SerializationException>().is_some(), "got: {}", err);
 }
 
 #[tokio::test]
 /* bhv: misc009 */
 async fn an_operation_called_without_an_options_object_sends_none_of_the_per_call_headers() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
 
     let _ = api.place_order(Some(Order::new()), None).await;
@@ -1373,12 +1110,9 @@ async fn an_operation_called_without_an_options_object_sends_none_of_the_per_cal
 
 #[tokio::test]
 /* bhv: misc011 */
-async fn an_options_object_for_an_operation_with_no_parameters_accepts_timeout_headers_and_retries()
-{
+async fn an_options_object_for_an_operation_with_no_parameters_accepts_timeout_headers_and_retries() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
     let opts = GetInventoryOptions::new()
         .header("X-Trace-Id", "per-call")
@@ -1388,12 +1122,7 @@ async fn an_options_object_for_an_operation_with_no_parameters_accepts_timeout_h
     let _ = api.get_inventory(Some(&opts)).await;
 
     assert_eq!(
-        client
-            .headers
-            .lock()
-            .unwrap()
-            .get("X-Trace-Id")
-            .map(|s| s.as_str()),
+        client.headers.lock().unwrap().get("X-Trace-Id").map(|s| s.as_str()),
         Some("per-call"),
         "the options header must reach an operation with no parameters"
     );
@@ -1416,18 +1145,14 @@ async fn a_success_status_no_declared_response_names_decodes_as_the_operations_u
         .await
         .expect("a 202 with no declared row must decode as the union");
     assert!(
-        matches!(
-            result,
-            ReserveStockResponse::ReservationReceipt(_) | ReserveStockResponse::Reservation(_)
-        ),
+        matches!(result, ReserveStockResponse::ReservationReceipt(_) | ReserveStockResponse::Reservation(_)),
         "{result:?}"
     );
 }
 
 #[tokio::test]
 /* bhv: misc079 */
-async fn operations_declaring_different_body_types_per_success_status_decode_each_by_its_own_status(
-) {
+async fn operations_declaring_different_body_types_per_success_status_decode_each_by_its_own_status() {
     let created = new_store_api_for_mock(
         201,
         "application/json",
@@ -1445,14 +1170,8 @@ async fn operations_declaring_different_body_types_per_success_status_decode_eac
     .await
     .expect("a 200 must decode");
 
-    assert!(
-        matches!(created, ReserveStockResponse::ReservationReceipt(_)),
-        "{created:?}"
-    );
-    assert!(
-        matches!(existing, ReserveStockResponse::Reservation(_)),
-        "{existing:?}"
-    );
+    assert!(matches!(created, ReserveStockResponse::ReservationReceipt(_)), "{created:?}");
+    assert!(matches!(existing, ReserveStockResponse::Reservation(_)), "{existing:?}");
 }
 
 #[tokio::test]
@@ -1463,10 +1182,7 @@ async fn a_binary_success_body_beside_a_json_one_is_the_bytes_member_of_the_unio
             .export_shelves(None)
             .await
             .expect("a file must decode");
-        assert!(
-            matches!(&file, ExportShelvesResponse::VecU8(bytes) if bytes.as_slice() == b"shelf"),
-            "{file:?}"
-        );
+        assert!(matches!(&file, ExportShelvesResponse::VecU8(bytes) if bytes.as_slice() == b"shelf"), "{file:?}");
     }
     for status in [202, 203] {
         let receipt = r#"{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}"#;
@@ -1474,17 +1190,13 @@ async fn a_binary_success_body_beside_a_json_one_is_the_bytes_member_of_the_unio
             .export_shelves(None)
             .await
             .expect("a receipt must decode");
-        assert!(
-            matches!(accepted, ExportShelvesResponse::ReservationReceipt(_)),
-            "{accepted:?}"
-        );
+        assert!(matches!(accepted, ExportShelvesResponse::ReservationReceipt(_)), "{accepted:?}");
     }
 }
 
 #[tokio::test]
 /* bhv: misc080 */
-async fn a_response_body_is_decoded_with_the_schema_of_its_own_status_code_so_other_bodies_are_refused(
-) {
+async fn a_response_body_is_decoded_with_the_schema_of_its_own_status_code_so_other_bodies_are_refused() {
     let err = new_store_api_for_mock(
         200,
         "application/json",
@@ -1494,11 +1206,7 @@ async fn a_response_body_is_decoded_with_the_schema_of_its_own_status_code_so_ot
     .await
     .expect_err("a 200 body that matches only the 201 schema must be refused");
 
-    assert!(
-        err.downcast_ref::<SerializationException>().is_some(),
-        "{}",
-        err
-    );
+    assert!(err.downcast_ref::<SerializationException>().is_some(), "{}", err);
 }
 
 /* A 201 answer to reserveStock decodes as the new receipt, whatever the body says. */
@@ -1510,31 +1218,19 @@ async fn a_success_response_is_decoded_by_the_decoder_for_the_status_code_actual
         .reserve_stock(None)
         .await
         .expect("a 201 must decode");
-    assert!(
-        matches!(created, ReserveStockResponse::ReservationReceipt(_)),
-        "{created:?}"
-    );
+    assert!(matches!(created, ReserveStockResponse::ReservationReceipt(_)), "{created:?}");
 }
 
 /// an operation under a path item that declares its own servers is sent to the one chosen.
 #[tokio::test]
 /* bhv: servers031 */
-async fn an_operation_under_a_path_item_with_its_own_servers_is_sent_to_a_server_chosen_from_them()
-{
+async fn an_operation_under_a_path_item_with_its_own_servers_is_sent_to_a_server_chosen_from_them() {
     let client = Arc::new(RecordingApiClient::new());
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
-    let _ = api
-        .get_memo("m1".to_string(), Some(&GetMemoServerMemos {}), None)
-        .await;
+    let _ = api.get_memo("m1".to_string(), Some(&GetMemoServerMemos {}), None).await;
     let url = client.url.lock().unwrap();
-    assert!(
-        url.starts_with("https://memos.example.com/v1/store/memos/m1"),
-        "{}",
-        url
-    );
+    assert!(url.starts_with("https://memos.example.com/v1/store/memos/m1"), "{}", url);
 }
 
 /// Records the HTTP method of every request it is asked to send.
@@ -1549,33 +1245,15 @@ impl petstore::api_client::ApiClient for MethodRecordingApiClient {
         _url: &str,
         _headers: &HashMap<String, String>,
         _body: Option<&petstore::api_client::RequestBody>,
-    ) -> std::pin::Pin<
-        Box<
-            dyn std::future::Future<
-                    Output = Result<
-                        petstore::api_http_response::ApiHttpResponse,
-                        Box<dyn std::error::Error + Send + Sync>,
-                    >,
-                > + Send
-                + '_,
-        >,
-    > {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<petstore::api_http_response::ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
         self.methods.lock().unwrap().push(method.to_string());
         let response = if method == "PATCH" {
             let mut headers = HashMap::new();
             headers.insert("Content-Type".to_string(), "application/json".to_string());
-            petstore::api_http_response::ApiHttpResponse::new(
-                200,
-                r#"{"memoId":"m1"}"#.to_string(),
-                petstore::ResponseHeaders::from(headers),
-            )
+            petstore::api_http_response::ApiHttpResponse::new(200, r#"{"memoId":"m1"}"#.to_string(), petstore::ResponseHeaders::from(headers))
         } else {
             let status = if method == "HEAD" { 200 } else { 204 };
-            petstore::api_http_response::ApiHttpResponse::new(
-                status,
-                String::new(),
-                petstore::ResponseHeaders::default(),
-            )
+            petstore::api_http_response::ApiHttpResponse::new(status, String::new(), petstore::ResponseHeaders::default())
         };
         Box::pin(async move { Ok(response) })
     }
@@ -1585,30 +1263,15 @@ impl petstore::api_client::ApiClient for MethodRecordingApiClient {
 #[tokio::test]
 /* bhv: operations166 */
 async fn a_patch_head_options_or_trace_operation_is_sent_with_its_own_http_method() {
-    let client = Arc::new(MethodRecordingApiClient {
-        methods: Mutex::new(Vec::new()),
-    });
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
+    let client = Arc::new(MethodRecordingApiClient { methods: Mutex::new(Vec::new()) });
+    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
-    let patched = api
-        .patch_memo("m1".to_string(), Memo::new("m1".to_string()), None)
-        .await;
+    let patched = api.patch_memo("m1".to_string(), Memo::new("m1".to_string()), None).await;
     assert_eq!(patched.expect("a PATCH answer decodes").memo_id, "m1");
-    api.head_memo("m1".to_string(), None)
-        .await
-        .expect("HEAD succeeds");
-    api.options_memo("m1".to_string(), None)
-        .await
-        .expect("OPTIONS succeeds");
-    api.trace_memo("m1".to_string(), None)
-        .await
-        .expect("TRACE succeeds");
-    assert_eq!(
-        *client.methods.lock().unwrap(),
-        vec!["PATCH", "HEAD", "OPTIONS", "TRACE"]
-    );
+    api.head_memo("m1".to_string(), None).await.expect("HEAD succeeds");
+    api.options_memo("m1".to_string(), None).await.expect("OPTIONS succeeds");
+    api.trace_memo("m1".to_string(), None).await.expect("TRACE succeeds");
+    assert_eq!(*client.methods.lock().unwrap(), vec!["PATCH", "HEAD", "OPTIONS", "TRACE"]);
 }
 
 /// A store API with the default retries on a server that answers every request with a 503 that
@@ -1631,30 +1294,18 @@ fn new_store_api_unavailable() -> (StoreApi, Arc<std::sync::atomic::AtomicUsize>
         }
     });
     let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    (
-        StoreApi::new(Arc::new(DefaultApiClient::new(None)), config, None),
-        hits,
-    )
+    (StoreApi::new(Arc::new(DefaultApiClient::new(None)), config, None), hits)
 }
 
 #[tokio::test]
 /* bhv: retries976 */
-async fn an_operation_whose_document_turns_retries_off_is_sent_once_whatever_max_retries_and_should_retry_say(
-) {
+async fn an_operation_whose_document_turns_retries_off_is_sent_once_whatever_max_retries_and_should_retry_say() {
     let (api, hits) = new_store_api_unavailable();
-    let options = CreateAccountOptions::new()
-        .max_retries(3)
-        .should_retry(|_, _| true);
+    let options = CreateAccountOptions::new().max_retries(3).should_retry(|_, _| true);
 
-    let err = api
-        .create_account(Account::new("u".to_string()), Some(&options))
-        .await
-        .expect_err("a 503");
+    let err = api.create_account(Account::new("u".to_string()), Some(&options)).await.expect_err("a 503");
 
-    assert!(
-        matches!(err, petstore::errors::Error::ServiceUnavailable(_)),
-        "{err:?}"
-    );
+    assert!(matches!(err, petstore::errors::Error::ServiceUnavailable(_)), "{err:?}");
     assert_eq!(1, hits.load(std::sync::atomic::Ordering::SeqCst));
 }
 
@@ -1664,12 +1315,8 @@ async fn the_should_retry_of_the_per_call_options_decides_for_that_call_only() {
     let (api, hits) = new_store_api_unavailable();
     let options = GetBySwatchOptions::new().should_retry(|_, _| false);
 
-    api.get_by_swatch(Swatch::Blue, Some(&options))
-        .await
-        .expect_err("a 503");
+    api.get_by_swatch(Swatch::Blue, Some(&options)).await.expect_err("a 503");
     assert_eq!(1, hits.load(std::sync::atomic::Ordering::SeqCst));
-    api.get_by_swatch(Swatch::Blue, None)
-        .await
-        .expect_err("a 503");
+    api.get_by_swatch(Swatch::Blue, None).await.expect_err("a 503");
     assert_eq!(4, hits.load(std::sync::atomic::Ordering::SeqCst));
 }

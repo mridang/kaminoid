@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,15 +13,19 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** NoticeAcknowledgement. */
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-    builder = NoticeAcknowledgement.Builder.class)
+
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = NoticeAcknowledgement.Builder.class)
 public class NoticeAcknowledgement {
 
-  /** The {@code ok} property. */
+  /**
+   * The {@code ok} property.
+   */
   @JsonProperty("ok")
   public final Boolean ok;
 
-  /** A line of the container's hosts file, as IP_address canonical_hostname [aliases...] */
+  /**
+   * A line of the container's hosts file, as IP_address canonical_hostname [aliases...]
+   */
   @JsonProperty("hosts")
   @Nullable
   public final String hosts;
@@ -41,8 +44,10 @@ public class NoticeAcknowledgement {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private NoticeAcknowledgement(Builder builder) {
     builder.requireNullableProperties();
-    this.ok = java.util.Objects.requireNonNull(builder.ok, "ok is required");
-    this.hosts = builder.hosts;
+    this.ok =
+        java.util.Objects.requireNonNull(builder.ok, "ok is required");
+    this.hosts =
+        builder.hosts;
   }
 
   /**
@@ -55,8 +60,8 @@ public class NoticeAcknowledgement {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -88,8 +93,7 @@ public class NoticeAcknowledgement {
      * @return this builder
      */
     @JsonProperty("ok")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder ok(Boolean ok) {
       this.ok = ok;
       return this;
@@ -108,7 +112,8 @@ public class NoticeAcknowledgement {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -135,8 +140,7 @@ public class NoticeAcknowledgement {
     if (!(o instanceof NoticeAcknowledgement other)) {
       return false;
     }
-    return java.util.Objects.equals(this.ok, other.ok)
-        && java.util.Objects.equals(this.hosts, other.hosts);
+    return java.util.Objects.equals(this.ok, other.ok) && java.util.Objects.equals(this.hosts, other.hosts);
   }
 
   @Override

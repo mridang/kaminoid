@@ -22,7 +22,7 @@ pub struct Reservation {
 
 impl Reservation {
     /// Creates a new Reservation instance with required parameters.
-    pub fn new(reservation_id: i64, quantity: i32) -> Self {
+    pub fn new(reservation_id: i64, quantity: i32, ) -> Self {
         Self {
             reservation_id,
             quantity,

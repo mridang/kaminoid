@@ -57,17 +57,11 @@ class ApprovedAdoption {
       throw missingField(json, 'approvedAt', 'ApprovedAdoption');
     }
     try {
-      return ApprovedAdoption(
-        outcome: decodeAt('outcome', () => json['outcome'] as String),
-        adoptionId: decodeAt(
-          'adoptionId',
-          () => UuidValue.fromString(json['adoptionId'] as String),
-        ),
-        approvedAt: decodeAt(
-          'approvedAt',
-          () => parseDateTime(json['approvedAt'] as String),
-        ),
-      );
+    return ApprovedAdoption(
+      outcome: decodeAt('outcome', () => json['outcome'] as String),
+      adoptionId: decodeAt('adoptionId', () => UuidValue.fromString(json['adoptionId'] as String)),
+      approvedAt: decodeAt('approvedAt', () => parseDateTime(json['approvedAt'] as String)),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ApprovedAdoption', e);
     }
@@ -125,6 +119,5 @@ class ApprovedAdoption {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'ApprovedAdoption(outcome: $outcome, adoptionId: $adoptionId, approvedAt: $approvedAt)';
+  String toString() => 'ApprovedAdoption(outcome: $outcome, adoptionId: $adoptionId, approvedAt: $approvedAt)';
 }

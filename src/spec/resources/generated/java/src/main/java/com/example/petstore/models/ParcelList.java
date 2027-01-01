@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,15 +14,20 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** ParcelList. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = ParcelList.Builder.class)
 public class ParcelList {
 
-  /** The {@code pageSize} property. */
+  /**
+   * The {@code pageSize} property.
+   */
   @JsonProperty("page_size")
   @Nullable
   public final Long pageSize;
 
-  /** The {@code parcels} property. */
+  /**
+   * The {@code parcels} property.
+   */
   @JsonProperty("parcels")
   @Nullable
   public final List<ParcelListParcelsItem> parcels;
@@ -38,11 +42,10 @@ public class ParcelList {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private ParcelList(Builder builder) {
     builder.requireNullableProperties();
-    this.pageSize = builder.pageSize;
+    this.pageSize =
+        builder.pageSize;
     this.parcels =
-        builder.parcels == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.parcels));
+        builder.parcels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.parcels));
   }
 
   /**
@@ -55,8 +58,8 @@ public class ParcelList {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -101,15 +104,13 @@ public class ParcelList {
      */
     @JsonProperty("parcels")
     public Builder parcels(@Nullable List<ParcelListParcelsItem> parcels) {
-      this.parcels =
-          parcels == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(parcels));
+      this.parcels = parcels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(parcels));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -136,14 +137,12 @@ public class ParcelList {
     if (!(o instanceof ParcelList other)) {
       return false;
     }
-    return java.util.Objects.equals(this.pageSize, other.pageSize)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.parcels, other.parcels);
+    return java.util.Objects.equals(this.pageSize, other.pageSize) && com.example.petstore.ObjectSerializer.structuralEquals(this.parcels, other.parcels);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        pageSize, com.example.petstore.ObjectSerializer.structuralHashCode(parcels));
+    return java.util.Objects.hash(pageSize, com.example.petstore.ObjectSerializer.structuralHashCode(parcels));
   }
 
   @Override
@@ -151,8 +150,7 @@ public class ParcelList {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("pageSize=").append(pageSize);
-    sb.append(", parcels=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(parcels));
+    sb.append(", parcels=").append(com.example.petstore.ObjectSerializer.structuralToString(parcels));
     sb.append("}");
     return sb.toString();
   }

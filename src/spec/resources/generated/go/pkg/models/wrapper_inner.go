@@ -21,7 +21,7 @@ import (
 type WrapperInnerModesEnum string
 
 const (
-	WrapperInnerModesEnumLow  WrapperInnerModesEnum = "low"
+	WrapperInnerModesEnumLow WrapperInnerModesEnum = "low"
 	WrapperInnerModesEnumHigh WrapperInnerModesEnum = "high"
 )
 
@@ -79,7 +79,7 @@ func (v WrapperInnerModesEnum) MarshalJSON() ([]byte, error) {
 
 type WrapperInner struct {
 	Modes *[]WrapperInnerModesEnum `json:"modes,omitempty"`
-	Extra *string                  `json:"extra,omitempty"`
+	Extra *string `json:"extra,omitempty"`
 }
 
 // Equal reports whether this WrapperInner is value-equal to other.
@@ -127,7 +127,8 @@ func (o WrapperInner) WithoutExtra() WrapperInner {
 
 // NewWrapperInner creates a new WrapperInner instance.
 func NewWrapperInner() *WrapperInner {
-	return &WrapperInner{}
+	return &WrapperInner{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

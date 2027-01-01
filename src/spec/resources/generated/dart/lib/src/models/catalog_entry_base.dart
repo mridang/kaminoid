@@ -15,7 +15,9 @@ class CatalogEntryBase {
   @Deprecated('This property is deprecated.')
   final String legacyCode;
 
-  const CatalogEntryBase({required this.legacyCode});
+  const CatalogEntryBase({
+    required this.legacyCode,
+  });
 
   /// Creates a [CatalogEntryBase] from a JSON map.
   factory CatalogEntryBase.fromJson(Map<String, dynamic> json) {
@@ -28,9 +30,9 @@ class CatalogEntryBase {
       throw missingField(json, 'legacyCode', 'CatalogEntryBase');
     }
     try {
-      return CatalogEntryBase(
-        legacyCode: decodeAt('legacyCode', () => json['legacyCode'] as String),
-      );
+    return CatalogEntryBase(
+      legacyCode: decodeAt('legacyCode', () => json['legacyCode'] as String),
+    );
     } on TypeError catch (e) {
       throw invalidValue('CatalogEntryBase', e);
     }
@@ -48,8 +50,12 @@ class CatalogEntryBase {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  CatalogEntryBase copyWith({String? legacyCode}) {
-    return CatalogEntryBase(legacyCode: legacyCode ?? this.legacyCode);
+  CatalogEntryBase copyWith({
+    String? legacyCode,
+  }) {
+    return CatalogEntryBase(
+      legacyCode: legacyCode ?? this.legacyCode,
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -59,7 +65,8 @@ class CatalogEntryBase {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is CatalogEntryBase && legacyCode == other.legacyCode;
+    return other is CatalogEntryBase &&
+        legacyCode == other.legacyCode;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

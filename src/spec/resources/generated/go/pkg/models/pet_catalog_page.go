@@ -63,7 +63,8 @@ func (o PetCatalogPage) WithoutNextCursor() PetCatalogPage {
 
 // NewPetCatalogPage creates a new PetCatalogPage instance.
 func NewPetCatalogPage() *PetCatalogPage {
-	return &PetCatalogPage{}
+	return &PetCatalogPage{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

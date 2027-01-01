@@ -101,4 +101,5 @@ defmodule PetstoreClient.Models.Employee do
       department: "Department"
     }
   end
+
 end

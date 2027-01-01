@@ -15,7 +15,6 @@ If the opentelemetry-api package is not installed, this function silently no-ops
 
 from typing import Dict
 
-
 def inject_trace_context(headers: Dict[str, str]) -> None:
     """Inject the current OpenTelemetry trace context into the given headers dict.
 

@@ -35,7 +35,8 @@ jobs:
           # Exactly two caches per language: the image built from its Dockerfile, and the
           # dependencies its tools download. The helper images (mock server, proxy, nginx) have one.
           generic-cache: 'false'
-          docker-cache: 'false'
+          # The Docker cache stays on for the formatter images of the generator tests (about 10 GB,
+          # run by `gradle verify` before the specs); the images of the specs are in the caches below.
           caches: |
             - name: csharp
               paths:

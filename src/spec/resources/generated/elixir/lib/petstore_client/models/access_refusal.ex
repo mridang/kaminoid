@@ -96,4 +96,5 @@ defmodule PetstoreClient.Models.AccessRefusal do
       error: "AccessRefusalError"
     }
   end
+
 end

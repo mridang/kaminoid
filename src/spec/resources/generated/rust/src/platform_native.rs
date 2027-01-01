@@ -232,9 +232,7 @@ type BufferedDecoder = fn(&[u8], Option<u64>) -> std::io::Result<Vec<u8>>;
 fn buffered_decoder(token: &str) -> Option<BufferedDecoder> {
     match token {
         #[cfg(feature = "gzip")]
-        "gzip" | "x-gzip" => {
-            Some(|raw, cap| read_decoded(flate2::read::MultiGzDecoder::new(raw), cap))
-        }
+        "gzip" | "x-gzip" => Some(|raw, cap| read_decoded(flate2::read::MultiGzDecoder::new(raw), cap)),
         #[cfg(feature = "gzip")]
         "deflate" => Some(|raw, cap| read_decoded(flate2::read::ZlibDecoder::new(raw), cap)),
         #[cfg(feature = "brotli")]
@@ -312,18 +310,11 @@ impl StreamDecoder {
     pub(crate) fn for_encoding(encoding: &str) -> Result<Option<Self>, String> {
         match encoding.trim().to_ascii_lowercase().as_str() {
             #[cfg(feature = "gzip")]
-            "gzip" | "x-gzip" => Ok(Some(Self(Box::new(flate2::write::MultiGzDecoder::new(
-                Vec::new(),
-            ))))),
+            "gzip" | "x-gzip" => Ok(Some(Self(Box::new(flate2::write::MultiGzDecoder::new(Vec::new()))))),
             #[cfg(feature = "gzip")]
-            "deflate" => Ok(Some(Self(Box::new(flate2::write::ZlibDecoder::new(
-                Vec::new(),
-            ))))),
+            "deflate" => Ok(Some(Self(Box::new(flate2::write::ZlibDecoder::new(Vec::new()))))),
             #[cfg(feature = "brotli")]
-            "br" => Ok(Some(Self(Box::new(brotli::DecompressorWriter::new(
-                Vec::new(),
-                4096,
-            ))))),
+            "br" => Ok(Some(Self(Box::new(brotli::DecompressorWriter::new(Vec::new(), 4096))))),
             #[cfg(feature = "zstd")]
             "zstd" => zstd::stream::write::Decoder::new(Vec::new())
                 .map(|decoder| Some(Self(Box::new(decoder))))

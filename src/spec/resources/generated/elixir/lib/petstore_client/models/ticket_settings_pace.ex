@@ -19,8 +19,8 @@ defmodule PetstoreClient.Models.TicketSettingsPace do
   @spec openapi_one_of() :: [atom(), ...]
   def openapi_one_of do
     [
-      :TicketMood,
-      :TicketTempo
+      :"TicketMood",
+      :"TicketTempo"
     ]
   end
 
@@ -42,16 +42,12 @@ defmodule PetstoreClient.Models.TicketSettingsPace do
       end)
 
     cond do
-      not is_nil(result) ->
-        result
-
-      :AnyType in openapi_one_of() ->
-        data
-
+      not is_nil(result) -> result
+      :AnyType in openapi_one_of() -> data
       true ->
         # Raise on union no-match (see comment above).
         raise PetstoreClient.Errors.SerializationException,
-          message: "JSON did not match any schema in the TicketSettingsPace oneOf union"
+              message: "JSON did not match any schema in the TicketSettingsPace oneOf union"
     end
   end
 
@@ -94,4 +90,5 @@ defmodule PetstoreClient.Models.TicketSettingsPace do
 
   defp encode_byte_variant(value),
     do: PetstoreClient.ObjectSerializer.sanitize_for_serialization(value)
+
 end

@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -33,268 +32,234 @@ import org.slf4j.spi.LoggingEventAware;
 
 class CallHookTest {
 
-  /** A hand-written clock that moves only when the test advances it, so the duration is exact. */
-  private static final class ManualClock implements Clock {
-    private long nanos;
+    /** A hand-written clock that moves only when the test advances it, so the duration is exact. */
+    private static final class ManualClock implements Clock {
+        private long nanos;
 
-    void advance(Duration duration) {
-      nanos += duration.toNanos();
+        void advance(Duration duration) {
+            nanos += duration.toNanos();
+        }
+
+        @Override
+        public Instant instant() {
+            return Instant.EPOCH.plusNanos(nanos);
+        }
+
+        @Override
+        public long nanoTime() {
+            return nanos;
+        }
+
+        @Override
+        public void sleep(Duration duration) {
+            advance(duration);
+        }
     }
 
-    @Override
-    public Instant instant() {
-      return Instant.EPOCH.plusNanos(nanos);
-    }
+    private static final CallInfo INFO =
+            new CallInfo("echo_operation", "GET", "/items/{id}", "http://localhost/items/7", "localhost");
 
-    @Override
-    public long nanoTime() {
-      return nanos;
-    }
-
-    @Override
-    public void sleep(Duration duration) {
-      advance(duration);
-    }
-  }
-
-  private static final CallInfo INFO =
-      new CallInfo("echo_operation", "GET", "/items/{id}", "http://localhost/items/7", "localhost");
-
-  private static CallHook recording(String name, List<String> events) {
-    return (info, headers) -> {
-      events.add("start " + name);
-      return outcome -> events.add("finish " + name);
-    };
-  }
-
-  @Test
-  @Tag("hooks024")
-  @DisplayName("a hook sees the headers as edited by the hooks before it")
-  void hookSeesTheHeadersAsEditedByTheHooksBeforeIt() {
-    CallHook first =
-        (info, headers) -> {
-          headers.put("X-First", "1");
-          return null;
+    private static CallHook recording(String name, List<String> events) {
+        return (info, headers) -> {
+            events.add("start " + name);
+            return outcome -> events.add("finish " + name);
         };
-    Map<String, String> seen = new HashMap<>();
-    CallHook second =
-        (info, headers) -> {
-          seen.putAll(headers);
-          return null;
+    }
+
+    @Test
+    @Tag("hooks024")
+    @DisplayName("a hook sees the headers as edited by the hooks before it")
+    void hookSeesTheHeadersAsEditedByTheHooksBeforeIt() {
+        CallHook first = (info, headers) -> {
+            headers.put("X-First", "1");
+            return null;
+        };
+        Map<String, String> seen = new HashMap<>();
+        CallHook second = (info, headers) -> {
+            seen.putAll(headers);
+            return null;
         };
 
-    CallHook.chain(first, second).start(INFO, new HashMap<>());
+        CallHook.chain(first, second).start(INFO, new HashMap<>());
 
-    assertEquals(Map.of("X-First", "1"), seen);
-  }
-
-  @Test
-  @Tag("hooks020")
-  @DisplayName(
-      "chained hooks start in order finish their observers in reverse and skip a no op hook")
-  void chainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() {
-    {
-      List<String> events = new ArrayList<>();
-      CallHook chained = CallHook.chain(recording("a", events), recording("b", events));
-
-      CallObserver observer = chained.start(INFO, new HashMap<>());
-      assertNotNull(observer);
-      observer.finish(
-          new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
-
-      assertEquals(List.of("start a", "start b", "finish b", "finish a"), events);
+        assertEquals(Map.of("X-First", "1"), seen);
     }
-    {
-      List<String> events = new ArrayList<>();
-      CallHook silent = (info, headers) -> null;
 
-      CallObserver observer =
-          CallHook.chain(silent, recording("a", events), silent).start(INFO, new HashMap<>());
-      assertNotNull(observer);
-      observer.finish(
-          new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
-      assertEquals(List.of("start a", "finish a"), events);
-      assertNull(CallHook.chain(silent).start(INFO, new HashMap<>()));
+    @Test
+    @Tag("hooks020")
+    @DisplayName("chained hooks start in order finish their observers in reverse and skip a no op hook")
+    void chainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() {
+        {
+            List<String> events = new ArrayList<>();
+            CallHook chained = CallHook.chain(recording("a", events), recording("b", events));
+
+            CallObserver observer = chained.start(INFO, new HashMap<>());
+            assertNotNull(observer);
+            observer.finish(new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
+
+            assertEquals(List.of("start a", "start b", "finish b", "finish a"), events);
+        }
+        {
+            List<String> events = new ArrayList<>();
+            CallHook silent = (info, headers) -> null;
+
+            CallObserver observer =
+                    CallHook.chain(silent, recording("a", events), silent).start(INFO, new HashMap<>());
+            assertNotNull(observer);
+            observer.finish(new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
+            assertEquals(List.of("start a", "finish a"), events);
+            assertNull(CallHook.chain(silent).start(INFO, new HashMap<>()));
+        }
     }
-  }
 
-  @Test
-  @Tag("hooks025")
-  @DisplayName(
-      "a later hook that refuses the call finishes the observers already started and the caller"
-          + " gets its error")
-  void laterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError() {
-    List<String> events = new ArrayList<>();
-    ManualClock clock = new ManualClock();
-    CallInfo timed =
-        new CallInfo(
-            "echo_operation", "GET", "/items/{id}", "http://localhost/items/7", "localhost", clock);
-    List<CallOutcome> outcomes = new ArrayList<>();
-    CallHook watching = (info, headers) -> outcomes::add;
-    IllegalStateException refused = new IllegalStateException("refused");
-    CallHook slowRefusal =
-        (info, headers) -> {
-          clock.advance(Duration.ofMillis(40));
-          throw refused;
+    @Test
+    @Tag("hooks025")
+    @DisplayName("a later hook that refuses the call finishes the observers already started and the caller gets its error")
+    void laterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError() {
+        List<String> events = new ArrayList<>();
+        ManualClock clock = new ManualClock();
+        CallInfo timed =
+                new CallInfo("echo_operation", "GET", "/items/{id}", "http://localhost/items/7", "localhost", clock);
+        List<CallOutcome> outcomes = new ArrayList<>();
+        CallHook watching = (info, headers) -> outcomes::add;
+        IllegalStateException refused = new IllegalStateException("refused");
+        CallHook slowRefusal = (info, headers) -> {
+            clock.advance(Duration.ofMillis(40));
+            throw refused;
         };
 
-    IllegalStateException caught =
-        assertThrows(
-            IllegalStateException.class,
-            () ->
-                CallHook.chain(
-                        recording("a", events),
-                        watching,
-                        recording("b", events),
-                        slowRefusal,
-                        recording("c", events))
-                    .start(timed, new HashMap<>()));
+        IllegalStateException caught = assertThrows(
+                IllegalStateException.class,
+                () -> CallHook.chain(recording("a", events), watching, recording("b", events), slowRefusal,
+                                recording("c", events))
+                        .start(timed, new HashMap<>()));
 
-    assertSame(refused, caught);
-    assertEquals(List.of("start a", "start b", "finish b", "finish a"), events);
-    assertEquals(List.of(new CallOutcome(0, null, refused, Duration.ZERO)), outcomes);
-  }
-
-  /** A SLF4J logger that keeps the events it is given. */
-  private static final class RecordingLogger extends LegacyAbstractLogger
-      implements LoggingEventAware {
-    private static final long serialVersionUID = 1L;
-
-    private final transient List<LoggingEvent> events = new ArrayList<>();
-    private final Level lowest;
-
-    RecordingLogger(Level lowest) {
-      this.lowest = lowest;
+        assertSame(refused, caught);
+        assertEquals(List.of("start a", "start b", "finish b", "finish a"), events);
+        assertEquals(List.of(new CallOutcome(0, null, refused, Duration.ZERO)), outcomes);
     }
 
-    /** Each event as its message and pairs, in the order given. */
-    List<Map<String, Object>> records() {
-      return events.stream()
-          .map(
-              event -> {
-                final Map<String, Object> pairs = new java.util.LinkedHashMap<>();
-                event.getKeyValuePairs().forEach(pair -> pairs.put(pair.key, pair.value));
-                return pairs;
-              })
-          .toList();
+    /** A SLF4J logger that keeps the events it is given. */
+    private static final class RecordingLogger extends LegacyAbstractLogger implements LoggingEventAware {
+        private static final long serialVersionUID = 1L;
+
+        private final transient List<LoggingEvent> events = new ArrayList<>();
+        private final Level lowest;
+
+        RecordingLogger(Level lowest) {
+            this.lowest = lowest;
+        }
+
+        /** Each event as its message and pairs, in the order given. */
+        List<Map<String, Object>> records() {
+            return events.stream()
+                    .map(event -> {
+                        final Map<String, Object> pairs = new java.util.LinkedHashMap<>();
+                        event.getKeyValuePairs().forEach(pair -> pairs.put(pair.key, pair.value));
+                        return pairs;
+                    })
+                    .toList();
+        }
+
+        @Override
+        public void log(LoggingEvent event) {
+            events.add(event);
+        }
+
+        @Override
+        public boolean isTraceEnabled() {
+            return lowest == Level.TRACE;
+        }
+
+        @Override
+        public boolean isDebugEnabled() {
+            return true;
+        }
+
+        @Override
+        public boolean isInfoEnabled() {
+            return true;
+        }
+
+        @Override
+        public boolean isWarnEnabled() {
+            return true;
+        }
+
+        @Override
+        public boolean isErrorEnabled() {
+            return true;
+        }
+
+        @Override
+        protected String getFullyQualifiedCallerName() {
+            return "";
+        }
+
+        @Override
+        protected void handleNormalizedLoggingCall(
+                Level level, org.slf4j.Marker marker, String message, Object[] arguments, Throwable failure) {
+            throw new AssertionError("the hook writes events, not formatted text");
+        }
     }
 
-    @Override
-    public void log(LoggingEvent event) {
-      events.add(event);
-    }
-
-    @Override
-    public boolean isTraceEnabled() {
-      return lowest == Level.TRACE;
-    }
-
-    @Override
-    public boolean isDebugEnabled() {
-      return true;
-    }
-
-    @Override
-    public boolean isInfoEnabled() {
-      return true;
-    }
-
-    @Override
-    public boolean isWarnEnabled() {
-      return true;
-    }
-
-    @Override
-    public boolean isErrorEnabled() {
-      return true;
-    }
-
-    @Override
-    protected String getFullyQualifiedCallerName() {
-      return "";
-    }
-
-    @Override
-    protected void handleNormalizedLoggingCall(
-        Level level,
-        org.slf4j.Marker marker,
-        String message,
-        Object[] arguments,
-        Throwable failure) {
-      throw new AssertionError("the hook writes events, not formatted text");
-    }
-  }
-
-  /** Runs the logging hook around a failed call with a query string, a credential and a cookie. */
-  private static RecordingLogger logged(Level lowest) {
-    RecordingLogger logger = new RecordingLogger(lowest);
-    CallInfo call =
-        new CallInfo(
-            "getItem",
-            "GET",
-            "/items/{id}",
-            "http://localhost/items/7?key=hidden-value",
-            "localhost",
-            new SystemClock(),
-            List.of("items"),
-            "",
-            false,
-            List.of(),
-            Map.of());
-    Map<String, String> headers =
-        new HashMap<>(
-            Map.of(
+    /** Runs the logging hook around a failed call with a query string, a credential and a cookie. */
+    private static RecordingLogger logged(Level lowest) {
+        RecordingLogger logger = new RecordingLogger(lowest);
+        CallInfo call = new CallInfo(
+                "getItem", "GET", "/items/{id}", "http://localhost/items/7?key=hidden-value", "localhost",
+                new SystemClock(), List.of("items"), "", false, List.of(), Map.of());
+        Map<String, String> headers = new HashMap<>(Map.of(
                 "Authorization", "Bearer hidden-value",
                 "traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"));
-    CallObserver observer = LoggingCallHook.create(logger).start(call, headers);
-    observer.finish(
-        new CallOutcome(
-            404,
-            ApiHttpResponse.ResponseHeaders.ofSingle(
-                Map.of(
-                    "Content-Type", "application/json; charset=utf-8",
-                    "Content-Length", "12",
-                    "X-Request-Id", "req-1",
-                    "Set-Cookie", "session=hidden-value")),
-            new IllegalStateException("hidden-value"),
-            Duration.ofMillis(250),
-            9L));
-    return logger;
-  }
+        CallObserver observer = LoggingCallHook.create(logger).start(call, headers);
+        observer.finish(new CallOutcome(
+                404,
+                ApiHttpResponse.ResponseHeaders.ofSingle(Map.of(
+                        "Content-Type", "application/json; charset=utf-8",
+                        "Content-Length", "12",
+                        "X-Request-Id", "req-1",
+                        "Set-Cookie", "session=hidden-value")),
+                new IllegalStateException("hidden-value"),
+                Duration.ofMillis(250),
+                9L));
+        return logger;
+    }
 
-  @Test
-  @Tag("logging001")
-  @DisplayName("the logging hook writes one debug record with the agreed fields")
-  void theLoggingHookWritesOneDebugRecordWithTheAgreedFields() {
-    RecordingLogger logger = logged(Level.DEBUG);
+    @Test
+    @Tag("logging001")
+    @DisplayName("the logging hook writes one debug record with the agreed fields")
+    void theLoggingHookWritesOneDebugRecordWithTheAgreedFields() {
+        RecordingLogger logger = logged(Level.DEBUG);
 
-    assertEquals(List.of(Level.DEBUG), logger.events.stream().map(LoggingEvent::getLevel).toList());
-    assertEquals(
-        "operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id",
-        String.join(",", logger.records().get(0).keySet()));
-  }
+        assertEquals(List.of(Level.DEBUG), logger.events.stream().map(LoggingEvent::getLevel).toList());
+        assertEquals("operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id", String.join(",", logger.records().get(0).keySet()));
+    }
 
-  @Test
-  @Tag("logging002")
-  @DisplayName("no record of the logging hook holds a query string a header value or a credential")
-  void noRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential() {
-    assertFalse(logged(Level.TRACE).records().toString().contains("hidden-value"));
-  }
+    @Test
+    @Tag("logging002")
+    @DisplayName("no record of the logging hook holds a query string a header value or a credential")
+    void noRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential() {
+        assertFalse(logged(Level.TRACE).records().toString().contains("hidden-value"));
+    }
 
-  @Test
-  @Tag("logging003")
-  @DisplayName("the logging hook writes one warning record for a retry")
-  void theLoggingHookWritesOneWarningRecordForARetry() {
-    RecordingLogger logger = new RecordingLogger(Level.DEBUG);
+    @Test
+    @Tag("logging003")
+    @DisplayName("the logging hook writes one warning record for a retry")
+    void theLoggingHookWritesOneWarningRecordForARetry() {
+        RecordingLogger logger = new RecordingLogger(Level.DEBUG);
 
-    LoggingCallHook.create(logger)
-        .start(INFO, new HashMap<>())
-        .retry(new RetryInfo(1, Duration.ofMillis(500), 429, null));
+        LoggingCallHook.create(logger)
+                .start(INFO, new HashMap<>())
+                .retry(new RetryInfo(1, Duration.ofMillis(500), 429, null));
 
-    Map<String, Object> pairs = logger.records().get(0);
-    assertEquals(Level.WARN, logger.events.get(0).getLevel());
-    assertEquals(
-        List.of("rate_limit", 1, 0.5),
-        List.of(pairs.get("retry.reason"), pairs.get("retry.attempt"), pairs.get("retry.delay")));
-  }
+        Map<String, Object> pairs = logger.records().get(0);
+        assertEquals(Level.WARN, logger.events.get(0).getLevel());
+        assertEquals(
+                List.of("rate_limit", 1, 0.5),
+                List.of(
+                        pairs.get("retry.reason"),
+                        pairs.get("retry.attempt"),
+                        pairs.get("retry.delay")));
+    }
 }

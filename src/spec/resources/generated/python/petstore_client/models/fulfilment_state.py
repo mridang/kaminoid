@@ -9,14 +9,13 @@
 
 from enum import Enum
 
-
 class FulfilmentState(str, Enum):
     """
     FulfilmentState
     """
 
-    PENDING = "pending"
-    SHIPPED = "shipped"
+    PENDING = 'pending'
+    SHIPPED = 'shipped'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

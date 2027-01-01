@@ -15,15 +15,18 @@ class ParcelListParcelsItem {
 
   final int? weight;
 
-  const ParcelListParcelsItem({this.id, this.weight});
+  const ParcelListParcelsItem({
+    this.id,
+    this.weight,
+  });
 
   /// Creates a [ParcelListParcelsItem] from a JSON map.
   factory ParcelListParcelsItem.fromJson(Map<String, dynamic> json) {
     try {
-      return ParcelListParcelsItem(
-        id: decodeAt('id', () => json['id'] as String?),
-        weight: decodeAt('weight', () => readInt64OrNull(json['weight'])),
-      );
+    return ParcelListParcelsItem(
+      id: decodeAt('id', () => json['id'] as String?),
+      weight: decodeAt('weight', () => readInt64OrNull(json['weight'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ParcelListParcelsItem', e);
     }

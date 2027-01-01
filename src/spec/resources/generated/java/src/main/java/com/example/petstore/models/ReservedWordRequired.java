@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,15 +13,19 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** A required property named after a keyword in Go and C#. */
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-    builder = ReservedWordRequired.Builder.class)
+
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = ReservedWordRequired.Builder.class)
 public class ReservedWordRequired {
 
-  /** The {@code type} property. */
+  /**
+   * The {@code type} property.
+   */
   @JsonProperty("type")
   public final String type;
 
-  /** The {@code event} property. */
+  /**
+   * The {@code event} property.
+   */
   @JsonProperty("event")
   public final String event;
 
@@ -41,8 +44,10 @@ public class ReservedWordRequired {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private ReservedWordRequired(Builder builder) {
     builder.requireNullableProperties();
-    this.type = java.util.Objects.requireNonNull(builder.type, "type is required");
-    this.event = java.util.Objects.requireNonNull(builder.event, "event is required");
+    this.type =
+        java.util.Objects.requireNonNull(builder.type, "type is required");
+    this.event =
+        java.util.Objects.requireNonNull(builder.event, "event is required");
   }
 
   /**
@@ -55,8 +60,8 @@ public class ReservedWordRequired {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -88,8 +93,7 @@ public class ReservedWordRequired {
      * @return this builder
      */
     @JsonProperty("type")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder type(String type) {
       this.type = type;
       return this;
@@ -102,15 +106,15 @@ public class ReservedWordRequired {
      * @return this builder
      */
     @JsonProperty("event")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder event(String event) {
       this.event = event;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -137,8 +141,7 @@ public class ReservedWordRequired {
     if (!(o instanceof ReservedWordRequired other)) {
       return false;
     }
-    return java.util.Objects.equals(this.type, other.type)
-        && java.util.Objects.equals(this.event, other.event);
+    return java.util.Objects.equals(this.type, other.type) && java.util.Objects.equals(this.event, other.event);
   }
 
   @Override

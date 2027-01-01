@@ -11,7 +11,6 @@ from typing import Optional
 
 from petstore_client.errors import ApiException
 
-
 class NetworkException(ApiException):
     """Exception for a request that got no HTTP response: connection
     refused, DNS failure, TLS failure, or connection reset. The status code

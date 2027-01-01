@@ -19,7 +19,9 @@ pub struct File2 {
 impl File2 {
     /// Creates a new File2 instance with required parameters.
     pub fn new() -> Self {
-        Self { checksum: None }
+        Self {
+            checksum: None,
+        }
     }
 
     /// Returns this value with `checksum` replaced, every other field kept.

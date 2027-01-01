@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -117,15 +118,15 @@ func NewOAuth2AuthorizationCodeAuthenticator(host, clientID, clientSecret, autho
 	}
 	return &OAuth2AuthorizationCodeAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
-		host:              host,
-		clientID:          clientID,
-		clientSecret:      clientSecret,
-		authorizationURL:  authorizationURL,
-		tokenURL:          tokenURL,
-		refreshURL:        refreshURL,
-		redirectURI:       redirectURI,
-		scopes:            scopes,
-		tokenManager:      NewOAuth2TokenManager(),
+		host:             host,
+		clientID:         clientID,
+		clientSecret:     clientSecret,
+		authorizationURL: authorizationURL,
+		tokenURL:         tokenURL,
+		refreshURL:       refreshURL,
+		redirectURI:      redirectURI,
+		scopes:           scopes,
+		tokenManager:     NewOAuth2TokenManager(),
 	}, nil
 }
 

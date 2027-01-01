@@ -16,9 +16,9 @@ import '../object_serializer.dart';
 enum WrapperInnerModesEnum {
   /// Represents the value 'low'.
   low('low'),
-
   /// Represents the value 'high'.
-  high('high');
+  high('high'),
+  ;
 
   final String value;
   const WrapperInnerModesEnum(this.value);
@@ -27,9 +27,7 @@ enum WrapperInnerModesEnum {
   static WrapperInnerModesEnum fromJson(String value) {
     return WrapperInnerModesEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum WrapperInnerModesEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum WrapperInnerModesEnum"),
     );
   }
 
@@ -44,23 +42,18 @@ class WrapperInner {
 
   final String? extra;
 
-  const WrapperInner({this.modes, this.extra});
+  const WrapperInner({
+    this.modes,
+    this.extra,
+  });
 
   /// Creates a [WrapperInner] from a JSON map.
   factory WrapperInner.fromJson(Map<String, dynamic> json) {
     try {
-      return WrapperInner(
-        modes: decodeAt(
-          'modes',
-          () => json['modes'] != null
-              ? deserializeArray(
-                  json['modes'] as List,
-                  (Object? e) => WrapperInnerModesEnum.fromJson(e as String),
-                )
-              : null,
-        ),
-        extra: decodeAt('extra', () => json['extra'] as String?),
-      );
+    return WrapperInner(
+      modes: decodeAt('modes', () => json['modes'] != null ? deserializeArray(json['modes'] as List, (Object? e) => WrapperInnerModesEnum.fromJson(e as String)) : null),
+      extra: decodeAt('extra', () => json['extra'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('WrapperInner', e);
     }
@@ -111,8 +104,7 @@ class WrapperInner {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([const DeepCollectionEquality().hash(modes), extra]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(modes), extra]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

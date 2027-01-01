@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,20 +13,27 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** ApiResponse. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = ApiResponse.Builder.class)
 public class ApiResponse {
 
-  /** The {@code code} property. */
+  /**
+   * The {@code code} property.
+   */
   @JsonProperty("code")
   @Nullable
   public final Integer code;
 
-  /** The {@code type} property. */
+  /**
+   * The {@code type} property.
+   */
   @JsonProperty("type")
   @Nullable
   public final String type;
 
-  /** The {@code message} property. */
+  /**
+   * The {@code message} property.
+   */
   @JsonProperty("message")
   @Nullable
   public final String message;
@@ -42,9 +48,12 @@ public class ApiResponse {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private ApiResponse(Builder builder) {
     builder.requireNullableProperties();
-    this.code = builder.code;
-    this.type = builder.type;
-    this.message = builder.message;
+    this.code =
+        builder.code;
+    this.type =
+        builder.type;
+    this.message =
+        builder.message;
   }
 
   /**
@@ -57,8 +66,8 @@ public class ApiResponse {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -122,7 +131,8 @@ public class ApiResponse {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -149,9 +159,7 @@ public class ApiResponse {
     if (!(o instanceof ApiResponse other)) {
       return false;
     }
-    return java.util.Objects.equals(this.code, other.code)
-        && java.util.Objects.equals(this.type, other.type)
-        && java.util.Objects.equals(this.message, other.message);
+    return java.util.Objects.equals(this.code, other.code) && java.util.Objects.equals(this.type, other.type) && java.util.Objects.equals(this.message, other.message);
   }
 
   @Override

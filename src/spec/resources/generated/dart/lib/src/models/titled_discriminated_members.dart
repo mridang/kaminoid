@@ -20,8 +20,7 @@ class TitledDiscriminatedMembers {
 
   /// Wraps a variant value, so a oneOf body can be built in code and not
   /// only decoded from JSON.
-  const TitledDiscriminatedMembers(Object? actualInstance)
-    : _value = actualInstance;
+  const TitledDiscriminatedMembers(Object? actualInstance) : _value = actualInstance;
 
   /// Returns the resolved variant of the union.
   Object? get actualInstance => _value;
@@ -66,9 +65,7 @@ class TitledDiscriminatedMembers {
     if (asWetFood case final value?) {
       return onWetFood(value);
     }
-    throw StateError(
-      'The TitledDiscriminatedMembers union holds no declared variant',
-    );
+    throw StateError('The TitledDiscriminatedMembers union holds no declared variant');
   }
 
   /// Converts this union type to a JSON value. A held value that is not one
@@ -76,9 +73,7 @@ class TitledDiscriminatedMembers {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize TitledDiscriminatedMembers: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize TitledDiscriminatedMembers: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is DryFood || v is WetFood || false)) {
@@ -96,9 +91,7 @@ class TitledDiscriminatedMembers {
   /// Creates a [TitledDiscriminatedMembers] from a JSON value.
   factory TitledDiscriminatedMembers.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for TitledDiscriminatedMembers',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for TitledDiscriminatedMembers');
     }
     try {
       return TitledDiscriminatedMembers(DryFood.fromJson(json));
@@ -110,9 +103,7 @@ class TitledDiscriminatedMembers {
        matched the wire shape. Throw a SerializationException (the same family
        as the discriminator no-match above) so the caller sees a wire-shape
        failure instead of a silently-empty union. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for TitledDiscriminatedMembers',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for TitledDiscriminatedMembers');
   }
 
   /// Value equality on the held variant, element-wise for lists and bytes, so

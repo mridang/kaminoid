@@ -41,7 +41,7 @@ test('a client can be built with an authenticator alone', function (): void {
 test('a client can be built with an authenticator and null transport options', function (): void {
     // A null transport must fall back to the default builder output, so
     // constructing with an explicit null is equivalent to omitting it.
-    $client = new Client($this->authenticator);
+    $client = new Client($this->authenticator, null);
 
     expect($client)->toBeInstanceOf(Client::class);
 })->group('lifecycle010');
@@ -263,8 +263,8 @@ function newRecordingTransport(): array
     $counts = new \stdClass();
     $counts->sent = 0;
     $counts->closes = 0;
-    $transport = new readonly class ($counts) implements ApiClient {
-        public function __construct(private \stdClass $counts)
+    $transport = new class($counts) implements ApiClient {
+        public function __construct(private readonly \stdClass $counts)
         {
         }
 
@@ -321,9 +321,7 @@ test('closing the client cancels open streams and the next read raises the close
     $client->close();
 
     expect(microtime(true) - $started)->toBeLessThan(5.0);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): string => $stream->read(1))->toThrow(\LogicException::class, 'ApiClient has been closed and can no longer send requests');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): mixed => $open->invoke($api, 'GET', '/items/events', [], [], null, ['application/octet-stream'], null))
         ->toThrow(\LogicException::class, 'ApiClient has been closed and can no longer send requests');
 })->group('streaming021');
@@ -417,7 +415,6 @@ test('a supplied HTTP client conflicts with sdk proxy and tls settings', functio
     'tls verification off' => [fn () => TransportOptions::builder()->verifySsl(false)->build()],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a caller HTTP client or connection is refused at construction when a proxy is also configured', function (): void {
     $factory = new Psr17Factory();
     $stub = new StubPsr18Client();
@@ -460,8 +457,8 @@ function newCapturingTransport(): array
     $seen = new \stdClass();
     $seen->url = null;
     $seen->headers = [];
-    $transport = new readonly class ($seen) implements ApiClient {
-        public function __construct(private \stdClass $seen)
+    $transport = new class($seen) implements ApiClient {
+        public function __construct(private readonly \stdClass $seen)
         {
         }
 
@@ -619,28 +616,23 @@ test('an empty base URL or token environment value counts as unset and fails nam
 })->group('config025');
 
 test('every API group has an interface listing its operations and the with http info variants', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((new \ReflectionClass(\PetstoreClient\Api\AdoptionsApi::class))->implementsInterface(\PetstoreClient\Api\AdoptionsApiInterface::class))->toBeTrue();
     $adoptionsListed = get_class_methods(\PetstoreClient\Api\AdoptionsApiInterface::class);
     expect($adoptionsListed)->toContain('createAdoption')->toContain('createAdoptionWithHttpInfo');
     expect($adoptionsListed)->toContain('findPetsByStatus')->toContain('findPetsByStatusWithHttpInfo');
     expect($adoptionsListed)->toContain('getAdoption')->toContain('getAdoptionWithHttpInfo');
     expect($adoptionsListed)->toContain('uploadAdoptionContract')->toContain('uploadAdoptionContractWithHttpInfo');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((new \ReflectionClass(\PetstoreClient\Api\DocumentsApi::class))->implementsInterface(\PetstoreClient\Api\DocumentsApiInterface::class))->toBeTrue();
     $documentsListed = get_class_methods(\PetstoreClient\Api\DocumentsApiInterface::class);
     expect($documentsListed)->toContain('searchDocuments')->toContain('searchDocumentsWithHttpInfo');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((new \ReflectionClass(\PetstoreClient\Api\HealthApi::class))->implementsInterface(\PetstoreClient\Api\HealthApiInterface::class))->toBeTrue();
     $healthListed = get_class_methods(\PetstoreClient\Api\HealthApiInterface::class);
     expect($healthListed)->toContain('pingHealth')->toContain('pingHealthWithHttpInfo');
     expect($healthListed)->toContain('probeHealth')->toContain('probeHealthWithHttpInfo');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((new \ReflectionClass(\PetstoreClient\Api\NoticesApi::class))->implementsInterface(\PetstoreClient\Api\NoticesApiInterface::class))->toBeTrue();
     $noticesListed = get_class_methods(\PetstoreClient\Api\NoticesApiInterface::class);
     expect($noticesListed)->toContain('acknowledgeNotice')->toContain('acknowledgeNoticeWithHttpInfo');
     expect($noticesListed)->toContain('attachNoticeImage')->toContain('attachNoticeImageWithHttpInfo');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((new \ReflectionClass(\PetstoreClient\Api\PetApi::class))->implementsInterface(\PetstoreClient\Api\PetApiInterface::class))->toBeTrue();
     $petListed = get_class_methods(\PetstoreClient\Api\PetApiInterface::class);
     expect($petListed)->toContain('addPet')->toContain('addPetWithHttpInfo');
@@ -698,7 +690,6 @@ test('every API group has an interface listing its operations and the with http 
     expect($petListed)->toContain('uploadPetDocument')->toContain('uploadPetDocumentWithHttpInfo');
     expect($petListed)->toContain('uploadPetDocumentOctet')->toContain('uploadPetDocumentOctetWithHttpInfo');
     expect($petListed)->toContain('uploadPetScan')->toContain('uploadPetScanWithHttpInfo');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((new \ReflectionClass(\PetstoreClient\Api\ProblemsApi::class))->implementsInterface(\PetstoreClient\Api\ProblemsApiInterface::class))->toBeTrue();
     $problemsListed = get_class_methods(\PetstoreClient\Api\ProblemsApiInterface::class);
     expect($problemsListed)->toContain('getFallback')->toContain('getFallbackWithHttpInfo');
@@ -707,7 +698,6 @@ test('every API group has an interface listing its operations and the with http 
     expect($problemsListed)->toContain('getRange')->toContain('getRangeWithHttpInfo');
     expect($problemsListed)->toContain('getUpstream')->toContain('getUpstreamWithHttpInfo');
     expect($problemsListed)->toContain('takeLock')->toContain('takeLockWithHttpInfo');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((new \ReflectionClass(\PetstoreClient\Api\StoreApi::class))->implementsInterface(\PetstoreClient\Api\StoreApiInterface::class))->toBeTrue();
     $storeListed = get_class_methods(\PetstoreClient\Api\StoreApiInterface::class);
     expect($storeListed)->toContain('auditShelves')->toContain('auditShelvesWithHttpInfo');
@@ -758,7 +748,6 @@ test('every API group has an interface listing its operations and the with http 
     expect($storeListed)->toContain('watchNoticesStream');
     expect($storeListed)->toContain('watchOrderEnvelopesStream');
     expect($storeListed)->toContain('watchOrdersStream');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((new \ReflectionClass(\PetstoreClient\Api\TasksApi::class))->implementsInterface(\PetstoreClient\Api\TasksApiInterface::class))->toBeTrue();
     $tasksListed = get_class_methods(\PetstoreClient\Api\TasksApiInterface::class);
     expect($tasksListed)->toContain('getCurrentTask')->toContain('getCurrentTaskWithHttpInfo');
@@ -955,7 +944,6 @@ test('closing the SDK client does not close an HTTP client or session the caller
     expect($counts->closes)->toBe(0);
 })->group('lifecycle045');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('supplying your own HTTP client with SDK proxy or TLS settings is a conflict', function (TransportOptions $options): void {
     $factory = new Psr17Factory();
     $stub = new StubPsr18Client();
@@ -995,7 +983,6 @@ test('a custom HTTP connection with TLS verification disabled is refused when op
         ->toThrow(\InvalidArgumentException::class, 'verifySsl');
 })->group('misc042');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a value that is not an HTTP connection, or a ready-made connection combined with a CA bundle, is refused when the options are built', function (): void {
     expect(fn () => newUnchecked(Client::class, [$this->authenticator, null, new \stdClass()]))
         ->toThrow(\TypeError::class);
@@ -1022,7 +1009,6 @@ test('calling close on a client that is already closed does nothing and raises n
     expect($client->isClosed())->toBeTrue();
 })->group('misc203');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a client built without a required host or token fails at once with a missing credential error', function (): void {
     $name = 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN';
     $previous = getenv($name);
@@ -1065,7 +1051,6 @@ test('a credential not passed to the constructor is read from the matching envir
     }
 })->group('misc207');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an environment variable set to an empty value is treated as unset by the implicit authenticator', function (): void {
     $name = 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN';
     $previous = getenv($name);
@@ -1079,7 +1064,7 @@ test('an environment variable set to an empty value is treated as unset by the i
 })->group('misc208');
 
 test('a client level credential that needs the HTTP transport receives the clients own transport', function (): void {
-    $credential = new class ('/api/v3', 'tok') extends BearerAuthenticator implements HttpAwareAuthenticator {
+    $credential = new class('/api/v3', 'tok') extends BearerAuthenticator implements HttpAwareAuthenticator {
         public ?ApiClient $received = null;
 
         public function setApiClient(ApiClient $apiClient): void
@@ -1106,27 +1091,26 @@ test('each API group of a client holds the default and scheme credentials it was
 })->group('misc072');
 
 test('the client provides a generated wrapper class for every security scheme the spec declares', function (): void {
-    expect(class_exists(\PetstoreClient\Auth\PetStoreBasicAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\AdminBasicAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\ArchiveDigestAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\PetStoreBearerAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\ServiceTokenAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\ApiKeyHeaderAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\InternalApiKeyAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\ApiKeyQueryAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\SessionCookieAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\ApiKeySchemeAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\OAuth\LegacyAuthPasswordAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\OAuth\UserAuthAuthorizationCodeAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\OAuth\BrowserAuthImplicitAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\OAuth\DeviceAuthDeviceAuthorizationAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\OAuth\AdoptionAuthAuthorizationCodeAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\OAuth\PkceAuthAuthorizationCodeAuthenticator::class))->toBeTrue();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    expect(class_exists(\PetstoreClient\Auth\OAuth\AdoptionClientAuthClientCredentialsAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\OAuth\SsoAuthAuthenticator::class))->toBeTrue();
-    expect(class_exists(\PetstoreClient\Auth\OAuth\PartnerAuthClientCredentialsAuthenticator::class))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\PetStoreBasicAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\AdminBasicAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\ArchiveDigestAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\PetStoreBearerAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\ServiceTokenAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\ApiKeyHeaderAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\InternalApiKeyAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\ApiKeyQueryAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\SessionCookieAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\ApiKeySchemeAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\MachineAuthClientCredentialsAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\LegacyAuthPasswordAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\UserAuthAuthorizationCodeAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\BrowserAuthImplicitAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\DeviceAuthDeviceAuthorizationAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\AdoptionAuthAuthorizationCodeAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\PkceAuthAuthorizationCodeAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\AdoptionClientAuthClientCredentialsAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\SsoAuthAuthenticator'))->toBeTrue();
+    expect(class_exists('PetstoreClient\\Auth\\OAuth\\PartnerAuthClientCredentialsAuthenticator'))->toBeTrue();
 })->group('misc073');
 
 test('a credential keyed to a scheme the API does not declare is refused when the client is built', function (): void {
@@ -1202,7 +1186,6 @@ test('a server URL with special characters in its defaults and enum values resol
 test('the generated server list and its variables cannot be changed after creation', function (): void {
     $server = Servers::all()[2];
     expect(function () use ($server): void {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         (new \ReflectionProperty(ServerConfiguration::class, 'urlTemplate'))->setValue($server, 'https://evil.example.com');
     })->toThrow(\Error::class);
     expect(function () use ($server): void {
@@ -1237,7 +1220,6 @@ function requestSilentServer(): RawServer
         PHP);
 }
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends the method the path under the base URL and the headers it was given and returns the status the headers the raw body and the decoded JSON of the response', function (): void {
     $server = RawServer::serve(<<<'PHP'
         replyJson($socket, 201, '{"id":7,"tags":["a","b"],"owner":null}', 'X-Revision: r9');
@@ -1255,12 +1237,10 @@ test('the request method sends the method the path under the base URL and the he
     expect($result->data)->toBe(['id' => 7, 'tags' => ['a', 'b'], 'owner' => null]);
 })->group('options806');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends a body as JSON with the content type application json repeats the key of a list query value leaves out a null query value and sends no body for a null body', function (): void {
     $server = requestEchoServer();
     $client = new Client(new BearerAuthenticator($server->url(''), 'test-token'));
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->request('POST', '/items', ['tag' => ['a', 'b'], 'skip' => null, 'n' => 3, 'flag' => true], null, ['name' => 'x', 'none' => null, 'list' => [1, 2]]);
     $client->request('GET', '/items');
 
@@ -1271,7 +1251,6 @@ test('the request method sends a body as JSON with the content type application 
     expect($server->body(2))->toBe('');
 })->group('options807');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method applies the authenticator the default headers and the retries of the client as a documented call does and a header it is given wins over a default header', function (): void {
     $server = RawServer::serve(<<<'PHP'
         if ($hit === 1) {
@@ -1299,7 +1278,6 @@ test('the request method applies the authenticator the default headers and the r
     }
 })->group('options808');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method raises the typed error of the status for a non 2xx answer the same type a documented call raises', function (): void {
     $server = RawServer::serve(<<<'PHP'
         replyJson($socket, 404, '{"message":"missing"}');
@@ -1318,7 +1296,6 @@ test('the request method raises the typed error of the status for a non 2xx answ
     expect($caught?->getRequestPath())->toBe('/items/9');
 })->group('options809');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message', function (): void {
     $transport = new CapturingApiClient();
     $client = new Client($this->authenticator, null, $transport);
@@ -1367,7 +1344,6 @@ test('every way to create a client takes the default query parameters', function
     }
 })->group('langphp970');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method reports the call to the call hook with the operation id request and the path as the URL template', function (): void {
     $hook = new RecordingCallHook();
     $client = new Client($this->authenticator, null, new CapturingApiClient(), callHook: $hook);
@@ -1380,14 +1356,12 @@ test('the request method reports the call to the call hook with the operation id
     expect($hook->infos[0]->method)->toBe('GET');
 })->group('options811');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method ends a call that was cancelled before or during the request with the cancellation error of the language and a per call timeout shorter than the answer raises the network timeout error', function (): void {
     $transport = new CapturingApiClient();
     $client = new Client($this->authenticator, null, $transport);
     $cancelled = new CancellationToken();
     $cancelled->cancel();
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => $client->request('GET', '/items', null, null, null, new RequestOptions(cancellationToken: $cancelled)))
         ->toThrow(CancelledException::class);
     expect($transport->capturedUrl)->toBe('');
@@ -1396,19 +1370,16 @@ test('the request method ends a call that was cancelled before or during the req
     $client = new Client(new BearerAuthenticator($server->url(''), 'test-token'));
     $token = new CancellationToken();
     CancellationScope::cancelAfter($token, 300);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => $client->request('GET', '/items', null, null, null, new RequestOptions(maxRetries: 0, cancellationToken: $token)))
         ->toThrow(CancelledException::class);
     expect($server->awaitClientGone())->toBeTrue();
 
     $slow = requestSilentServer();
     $client = new Client(new BearerAuthenticator($slow->url(''), 'test-token'));
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => $client->request('GET', '/items', null, null, null, new RequestOptions(timeout: 300, maxRetries: 0)))
         ->toThrow(NetworkTimeoutException::class);
 })->group('options812');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends an absolute URL as it is and a path with a query keeps it and appends the query it was given with an ampersand', function (): void {
     $server = requestEchoServer();
     $client = new Client(new BearerAuthenticator('http://api.invalid', 'test-token'));
@@ -1421,7 +1392,6 @@ test('the request method sends an absolute URL as it is and a path with a query 
     expect(explode(' ', $server->heads()[1])[1])->toBe('/p?a=1&b=2');
 })->group('options813');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends an absolute URL on another origin without the credential of the client and never trusts a URL that hides its host behind user information', function (): void {
     $server = requestEchoServer();
     $other = requestEchoServer();
@@ -1429,7 +1399,6 @@ test('the request method sends an absolute URL on another origin without the cre
 
     $client->request('GET', $other->url('/elsewhere'), null, ['X-Probe' => '1']);
     try {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $client->request('GET', str_replace('://', '://user@', $server->url('/hidden')), null, null, null, new RequestOptions(maxRetries: 0));
     } catch (\Exception) {
         /* A transport may refuse such a URL, so only what arrived is checked. */
@@ -1443,7 +1412,6 @@ test('the request method sends an absolute URL on another origin without the cre
     }
 })->group('options950');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows and to no other', function (): void {
     $server = requestEchoServer();
     $other = requestEchoServer();
@@ -1451,7 +1419,6 @@ test('the request method sends the credential of the client to an absolute URL o
 
     $client->request('GET', $server->url('/v1/things'));
     foreach ([$other->url(''), 'https://files.example.com'] as $origin) {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $client->request('GET', $other->url('/elsewhere'), null, null, null, new RequestOptions(credentialOrigins: [$origin]));
     }
 

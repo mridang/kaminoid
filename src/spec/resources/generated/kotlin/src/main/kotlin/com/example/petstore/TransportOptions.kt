@@ -204,15 +204,14 @@ class TransportOptions private constructor(
         fun contentDecoder(
             encoding: String,
             decoder: (ByteArray) -> ByteArray,
-        ): Builder =
-            apply {
-                require(isToken(encoding) && !encoding.equals("identity", ignoreCase = true)) {
-                    "Invalid content decoder name: must be an HTTP token other than identity (got '$encoding')"
-                }
-                contentDecoders[encoding.lowercase(java.util.Locale.ROOT)] = decoder
+        ): Builder = apply {
+            require(isToken(encoding) && !encoding.equals("identity", ignoreCase = true)) {
+                "Invalid content decoder name: must be an HTTP token other than identity (got '$encoding')"
             }
+            contentDecoders[encoding.lowercase(java.util.Locale.ROOT)] = decoder
+        }
 
-        // A token of RFC 9110 section 5.6.2, the grammar of a header name and of an encoding name.
+        /* A token of RFC 9110 section 5.6.2, the grammar of a header name and of an encoding name. */
         private fun isToken(text: String): Boolean =
             text.isNotEmpty() &&
                 text.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "!#$%&'*+-.^_`|~" }
@@ -227,10 +226,9 @@ class TransportOptions private constructor(
          * @param cancellationToken the client-level cancellation, or `null` for none
          * @return this builder
          */
-        fun cancellationToken(cancellationToken: kotlinx.coroutines.Job?): Builder =
-            apply {
-                this.cancellationToken = cancellationToken
-            }
+        fun cancellationToken(cancellationToken: kotlinx.coroutines.Job?): Builder = apply {
+            this.cancellationToken = cancellationToken
+        }
 
         /**
          * Set the source of time. See [TransportOptions.clock].
@@ -278,13 +276,12 @@ class TransportOptions private constructor(
          * @param timeout timeout in milliseconds, or `null` for no timeout
          * @return this builder
          */
-        fun timeout(timeout: Long?): Builder =
-            apply {
-                require(timeout == null || timeout > 0) {
-                    "Invalid timeout: must be a positive number of milliseconds (got $timeout)"
-                }
-                this.timeout = timeout
+        fun timeout(timeout: Long?): Builder = apply {
+            require(timeout == null || timeout > 0) {
+                "Invalid timeout: must be a positive number of milliseconds (got $timeout)"
             }
+            this.timeout = timeout
+        }
 
         /**
          * Enable or disable automatic redirect following.
@@ -292,7 +289,8 @@ class TransportOptions private constructor(
          * @param followRedirects `true` to follow (default), `false` to stop
          * @return this builder
          */
-        fun followRedirects(followRedirects: Boolean): Builder = apply { this.followRedirects = followRedirects }
+        fun followRedirects(followRedirects: Boolean): Builder =
+            apply { this.followRedirects = followRedirects }
 
         /**
          * Set the maximum number of redirects to follow.
@@ -300,13 +298,12 @@ class TransportOptions private constructor(
          * @param maxRedirects maximum redirect hops (not negative), or `null` for client default
          * @return this builder
          */
-        fun maxRedirects(maxRedirects: Int?): Builder =
-            apply {
-                require(maxRedirects == null || maxRedirects >= 0) {
-                    "Invalid maxRedirects: must be a non-negative integer (got $maxRedirects)"
-                }
-                this.maxRedirects = maxRedirects
+        fun maxRedirects(maxRedirects: Int?): Builder = apply {
+            require(maxRedirects == null || maxRedirects >= 0) {
+                "Invalid maxRedirects: must be a non-negative integer (got $maxRedirects)"
             }
+            this.maxRedirects = maxRedirects
+        }
 
         /**
          * Set a custom User-Agent header value.
@@ -334,7 +331,8 @@ class TransportOptions private constructor(
          * @param headers map of header names to values
          * @return this builder
          */
-        fun defaultHeaders(headers: Map<String, String>): Builder = apply { defaultHeaders.putAll(headers) }
+        fun defaultHeaders(headers: Map<String, String>): Builder =
+            apply { defaultHeaders.putAll(headers) }
 
         /**
          * Enable or disable automatic `X-Request-ID` header injection.
@@ -342,7 +340,8 @@ class TransportOptions private constructor(
          * @param injectRequestId `true` to inject, `false` to skip (default)
          * @return this builder
          */
-        fun injectRequestId(injectRequestId: Boolean): Builder = apply { this.injectRequestId = injectRequestId }
+        fun injectRequestId(injectRequestId: Boolean): Builder =
+            apply { this.injectRequestId = injectRequestId }
 
         /**
          * Name the header that carries a generated idempotency key.
@@ -353,13 +352,12 @@ class TransportOptions private constructor(
          * @return this builder
          * @throws IllegalArgumentException if [idempotencyHeader] is not a valid HTTP header name
          */
-        fun idempotencyHeader(idempotencyHeader: String?): Builder =
-            apply {
-                require(idempotencyHeader == null || isToken(idempotencyHeader)) {
-                    "Invalid idempotencyHeader: must be a valid HTTP header name (got '$idempotencyHeader')"
-                }
-                this.idempotencyHeader = idempotencyHeader
+        fun idempotencyHeader(idempotencyHeader: String?): Builder = apply {
+            require(idempotencyHeader == null || isToken(idempotencyHeader)) {
+                "Invalid idempotencyHeader: must be a valid HTTP header name (got '$idempotencyHeader')"
             }
+            this.idempotencyHeader = idempotencyHeader
+        }
 
         /**
          * Name the header that carries the number of each attempt.
@@ -370,13 +368,12 @@ class TransportOptions private constructor(
          * @return this builder
          * @throws IllegalArgumentException if [attemptHeader] is not a valid HTTP header name
          */
-        fun attemptHeader(attemptHeader: String?): Builder =
-            apply {
-                require(attemptHeader == null || isToken(attemptHeader)) {
-                    "Invalid attemptHeader: must be a valid HTTP header name (got '$attemptHeader')"
-                }
-                this.attemptHeader = attemptHeader
+        fun attemptHeader(attemptHeader: String?): Builder = apply {
+            require(attemptHeader == null || isToken(attemptHeader)) {
+                "Invalid attemptHeader: must be a valid HTTP header name (got '$attemptHeader')"
             }
+            this.attemptHeader = attemptHeader
+        }
 
         /**
          * Gzip the request bodies that the SDK serialises itself. See [TransportOptions.compressRequests].
@@ -384,7 +381,8 @@ class TransportOptions private constructor(
          * @param compressRequests `true` to compress, `false` to send every body as it is (default)
          * @return this builder
          */
-        fun compressRequests(compressRequests: Boolean): Builder = apply { this.compressRequests = compressRequests }
+        fun compressRequests(compressRequests: Boolean): Builder =
+            apply { this.compressRequests = compressRequests }
 
         /**
          * Keep every call on HTTP/1.1. See [TransportOptions.http1Only].
@@ -419,13 +417,12 @@ class TransportOptions private constructor(
          * @param maxRetries retries after the first attempt (not negative); `0` disables them
          * @return this builder
          */
-        fun maxRetries(maxRetries: Int): Builder =
-            apply {
-                require(maxRetries >= 0) {
-                    "Invalid maxRetries: must be a non-negative integer (got $maxRetries)"
-                }
-                this.maxRetries = maxRetries
+        fun maxRetries(maxRetries: Int): Builder = apply {
+            require(maxRetries >= 0) {
+                "Invalid maxRetries: must be a non-negative integer (got $maxRetries)"
             }
+            this.maxRetries = maxRetries
+        }
 
         /**
          * Set the longest a streamed response body may stay silent, in milliseconds.
@@ -434,13 +431,12 @@ class TransportOptions private constructor(
          *   the default is `60000`
          * @return this builder
          */
-        fun idleTimeout(idleTimeout: Long?): Builder =
-            apply {
-                require(idleTimeout == null || idleTimeout >= 0) {
-                    "Invalid idleTimeout: must be a non-negative number of milliseconds (got $idleTimeout)"
-                }
-                this.idleTimeout = if (idleTimeout == null || idleTimeout == 0L) null else idleTimeout
+        fun idleTimeout(idleTimeout: Long?): Builder = apply {
+            require(idleTimeout == null || idleTimeout >= 0) {
+                "Invalid idleTimeout: must be a non-negative number of milliseconds (got $idleTimeout)"
             }
+            this.idleTimeout = if (idleTimeout == null || idleTimeout == 0L) null else idleTimeout
+        }
 
         /**
          * Set the most bytes the default client reads for a buffered response body.
@@ -451,13 +447,12 @@ class TransportOptions private constructor(
          * @return this builder
          * @throws IllegalArgumentException if [maxResponseBytes] is not positive
          */
-        fun maxResponseBytes(maxResponseBytes: Long?): Builder =
-            apply {
-                require(maxResponseBytes == null || maxResponseBytes > 0) {
-                    "Invalid maxResponseBytes: must be a positive number of bytes (got $maxResponseBytes)"
-                }
-                this.maxResponseBytes = maxResponseBytes
+        fun maxResponseBytes(maxResponseBytes: Long?): Builder = apply {
+            require(maxResponseBytes == null || maxResponseBytes > 0) {
+                "Invalid maxResponseBytes: must be a positive number of bytes (got $maxResponseBytes)"
             }
+            this.maxResponseBytes = maxResponseBytes
+        }
 
         private fun canonicalProxy(proxy: String?): String? {
             if (proxy == null) {
@@ -552,10 +547,9 @@ class TransportOptions private constructor(
      * @return the string form with the credentials masked
      */
     override fun toString(): String {
-        val headers =
-            defaultHeaders.entries.joinToString(", ", "{", "}") { (name, value) ->
-                "$name=" + if (DefaultApiClient.isSensitiveHeader(name)) "***" else value
-            }
+        val headers = defaultHeaders.entries.joinToString(", ", "{", "}") { (name, value) ->
+            "$name=" + if (DefaultApiClient.isSensitiveHeader(name)) "***" else value
+        }
         return "TransportOptions(verifySsl=$verifySsl, caCertPath=$caCertPath, " +
             "proxy=${proxy?.let { maskUserInfo(it) }}, timeout=$timeout, " +
             "followRedirects=$followRedirects, maxRedirects=$maxRedirects, userAgent=$userAgent, " +

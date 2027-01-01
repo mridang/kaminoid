@@ -46,9 +46,7 @@ impl<'de> serde::Deserialize<'de> for UploadPetDocumentRequestDocumentTypeEnum {
             "health_certificate" => Ok(UploadPetDocumentRequestDocumentTypeEnum::HealthCertificate),
             "vaccination_record" => Ok(UploadPetDocumentRequestDocumentTypeEnum::VaccinationRecord),
             "microchip_record" => Ok(UploadPetDocumentRequestDocumentTypeEnum::MicrochipRecord),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum UploadPetDocumentRequestDocumentTypeEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum UploadPetDocumentRequestDocumentTypeEnum"))),
         }
     }
 }
@@ -77,17 +75,13 @@ pub struct UploadPetDocumentRequest {
     pub page_count: Option<i64>,
     #[serde(rename = "takenAt", skip_serializing_if = "Option::is_none")]
     pub taken_at: Option<crate::date_time::DateTime>,
-    #[serde(
-        rename = "swatch",
-        default = "default_swatch",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "swatch", default = "default_swatch", skip_serializing_if = "Option::is_none")]
     pub swatch: Option<Swatch>,
 }
 
 impl UploadPetDocumentRequest {
     /// Creates a new UploadPetDocumentRequest instance with required parameters.
-    pub fn new(file: Vec<u8>) -> Self {
+    pub fn new(file: Vec<u8>, ) -> Self {
         Self {
             file,
             document_type: None,
@@ -115,10 +109,7 @@ impl UploadPetDocumentRequest {
     /// Returns this value with `document_type` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_document_type(
-        mut self,
-        document_type: UploadPetDocumentRequestDocumentTypeEnum,
-    ) -> Self {
+    pub fn with_document_type(mut self, document_type: UploadPetDocumentRequestDocumentTypeEnum) -> Self {
         self.document_type = Some(document_type);
         self
     }

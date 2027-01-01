@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class OAuth2ImplicitAuthenticatorTest {
+
     @Test
     @Tag("misc001")
     @DisplayName("replacing the access token while others read headers is race free and each read sees one token")
@@ -28,26 +29,26 @@ class OAuth2ImplicitAuthenticatorTest {
         val seen =
             runBlocking {
                 kotlinx.coroutines.coroutineScope {
-                    (0 until 50)
-                        .map { i ->
-                            async(kotlinx.coroutines.Dispatchers.Default) {
-                                auth.setAccessToken("tok-$i")
-                                auth.getAuthHeaders()["Authorization"]
-                            }
-                        }.awaitAll()
+                    (0 until 50).map { i ->
+                        async(kotlinx.coroutines.Dispatchers.Default) {
+                            auth.setAccessToken("tok-$i")
+                            auth.getAuthHeaders()["Authorization"]
+                        }
+                    }.awaitAll()
                 }
             }
         val allowed = (0 until 50).map { "Bearer tok-$it" }.toSet()
         assertTrue(seen.all { it in allowed }, seen.toString())
     }
 
-    private fun createAuthenticator(): OAuth2ImplicitAuthenticator =
-        OAuth2ImplicitAuthenticator(
+    private fun createAuthenticator(): OAuth2ImplicitAuthenticator {
+        return OAuth2ImplicitAuthenticator(
             host = "https://api.example.com",
             clientId = "my-client-id",
             authorizationUrl = "https://auth.example.com/authorize",
-            scopes = listOf("read", "write"),
+            scopes = listOf("read", "write")
         )
+    }
 
     @Test
     @Tag("authoauthtwoimplicit017")
@@ -142,10 +143,9 @@ class OAuth2ImplicitAuthenticatorTest {
         val auth = createAuthenticator()
         auth.setAccessToken("")
 
-        val ex =
-            assertThrowsExactly(IllegalStateException::class.java) {
-                runBlocking { auth.getAuthHeaders() }
-            }
+        val ex = assertThrowsExactly(IllegalStateException::class.java) {
+            runBlocking { auth.getAuthHeaders() }
+        }
         assertEquals("Must set the access token before making API requests", ex.message)
     }
 
@@ -167,10 +167,9 @@ class OAuth2ImplicitAuthenticatorTest {
     fun throwsWhenAccessTokenNotSet() {
         val auth = createAuthenticator()
 
-        val ex =
-            assertThrowsExactly(IllegalStateException::class.java) {
-                runBlocking { auth.getAuthHeaders() }
-            }
+        val ex = assertThrowsExactly(IllegalStateException::class.java) {
+            runBlocking { auth.getAuthHeaders() }
+        }
         assertTrue(ex.message!!.contains("Must set the access token before making API requests"))
     }
 
@@ -236,13 +235,12 @@ class OAuth2ImplicitAuthenticatorTest {
     @Tag("authoauthtwoauthcode004")
     @DisplayName("the implicit authorization URL percent encodes reserved punctuation and keeps tilde")
     fun theImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde() {
-        val auth =
-            OAuth2ImplicitAuthenticator(
-                host = "https://api.example.com",
-                clientId = "id-._~*!'()",
-                authorizationUrl = "https://auth.example.com/authorize",
-                scopes = listOf("read"),
-            )
+        val auth = OAuth2ImplicitAuthenticator(
+            host = "https://api.example.com",
+            clientId = "id-._~*!'()",
+            authorizationUrl = "https://auth.example.com/authorize",
+            scopes = listOf("read")
+        )
 
         val url = auth.buildAuthorizationUrl("st~*!'() x")
 
@@ -269,10 +267,9 @@ class OAuth2ImplicitAuthenticatorTest {
         val saved = CredentialEnvironment.lookup
         CredentialEnvironment.lookup = { name -> if (name == "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID") "" else null }
         try {
-            val ex =
-                assertThrows(IllegalArgumentException::class.java) {
-                    BrowserAuthImplicitAuthenticator("https://api.example.com")
-                }
+            val ex = assertThrows(IllegalArgumentException::class.java) {
+                BrowserAuthImplicitAuthenticator("https://api.example.com")
+            }
             assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID"), ex.message)
         } finally {
             CredentialEnvironment.lookup = saved

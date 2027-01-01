@@ -36,7 +36,7 @@ pub struct Category {
     /// GreatDane
     /// ```
     /// ## Any breed, as in */*
-    ///
+    /// 
     /// ```json
     /// */*
     /// ```
@@ -45,11 +45,7 @@ pub struct Category {
     /// A free-form value, or null. An anyOf of untyped branches.
     #[serde(rename = "annotation", skip_serializing_if = "Option::is_none")]
     pub annotation: Option<crate::json_value::JsonValue>,
-    #[serde(
-        rename = "type",
-        default = "default_type",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "type", default = "default_type", skip_serializing_if = "Option::is_none")]
     pub r#type: Option<String>,
 }
 

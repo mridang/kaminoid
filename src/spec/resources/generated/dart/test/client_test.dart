@@ -119,262 +119,157 @@ class _FakeClient implements ClientInterface {
 
 void main() {
   group('Client', () {
-    test(
-      'a client built with a token provider asks it for the token',
-      tags: ['lifecycle017'],
-      () async {
-        final tokens = ['one', 'two'];
-        final seen = <String?>[];
-        final client = Client.withToken(
-          host: 'https://api.example.com',
-          tokenProvider: () => tokens.removeAt(0),
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(
-                MockClient((request) async {
-                  seen.add(request.headers['Authorization']);
-                  return http.Response('', 204);
-                }),
-              )
-              .build(),
-        );
+    test('a client built with a token provider asks it for the token', tags: ['lifecycle017'], () async {
+      final tokens = ['one', 'two'];
+      final seen = <String?>[];
+      final client = Client.withToken(
+        host: 'https://api.example.com',
+        tokenProvider: () => tokens.removeAt(0),
+        transportOptions: TransportOptionsBuilder().httpClient(MockClient((request) async {
+          seen.add(request.headers['Authorization']);
+          return http.Response('', 204);
+        })).build(),
+      );
 
-        await client.store.deleteOrder(1, null);
-        await client.store.deleteOrder(1, null);
+      await client.store.deleteOrder(1, null);
+      await client.store.deleteOrder(1, null);
 
-        expect(seen, equals(['Bearer one', 'Bearer two']));
-      },
-    );
+      expect(seen, equals(['Bearer one', 'Bearer two']));
+    });
 
-    test(
-      'with token fails when no token provider or environment variable gives one',
-      tags: ['lifecycle016'],
-      () {
-        if (io.Platform.environment[BearerAuthenticator
-                .defaultEnvironmentVariable] !=
-            null) {
-          return;
-        }
+    test('with token fails when no token provider or environment variable gives one', tags: ['lifecycle016'], () {
+      if (io.Platform.environment[BearerAuthenticator.defaultEnvironmentVariable] != null) {
+        return;
+      }
 
-        expect(
-          () => Client.withToken(host: '/api/v3'),
-          throwsA(isA<ArgumentError>()),
-        );
-      },
-    );
+      expect(
+        () => Client.withToken(host: '/api/v3'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
 
-    test(
-      'an environment credential that is set but empty counts as unset and an empty value is refused',
-      tags: ['misc068'],
-      () {
-        const host = '/api/v3';
-        expect(
-          () => Client.withToken(host: host, accessToken: ''),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => '${e.message}',
-              'message',
-              'Bearer token must not be empty',
-            ),
-          ),
-        );
-      },
-    );
+    test('an environment credential that is set but empty counts as unset and an empty value is refused', tags: ['misc068'], () {
+      const host = '/api/v3';
+      expect(
+        () => Client.withToken(host: host, accessToken: ''),
+        throwsA(isA<ArgumentError>().having((e) => '${e.message}', 'message', 'Bearer token must not be empty')),
+      );
+    });
 
-    test(
-      'a client built without a required host or token fails at once with a missing credential error',
-      tags: ['misc204'],
-      () {
-        if (io.Platform.environment[BearerAuthenticator
-                .defaultEnvironmentVariable] !=
-            null) {
-          return;
-        }
+    test('a client built without a required host or token fails at once with a missing credential error', tags: ['misc204'], () {
+      if (io.Platform.environment[BearerAuthenticator.defaultEnvironmentVariable] != null) {
+        return;
+      }
 
-        expect(
-          () => Client.withToken(host: '/api/v3'),
-          throwsA(isA<ArgumentError>()),
-        );
-      },
-    );
+      expect(
+        () => Client.withToken(host: '/api/v3'),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
 
     test('construct with authenticator only', tags: ['lifecycle012'], () {
-      final authenticator = BearerAuthenticator(
-        host: '/api/v3',
-        token: 'test-token',
-      );
+      final authenticator = BearerAuthenticator(host: '/api/v3', token: 'test-token');
 
       final client = Client(authenticator: authenticator);
 
       expect(client, isNotNull);
     });
 
-    test(
-      'a client can be built with an authenticator and null transport options',
-      tags: ['lifecycle010'],
-      () {
-        final authenticator = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'test-token',
-        );
+    test('a client can be built with an authenticator and null transport options', tags: ['lifecycle010'], () {
+      final authenticator = BearerAuthenticator(host: '/api/v3', token: 'test-token');
 
-        final client = Client(
-          authenticator: authenticator,
-          transportOptions: null,
-        );
+      final client = Client(authenticator: authenticator, transportOptions: null);
 
-        expect(client, isNotNull);
-      },
-    );
+      expect(client, isNotNull);
+    });
 
-    test(
-      'construct with authenticator and transport options',
-      tags: ['lifecycle011'],
-      () {
-        final authenticator = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'test-token',
-        );
-        final transport = TransportOptionsBuilder().build();
+    test('construct with authenticator and transport options', tags: ['lifecycle011'], () {
+      final authenticator = BearerAuthenticator(host: '/api/v3', token: 'test-token');
+      final transport = TransportOptionsBuilder().build();
 
-        final client = Client(
-          authenticator: authenticator,
-          transportOptions: transport,
-        );
+      final client = Client(authenticator: authenticator, transportOptions: transport);
 
-        expect(client, isNotNull);
-      },
-    );
+      expect(client, isNotNull);
+    });
 
-    test(
-      'close on a client with a supplied transport leaves that transport usable',
-      tags: ['lifecycle007'],
-      () {
-        final authenticator = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'test-token',
-        );
-        final transport = TransportOptionsBuilder()
-            .httpClient(MockClient((_) async => http.Response('', 200)))
-            .build();
+    test('close on a client with a supplied transport leaves that transport usable', tags: ['lifecycle007'], () {
+      final authenticator = BearerAuthenticator(host: '/api/v3', token: 'test-token');
+      final transport = TransportOptionsBuilder()
+          .httpClient(MockClient((_) async => http.Response('', 200)))
+          .build();
 
-        final client = Client(
-          authenticator: authenticator,
-          transportOptions: transport,
-        );
+      final client = Client(authenticator: authenticator, transportOptions: transport);
 
-        expect(client, isNotNull);
-      },
-    );
+      expect(client, isNotNull);
+    });
 
-    test(
-      'closing a client never closes a transport the caller supplied',
-      tags: ['lifecycle009'],
-      () {
-        final supplied = _CloseTrackingClient(
-          MockClient((_) async => http.Response('', 200)),
-        );
-        final client = Client(
-          authenticator: BearerAuthenticator(
-            host: 'http://api.invalid',
-            token: 'test-token',
-          ),
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(supplied)
-              .build(),
-        );
+    test('closing a client never closes a transport the caller supplied', tags: ['lifecycle009'], () {
+      final supplied = _CloseTrackingClient(
+        MockClient((_) async => http.Response('', 200)),
+      );
+      final client = Client(
+        authenticator: BearerAuthenticator(host: 'http://api.invalid', token: 'test-token'),
+        transportOptions: TransportOptionsBuilder().httpClient(supplied).build(),
+      );
 
-        client.close();
-        client.close();
+      client.close();
+      client.close();
 
-        expect(supplied.closed, isFalse);
-      },
-    );
+      expect(supplied.closed, isFalse);
+    });
 
-    test(
-      'closing a client whose credentials hold nothing that needs releasing succeeds',
-      tags: ['misc183'],
-      () {
-        final client = Client(
-          authenticator: BearerAuthenticator(
-            host: 'http://api.invalid',
-            token: 'test-token',
-          ),
-        );
+    test('closing a client whose credentials hold nothing that needs releasing succeeds', tags: ['misc183'], () {
+      final client = Client(
+        authenticator: BearerAuthenticator(host: 'http://api.invalid', token: 'test-token'),
+      );
 
-        expect(client.close, returnsNormally);
-      },
-    );
+      expect(client.close, returnsNormally);
+    });
 
-    test(
-      'a client built without a host or token takes each from the environment when not passed',
-      tags: ['misc187'],
-      () {
-        final fromEnvironment = io
-            .Platform
-            .environment[BearerAuthenticator.defaultEnvironmentVariable];
-        if (fromEnvironment == null) {
-          expect(
-            () => Client.withToken(host: '/api/v3'),
-            throwsA(isA<ArgumentError>()),
-          );
-          return;
-        }
-
-        expect(Client.withToken(host: '/api/v3'), isNotNull);
-      },
-    );
-
-    test(
-      'fails when the client is built with no token and no variable',
-      tags: ['lifecycle013'],
-      () {
-        final client = Client(
-          authenticator: BearerAuthenticator(
-            host: 'http://api.invalid',
-            token: 'test-token',
-          ),
-        );
-
-        client.close();
-
-        expect(client.close, returnsNormally);
-      },
-    );
-
-    test(
-      'calling close on a client that is already closed does nothing and raises no error',
-      tags: ['misc203'],
-      () {
-        final client = Client(
-          authenticator: BearerAuthenticator(
-            host: 'http://api.invalid',
-            token: 'test-token',
-          ),
-        );
-
-        client.close();
-
-        expect(client.close, returnsNormally);
-      },
-    );
-
-    test(
-      'the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230',
-      tags: ['lifecycle006'],
-      () {
+    test('a client built without a host or token takes each from the environment when not passed', tags: ['misc187'], () {
+      final fromEnvironment =
+          io.Platform.environment[BearerAuthenticator.defaultEnvironmentVariable];
+      if (fromEnvironment == null) {
         expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            token: 'tok\r\nInjected: yes',
-          ),
-          throwsArgumentError,
+          () => Client.withToken(host: '/api/v3'),
+          throwsA(isA<ArgumentError>()),
         );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: 'ñoño'),
-          throwsArgumentError,
-        );
-      },
-    );
+        return;
+      }
+
+      expect(Client.withToken(host: '/api/v3'), isNotNull);
+    });
+
+    test('fails when the client is built with no token and no variable', tags: ['lifecycle013'], () {
+      final client = Client(
+        authenticator: BearerAuthenticator(host: 'http://api.invalid', token: 'test-token'),
+      );
+
+      client.close();
+
+      expect(client.close, returnsNormally);
+    });
+
+    test('calling close on a client that is already closed does nothing and raises no error', tags: ['misc203'], () {
+      final client = Client(
+        authenticator: BearerAuthenticator(host: 'http://api.invalid', token: 'test-token'),
+      );
+
+      client.close();
+
+      expect(client.close, returnsNormally);
+    });
+
+    test('the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230', tags: ['lifecycle006'], () {
+      expect(
+        () => BearerAuthenticator(host: '/api/v3', token: 'tok\r\nInjected: yes'),
+        throwsArgumentError,
+      );
+      expect(
+        () => BearerAuthenticator(host: '/api/v3', token: 'ñoño'),
+        throwsArgumentError,
+      );
+    });
 
     test('bearer rejects empty token', tags: ['lifecycle005'], () {
       // bearer-no-empty-token-guard: an empty / whitespace-only token would
@@ -390,237 +285,167 @@ void main() {
       );
     });
 
-    test(
-      'the API key authenticator in header mode rejects CR LF and non ASCII characters',
-      tags: ['lifecycle004'],
-      () {
-        // HEADER location must reject anything outside printable ASCII +
-        // TAB to prevent header injection (\r\n) and silent UTF-8
-        // mangling that varies per HTTP lib.
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'abc\r\nInjected: yes',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'kéy',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
-
-        // Non-header locations accept arbitrary chars.
-        final queryAuth = ApiKeyAuthenticator(
+    test('the API key authenticator in header mode rejects CR LF and non ASCII characters', tags: ['lifecycle004'], () {
+      // HEADER location must reject anything outside printable ASCII +
+      // TAB to prevent header injection (\r\n) and silent UTF-8
+      // mangling that varies per HTTP lib.
+      expect(
+        () => ApiKeyAuthenticator(
           host: '/api/v3',
-          keyParamName: 'api_key',
+          keyParamName: 'X-Api-Key',
+          apiKey: 'abc\r\nInjected: yes',
+          location: ApiKeyLocation.header,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'X-Api-Key',
           apiKey: 'kéy',
-          location: ApiKeyLocation.query,
-        );
-        expect(queryAuth.queryParams(), equals({'api_key': 'kéy'}));
-      },
-    );
+          location: ApiKeyLocation.header,
+        ),
+        throwsArgumentError,
+      );
 
-    test(
-      'an API key in header mode rejects CRLF and non-ASCII characters',
-      tags: ['lifecycle002'],
-      () {
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'abc\ndef',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
-        expect(
-          () => ApiKeyAuthenticator(
-            host: '/api/v3',
-            keyParamName: 'X-Api-Key',
-            apiKey: 'naïve',
-            location: ApiKeyLocation.header,
-          ),
-          throwsArgumentError,
-        );
-      },
-    );
+      // Non-header locations accept arbitrary chars.
+      final queryAuth = ApiKeyAuthenticator(
+        host: '/api/v3',
+        keyParamName: 'api_key',
+        apiKey: 'kéy',
+        location: ApiKeyLocation.query,
+      );
+      expect(queryAuth.queryParams(), equals({'api_key': 'kéy'}));
+    });
 
-    test(
-      'the API key authenticator in query mode accepts non-ASCII characters',
-      tags: ['lifecycle003'],
-      () {
-        final queryAuth = ApiKeyAuthenticator(
+    test('an API key in header mode rejects CRLF and non-ASCII characters', tags: ['lifecycle002'], () {
+      expect(
+        () => ApiKeyAuthenticator(
           host: '/api/v3',
-          keyParamName: 'api_key',
+          keyParamName: 'X-Api-Key',
+          apiKey: 'abc\ndef',
+          location: ApiKeyLocation.header,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => ApiKeyAuthenticator(
+          host: '/api/v3',
+          keyParamName: 'X-Api-Key',
           apiKey: 'naïve',
-          location: ApiKeyLocation.query,
-        );
+          location: ApiKeyLocation.header,
+        ),
+        throwsArgumentError,
+      );
+    });
 
-        expect(queryAuth.queryParams(), equals({'api_key': 'naïve'}));
-      },
-    );
+    test('the API key authenticator in query mode accepts non-ASCII characters', tags: ['lifecycle003'], () {
+      final queryAuth = ApiKeyAuthenticator(
+        host: '/api/v3',
+        keyParamName: 'api_key',
+        apiKey: 'naïve',
+        location: ApiKeyLocation.query,
+      );
 
-    test(
-      'a client built without a token reads it from the environment',
-      tags: ['authbearer010'],
-      () {
-        final fromEnvironment = io
-            .Platform
-            .environment[BearerAuthenticator.defaultEnvironmentVariable];
-        if (fromEnvironment == null) {
-          expect(
-            () => Client.withToken(host: '/api/v3'),
-            throwsA(isA<ArgumentError>()),
-          );
-          return;
-        }
+      expect(queryAuth.queryParams(), equals({'api_key': 'naïve'}));
+    });
 
-        expect(Client.withToken(host: '/api/v3'), isNotNull);
-      },
-    );
-
-    test(
-      'the base URL comes from the default authenticator then the first scheme credential',
-      tags: ['lifecycle030'],
-      () {
-        final scheme = BearerAuthenticator(
-          host: 'https://scheme.example.com',
-          token: 'tok',
-        );
-        final fallback = BearerAuthenticator(
-          host: 'https://default.example.com',
-          token: 'tok',
-        );
-
-        final withDefault = Client(
-          authenticator: fallback,
-          petStoreBasic: scheme,
-        );
-        final schemeOnly = Client(petStoreBasic: scheme);
-
+    test('a client built without a token reads it from the environment', tags: ['authbearer010'], () {
+      final fromEnvironment =
+          io.Platform.environment[BearerAuthenticator.defaultEnvironmentVariable];
+      if (fromEnvironment == null) {
         expect(
-          withDefault.adoptions.config.baseUrl,
-          equals('https://default.example.com'),
+          () => Client.withToken(host: '/api/v3'),
+          throwsA(isA<ArgumentError>()),
         );
-        expect(
-          schemeOnly.adoptions.config.baseUrl,
-          equals('https://scheme.example.com'),
-        );
-      },
-    );
+        return;
+      }
 
-    test(
-      'a client built with only a default authenticator takes its host from that authenticator',
-      tags: ['misc206'],
-      () {
-        final scheme = BearerAuthenticator(
-          host: 'https://scheme.example.com',
-          token: 'tok',
-        );
-        final fallback = BearerAuthenticator(
-          host: 'https://default.example.com',
-          token: 'tok',
-        );
+      expect(Client.withToken(host: '/api/v3'), isNotNull);
+    });
 
-        final withDefault = Client(
-          authenticator: fallback,
-          petStoreBasic: scheme,
-        );
-        final schemeOnly = Client(petStoreBasic: scheme);
+    test('the base URL comes from the default authenticator then the first scheme credential', tags: ['lifecycle030'], () {
+      final scheme = BearerAuthenticator(host: 'https://scheme.example.com', token: 'tok');
+      final fallback = BearerAuthenticator(host: 'https://default.example.com', token: 'tok');
 
-        expect(
-          withDefault.adoptions.config.baseUrl,
-          equals('https://default.example.com'),
-        );
-        expect(
-          schemeOnly.adoptions.config.baseUrl,
-          equals('https://scheme.example.com'),
-        );
-      },
-    );
+      final withDefault = Client(authenticator: fallback, petStoreBasic: scheme);
+      final schemeOnly = Client(petStoreBasic: scheme);
 
-    test(
-      'takes one optional keyword credential per security scheme named after it',
-      tags: ['lifecycle015'],
-      () {
-        expect(() => Client(), throwsArgumentError);
-        expect(() => Client(petStoreBasic: null), throwsArgumentError);
-        expect(() => Client(adminBasic: null), throwsArgumentError);
-        expect(() => Client(archiveDigest: null), throwsArgumentError);
-        expect(() => Client(petStoreBearer: null), throwsArgumentError);
-        expect(() => Client(serviceToken: null), throwsArgumentError);
-        expect(() => Client(apiKeyHeader: null), throwsArgumentError);
-        expect(() => Client(internalApiKey: null), throwsArgumentError);
-        expect(() => Client(apiKeyQuery: null), throwsArgumentError);
-        expect(() => Client(sessionCookie: null), throwsArgumentError);
-        expect(() => Client(apiKey: null), throwsArgumentError);
-        expect(() => Client(machineAuth: null), throwsArgumentError);
-        expect(() => Client(legacyAuth: null), throwsArgumentError);
-        expect(() => Client(userAuth: null), throwsArgumentError);
-        expect(() => Client(browserAuth: null), throwsArgumentError);
-        expect(() => Client(deviceAuth: null), throwsArgumentError);
-        expect(() => Client(adoptionAuth: null), throwsArgumentError);
-        expect(() => Client(pkceAuth: null), throwsArgumentError);
-        expect(() => Client(adoptionClientAuth: null), throwsArgumentError);
-        expect(() => Client(ssoAuth: null), throwsArgumentError);
-        expect(() => Client(partnerAuth: null), throwsArgumentError);
-      },
-    );
+      expect(withDefault.adoptions.config.baseUrl, equals('https://default.example.com'));
+      expect(schemeOnly.adoptions.config.baseUrl, equals('https://scheme.example.com'));
+    });
 
-    test(
-      'a client level credential that needs the HTTP transport receives the clients own transport',
-      tags: ['misc071'],
-      () {
-        final credential = _TransportRecordingBearer(
-          host: 'https://api.example.com',
-          token: 'tok',
-        );
+    test('a client built with only a default authenticator takes its host from that authenticator', tags: ['misc206'], () {
+      final scheme = BearerAuthenticator(host: 'https://scheme.example.com', token: 'tok');
+      final fallback = BearerAuthenticator(host: 'https://default.example.com', token: 'tok');
 
-        Client(authenticator: credential);
+      final withDefault = Client(authenticator: fallback, petStoreBasic: scheme);
+      final schemeOnly = Client(petStoreBasic: scheme);
 
-        expect(credential.injected, isNotNull);
-      },
-    );
+      expect(withDefault.adoptions.config.baseUrl, equals('https://default.example.com'));
+      expect(schemeOnly.adoptions.config.baseUrl, equals('https://scheme.example.com'));
+    });
 
-    test(
-      'the client provides a generated wrapper class for every security scheme the spec declares',
-      tags: ['misc073'],
-      () {
-        expect(AdminBasicAuthenticator, isNotNull);
-        expect(AdoptionAuthAuthorizationCodeAuthenticator, isNotNull);
-        expect(AdoptionClientAuthClientCredentialsAuthenticator, isNotNull);
-        expect(ApiKeyHeaderAuthenticator, isNotNull);
-        expect(ApiKeyQueryAuthenticator, isNotNull);
-        expect(ApiKeySchemeAuthenticator, isNotNull);
-        expect(ArchiveDigestAuthenticator, isNotNull);
-        expect(BrowserAuthImplicitAuthenticator, isNotNull);
-        expect(DeviceAuthDeviceAuthorizationAuthenticator, isNotNull);
-        expect(InternalApiKeyAuthenticator, isNotNull);
-        expect(LegacyAuthPasswordAuthenticator, isNotNull);
-        expect(MachineAuthClientCredentialsAuthenticator, isNotNull);
-        expect(PartnerAuthClientCredentialsAuthenticator, isNotNull);
-        expect(PetStoreBasicAuthenticator, isNotNull);
-        expect(PetStoreBearerAuthenticator, isNotNull);
-        expect(PkceAuthAuthorizationCodeAuthenticator, isNotNull);
-        expect(ServiceTokenAuthenticator, isNotNull);
-        expect(SessionCookieAuthenticator, isNotNull);
-        expect(SsoAuthAuthenticator, isNotNull);
-        expect(UserAuthAuthorizationCodeAuthenticator, isNotNull);
-      },
-    );
+    test('takes one optional keyword credential per security scheme named after it', tags: ['lifecycle015'], () {
+      expect(() => Client(), throwsArgumentError);
+      expect(() => Client(petStoreBasic: null), throwsArgumentError);
+      expect(() => Client(adminBasic: null), throwsArgumentError);
+      expect(() => Client(archiveDigest: null), throwsArgumentError);
+      expect(() => Client(petStoreBearer: null), throwsArgumentError);
+      expect(() => Client(serviceToken: null), throwsArgumentError);
+      expect(() => Client(apiKeyHeader: null), throwsArgumentError);
+      expect(() => Client(internalApiKey: null), throwsArgumentError);
+      expect(() => Client(apiKeyQuery: null), throwsArgumentError);
+      expect(() => Client(sessionCookie: null), throwsArgumentError);
+      expect(() => Client(apiKey: null), throwsArgumentError);
+      expect(() => Client(machineAuth: null), throwsArgumentError);
+      expect(() => Client(legacyAuth: null), throwsArgumentError);
+      expect(() => Client(userAuth: null), throwsArgumentError);
+      expect(() => Client(browserAuth: null), throwsArgumentError);
+      expect(() => Client(deviceAuth: null), throwsArgumentError);
+      expect(() => Client(adoptionAuth: null), throwsArgumentError);
+      expect(() => Client(pkceAuth: null), throwsArgumentError);
+      expect(() => Client(adoptionClientAuth: null), throwsArgumentError);
+      expect(() => Client(ssoAuth: null), throwsArgumentError);
+      expect(() => Client(partnerAuth: null), throwsArgumentError);
+    });
+
+    test('a client level credential that needs the HTTP transport receives the clients own transport', tags: ['misc071'], () {
+      final credential = _TransportRecordingBearer(
+        host: 'https://api.example.com',
+        token: 'tok',
+      );
+
+      Client(authenticator: credential);
+
+      expect(credential.injected, isNotNull);
+    });
+
+    test('the client provides a generated wrapper class for every security scheme the spec declares', tags: ['misc073'], () {
+      expect(AdminBasicAuthenticator, isNotNull);
+      expect(AdoptionAuthAuthorizationCodeAuthenticator, isNotNull);
+      expect(AdoptionClientAuthClientCredentialsAuthenticator, isNotNull);
+      expect(ApiKeyHeaderAuthenticator, isNotNull);
+      expect(ApiKeyQueryAuthenticator, isNotNull);
+      expect(ApiKeySchemeAuthenticator, isNotNull);
+      expect(ArchiveDigestAuthenticator, isNotNull);
+      expect(BrowserAuthImplicitAuthenticator, isNotNull);
+      expect(DeviceAuthDeviceAuthorizationAuthenticator, isNotNull);
+      expect(InternalApiKeyAuthenticator, isNotNull);
+      expect(LegacyAuthPasswordAuthenticator, isNotNull);
+      expect(MachineAuthClientCredentialsAuthenticator, isNotNull);
+      expect(PartnerAuthClientCredentialsAuthenticator, isNotNull);
+      expect(PetStoreBasicAuthenticator, isNotNull);
+      expect(PetStoreBearerAuthenticator, isNotNull);
+      expect(PkceAuthAuthorizationCodeAuthenticator, isNotNull);
+      expect(ServiceTokenAuthenticator, isNotNull);
+      expect(SessionCookieAuthenticator, isNotNull);
+      expect(SsoAuthAuthenticator, isNotNull);
+      expect(UserAuthAuthorizationCodeAuthenticator, isNotNull);
+    });
 
     test('the client exposes every API group', tags: ['lifecycle001'], () {
-      final authenticator = BearerAuthenticator(
-        host: '/api/v3',
-        token: 'test-token',
-      );
+      final authenticator = BearerAuthenticator(host: '/api/v3', token: 'test-token');
 
       final client = Client(authenticator: authenticator);
 
@@ -634,1216 +459,908 @@ void main() {
       expect(client.tasks, isNotNull);
     });
 
-    test(
-      'supplying your own HTTP client with SDK proxy or TLS settings is a conflict',
-      tags: ['lifecycle041'],
-      () {
-        final custom = MockClient((_) async => http.Response('', 200));
-        for (final builder in [
-          TransportOptionsBuilder().proxy('http://proxy.example.com:3128'),
-          TransportOptionsBuilder().caCertPath('/tmp/ca.pem'),
-          TransportOptionsBuilder().verifySsl(false),
-        ]) {
-          expect(
-            () => builder.httpClient(custom).build(),
-            throwsA(
-              isA<ArgumentError>().having(
-                (e) => e.message,
-                'message',
-                'A supplied http.Client owns its proxy and TLS settings; '
-                    'do not combine it with proxy, caCertPath or verifySsl(false)',
-              ),
-            ),
-          );
-        }
-        final options = TransportOptionsBuilder()
-            .httpClient(custom)
-            .followRedirects(false)
-            .maxRedirects(3)
-            .build();
-        expect(options.maxRedirects, equals(3));
-      },
-    );
+    test('supplying your own HTTP client with SDK proxy or TLS settings is a conflict', tags: ['lifecycle041'], () {
+      final custom = MockClient((_) async => http.Response('', 200));
+      for (final builder in [
+        TransportOptionsBuilder().proxy('http://proxy.example.com:3128'),
+        TransportOptionsBuilder().caCertPath('/tmp/ca.pem'),
+        TransportOptionsBuilder().verifySsl(false),
+      ]) {
+        expect(
+          () => builder.httpClient(custom).build(),
+          throwsA(isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            'A supplied http.Client owns its proxy and TLS settings; '
+                'do not combine it with proxy, caCertPath or verifySsl(false)',
+          )),
+        );
+      }
+      final options = TransportOptionsBuilder()
+          .httpClient(custom)
+          .followRedirects(false)
+          .maxRedirects(3)
+          .build();
+      expect(options.maxRedirects, equals(3));
+    });
 
-    test(
-      'a client built with a caller supplied HTTP transport sends its requests through it',
-      tags: ['lifecycle042'],
-      () async {
-        final requests = <Uri>[];
-        final custom = MockClient((request) async {
+    test('a client built with a caller supplied HTTP transport sends its requests through it', tags: ['lifecycle042'], () async {
+      final requests = <Uri>[];
+      final custom = MockClient((request) async {
+        requests.add(request.url);
+        return http.Response(
+          '{"id":1,"name":"Fido","photoUrls":[]}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final client = Client.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'tok',
+        transportOptions: TransportOptionsBuilder().httpClient(custom).build(),
+      );
+
+      await client.pet.getPetTag(1, 'favorite', null);
+
+      expect(requests, hasLength(1));
+      expect(requests.single.host, equals('api.example.com'));
+    });
+
+    test('after close a new request fails with a closed client error and never reaches the network', tags: ['lifecycle043'], () async {
+      final requests = <Uri>[];
+      final client = Client.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'tok',
+        transportOptions: TransportOptionsBuilder().httpClient(MockClient((request) async {
           requests.add(request.url);
-          return http.Response(
-            '{"id":1,"name":"Fido","photoUrls":[]}',
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        });
+          return http.Response('{}', 200);
+        })).build(),
+      );
+
+      client.close();
+
+      await expectLater(
+        client.pet.getPetTag(1, 'favorite', null),
+        throwsA(isA<StateError>()),
+      );
+      expect(requests, isEmpty);
+    });
+
+    test('closing a client returns without waiting for a running request and does not cancel it', tags: ['misc184'], () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('{"id":1,"name":"Fido","photoUrls":[]}')
+          ..close();
+      });
+
+      try {
         final client = Client.withToken(
-          host: 'https://api.example.com',
+          host: 'http://localhost:${server.port}',
           accessToken: 'tok',
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(custom)
-              .build(),
         );
-
-        await client.pet.getPetTag(1, 'favorite', null);
-
-        expect(requests, hasLength(1));
-        expect(requests.single.host, equals('api.example.com'));
-      },
-    );
-
-    test(
-      'after close a new request fails with a closed client error and never reaches the network',
-      tags: ['lifecycle043'],
-      () async {
-        final requests = <Uri>[];
-        final client = Client.withToken(
-          host: 'https://api.example.com',
-          accessToken: 'tok',
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(
-                MockClient((request) async {
-                  requests.add(request.url);
-                  return http.Response('{}', 200);
-                }),
-              )
-              .build(),
-        );
-
+        final pending = client.pet.getPetTag(1, 'favorite', null);
         client.close();
+
+        final pet = await pending;
+        expect(pet.name, equals('Fido'));
+      } finally {
+        await server.close();
+      }
+    });
+
+    test('closing the client cancels open streams and the next read raises the closed client error', tags: ['streaming021'], () async {
+      final server = await RawServer.serve(oneChunkThenHold);
+      try {
+        final client = Client.withToken(
+          host: server.url(''),
+          accessToken: 'tok',
+        );
+        final transport = client.pet.apiClient as StreamingApiClient;
+        final open = await transport.sendStreaming(
+            'GET', server.url('/items/events'), {}, null);
+        final reader = StreamIterator(open.body);
+        expect(await reader.moveNext(), isTrue);
+        expect(utf8.decode(reader.current), equals('tick'));
+
+        final clock = Stopwatch()..start();
+        client.close();
+        expect(clock.elapsed, lessThan(const Duration(seconds: 5)),
+            reason: 'closing did not wait for the endless stream');
 
         await expectLater(
-          client.pet.getPetTag(1, 'favorite', null),
-          throwsA(isA<StateError>()),
+          reader.moveNext(),
+          throwsA(isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              equals('ApiClient has been closed and can no longer send requests'))),
         );
-        expect(requests, isEmpty);
-      },
-    );
-
-    test(
-      'closing a client returns without waiting for a running request and does not cancel it',
-      tags: ['misc184'],
-      () async {
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        server.listen((request) async {
-          await Future<void>.delayed(const Duration(milliseconds: 300));
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"Fido","photoUrls":[]}')
-            ..close();
-        });
-
-        try {
-          final client = Client.withToken(
-            host: 'http://localhost:${server.port}',
-            accessToken: 'tok',
-          );
-          final pending = client.pet.getPetTag(1, 'favorite', null);
-          client.close();
-
-          final pet = await pending;
-          expect(pet.name, equals('Fido'));
-        } finally {
-          await server.close();
-        }
-      },
-    );
-
-    test(
-      'closing the client cancels open streams and the next read raises the closed client error',
-      tags: ['streaming021'],
-      () async {
-        final server = await RawServer.serve(oneChunkThenHold);
-        try {
-          final client = Client.withToken(
-            host: server.url(''),
-            accessToken: 'tok',
-          );
-          final transport = client.pet.apiClient as StreamingApiClient;
-          final open = await transport.sendStreaming(
-            'GET',
-            server.url('/items/events'),
-            {},
-            null,
-          );
-          final reader = StreamIterator(open.body);
-          expect(await reader.moveNext(), isTrue);
-          expect(utf8.decode(reader.current), equals('tick'));
-
-          final clock = Stopwatch()..start();
-          client.close();
-          expect(
-            clock.elapsed,
-            lessThan(const Duration(seconds: 5)),
-            reason: 'closing did not wait for the endless stream',
-          );
-
-          await expectLater(
-            reader.moveNext(),
-            throwsA(
-              isA<StateError>().having(
-                (e) => e.message,
-                'message',
-                equals(
-                  'ApiClient has been closed and can no longer send requests',
-                ),
-              ),
-            ),
-          );
-          await expectLater(
-            transport.sendStreaming(
-              'GET',
-              server.url('/items/events'),
-              {},
-              null,
-            ),
-            throwsA(isA<StateError>()),
-          );
-        } finally {
-          await server.close();
-        }
-      },
-    );
-
-    test(
-      'a request in flight when the client is closed retries included still completes',
-      tags: ['lifecycle044'],
-      () async {
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        server.listen((request) async {
-          await Future<void>.delayed(const Duration(milliseconds: 300));
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"Fido","photoUrls":[]}')
-            ..close();
-        });
-
-        try {
-          final client = Client.withToken(
-            host: 'http://localhost:${server.port}',
-            accessToken: 'tok',
-          );
-          final pending = client.pet.getPetTag(1, 'favorite', null);
-          client.close();
-
-          final pet = await pending;
-          expect(pet.name, equals('Fido'));
-        } finally {
-          await server.close();
-        }
-      },
-    );
-
-    test(
-      'closing the SDK client does not close an HTTP client or session the caller supplied',
-      tags: ['lifecycle045'],
-      () async {
-        final supplied = _CloseTrackingClient(
-          MockClient((_) async => http.Response('ok', 200)),
-        );
-        final client = Client.withToken(
-          host: 'https://api.example.com',
-          accessToken: 'tok',
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(supplied)
-              .build(),
-        );
-
-        client.close();
-
-        final response = await supplied.get(
-          Uri.parse('https://api.example.com/ping'),
-        );
-        expect(response.statusCode, equals(200));
-        expect(supplied.closed, isFalse);
-      },
-    );
-
-    test(
-      'closing a client a second time raises no error and releases nothing further',
-      tags: ['lifecycle036'],
-      () {
-        final client = Client.withToken(
-          host: 'https://api.example.com',
-          accessToken: 'tok',
-        );
-
-        client.close();
-        expect(() => client.close(), returnsNormally);
-      },
-    );
-
-    test(
-      'leaving the languages scoped disposal construct closes the client and its transport',
-      tags: ['lifecycle040'],
-      () async {
-        final client = Client.withToken(
-          host: 'https://api.example.com',
-          accessToken: 'tok',
-        );
-
-        client.close();
-
         await expectLater(
-          client.pet.getPetById(1, null, null),
+          transport.sendStreaming('GET', server.url('/items/events'), {}, null),
           throwsA(isA<StateError>()),
         );
-      },
-    );
+      } finally {
+        await server.close();
+      }
+    });
 
-    test(
-      'closing during in flight requests releases resources only after the last one finishes',
-      tags: ['lifecycle037'],
-      () async {
-        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        server.listen((request) async {
-          await Future<void>.delayed(const Duration(milliseconds: 300));
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"Fido","photoUrls":[]}')
-            ..close();
-        });
+    test('a request in flight when the client is closed retries included still completes', tags: ['lifecycle044'], () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('{"id":1,"name":"Fido","photoUrls":[]}')
+          ..close();
+      });
 
-        try {
-          final client = Client.withToken(
-            host: 'http://localhost:${server.port}',
-            accessToken: 'tok',
-          );
-          final pending = client.pet.getPetTag(1, 'favorite', null);
-          client.close();
-
-          final pet = await pending;
-          expect(pet.name, equals('Fido'));
-          expect(() => client.close(), returnsNormally);
-        } finally {
-          await server.close();
-        }
-      },
-    );
-
-    test(
-      'a caller transport with no close operation is valid and closing repeatedly succeeds',
-      tags: ['lifecycle038'],
-      () {
-        final custom = MockClient((_) async => http.Response('', 200));
+      try {
         final client = Client.withToken(
-          host: 'https://api.example.com',
+          host: 'http://localhost:${server.port}',
           accessToken: 'tok',
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(custom)
-              .build(),
         );
-
+        final pending = client.pet.getPetTag(1, 'favorite', null);
         client.close();
-        expect(() => client.close(), returnsNormally);
-      },
-    );
 
-    test(
-      'a client with no host or an empty token is refused at construction',
-      tags: ['lifecycle039'],
-      () {
-        expect(
-          () => Client.withToken(
-            host: 'https://api.example.com',
-            accessToken: '',
-          ),
-          throwsArgumentError,
+        final pet = await pending;
+        expect(pet.name, equals('Fido'));
+      } finally {
+        await server.close();
+      }
+    });
+
+    test('closing the SDK client does not close an HTTP client or session the caller supplied', tags: ['lifecycle045'], () async {
+      final supplied = _CloseTrackingClient(
+        MockClient((_) async => http.Response('ok', 200)),
+      );
+      final client = Client.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'tok',
+        transportOptions: TransportOptionsBuilder().httpClient(supplied).build(),
+      );
+
+      client.close();
+
+      final response = await supplied.get(Uri.parse('https://api.example.com/ping'));
+      expect(response.statusCode, equals(200));
+      expect(supplied.closed, isFalse);
+    });
+
+    test('closing a client a second time raises no error and releases nothing further', tags: ['lifecycle036'], () {
+      final client = Client.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'tok',
+      );
+
+      client.close();
+      expect(() => client.close(), returnsNormally);
+    });
+
+    test('leaving the languages scoped disposal construct closes the client and its transport', tags: ['lifecycle040'], () async {
+      final client = Client.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'tok',
+      );
+
+      client.close();
+
+      await expectLater(client.pet.getPetById(1, null, null), throwsA(isA<StateError>()));
+    });
+
+    test('closing during in flight requests releases resources only after the last one finishes', tags: ['lifecycle037'], () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) async {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        request.response
+          ..statusCode = 200
+          ..headers.contentType = ContentType.json
+          ..write('{"id":1,"name":"Fido","photoUrls":[]}')
+          ..close();
+      });
+
+      try {
+        final client = Client.withToken(
+          host: 'http://localhost:${server.port}',
+          accessToken: 'tok',
         );
-        expect(
-          Client.withToken(host: 'https://api.example.com', accessToken: 'tok'),
-          isA<Client>(),
-        );
-      },
-    );
+        final pending = client.pet.getPetTag(1, 'favorite', null);
+        client.close();
+
+        final pet = await pending;
+        expect(pet.name, equals('Fido'));
+        expect(() => client.close(), returnsNormally);
+      } finally {
+        await server.close();
+      }
+    });
+
+    test('a caller transport with no close operation is valid and closing repeatedly succeeds', tags: ['lifecycle038'], () {
+      final custom = MockClient((_) async => http.Response('', 200));
+      final client = Client.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'tok',
+        transportOptions: TransportOptionsBuilder().httpClient(custom).build(),
+      );
+
+      client.close();
+      expect(() => client.close(), returnsNormally);
+    });
+
+    test('a client with no host or an empty token is refused at construction', tags: ['lifecycle039'], () {
+      expect(
+        () => Client.withToken(host: 'https://api.example.com', accessToken: ''),
+        throwsArgumentError,
+      );
+      expect(
+        Client.withToken(host: 'https://api.example.com', accessToken: 'tok'),
+        isA<Client>(),
+      );
+    });
   });
 
   group('mockable Client', () {
-    final authenticator = BearerAuthenticator(
-      host: '/api/v3',
-      token: 'test-token',
-    );
+    final authenticator = BearerAuthenticator(host: '/api/v3', token: 'test-token');
 
-    test(
-      'every API group has an interface listing its operations and the with http info variants',
-      tags: ['mocking001'],
-      () {
-        final client = Client(authenticator: authenticator);
+    test('every API group has an interface listing its operations and the with http info variants', tags: ['mocking001'], () {
+      final client = Client(authenticator: authenticator);
 
-        final adoptionsGroup = client.adoptions as AdoptionsApiInterface;
-        expect(adoptionsGroup, isA<AdoptionsApi>());
-        final adoptionsSource = io.File(
-          'lib/src/api/adoptions_api.dart',
-        ).readAsStringSync();
-        final adoptionsInterface = adoptionsSource.substring(
-          adoptionsSource.indexOf(
-            'abstract interface class AdoptionsApiInterface {',
-          ),
-          adoptionsSource.indexOf('class AdoptionsApi extends BaseApi'),
-        );
-        expect(adoptionsInterface, contains(' createAdoptionAsRequest('));
-        expect(
-          adoptionsInterface,
-          contains(' createAdoptionWithStreamingResponse('),
-        );
-        expect(adoptionsInterface, contains(' createAdoption('));
-        expect(adoptionsInterface, contains(' createAdoptionWithHttpInfo('));
-        expect(adoptionsInterface, contains(' findPetsByStatusAsRequest('));
-        expect(
-          adoptionsInterface,
-          contains(' findPetsByStatusWithStreamingResponse('),
-        );
-        expect(adoptionsInterface, contains(' findPetsByStatus('));
-        expect(adoptionsInterface, contains(' findPetsByStatusWithHttpInfo('));
-        expect(adoptionsInterface, contains(' getAdoptionAsRequest('));
-        expect(
-          adoptionsInterface,
-          contains(' getAdoptionWithStreamingResponse('),
-        );
-        expect(adoptionsInterface, contains(' getAdoption('));
-        expect(adoptionsInterface, contains(' getAdoptionWithHttpInfo('));
-        expect(
-          adoptionsInterface,
-          contains(' uploadAdoptionContractAsRequest('),
-        );
-        expect(adoptionsInterface, contains(' uploadAdoptionContract('));
-        expect(
-          adoptionsInterface,
-          contains(' uploadAdoptionContractWithHttpInfo('),
-        );
-        final documentsGroup = client.documents as DocumentsApiInterface;
-        expect(documentsGroup, isA<DocumentsApi>());
-        final documentsSource = io.File(
-          'lib/src/api/documents_api.dart',
-        ).readAsStringSync();
-        final documentsInterface = documentsSource.substring(
-          documentsSource.indexOf(
-            'abstract interface class DocumentsApiInterface {',
-          ),
-          documentsSource.indexOf('class DocumentsApi extends BaseApi'),
-        );
-        expect(documentsInterface, contains(' searchDocumentsAsRequest('));
-        expect(
-          documentsInterface,
-          contains(' searchDocumentsWithStreamingResponse('),
-        );
-        expect(documentsInterface, contains(' searchDocuments('));
-        expect(documentsInterface, contains(' searchDocumentsWithHttpInfo('));
-        final healthGroup = client.health as HealthApiInterface;
-        expect(healthGroup, isA<HealthApi>());
-        final healthSource = io.File(
-          'lib/src/api/health_api.dart',
-        ).readAsStringSync();
-        final healthInterface = healthSource.substring(
+      final adoptionsGroup = client.adoptions as AdoptionsApiInterface;
+      expect(adoptionsGroup, isA<AdoptionsApi>());
+      final adoptionsSource = io.File('lib/src/api/adoptions_api.dart').readAsStringSync();
+      final adoptionsInterface = adoptionsSource.substring(
+          adoptionsSource.indexOf('abstract interface class AdoptionsApiInterface {'),
+          adoptionsSource.indexOf('class AdoptionsApi extends BaseApi'));
+      expect(adoptionsInterface, contains(' createAdoptionAsRequest('));
+      expect(adoptionsInterface, contains(' createAdoptionWithStreamingResponse('));
+      expect(adoptionsInterface, contains(' createAdoption('));
+      expect(adoptionsInterface, contains(' createAdoptionWithHttpInfo('));
+      expect(adoptionsInterface, contains(' findPetsByStatusAsRequest('));
+      expect(adoptionsInterface, contains(' findPetsByStatusWithStreamingResponse('));
+      expect(adoptionsInterface, contains(' findPetsByStatus('));
+      expect(adoptionsInterface, contains(' findPetsByStatusWithHttpInfo('));
+      expect(adoptionsInterface, contains(' getAdoptionAsRequest('));
+      expect(adoptionsInterface, contains(' getAdoptionWithStreamingResponse('));
+      expect(adoptionsInterface, contains(' getAdoption('));
+      expect(adoptionsInterface, contains(' getAdoptionWithHttpInfo('));
+      expect(adoptionsInterface, contains(' uploadAdoptionContractAsRequest('));
+      expect(adoptionsInterface, contains(' uploadAdoptionContract('));
+      expect(adoptionsInterface, contains(' uploadAdoptionContractWithHttpInfo('));
+      final documentsGroup = client.documents as DocumentsApiInterface;
+      expect(documentsGroup, isA<DocumentsApi>());
+      final documentsSource = io.File('lib/src/api/documents_api.dart').readAsStringSync();
+      final documentsInterface = documentsSource.substring(
+          documentsSource.indexOf('abstract interface class DocumentsApiInterface {'),
+          documentsSource.indexOf('class DocumentsApi extends BaseApi'));
+      expect(documentsInterface, contains(' searchDocumentsAsRequest('));
+      expect(documentsInterface, contains(' searchDocumentsWithStreamingResponse('));
+      expect(documentsInterface, contains(' searchDocuments('));
+      expect(documentsInterface, contains(' searchDocumentsWithHttpInfo('));
+      final healthGroup = client.health as HealthApiInterface;
+      expect(healthGroup, isA<HealthApi>());
+      final healthSource = io.File('lib/src/api/health_api.dart').readAsStringSync();
+      final healthInterface = healthSource.substring(
           healthSource.indexOf('abstract interface class HealthApiInterface {'),
-          healthSource.indexOf('class HealthApi extends BaseApi'),
-        );
-        expect(healthInterface, contains(' pingHealthAsRequest('));
-        expect(healthInterface, contains(' pingHealthWithStreamingResponse('));
-        expect(healthInterface, contains(' pingHealth('));
-        expect(healthInterface, contains(' pingHealthWithHttpInfo('));
-        expect(healthInterface, contains(' probeHealthAsRequest('));
-        expect(healthInterface, contains(' probeHealthWithStreamingResponse('));
-        expect(healthInterface, contains(' probeHealth('));
-        expect(healthInterface, contains(' probeHealthWithHttpInfo('));
-        final noticesGroup = client.notices as NoticesApiInterface;
-        expect(noticesGroup, isA<NoticesApi>());
-        final noticesSource = io.File(
-          'lib/src/api/notices_api.dart',
-        ).readAsStringSync();
-        final noticesInterface = noticesSource.substring(
-          noticesSource.indexOf(
-            'abstract interface class NoticesApiInterface {',
-          ),
-          noticesSource.indexOf('class NoticesApi extends BaseApi'),
-        );
-        expect(noticesInterface, contains(' acknowledgeNoticeAsRequest('));
-        expect(
-          noticesInterface,
-          contains(' acknowledgeNoticeWithStreamingResponse('),
-        );
-        expect(noticesInterface, contains(' acknowledgeNotice('));
-        expect(noticesInterface, contains(' acknowledgeNoticeWithHttpInfo('));
-        expect(noticesInterface, contains(' attachNoticeImageAsRequest('));
-        expect(noticesInterface, contains(' attachNoticeImage('));
-        expect(noticesInterface, contains(' attachNoticeImageWithHttpInfo('));
-        final petGroup = client.pet as PetApiInterface;
-        expect(petGroup, isA<PetApi>());
-        final petSource = io.File(
-          'lib/src/api/pet_api.dart',
-        ).readAsStringSync();
-        final petInterface = petSource.substring(
+          healthSource.indexOf('class HealthApi extends BaseApi'));
+      expect(healthInterface, contains(' pingHealthAsRequest('));
+      expect(healthInterface, contains(' pingHealthWithStreamingResponse('));
+      expect(healthInterface, contains(' pingHealth('));
+      expect(healthInterface, contains(' pingHealthWithHttpInfo('));
+      expect(healthInterface, contains(' probeHealthAsRequest('));
+      expect(healthInterface, contains(' probeHealthWithStreamingResponse('));
+      expect(healthInterface, contains(' probeHealth('));
+      expect(healthInterface, contains(' probeHealthWithHttpInfo('));
+      final noticesGroup = client.notices as NoticesApiInterface;
+      expect(noticesGroup, isA<NoticesApi>());
+      final noticesSource = io.File('lib/src/api/notices_api.dart').readAsStringSync();
+      final noticesInterface = noticesSource.substring(
+          noticesSource.indexOf('abstract interface class NoticesApiInterface {'),
+          noticesSource.indexOf('class NoticesApi extends BaseApi'));
+      expect(noticesInterface, contains(' acknowledgeNoticeAsRequest('));
+      expect(noticesInterface, contains(' acknowledgeNoticeWithStreamingResponse('));
+      expect(noticesInterface, contains(' acknowledgeNotice('));
+      expect(noticesInterface, contains(' acknowledgeNoticeWithHttpInfo('));
+      expect(noticesInterface, contains(' attachNoticeImageAsRequest('));
+      expect(noticesInterface, contains(' attachNoticeImage('));
+      expect(noticesInterface, contains(' attachNoticeImageWithHttpInfo('));
+      final petGroup = client.pet as PetApiInterface;
+      expect(petGroup, isA<PetApi>());
+      final petSource = io.File('lib/src/api/pet_api.dart').readAsStringSync();
+      final petInterface = petSource.substring(
           petSource.indexOf('abstract interface class PetApiInterface {'),
-          petSource.indexOf('class PetApi extends BaseApi'),
-        );
-        expect(petInterface, contains(' addPetAsRequest('));
-        expect(petInterface, contains(' addPetWithStreamingResponse('));
-        expect(petInterface, contains(' addPet('));
-        expect(petInterface, contains(' addPetWithHttpInfo('));
-        expect(petInterface, contains(' addPetLabelAsRequest('));
-        expect(petInterface, contains(' addPetLabel('));
-        expect(petInterface, contains(' addPetLabelWithHttpInfo('));
-        expect(petInterface, contains(' addPetLabelFormAsRequest('));
-        expect(petInterface, contains(' addPetLabelForm('));
-        expect(petInterface, contains(' addPetLabelFormWithHttpInfo('));
-        expect(petInterface, contains(' addPetPhotosAsRequest('));
-        expect(petInterface, contains(' addPetPhotosWithStreamingResponse('));
-        expect(petInterface, contains(' addPetPhotos('));
-        expect(petInterface, contains(' addPetPhotosWithHttpInfo('));
-        expect(petInterface, contains(' addPetTreatmentAsRequest('));
-        expect(
-          petInterface,
-          contains(' addPetTreatmentWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' addPetTreatment('));
-        expect(petInterface, contains(' addPetTreatmentWithHttpInfo('));
-        expect(petInterface, contains(' appendPetNoteAsRequest('));
-        expect(petInterface, contains(' appendPetNote('));
-        expect(petInterface, contains(' appendPetNoteWithHttpInfo('));
-        expect(petInterface, contains(' attachPetFilesAsRequest('));
-        expect(petInterface, contains(' attachPetFilesWithStreamingResponse('));
-        expect(petInterface, contains(' attachPetFiles('));
-        expect(petInterface, contains(' attachPetFilesWithHttpInfo('));
-        expect(petInterface, contains(' attachPetImageAsRequest('));
-        expect(petInterface, contains(' attachPetImageWithStreamingResponse('));
-        expect(petInterface, contains(' attachPetImage('));
-        expect(petInterface, contains(' attachPetImageWithHttpInfo('));
-        expect(petInterface, contains(' createAdoptionAsRequest('));
-        expect(petInterface, contains(' createAdoptionWithStreamingResponse('));
-        expect(petInterface, contains(' createAdoption('));
-        expect(petInterface, contains(' createAdoptionWithHttpInfo('));
-        expect(petInterface, contains(' deletePetAsRequest('));
-        expect(petInterface, contains(' deletePet('));
-        expect(petInterface, contains(' deletePetWithHttpInfo('));
-        expect(petInterface, contains(' downloadPetDocumentAsRequest('));
-        expect(petInterface, contains(' downloadPetDocument('));
-        expect(petInterface, contains(' downloadPetDocumentWithHttpInfo('));
-        expect(petInterface, contains(' findPetsBornOnAsRequest('));
-        expect(petInterface, contains(' findPetsBornOnWithStreamingResponse('));
-        expect(petInterface, contains(' findPetsBornOn('));
-        expect(petInterface, contains(' findPetsBornOnWithHttpInfo('));
-        expect(petInterface, contains(' findPetsByStatusAsRequest('));
-        expect(
-          petInterface,
-          contains(' findPetsByStatusWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' findPetsByStatus('));
-        expect(petInterface, contains(' findPetsByStatusWithHttpInfo('));
-        expect(petInterface, contains(' getExternalPetInfoAsRequest('));
-        expect(
-          petInterface,
-          contains(' getExternalPetInfoWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' getExternalPetInfo('));
-        expect(petInterface, contains(' getExternalPetInfoWithHttpInfo('));
-        expect(petInterface, contains(' getMultiServerPetInfoAsRequest('));
-        expect(
-          petInterface,
-          contains(' getMultiServerPetInfoWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' getMultiServerPetInfo('));
-        expect(petInterface, contains(' getMultiServerPetInfoWithHttpInfo('));
-        expect(petInterface, contains(' getPetAvatarAsRequest('));
-        expect(petInterface, contains(' getPetAvatar('));
-        expect(petInterface, contains(' getPetAvatarWithHttpInfo('));
-        expect(petInterface, contains(' getPetAvatarThumbnailAsRequest('));
-        expect(
-          petInterface,
-          contains(' getPetAvatarThumbnailWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' getPetAvatarThumbnail('));
-        expect(petInterface, contains(' getPetAvatarThumbnailWithHttpInfo('));
-        expect(petInterface, contains(' getPetByIdAsRequest('));
-        expect(petInterface, contains(' getPetByIdWithStreamingResponse('));
-        expect(petInterface, contains(' getPetById('));
-        expect(petInterface, contains(' getPetByIdWithHttpInfo('));
-        expect(petInterface, contains(' getPetByNameAsRequest('));
-        expect(petInterface, contains(' getPetByNameWithStreamingResponse('));
-        expect(petInterface, contains(' getPetByName('));
-        expect(petInterface, contains(' getPetByNameWithHttpInfo('));
-        expect(petInterface, contains(' getPetByNoteAsRequest('));
-        expect(petInterface, contains(' getPetByNoteWithStreamingResponse('));
-        expect(petInterface, contains(' getPetByNote('));
-        expect(petInterface, contains(' getPetByNoteWithHttpInfo('));
-        expect(petInterface, contains(' getPetPassportAsRequest('));
-        expect(petInterface, contains(' getPetPassportWithStreamingResponse('));
-        expect(petInterface, contains(' getPetPassport('));
-        expect(petInterface, contains(' getPetPassportWithHttpInfo('));
-        expect(petInterface, contains(' getPetPhotoAsRequest('));
-        expect(petInterface, contains(' getPetPhoto('));
-        expect(petInterface, contains(' getPetPhotoWithHttpInfo('));
-        expect(petInterface, contains(' getPetPhotoJpegAsRequest('));
-        expect(petInterface, contains(' getPetPhotoJpeg('));
-        expect(petInterface, contains(' getPetPhotoJpegWithHttpInfo('));
-        expect(petInterface, contains(' getPetPhotoPngAsRequest('));
-        expect(petInterface, contains(' getPetPhotoPng('));
-        expect(petInterface, contains(' getPetPhotoPngWithHttpInfo('));
-        expect(petInterface, contains(' getPetSummaryAsRequest('));
-        expect(petInterface, contains(' getPetSummaryWithStreamingResponse('));
-        expect(petInterface, contains(' getPetSummary('));
-        expect(petInterface, contains(' getPetSummaryWithHttpInfo('));
-        expect(petInterface, contains(' getPetTagAsRequest('));
-        expect(petInterface, contains(' getPetTagWithStreamingResponse('));
-        expect(petInterface, contains(' getPetTag('));
-        expect(petInterface, contains(' getPetTagWithHttpInfo('));
-        expect(petInterface, contains(' getStagingPetInfoAsRequest('));
-        expect(
-          petInterface,
-          contains(' getStagingPetInfoWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' getStagingPetInfo('));
-        expect(petInterface, contains(' getStagingPetInfoWithHttpInfo('));
-        expect(petInterface, contains(' listPetArchiveAsRequest('));
-        expect(petInterface, contains(' listPetArchiveWithStreamingResponse('));
-        expect(petInterface, contains(' listPetArchive('));
-        expect(petInterface, contains(' listPetArchiveWithHttpInfo('));
-        expect(petInterface, contains(' listPetCatalogAsRequest('));
-        expect(petInterface, contains(' listPetCatalogWithStreamingResponse('));
-        expect(petInterface, contains(' listPetCatalog('));
-        expect(petInterface, contains(' listPetCatalogWithHttpInfo('));
-        expect(petInterface, contains(' listPetEventsAsRequest('));
-        expect(petInterface, contains(' listPetEventsWithStreamingResponse('));
-        expect(petInterface, contains(' listPetEvents('));
-        expect(petInterface, contains(' listPetEventsWithHttpInfo('));
-        expect(petInterface, contains(' listPetFeedAsRequest('));
-        expect(petInterface, contains(' listPetFeedWithStreamingResponse('));
-        expect(petInterface, contains(' listPetFeed('));
-        expect(petInterface, contains(' listPetFeedWithHttpInfo('));
-        expect(petInterface, contains(' listPetMatchesAsRequest('));
-        expect(petInterface, contains(' listPetMatchesWithStreamingResponse('));
-        expect(petInterface, contains(' listPetMatches('));
-        expect(petInterface, contains(' listPetMatchesWithHttpInfo('));
-        expect(petInterface, contains(' listPetNextUrlAsRequest('));
-        expect(petInterface, contains(' listPetNextUrlWithStreamingResponse('));
-        expect(petInterface, contains(' listPetNextUrl('));
-        expect(petInterface, contains(' listPetNextUrlWithHttpInfo('));
-        expect(petInterface, contains(' listPetNotesAsRequest('));
-        expect(petInterface, contains(' listPetNotesWithStreamingResponse('));
-        expect(petInterface, contains(' listPetNotes('));
-        expect(petInterface, contains(' listPetNotesWithHttpInfo('));
-        expect(petInterface, contains(' listPetOffsetsAsRequest('));
-        expect(petInterface, contains(' listPetOffsetsWithStreamingResponse('));
-        expect(petInterface, contains(' listPetOffsets('));
-        expect(petInterface, contains(' listPetOffsetsWithHttpInfo('));
-        expect(petInterface, contains(' listPetPageNumbersAsRequest('));
-        expect(
-          petInterface,
-          contains(' listPetPageNumbersWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' listPetPageNumbers('));
-        expect(petInterface, contains(' listPetPageNumbersWithHttpInfo('));
-        expect(petInterface, contains(' listPetsAfterAsRequest('));
-        expect(petInterface, contains(' listPetsAfterWithStreamingResponse('));
-        expect(petInterface, contains(' listPetsAfter('));
-        expect(petInterface, contains(' listPetsAfterWithHttpInfo('));
-        expect(petInterface, contains(' postNoteAsRequest('));
-        expect(petInterface, contains(' postNote('));
-        expect(petInterface, contains(' postNoteWithHttpInfo('));
-        expect(petInterface, contains(' postNoteXmlAsRequest('));
-        expect(petInterface, contains(' postNoteXml('));
-        expect(petInterface, contains(' postNoteXmlWithHttpInfo('));
-        expect(petInterface, contains(' readPetAsMachineAsRequest('));
-        expect(
-          petInterface,
-          contains(' readPetAsMachineWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' readPetAsMachine('));
-        expect(petInterface, contains(' readPetAsMachineWithHttpInfo('));
-        expect(petInterface, contains(' recordPetCatalogEntryAsRequest('));
-        expect(petInterface, contains(' recordPetCatalogEntry('));
-        expect(petInterface, contains(' recordPetCatalogEntryWithHttpInfo('));
-        expect(petInterface, contains(' registerPetWebhookAsRequest('));
-        expect(petInterface, contains(' registerPetWebhook('));
-        expect(petInterface, contains(' registerPetWebhookWithHttpInfo('));
-        expect(petInterface, contains(' schedulePetReminderAsRequest('));
-        expect(petInterface, contains(' schedulePetReminder('));
-        expect(petInterface, contains(' schedulePetReminderWithHttpInfo('));
-        expect(petInterface, contains(' searchPetsByOwnerAsRequest('));
-        expect(
-          petInterface,
-          contains(' searchPetsByOwnerWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' searchPetsByOwner('));
-        expect(petInterface, contains(' searchPetsByOwnerWithHttpInfo('));
-        expect(petInterface, contains(' setPetAvatarAsRequest('));
-        expect(petInterface, contains(' setPetAvatar('));
-        expect(petInterface, contains(' setPetAvatarWithHttpInfo('));
-        expect(petInterface, contains(' setPetAvatarJpegAsRequest('));
-        expect(petInterface, contains(' setPetAvatarJpeg('));
-        expect(petInterface, contains(' setPetAvatarJpegWithHttpInfo('));
-        expect(petInterface, contains(' setPetAvatarPngAsRequest('));
-        expect(petInterface, contains(' setPetAvatarPng('));
-        expect(petInterface, contains(' setPetAvatarPngWithHttpInfo('));
-        expect(petInterface, contains(' setPetAvatarThumbnailAsRequest('));
-        expect(petInterface, contains(' setPetAvatarThumbnail('));
-        expect(petInterface, contains(' setPetAvatarThumbnailWithHttpInfo('));
-        expect(petInterface, contains(' setPetPreferencesAsRequest('));
-        expect(
-          petInterface,
-          contains(' setPetPreferencesWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' setPetPreferences('));
-        expect(petInterface, contains(' setPetPreferencesWithHttpInfo('));
-        expect(petInterface, contains(' updatePetAsRequest('));
-        expect(petInterface, contains(' updatePetWithStreamingResponse('));
-        expect(petInterface, contains(' updatePet('));
-        expect(petInterface, contains(' updatePetWithHttpInfo('));
-        expect(petInterface, contains(' updatePetProfileAsRequest('));
-        expect(petInterface, contains(' updatePetProfile('));
-        expect(petInterface, contains(' updatePetProfileWithHttpInfo('));
-        expect(petInterface, contains(' uploadPetCertificateAsRequest('));
-        expect(
-          petInterface,
-          contains(' uploadPetCertificateWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' uploadPetCertificate('));
-        expect(petInterface, contains(' uploadPetCertificateWithHttpInfo('));
-        expect(petInterface, contains(' uploadPetDocumentAsRequest('));
-        expect(
-          petInterface,
-          contains(' uploadPetDocumentWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' uploadPetDocument('));
-        expect(petInterface, contains(' uploadPetDocumentWithHttpInfo('));
-        expect(petInterface, contains(' uploadPetDocumentOctetAsRequest('));
-        expect(
-          petInterface,
-          contains(' uploadPetDocumentOctetWithStreamingResponse('),
-        );
-        expect(petInterface, contains(' uploadPetDocumentOctet('));
-        expect(petInterface, contains(' uploadPetDocumentOctetWithHttpInfo('));
-        expect(petInterface, contains(' uploadPetScanAsRequest('));
-        expect(petInterface, contains(' uploadPetScan('));
-        expect(petInterface, contains(' uploadPetScanWithHttpInfo('));
-        final problemsGroup = client.problems as ProblemsApiInterface;
-        expect(problemsGroup, isA<ProblemsApi>());
-        final problemsSource = io.File(
-          'lib/src/api/problems_api.dart',
-        ).readAsStringSync();
-        final problemsInterface = problemsSource.substring(
-          problemsSource.indexOf(
-            'abstract interface class ProblemsApiInterface {',
-          ),
-          problemsSource.indexOf('class ProblemsApi extends BaseApi'),
-        );
-        expect(problemsInterface, contains(' getFallbackAsRequest('));
-        expect(
-          problemsInterface,
-          contains(' getFallbackWithStreamingResponse('),
-        );
-        expect(problemsInterface, contains(' getFallback('));
-        expect(problemsInterface, contains(' getFallbackWithHttpInfo('));
-        expect(problemsInterface, contains(' getMemberAsRequest('));
-        expect(problemsInterface, contains(' getMemberWithStreamingResponse('));
-        expect(problemsInterface, contains(' getMember('));
-        expect(problemsInterface, contains(' getMemberWithHttpInfo('));
-        expect(problemsInterface, contains(' getProjectAsRequest('));
-        expect(
-          problemsInterface,
-          contains(' getProjectWithStreamingResponse('),
-        );
-        expect(problemsInterface, contains(' getProject('));
-        expect(problemsInterface, contains(' getProjectWithHttpInfo('));
-        expect(problemsInterface, contains(' getRangeAsRequest('));
-        expect(problemsInterface, contains(' getRangeWithStreamingResponse('));
-        expect(problemsInterface, contains(' getRange('));
-        expect(problemsInterface, contains(' getRangeWithHttpInfo('));
-        expect(problemsInterface, contains(' getUpstreamAsRequest('));
-        expect(
-          problemsInterface,
-          contains(' getUpstreamWithStreamingResponse('),
-        );
-        expect(problemsInterface, contains(' getUpstream('));
-        expect(problemsInterface, contains(' getUpstreamWithHttpInfo('));
-        expect(problemsInterface, contains(' takeLockAsRequest('));
-        expect(problemsInterface, contains(' takeLockWithStreamingResponse('));
-        expect(problemsInterface, contains(' takeLock('));
-        expect(problemsInterface, contains(' takeLockWithHttpInfo('));
-        final storeGroup = client.store as StoreApiInterface;
-        expect(storeGroup, isA<StoreApi>());
-        final storeSource = io.File(
-          'lib/src/api/store_api.dart',
-        ).readAsStringSync();
-        final storeInterface = storeSource.substring(
+          petSource.indexOf('class PetApi extends BaseApi'));
+      expect(petInterface, contains(' addPetAsRequest('));
+      expect(petInterface, contains(' addPetWithStreamingResponse('));
+      expect(petInterface, contains(' addPet('));
+      expect(petInterface, contains(' addPetWithHttpInfo('));
+      expect(petInterface, contains(' addPetLabelAsRequest('));
+      expect(petInterface, contains(' addPetLabel('));
+      expect(petInterface, contains(' addPetLabelWithHttpInfo('));
+      expect(petInterface, contains(' addPetLabelFormAsRequest('));
+      expect(petInterface, contains(' addPetLabelForm('));
+      expect(petInterface, contains(' addPetLabelFormWithHttpInfo('));
+      expect(petInterface, contains(' addPetPhotosAsRequest('));
+      expect(petInterface, contains(' addPetPhotosWithStreamingResponse('));
+      expect(petInterface, contains(' addPetPhotos('));
+      expect(petInterface, contains(' addPetPhotosWithHttpInfo('));
+      expect(petInterface, contains(' addPetTreatmentAsRequest('));
+      expect(petInterface, contains(' addPetTreatmentWithStreamingResponse('));
+      expect(petInterface, contains(' addPetTreatment('));
+      expect(petInterface, contains(' addPetTreatmentWithHttpInfo('));
+      expect(petInterface, contains(' appendPetNoteAsRequest('));
+      expect(petInterface, contains(' appendPetNote('));
+      expect(petInterface, contains(' appendPetNoteWithHttpInfo('));
+      expect(petInterface, contains(' attachPetFilesAsRequest('));
+      expect(petInterface, contains(' attachPetFilesWithStreamingResponse('));
+      expect(petInterface, contains(' attachPetFiles('));
+      expect(petInterface, contains(' attachPetFilesWithHttpInfo('));
+      expect(petInterface, contains(' attachPetImageAsRequest('));
+      expect(petInterface, contains(' attachPetImageWithStreamingResponse('));
+      expect(petInterface, contains(' attachPetImage('));
+      expect(petInterface, contains(' attachPetImageWithHttpInfo('));
+      expect(petInterface, contains(' createAdoptionAsRequest('));
+      expect(petInterface, contains(' createAdoptionWithStreamingResponse('));
+      expect(petInterface, contains(' createAdoption('));
+      expect(petInterface, contains(' createAdoptionWithHttpInfo('));
+      expect(petInterface, contains(' deletePetAsRequest('));
+      expect(petInterface, contains(' deletePet('));
+      expect(petInterface, contains(' deletePetWithHttpInfo('));
+      expect(petInterface, contains(' downloadPetDocumentAsRequest('));
+      expect(petInterface, contains(' downloadPetDocument('));
+      expect(petInterface, contains(' downloadPetDocumentWithHttpInfo('));
+      expect(petInterface, contains(' findPetsBornOnAsRequest('));
+      expect(petInterface, contains(' findPetsBornOnWithStreamingResponse('));
+      expect(petInterface, contains(' findPetsBornOn('));
+      expect(petInterface, contains(' findPetsBornOnWithHttpInfo('));
+      expect(petInterface, contains(' findPetsByStatusAsRequest('));
+      expect(petInterface, contains(' findPetsByStatusWithStreamingResponse('));
+      expect(petInterface, contains(' findPetsByStatus('));
+      expect(petInterface, contains(' findPetsByStatusWithHttpInfo('));
+      expect(petInterface, contains(' getExternalPetInfoAsRequest('));
+      expect(petInterface, contains(' getExternalPetInfoWithStreamingResponse('));
+      expect(petInterface, contains(' getExternalPetInfo('));
+      expect(petInterface, contains(' getExternalPetInfoWithHttpInfo('));
+      expect(petInterface, contains(' getMultiServerPetInfoAsRequest('));
+      expect(petInterface, contains(' getMultiServerPetInfoWithStreamingResponse('));
+      expect(petInterface, contains(' getMultiServerPetInfo('));
+      expect(petInterface, contains(' getMultiServerPetInfoWithHttpInfo('));
+      expect(petInterface, contains(' getPetAvatarAsRequest('));
+      expect(petInterface, contains(' getPetAvatar('));
+      expect(petInterface, contains(' getPetAvatarWithHttpInfo('));
+      expect(petInterface, contains(' getPetAvatarThumbnailAsRequest('));
+      expect(petInterface, contains(' getPetAvatarThumbnailWithStreamingResponse('));
+      expect(petInterface, contains(' getPetAvatarThumbnail('));
+      expect(petInterface, contains(' getPetAvatarThumbnailWithHttpInfo('));
+      expect(petInterface, contains(' getPetByIdAsRequest('));
+      expect(petInterface, contains(' getPetByIdWithStreamingResponse('));
+      expect(petInterface, contains(' getPetById('));
+      expect(petInterface, contains(' getPetByIdWithHttpInfo('));
+      expect(petInterface, contains(' getPetByNameAsRequest('));
+      expect(petInterface, contains(' getPetByNameWithStreamingResponse('));
+      expect(petInterface, contains(' getPetByName('));
+      expect(petInterface, contains(' getPetByNameWithHttpInfo('));
+      expect(petInterface, contains(' getPetByNoteAsRequest('));
+      expect(petInterface, contains(' getPetByNoteWithStreamingResponse('));
+      expect(petInterface, contains(' getPetByNote('));
+      expect(petInterface, contains(' getPetByNoteWithHttpInfo('));
+      expect(petInterface, contains(' getPetPassportAsRequest('));
+      expect(petInterface, contains(' getPetPassportWithStreamingResponse('));
+      expect(petInterface, contains(' getPetPassport('));
+      expect(petInterface, contains(' getPetPassportWithHttpInfo('));
+      expect(petInterface, contains(' getPetPhotoAsRequest('));
+      expect(petInterface, contains(' getPetPhoto('));
+      expect(petInterface, contains(' getPetPhotoWithHttpInfo('));
+      expect(petInterface, contains(' getPetPhotoJpegAsRequest('));
+      expect(petInterface, contains(' getPetPhotoJpeg('));
+      expect(petInterface, contains(' getPetPhotoJpegWithHttpInfo('));
+      expect(petInterface, contains(' getPetPhotoPngAsRequest('));
+      expect(petInterface, contains(' getPetPhotoPng('));
+      expect(petInterface, contains(' getPetPhotoPngWithHttpInfo('));
+      expect(petInterface, contains(' getPetSummaryAsRequest('));
+      expect(petInterface, contains(' getPetSummaryWithStreamingResponse('));
+      expect(petInterface, contains(' getPetSummary('));
+      expect(petInterface, contains(' getPetSummaryWithHttpInfo('));
+      expect(petInterface, contains(' getPetTagAsRequest('));
+      expect(petInterface, contains(' getPetTagWithStreamingResponse('));
+      expect(petInterface, contains(' getPetTag('));
+      expect(petInterface, contains(' getPetTagWithHttpInfo('));
+      expect(petInterface, contains(' getStagingPetInfoAsRequest('));
+      expect(petInterface, contains(' getStagingPetInfoWithStreamingResponse('));
+      expect(petInterface, contains(' getStagingPetInfo('));
+      expect(petInterface, contains(' getStagingPetInfoWithHttpInfo('));
+      expect(petInterface, contains(' listPetArchiveAsRequest('));
+      expect(petInterface, contains(' listPetArchiveWithStreamingResponse('));
+      expect(petInterface, contains(' listPetArchive('));
+      expect(petInterface, contains(' listPetArchiveWithHttpInfo('));
+      expect(petInterface, contains(' listPetCatalogAsRequest('));
+      expect(petInterface, contains(' listPetCatalogWithStreamingResponse('));
+      expect(petInterface, contains(' listPetCatalog('));
+      expect(petInterface, contains(' listPetCatalogWithHttpInfo('));
+      expect(petInterface, contains(' listPetEventsAsRequest('));
+      expect(petInterface, contains(' listPetEventsWithStreamingResponse('));
+      expect(petInterface, contains(' listPetEvents('));
+      expect(petInterface, contains(' listPetEventsWithHttpInfo('));
+      expect(petInterface, contains(' listPetFeedAsRequest('));
+      expect(petInterface, contains(' listPetFeedWithStreamingResponse('));
+      expect(petInterface, contains(' listPetFeed('));
+      expect(petInterface, contains(' listPetFeedWithHttpInfo('));
+      expect(petInterface, contains(' listPetMatchesAsRequest('));
+      expect(petInterface, contains(' listPetMatchesWithStreamingResponse('));
+      expect(petInterface, contains(' listPetMatches('));
+      expect(petInterface, contains(' listPetMatchesWithHttpInfo('));
+      expect(petInterface, contains(' listPetNextUrlAsRequest('));
+      expect(petInterface, contains(' listPetNextUrlWithStreamingResponse('));
+      expect(petInterface, contains(' listPetNextUrl('));
+      expect(petInterface, contains(' listPetNextUrlWithHttpInfo('));
+      expect(petInterface, contains(' listPetNotesAsRequest('));
+      expect(petInterface, contains(' listPetNotesWithStreamingResponse('));
+      expect(petInterface, contains(' listPetNotes('));
+      expect(petInterface, contains(' listPetNotesWithHttpInfo('));
+      expect(petInterface, contains(' listPetOffsetsAsRequest('));
+      expect(petInterface, contains(' listPetOffsetsWithStreamingResponse('));
+      expect(petInterface, contains(' listPetOffsets('));
+      expect(petInterface, contains(' listPetOffsetsWithHttpInfo('));
+      expect(petInterface, contains(' listPetPageNumbersAsRequest('));
+      expect(petInterface, contains(' listPetPageNumbersWithStreamingResponse('));
+      expect(petInterface, contains(' listPetPageNumbers('));
+      expect(petInterface, contains(' listPetPageNumbersWithHttpInfo('));
+      expect(petInterface, contains(' listPetsAfterAsRequest('));
+      expect(petInterface, contains(' listPetsAfterWithStreamingResponse('));
+      expect(petInterface, contains(' listPetsAfter('));
+      expect(petInterface, contains(' listPetsAfterWithHttpInfo('));
+      expect(petInterface, contains(' postNoteAsRequest('));
+      expect(petInterface, contains(' postNote('));
+      expect(petInterface, contains(' postNoteWithHttpInfo('));
+      expect(petInterface, contains(' postNoteXmlAsRequest('));
+      expect(petInterface, contains(' postNoteXml('));
+      expect(petInterface, contains(' postNoteXmlWithHttpInfo('));
+      expect(petInterface, contains(' readPetAsMachineAsRequest('));
+      expect(petInterface, contains(' readPetAsMachineWithStreamingResponse('));
+      expect(petInterface, contains(' readPetAsMachine('));
+      expect(petInterface, contains(' readPetAsMachineWithHttpInfo('));
+      expect(petInterface, contains(' recordPetCatalogEntryAsRequest('));
+      expect(petInterface, contains(' recordPetCatalogEntry('));
+      expect(petInterface, contains(' recordPetCatalogEntryWithHttpInfo('));
+      expect(petInterface, contains(' registerPetWebhookAsRequest('));
+      expect(petInterface, contains(' registerPetWebhook('));
+      expect(petInterface, contains(' registerPetWebhookWithHttpInfo('));
+      expect(petInterface, contains(' schedulePetReminderAsRequest('));
+      expect(petInterface, contains(' schedulePetReminder('));
+      expect(petInterface, contains(' schedulePetReminderWithHttpInfo('));
+      expect(petInterface, contains(' searchPetsByOwnerAsRequest('));
+      expect(petInterface, contains(' searchPetsByOwnerWithStreamingResponse('));
+      expect(petInterface, contains(' searchPetsByOwner('));
+      expect(petInterface, contains(' searchPetsByOwnerWithHttpInfo('));
+      expect(petInterface, contains(' setPetAvatarAsRequest('));
+      expect(petInterface, contains(' setPetAvatar('));
+      expect(petInterface, contains(' setPetAvatarWithHttpInfo('));
+      expect(petInterface, contains(' setPetAvatarJpegAsRequest('));
+      expect(petInterface, contains(' setPetAvatarJpeg('));
+      expect(petInterface, contains(' setPetAvatarJpegWithHttpInfo('));
+      expect(petInterface, contains(' setPetAvatarPngAsRequest('));
+      expect(petInterface, contains(' setPetAvatarPng('));
+      expect(petInterface, contains(' setPetAvatarPngWithHttpInfo('));
+      expect(petInterface, contains(' setPetAvatarThumbnailAsRequest('));
+      expect(petInterface, contains(' setPetAvatarThumbnail('));
+      expect(petInterface, contains(' setPetAvatarThumbnailWithHttpInfo('));
+      expect(petInterface, contains(' setPetPreferencesAsRequest('));
+      expect(petInterface, contains(' setPetPreferencesWithStreamingResponse('));
+      expect(petInterface, contains(' setPetPreferences('));
+      expect(petInterface, contains(' setPetPreferencesWithHttpInfo('));
+      expect(petInterface, contains(' updatePetAsRequest('));
+      expect(petInterface, contains(' updatePetWithStreamingResponse('));
+      expect(petInterface, contains(' updatePet('));
+      expect(petInterface, contains(' updatePetWithHttpInfo('));
+      expect(petInterface, contains(' updatePetProfileAsRequest('));
+      expect(petInterface, contains(' updatePetProfile('));
+      expect(petInterface, contains(' updatePetProfileWithHttpInfo('));
+      expect(petInterface, contains(' uploadPetCertificateAsRequest('));
+      expect(petInterface, contains(' uploadPetCertificateWithStreamingResponse('));
+      expect(petInterface, contains(' uploadPetCertificate('));
+      expect(petInterface, contains(' uploadPetCertificateWithHttpInfo('));
+      expect(petInterface, contains(' uploadPetDocumentAsRequest('));
+      expect(petInterface, contains(' uploadPetDocumentWithStreamingResponse('));
+      expect(petInterface, contains(' uploadPetDocument('));
+      expect(petInterface, contains(' uploadPetDocumentWithHttpInfo('));
+      expect(petInterface, contains(' uploadPetDocumentOctetAsRequest('));
+      expect(petInterface, contains(' uploadPetDocumentOctetWithStreamingResponse('));
+      expect(petInterface, contains(' uploadPetDocumentOctet('));
+      expect(petInterface, contains(' uploadPetDocumentOctetWithHttpInfo('));
+      expect(petInterface, contains(' uploadPetScanAsRequest('));
+      expect(petInterface, contains(' uploadPetScan('));
+      expect(petInterface, contains(' uploadPetScanWithHttpInfo('));
+      final problemsGroup = client.problems as ProblemsApiInterface;
+      expect(problemsGroup, isA<ProblemsApi>());
+      final problemsSource = io.File('lib/src/api/problems_api.dart').readAsStringSync();
+      final problemsInterface = problemsSource.substring(
+          problemsSource.indexOf('abstract interface class ProblemsApiInterface {'),
+          problemsSource.indexOf('class ProblemsApi extends BaseApi'));
+      expect(problemsInterface, contains(' getFallbackAsRequest('));
+      expect(problemsInterface, contains(' getFallbackWithStreamingResponse('));
+      expect(problemsInterface, contains(' getFallback('));
+      expect(problemsInterface, contains(' getFallbackWithHttpInfo('));
+      expect(problemsInterface, contains(' getMemberAsRequest('));
+      expect(problemsInterface, contains(' getMemberWithStreamingResponse('));
+      expect(problemsInterface, contains(' getMember('));
+      expect(problemsInterface, contains(' getMemberWithHttpInfo('));
+      expect(problemsInterface, contains(' getProjectAsRequest('));
+      expect(problemsInterface, contains(' getProjectWithStreamingResponse('));
+      expect(problemsInterface, contains(' getProject('));
+      expect(problemsInterface, contains(' getProjectWithHttpInfo('));
+      expect(problemsInterface, contains(' getRangeAsRequest('));
+      expect(problemsInterface, contains(' getRangeWithStreamingResponse('));
+      expect(problemsInterface, contains(' getRange('));
+      expect(problemsInterface, contains(' getRangeWithHttpInfo('));
+      expect(problemsInterface, contains(' getUpstreamAsRequest('));
+      expect(problemsInterface, contains(' getUpstreamWithStreamingResponse('));
+      expect(problemsInterface, contains(' getUpstream('));
+      expect(problemsInterface, contains(' getUpstreamWithHttpInfo('));
+      expect(problemsInterface, contains(' takeLockAsRequest('));
+      expect(problemsInterface, contains(' takeLockWithStreamingResponse('));
+      expect(problemsInterface, contains(' takeLock('));
+      expect(problemsInterface, contains(' takeLockWithHttpInfo('));
+      final storeGroup = client.store as StoreApiInterface;
+      expect(storeGroup, isA<StoreApi>());
+      final storeSource = io.File('lib/src/api/store_api.dart').readAsStringSync();
+      final storeInterface = storeSource.substring(
           storeSource.indexOf('abstract interface class StoreApiInterface {'),
-          storeSource.indexOf('class StoreApi extends BaseApi'),
-        );
-        expect(storeInterface, contains(' auditShelvesAsRequest('));
-        expect(storeInterface, contains(' auditShelvesWithStreamingResponse('));
-        expect(storeInterface, contains(' auditShelves('));
-        expect(storeInterface, contains(' auditShelvesWithHttpInfo('));
-        expect(storeInterface, contains(' auditr153AsRequest('));
-        expect(storeInterface, contains(' auditr153('));
-        expect(storeInterface, contains(' auditr153WithHttpInfo('));
-        expect(storeInterface, contains(' countShelvesAsRequest('));
-        expect(storeInterface, contains(' countShelvesWithStreamingResponse('));
-        expect(storeInterface, contains(' countShelves('));
-        expect(storeInterface, contains(' countShelvesWithHttpInfo('));
-        expect(storeInterface, contains(' createAccountAsRequest('));
-        expect(
-          storeInterface,
-          contains(' createAccountWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' createAccount('));
-        expect(storeInterface, contains(' createAccountWithHttpInfo('));
-        expect(storeInterface, contains(' deleteOrderAsRequest('));
-        expect(storeInterface, contains(' deleteOrder('));
-        expect(storeInterface, contains(' deleteOrderWithHttpInfo('));
-        expect(storeInterface, contains(' exportOrderLinesStream('));
-        expect(storeInterface, contains(' exportOrderLinesStreamAsRequest('));
-        expect(storeInterface, contains(' exportOrderPartsStream('));
-        expect(storeInterface, contains(' exportOrderPartsStreamAsRequest('));
-        expect(storeInterface, contains(' exportOrdersStream('));
-        expect(storeInterface, contains(' exportOrdersStreamAsRequest('));
-        expect(storeInterface, contains(' exportOrdersSequenceStream('));
-        expect(
-          storeInterface,
-          contains(' exportOrdersSequenceStreamAsRequest('),
-        );
-        expect(storeInterface, contains(' exportShelvesAsRequest('));
-        expect(
-          storeInterface,
-          contains(' exportShelvesWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' exportShelves('));
-        expect(storeInterface, contains(' exportShelvesWithHttpInfo('));
-        expect(storeInterface, contains(' followOrdersAsRequest('));
-        expect(storeInterface, contains(' followOrdersWithStreamingResponse('));
-        expect(storeInterface, contains(' followOrders('));
-        expect(storeInterface, contains(' followOrdersWithHttpInfo('));
-        expect(storeInterface, contains(' followOrdersStream('));
-        expect(storeInterface, contains(' followOrdersStreamAsRequest('));
-        expect(storeInterface, contains(' getAuditTrailAsRequest('));
-        expect(
-          storeInterface,
-          contains(' getAuditTrailWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' getAuditTrail('));
-        expect(storeInterface, contains(' getAuditTrailWithHttpInfo('));
-        expect(storeInterface, contains(' getBySwatchAsRequest('));
-        expect(storeInterface, contains(' getBySwatchWithStreamingResponse('));
-        expect(storeInterface, contains(' getBySwatch('));
-        expect(storeInterface, contains(' getBySwatchWithHttpInfo('));
-        expect(storeInterface, contains(' getDefaultsAsRequest('));
-        expect(storeInterface, contains(' getDefaultsWithStreamingResponse('));
-        expect(storeInterface, contains(' getDefaults('));
-        expect(storeInterface, contains(' getDefaultsWithHttpInfo('));
-        expect(storeInterface, contains(' getDepartmentAsRequest('));
-        expect(
-          storeInterface,
-          contains(' getDepartmentWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' getDepartment('));
-        expect(storeInterface, contains(' getDepartmentWithHttpInfo('));
-        expect(storeInterface, contains(' getGroupedCategoriesAsRequest('));
-        expect(
-          storeInterface,
-          contains(' getGroupedCategoriesWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' getGroupedCategories('));
-        expect(storeInterface, contains(' getGroupedCategoriesWithHttpInfo('));
-        expect(storeInterface, contains(' getInventoryAsRequest('));
-        expect(storeInterface, contains(' getInventoryWithStreamingResponse('));
-        expect(storeInterface, contains(' getInventory('));
-        expect(storeInterface, contains(' getInventoryWithHttpInfo('));
-        expect(storeInterface, contains(' getLedgerEntryAsRequest('));
-        expect(
-          storeInterface,
-          contains(' getLedgerEntryWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' getLedgerEntry('));
-        expect(storeInterface, contains(' getLedgerEntryWithHttpInfo('));
-        expect(storeInterface, contains(' getMatrixAsRequest('));
-        expect(storeInterface, contains(' getMatrixWithStreamingResponse('));
-        expect(storeInterface, contains(' getMatrix('));
-        expect(storeInterface, contains(' getMatrixWithHttpInfo('));
-        expect(storeInterface, contains(' getMemoAsRequest('));
-        expect(storeInterface, contains(' getMemoWithStreamingResponse('));
-        expect(storeInterface, contains(' getMemo('));
-        expect(storeInterface, contains(' getMemoWithHttpInfo('));
-        expect(storeInterface, contains(' getNativeAmountAsRequest('));
-        expect(
-          storeInterface,
-          contains(' getNativeAmountWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' getNativeAmount('));
-        expect(storeInterface, contains(' getNativeAmountWithHttpInfo('));
-        expect(storeInterface, contains(' getNativeValuesAsRequest('));
-        expect(
-          storeInterface,
-          contains(' getNativeValuesWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' getNativeValues('));
-        expect(storeInterface, contains(' getNativeValuesWithHttpInfo('));
-        expect(storeInterface, contains(' getOrderByIdAsRequest('));
-        expect(storeInterface, contains(' getOrderByIdWithStreamingResponse('));
-        expect(storeInterface, contains(' getOrderById('));
-        expect(storeInterface, contains(' getOrderByIdWithHttpInfo('));
-        expect(storeInterface, contains(' getOrderByTrackingIdAsRequest('));
-        expect(
-          storeInterface,
-          contains(' getOrderByTrackingIdWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' getOrderByTrackingId('));
-        expect(storeInterface, contains(' getOrderByTrackingIdWithHttpInfo('));
-        expect(storeInterface, contains(' getStockItemAsRequest('));
-        expect(storeInterface, contains(' getStockItemWithStreamingResponse('));
-        expect(storeInterface, contains(' getStockItem('));
-        expect(storeInterface, contains(' getStockItemWithHttpInfo('));
-        expect(storeInterface, contains(' getSwatchAsRequest('));
-        expect(storeInterface, contains(' getSwatchWithStreamingResponse('));
-        expect(storeInterface, contains(' getSwatch('));
-        expect(storeInterface, contains(' getSwatchWithHttpInfo('));
-        expect(storeInterface, contains(' getSwatchGroupsAsRequest('));
-        expect(
-          storeInterface,
-          contains(' getSwatchGroupsWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' getSwatchGroups('));
-        expect(storeInterface, contains(' getSwatchGroupsWithHttpInfo('));
-        expect(storeInterface, contains(' getTimestampGroupsAsRequest('));
-        expect(
-          storeInterface,
-          contains(' getTimestampGroupsWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' getTimestampGroups('));
-        expect(storeInterface, contains(' getTimestampGroupsWithHttpInfo('));
-        expect(storeInterface, contains(' getTreeAsRequest('));
-        expect(storeInterface, contains(' getTreeWithStreamingResponse('));
-        expect(storeInterface, contains(' getTree('));
-        expect(storeInterface, contains(' getTreeWithHttpInfo('));
-        expect(storeInterface, contains(' getWorkspaceAsRequest('));
-        expect(storeInterface, contains(' getWorkspaceWithStreamingResponse('));
-        expect(storeInterface, contains(' getWorkspace('));
-        expect(storeInterface, contains(' getWorkspaceWithHttpInfo('));
-        expect(storeInterface, contains(' headMemoAsRequest('));
-        expect(storeInterface, contains(' headMemo('));
-        expect(storeInterface, contains(' headMemoWithHttpInfo('));
-        expect(storeInterface, contains(' listNativeAmountsAsRequest('));
-        expect(
-          storeInterface,
-          contains(' listNativeAmountsWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' listNativeAmounts('));
-        expect(storeInterface, contains(' listNativeAmountsWithHttpInfo('));
-        expect(storeInterface, contains(' lookupAccountAsRequest('));
-        expect(
-          storeInterface,
-          contains(' lookupAccountWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' lookupAccount('));
-        expect(storeInterface, contains(' lookupAccountWithHttpInfo('));
-        expect(storeInterface, contains(' optionsMemoAsRequest('));
-        expect(storeInterface, contains(' optionsMemo('));
-        expect(storeInterface, contains(' optionsMemoWithHttpInfo('));
-        expect(storeInterface, contains(' patchMemoAsRequest('));
-        expect(storeInterface, contains(' patchMemoWithStreamingResponse('));
-        expect(storeInterface, contains(' patchMemo('));
-        expect(storeInterface, contains(' patchMemoWithHttpInfo('));
-        expect(storeInterface, contains(' placeOrderAsRequest('));
-        expect(storeInterface, contains(' placeOrderWithStreamingResponse('));
-        expect(storeInterface, contains(' placeOrder('));
-        expect(storeInterface, contains(' placeOrderWithHttpInfo('));
-        expect(storeInterface, contains(' planShelvesAsRequest('));
-        expect(storeInterface, contains(' planShelvesWithStreamingResponse('));
-        expect(storeInterface, contains(' planShelves('));
-        expect(storeInterface, contains(' planShelvesWithHttpInfo('));
-        expect(storeInterface, contains(' reserveStockAsRequest('));
-        expect(storeInterface, contains(' reserveStockWithStreamingResponse('));
-        expect(storeInterface, contains(' reserveStock('));
-        expect(storeInterface, contains(' reserveStockWithHttpInfo('));
-        expect(storeInterface, contains(' searchStoreAsRequest('));
-        expect(storeInterface, contains(' searchStoreWithStreamingResponse('));
-        expect(storeInterface, contains(' searchStore('));
-        expect(storeInterface, contains(' searchStoreWithHttpInfo('));
-        expect(storeInterface, contains(' submitAllowanceAsRequest('));
-        expect(storeInterface, contains(' submitAllowance('));
-        expect(storeInterface, contains(' submitAllowanceWithHttpInfo('));
-        expect(storeInterface, contains(' submitTicketAsRequest('));
-        expect(storeInterface, contains(' submitTicketWithStreamingResponse('));
-        expect(storeInterface, contains(' submitTicket('));
-        expect(storeInterface, contains(' submitTicketWithHttpInfo('));
-        expect(storeInterface, contains(' submitTicket_0AsRequest('));
-        expect(storeInterface, contains(' submitTicket_0('));
-        expect(storeInterface, contains(' submitTicket_0WithHttpInfo('));
-        expect(storeInterface, contains(' ticketsSettingsAsRequest('));
-        expect(
-          storeInterface,
-          contains(' ticketsSettingsWithStreamingResponse('),
-        );
-        expect(storeInterface, contains(' ticketsSettings('));
-        expect(storeInterface, contains(' ticketsSettingsWithHttpInfo('));
-        expect(storeInterface, contains(' traceMemoAsRequest('));
-        expect(storeInterface, contains(' traceMemo('));
-        expect(storeInterface, contains(' traceMemoWithHttpInfo('));
-        expect(storeInterface, contains(' watchNoticesStream('));
-        expect(storeInterface, contains(' watchNoticesStreamAsRequest('));
-        expect(storeInterface, contains(' watchOrderEnvelopesStream('));
-        expect(
-          storeInterface,
-          contains(' watchOrderEnvelopesStreamAsRequest('),
-        );
-        expect(storeInterface, contains(' watchOrdersStream('));
-        expect(storeInterface, contains(' watchOrdersStreamAsRequest('));
-        final tasksGroup = client.tasks as TasksApiInterface;
-        expect(tasksGroup, isA<TasksApi>());
-        final tasksSource = io.File(
-          'lib/src/api/tasks_api.dart',
-        ).readAsStringSync();
-        final tasksInterface = tasksSource.substring(
+          storeSource.indexOf('class StoreApi extends BaseApi'));
+      expect(storeInterface, contains(' auditShelvesAsRequest('));
+      expect(storeInterface, contains(' auditShelvesWithStreamingResponse('));
+      expect(storeInterface, contains(' auditShelves('));
+      expect(storeInterface, contains(' auditShelvesWithHttpInfo('));
+      expect(storeInterface, contains(' auditr153AsRequest('));
+      expect(storeInterface, contains(' auditr153('));
+      expect(storeInterface, contains(' auditr153WithHttpInfo('));
+      expect(storeInterface, contains(' countShelvesAsRequest('));
+      expect(storeInterface, contains(' countShelvesWithStreamingResponse('));
+      expect(storeInterface, contains(' countShelves('));
+      expect(storeInterface, contains(' countShelvesWithHttpInfo('));
+      expect(storeInterface, contains(' createAccountAsRequest('));
+      expect(storeInterface, contains(' createAccountWithStreamingResponse('));
+      expect(storeInterface, contains(' createAccount('));
+      expect(storeInterface, contains(' createAccountWithHttpInfo('));
+      expect(storeInterface, contains(' deleteOrderAsRequest('));
+      expect(storeInterface, contains(' deleteOrder('));
+      expect(storeInterface, contains(' deleteOrderWithHttpInfo('));
+      expect(storeInterface, contains(' exportOrderLinesStream('));
+      expect(storeInterface, contains(' exportOrderLinesStreamAsRequest('));
+      expect(storeInterface, contains(' exportOrderPartsStream('));
+      expect(storeInterface, contains(' exportOrderPartsStreamAsRequest('));
+      expect(storeInterface, contains(' exportOrdersStream('));
+      expect(storeInterface, contains(' exportOrdersStreamAsRequest('));
+      expect(storeInterface, contains(' exportOrdersSequenceStream('));
+      expect(storeInterface, contains(' exportOrdersSequenceStreamAsRequest('));
+      expect(storeInterface, contains(' exportShelvesAsRequest('));
+      expect(storeInterface, contains(' exportShelvesWithStreamingResponse('));
+      expect(storeInterface, contains(' exportShelves('));
+      expect(storeInterface, contains(' exportShelvesWithHttpInfo('));
+      expect(storeInterface, contains(' followOrdersAsRequest('));
+      expect(storeInterface, contains(' followOrdersWithStreamingResponse('));
+      expect(storeInterface, contains(' followOrders('));
+      expect(storeInterface, contains(' followOrdersWithHttpInfo('));
+      expect(storeInterface, contains(' followOrdersStream('));
+      expect(storeInterface, contains(' followOrdersStreamAsRequest('));
+      expect(storeInterface, contains(' getAuditTrailAsRequest('));
+      expect(storeInterface, contains(' getAuditTrailWithStreamingResponse('));
+      expect(storeInterface, contains(' getAuditTrail('));
+      expect(storeInterface, contains(' getAuditTrailWithHttpInfo('));
+      expect(storeInterface, contains(' getBySwatchAsRequest('));
+      expect(storeInterface, contains(' getBySwatchWithStreamingResponse('));
+      expect(storeInterface, contains(' getBySwatch('));
+      expect(storeInterface, contains(' getBySwatchWithHttpInfo('));
+      expect(storeInterface, contains(' getDefaultsAsRequest('));
+      expect(storeInterface, contains(' getDefaultsWithStreamingResponse('));
+      expect(storeInterface, contains(' getDefaults('));
+      expect(storeInterface, contains(' getDefaultsWithHttpInfo('));
+      expect(storeInterface, contains(' getDepartmentAsRequest('));
+      expect(storeInterface, contains(' getDepartmentWithStreamingResponse('));
+      expect(storeInterface, contains(' getDepartment('));
+      expect(storeInterface, contains(' getDepartmentWithHttpInfo('));
+      expect(storeInterface, contains(' getGroupedCategoriesAsRequest('));
+      expect(storeInterface, contains(' getGroupedCategoriesWithStreamingResponse('));
+      expect(storeInterface, contains(' getGroupedCategories('));
+      expect(storeInterface, contains(' getGroupedCategoriesWithHttpInfo('));
+      expect(storeInterface, contains(' getInventoryAsRequest('));
+      expect(storeInterface, contains(' getInventoryWithStreamingResponse('));
+      expect(storeInterface, contains(' getInventory('));
+      expect(storeInterface, contains(' getInventoryWithHttpInfo('));
+      expect(storeInterface, contains(' getLedgerEntryAsRequest('));
+      expect(storeInterface, contains(' getLedgerEntryWithStreamingResponse('));
+      expect(storeInterface, contains(' getLedgerEntry('));
+      expect(storeInterface, contains(' getLedgerEntryWithHttpInfo('));
+      expect(storeInterface, contains(' getMatrixAsRequest('));
+      expect(storeInterface, contains(' getMatrixWithStreamingResponse('));
+      expect(storeInterface, contains(' getMatrix('));
+      expect(storeInterface, contains(' getMatrixWithHttpInfo('));
+      expect(storeInterface, contains(' getMemoAsRequest('));
+      expect(storeInterface, contains(' getMemoWithStreamingResponse('));
+      expect(storeInterface, contains(' getMemo('));
+      expect(storeInterface, contains(' getMemoWithHttpInfo('));
+      expect(storeInterface, contains(' getNativeAmountAsRequest('));
+      expect(storeInterface, contains(' getNativeAmountWithStreamingResponse('));
+      expect(storeInterface, contains(' getNativeAmount('));
+      expect(storeInterface, contains(' getNativeAmountWithHttpInfo('));
+      expect(storeInterface, contains(' getNativeValuesAsRequest('));
+      expect(storeInterface, contains(' getNativeValuesWithStreamingResponse('));
+      expect(storeInterface, contains(' getNativeValues('));
+      expect(storeInterface, contains(' getNativeValuesWithHttpInfo('));
+      expect(storeInterface, contains(' getOrderByIdAsRequest('));
+      expect(storeInterface, contains(' getOrderByIdWithStreamingResponse('));
+      expect(storeInterface, contains(' getOrderById('));
+      expect(storeInterface, contains(' getOrderByIdWithHttpInfo('));
+      expect(storeInterface, contains(' getOrderByTrackingIdAsRequest('));
+      expect(storeInterface, contains(' getOrderByTrackingIdWithStreamingResponse('));
+      expect(storeInterface, contains(' getOrderByTrackingId('));
+      expect(storeInterface, contains(' getOrderByTrackingIdWithHttpInfo('));
+      expect(storeInterface, contains(' getStockItemAsRequest('));
+      expect(storeInterface, contains(' getStockItemWithStreamingResponse('));
+      expect(storeInterface, contains(' getStockItem('));
+      expect(storeInterface, contains(' getStockItemWithHttpInfo('));
+      expect(storeInterface, contains(' getSwatchAsRequest('));
+      expect(storeInterface, contains(' getSwatchWithStreamingResponse('));
+      expect(storeInterface, contains(' getSwatch('));
+      expect(storeInterface, contains(' getSwatchWithHttpInfo('));
+      expect(storeInterface, contains(' getSwatchGroupsAsRequest('));
+      expect(storeInterface, contains(' getSwatchGroupsWithStreamingResponse('));
+      expect(storeInterface, contains(' getSwatchGroups('));
+      expect(storeInterface, contains(' getSwatchGroupsWithHttpInfo('));
+      expect(storeInterface, contains(' getTimestampGroupsAsRequest('));
+      expect(storeInterface, contains(' getTimestampGroupsWithStreamingResponse('));
+      expect(storeInterface, contains(' getTimestampGroups('));
+      expect(storeInterface, contains(' getTimestampGroupsWithHttpInfo('));
+      expect(storeInterface, contains(' getTreeAsRequest('));
+      expect(storeInterface, contains(' getTreeWithStreamingResponse('));
+      expect(storeInterface, contains(' getTree('));
+      expect(storeInterface, contains(' getTreeWithHttpInfo('));
+      expect(storeInterface, contains(' getWorkspaceAsRequest('));
+      expect(storeInterface, contains(' getWorkspaceWithStreamingResponse('));
+      expect(storeInterface, contains(' getWorkspace('));
+      expect(storeInterface, contains(' getWorkspaceWithHttpInfo('));
+      expect(storeInterface, contains(' headMemoAsRequest('));
+      expect(storeInterface, contains(' headMemo('));
+      expect(storeInterface, contains(' headMemoWithHttpInfo('));
+      expect(storeInterface, contains(' listNativeAmountsAsRequest('));
+      expect(storeInterface, contains(' listNativeAmountsWithStreamingResponse('));
+      expect(storeInterface, contains(' listNativeAmounts('));
+      expect(storeInterface, contains(' listNativeAmountsWithHttpInfo('));
+      expect(storeInterface, contains(' lookupAccountAsRequest('));
+      expect(storeInterface, contains(' lookupAccountWithStreamingResponse('));
+      expect(storeInterface, contains(' lookupAccount('));
+      expect(storeInterface, contains(' lookupAccountWithHttpInfo('));
+      expect(storeInterface, contains(' optionsMemoAsRequest('));
+      expect(storeInterface, contains(' optionsMemo('));
+      expect(storeInterface, contains(' optionsMemoWithHttpInfo('));
+      expect(storeInterface, contains(' patchMemoAsRequest('));
+      expect(storeInterface, contains(' patchMemoWithStreamingResponse('));
+      expect(storeInterface, contains(' patchMemo('));
+      expect(storeInterface, contains(' patchMemoWithHttpInfo('));
+      expect(storeInterface, contains(' placeOrderAsRequest('));
+      expect(storeInterface, contains(' placeOrderWithStreamingResponse('));
+      expect(storeInterface, contains(' placeOrder('));
+      expect(storeInterface, contains(' placeOrderWithHttpInfo('));
+      expect(storeInterface, contains(' planShelvesAsRequest('));
+      expect(storeInterface, contains(' planShelvesWithStreamingResponse('));
+      expect(storeInterface, contains(' planShelves('));
+      expect(storeInterface, contains(' planShelvesWithHttpInfo('));
+      expect(storeInterface, contains(' reserveStockAsRequest('));
+      expect(storeInterface, contains(' reserveStockWithStreamingResponse('));
+      expect(storeInterface, contains(' reserveStock('));
+      expect(storeInterface, contains(' reserveStockWithHttpInfo('));
+      expect(storeInterface, contains(' searchStoreAsRequest('));
+      expect(storeInterface, contains(' searchStoreWithStreamingResponse('));
+      expect(storeInterface, contains(' searchStore('));
+      expect(storeInterface, contains(' searchStoreWithHttpInfo('));
+      expect(storeInterface, contains(' submitAllowanceAsRequest('));
+      expect(storeInterface, contains(' submitAllowance('));
+      expect(storeInterface, contains(' submitAllowanceWithHttpInfo('));
+      expect(storeInterface, contains(' submitTicketAsRequest('));
+      expect(storeInterface, contains(' submitTicketWithStreamingResponse('));
+      expect(storeInterface, contains(' submitTicket('));
+      expect(storeInterface, contains(' submitTicketWithHttpInfo('));
+      expect(storeInterface, contains(' submitTicket_0AsRequest('));
+      expect(storeInterface, contains(' submitTicket_0('));
+      expect(storeInterface, contains(' submitTicket_0WithHttpInfo('));
+      expect(storeInterface, contains(' ticketsSettingsAsRequest('));
+      expect(storeInterface, contains(' ticketsSettingsWithStreamingResponse('));
+      expect(storeInterface, contains(' ticketsSettings('));
+      expect(storeInterface, contains(' ticketsSettingsWithHttpInfo('));
+      expect(storeInterface, contains(' traceMemoAsRequest('));
+      expect(storeInterface, contains(' traceMemo('));
+      expect(storeInterface, contains(' traceMemoWithHttpInfo('));
+      expect(storeInterface, contains(' watchNoticesStream('));
+      expect(storeInterface, contains(' watchNoticesStreamAsRequest('));
+      expect(storeInterface, contains(' watchOrderEnvelopesStream('));
+      expect(storeInterface, contains(' watchOrderEnvelopesStreamAsRequest('));
+      expect(storeInterface, contains(' watchOrdersStream('));
+      expect(storeInterface, contains(' watchOrdersStreamAsRequest('));
+      final tasksGroup = client.tasks as TasksApiInterface;
+      expect(tasksGroup, isA<TasksApi>());
+      final tasksSource = io.File('lib/src/api/tasks_api.dart').readAsStringSync();
+      final tasksInterface = tasksSource.substring(
           tasksSource.indexOf('abstract interface class TasksApiInterface {'),
-          tasksSource.indexOf('class TasksApi extends BaseApi'),
-        );
-        expect(tasksInterface, contains(' getCurrentTaskAsRequest('));
-        expect(
-          tasksInterface,
-          contains(' getCurrentTaskWithStreamingResponse('),
-        );
-        expect(tasksInterface, contains(' getCurrentTask('));
-        expect(tasksInterface, contains(' getCurrentTaskWithHttpInfo('));
-      },
-    );
+          tasksSource.indexOf('class TasksApi extends BaseApi'));
+      expect(tasksInterface, contains(' getCurrentTaskAsRequest('));
+      expect(tasksInterface, contains(' getCurrentTaskWithStreamingResponse('));
+      expect(tasksInterface, contains(' getCurrentTask('));
+      expect(tasksInterface, contains(' getCurrentTaskWithHttpInfo('));
+    });
 
-    test(
-      'the group interface lists exactly the public operations of the group class',
-      tags: ['mocking002'],
-      () {
-        final method = RegExp(
-          r'^  Future<.*> ([a-zA-Z0-9]+)\(',
-          multiLine: true,
-        );
-        final adoptionsSource = io.File(
-          'lib/src/api/adoptions_api.dart',
-        ).readAsStringSync();
-        final adoptionsSplit = adoptionsSource.indexOf(
-          'class AdoptionsApi extends BaseApi',
-        );
-        final adoptionsListed = method
-            .allMatches(adoptionsSource.substring(0, adoptionsSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        final adoptionsDeclared = method
-            .allMatches(adoptionsSource.substring(adoptionsSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        expect(adoptionsDeclared, adoptionsListed);
-        final documentsSource = io.File(
-          'lib/src/api/documents_api.dart',
-        ).readAsStringSync();
-        final documentsSplit = documentsSource.indexOf(
-          'class DocumentsApi extends BaseApi',
-        );
-        final documentsListed = method
-            .allMatches(documentsSource.substring(0, documentsSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        final documentsDeclared = method
-            .allMatches(documentsSource.substring(documentsSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        expect(documentsDeclared, documentsListed);
-        final healthSource = io.File(
-          'lib/src/api/health_api.dart',
-        ).readAsStringSync();
-        final healthSplit = healthSource.indexOf(
-          'class HealthApi extends BaseApi',
-        );
-        final healthListed = method
-            .allMatches(healthSource.substring(0, healthSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        final healthDeclared = method
-            .allMatches(healthSource.substring(healthSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        expect(healthDeclared, healthListed);
-        final noticesSource = io.File(
-          'lib/src/api/notices_api.dart',
-        ).readAsStringSync();
-        final noticesSplit = noticesSource.indexOf(
-          'class NoticesApi extends BaseApi',
-        );
-        final noticesListed = method
-            .allMatches(noticesSource.substring(0, noticesSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        final noticesDeclared = method
-            .allMatches(noticesSource.substring(noticesSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        expect(noticesDeclared, noticesListed);
-        final petSource = io.File(
-          'lib/src/api/pet_api.dart',
-        ).readAsStringSync();
-        final petSplit = petSource.indexOf('class PetApi extends BaseApi');
-        final petListed = method
-            .allMatches(petSource.substring(0, petSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        final petDeclared = method
-            .allMatches(petSource.substring(petSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        expect(petDeclared, petListed);
-        final problemsSource = io.File(
-          'lib/src/api/problems_api.dart',
-        ).readAsStringSync();
-        final problemsSplit = problemsSource.indexOf(
-          'class ProblemsApi extends BaseApi',
-        );
-        final problemsListed = method
-            .allMatches(problemsSource.substring(0, problemsSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        final problemsDeclared = method
-            .allMatches(problemsSource.substring(problemsSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        expect(problemsDeclared, problemsListed);
-        final storeSource = io.File(
-          'lib/src/api/store_api.dart',
-        ).readAsStringSync();
-        final storeSplit = storeSource.indexOf(
-          'class StoreApi extends BaseApi',
-        );
-        final storeListed = method
-            .allMatches(storeSource.substring(0, storeSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        final storeDeclared = method
-            .allMatches(storeSource.substring(storeSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        expect(storeDeclared, storeListed);
-        final tasksSource = io.File(
-          'lib/src/api/tasks_api.dart',
-        ).readAsStringSync();
-        final tasksSplit = tasksSource.indexOf(
-          'class TasksApi extends BaseApi',
-        );
-        final tasksListed = method
-            .allMatches(tasksSource.substring(0, tasksSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        final tasksDeclared = method
-            .allMatches(tasksSource.substring(tasksSplit))
-            .map((m) => m.group(1)!)
-            .toSet();
-        expect(tasksDeclared, tasksListed);
-      },
-    );
+    test('the group interface lists exactly the public operations of the group class', tags: ['mocking002'], () {
+      final method = RegExp(r'^  Future<.*> ([a-zA-Z0-9]+)\(', multiLine: true);
+      final adoptionsSource = io.File('lib/src/api/adoptions_api.dart').readAsStringSync();
+      final adoptionsSplit = adoptionsSource.indexOf('class AdoptionsApi extends BaseApi');
+      final adoptionsListed = method
+          .allMatches(adoptionsSource.substring(0, adoptionsSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      final adoptionsDeclared = method
+          .allMatches(adoptionsSource.substring(adoptionsSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(adoptionsDeclared, adoptionsListed);
+      final documentsSource = io.File('lib/src/api/documents_api.dart').readAsStringSync();
+      final documentsSplit = documentsSource.indexOf('class DocumentsApi extends BaseApi');
+      final documentsListed = method
+          .allMatches(documentsSource.substring(0, documentsSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      final documentsDeclared = method
+          .allMatches(documentsSource.substring(documentsSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(documentsDeclared, documentsListed);
+      final healthSource = io.File('lib/src/api/health_api.dart').readAsStringSync();
+      final healthSplit = healthSource.indexOf('class HealthApi extends BaseApi');
+      final healthListed = method
+          .allMatches(healthSource.substring(0, healthSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      final healthDeclared = method
+          .allMatches(healthSource.substring(healthSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(healthDeclared, healthListed);
+      final noticesSource = io.File('lib/src/api/notices_api.dart').readAsStringSync();
+      final noticesSplit = noticesSource.indexOf('class NoticesApi extends BaseApi');
+      final noticesListed = method
+          .allMatches(noticesSource.substring(0, noticesSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      final noticesDeclared = method
+          .allMatches(noticesSource.substring(noticesSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(noticesDeclared, noticesListed);
+      final petSource = io.File('lib/src/api/pet_api.dart').readAsStringSync();
+      final petSplit = petSource.indexOf('class PetApi extends BaseApi');
+      final petListed = method
+          .allMatches(petSource.substring(0, petSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      final petDeclared = method
+          .allMatches(petSource.substring(petSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(petDeclared, petListed);
+      final problemsSource = io.File('lib/src/api/problems_api.dart').readAsStringSync();
+      final problemsSplit = problemsSource.indexOf('class ProblemsApi extends BaseApi');
+      final problemsListed = method
+          .allMatches(problemsSource.substring(0, problemsSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      final problemsDeclared = method
+          .allMatches(problemsSource.substring(problemsSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(problemsDeclared, problemsListed);
+      final storeSource = io.File('lib/src/api/store_api.dart').readAsStringSync();
+      final storeSplit = storeSource.indexOf('class StoreApi extends BaseApi');
+      final storeListed = method
+          .allMatches(storeSource.substring(0, storeSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      final storeDeclared = method
+          .allMatches(storeSource.substring(storeSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(storeDeclared, storeListed);
+      final tasksSource = io.File('lib/src/api/tasks_api.dart').readAsStringSync();
+      final tasksSplit = tasksSource.indexOf('class TasksApi extends BaseApi');
+      final tasksListed = method
+          .allMatches(tasksSource.substring(0, tasksSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      final tasksDeclared = method
+          .allMatches(tasksSource.substring(tasksSplit))
+          .map((m) => m.group(1)!)
+          .toSet();
+      expect(tasksDeclared, tasksListed);
+    });
 
-    test(
-      'the top level client interface exposes every group as its group interface plus close',
-      tags: ['mocking007'],
-      () {
-        final client = Client(authenticator: authenticator);
-        final viaInterface = client as ClientInterface;
+    test('the top level client interface exposes every group as its group interface plus close', tags: ['mocking007'], () {
+      final client = Client(authenticator: authenticator);
+      final viaInterface = client as ClientInterface;
 
-        final adoptionsGroup = viaInterface.adoptions;
-        expect(adoptionsGroup, same(client.adoptions));
-        final documentsGroup = viaInterface.documents;
-        expect(documentsGroup, same(client.documents));
-        final healthGroup = viaInterface.health;
-        expect(healthGroup, same(client.health));
-        final noticesGroup = viaInterface.notices;
-        expect(noticesGroup, same(client.notices));
-        final petGroup = viaInterface.pet;
-        expect(petGroup, same(client.pet));
-        final problemsGroup = viaInterface.problems;
-        expect(problemsGroup, same(client.problems));
-        final storeGroup = viaInterface.store;
-        expect(storeGroup, same(client.store));
-        final tasksGroup = viaInterface.tasks;
-        expect(tasksGroup, same(client.tasks));
-        expect(() {
-          viaInterface.close();
-          viaInterface.close();
-        }, returnsNormally);
-      },
-    );
-
-    test(
-      'a fake client built from fake groups never opens a connection and closing it does not fail',
-      tags: ['mocking008'],
-      () {
-        final fake = _FakeClient();
-        final viaInterface = fake as ClientInterface;
-
-        expect(viaInterface.adoptions, isNotNull);
-        expect(viaInterface.documents, isNotNull);
-        expect(viaInterface.health, isNotNull);
-        expect(viaInterface.notices, isNotNull);
-        expect(viaInterface.pet, isNotNull);
-        expect(viaInterface.problems, isNotNull);
-        expect(viaInterface.store, isNotNull);
-        expect(viaInterface.tasks, isNotNull);
+      final adoptionsGroup = viaInterface.adoptions;
+      expect(adoptionsGroup, same(client.adoptions));
+      final documentsGroup = viaInterface.documents;
+      expect(documentsGroup, same(client.documents));
+      final healthGroup = viaInterface.health;
+      expect(healthGroup, same(client.health));
+      final noticesGroup = viaInterface.notices;
+      expect(noticesGroup, same(client.notices));
+      final petGroup = viaInterface.pet;
+      expect(petGroup, same(client.pet));
+      final problemsGroup = viaInterface.problems;
+      expect(problemsGroup, same(client.problems));
+      final storeGroup = viaInterface.store;
+      expect(storeGroup, same(client.store));
+      final tasksGroup = viaInterface.tasks;
+      expect(tasksGroup, same(client.tasks));
+      expect(() {
         viaInterface.close();
         viaInterface.close();
+      }, returnsNormally);
+    });
 
-        expect(fake.closed, 2);
-      },
-    );
+    test('a fake client built from fake groups never opens a connection and closing it does not fail', tags: ['mocking008'], () {
+      final fake = _FakeClient();
+      final viaInterface = fake as ClientInterface;
 
-    test(
-      'a hook set on the configuration still fires when the caller supplied the transport',
-      tags: ['hooks010'],
-      () async {
-        final hook = _CountingHook();
-        final client = Client(
-          authenticator: BearerAuthenticator(
-            host: 'https://api.example.com',
-            token: 'test-token',
-          ),
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(
-                MockClient(
-                  (_) async => http.Response(
-                    '{"name":"a","photoUrls":[]}',
-                    200,
-                    headers: {'content-type': 'application/json'},
-                  ),
-                ),
-              )
-              .build(),
-          callHook: hook,
-        );
+      expect(viaInterface.adoptions, isNotNull);
+      expect(viaInterface.documents, isNotNull);
+      expect(viaInterface.health, isNotNull);
+      expect(viaInterface.notices, isNotNull);
+      expect(viaInterface.pet, isNotNull);
+      expect(viaInterface.problems, isNotNull);
+      expect(viaInterface.store, isNotNull);
+      expect(viaInterface.tasks, isNotNull);
+      viaInterface.close();
+      viaInterface.close();
 
-        await client.pet.getPetById(1, null, null);
+      expect(fake.closed, 2);
+    });
 
-        expect(hook.starts, equals(1));
-        expect(hook.finishes, equals(1));
-      },
-    );
+    test('a hook set on the configuration still fires when the caller supplied the transport', tags: ['hooks010'], () async {
+      final hook = _CountingHook();
+      final client = Client(
+        authenticator: BearerAuthenticator(host: 'https://api.example.com', token: 'test-token'),
+        transportOptions: TransportOptionsBuilder()
+            .httpClient(MockClient((_) async => http.Response('{"name":"a","photoUrls":[]}', 200, headers: {'content-type': 'application/json'})))
+            .build(),
+        callHook: hook,
+      );
 
-    test(
-      'the call hook reaches every API group of the client',
-      tags: ['hooks023'],
-      () async {
-        final hook = _CountingHook();
-        final client = Client.withToken(
-          host: 'https://api.example.com',
-          accessToken: 'test-token',
-          transportOptions: TransportOptionsBuilder()
-              .httpClient(MockClient((_) async => http.Response('{}', 404)))
-              .build(),
-          callHook: hook,
-        );
+      await client.pet.getPetById(1, null, null);
 
-        expect(client.adoptions.config.callHook, same(hook));
-        expect(client.documents.config.callHook, same(hook));
-        expect(client.health.config.callHook, same(hook));
-        expect(client.notices.config.callHook, same(hook));
-        expect(client.pet.config.callHook, same(hook));
-        expect(client.problems.config.callHook, same(hook));
-        expect(client.store.config.callHook, same(hook));
-        expect(client.tasks.config.callHook, same(hook));
-      },
-    );
+      expect(hook.starts, equals(1));
+      expect(hook.finishes, equals(1));
+    });
+
+    test('the call hook reaches every API group of the client', tags: ['hooks023'], () async {
+      final hook = _CountingHook();
+      final client = Client.withToken(
+        host: 'https://api.example.com',
+        accessToken: 'test-token',
+        transportOptions: TransportOptionsBuilder()
+            .httpClient(MockClient((_) async => http.Response('{}', 404)))
+            .build(),
+        callHook: hook,
+      );
+
+      expect(client.adoptions.config.callHook, same(hook));
+      expect(client.documents.config.callHook, same(hook));
+      expect(client.health.config.callHook, same(hook));
+      expect(client.notices.config.callHook, same(hook));
+      expect(client.pet.config.callHook, same(hook));
+      expect(client.problems.config.callHook, same(hook));
+      expect(client.store.config.callHook, same(hook));
+      expect(client.tasks.config.callHook, same(hook));
+    });
   });
   group('request', () {
     Client clientFor(

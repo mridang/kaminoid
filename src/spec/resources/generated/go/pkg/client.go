@@ -97,8 +97,8 @@ type Client struct {
 type ClientOption func(*clientSettings)
 
 type clientSettings struct {
-	callHook           CallHook
-	clock              clock.Clock
+	callHook CallHook
+	clock    clock.Clock
 	defaultQueryParams map[string]any
 }
 
@@ -330,14 +330,14 @@ func newClient(host string, authenticator Authenticator, credentials map[string]
 		apiClient:     apiClient,
 		config:        config,
 		authenticator: authenticator,
-		Adoptions:     apiAdoptions,
-		Documents:     apiDocuments,
-		Health:        apiHealth,
-		Notices:       apiNotices,
-		Pet:           apiPet,
-		Problems:      apiProblems,
-		Store:         apiStore,
-		Tasks:         apiTasks,
+		Adoptions: apiAdoptions,
+		Documents: apiDocuments,
+		Health: apiHealth,
+		Notices: apiNotices,
+		Pet: apiPet,
+		Problems: apiProblems,
+		Store: apiStore,
+		Tasks: apiTasks,
 	}
 }
 

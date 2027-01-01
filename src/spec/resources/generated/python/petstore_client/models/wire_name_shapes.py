@@ -9,37 +9,27 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class WireNameShapes(ApiModel):
     """
     Ends a comment early with \\*/ or opens one with /\\*, holds a regex ^[a-z]+$, a generic List<String>, #{interpolation}, $variable, \\(swift) and an @example tag.
     """
 
-    parent: Optional[StrictStr] = Field(
-        default=None,
-        alias="$parent",
-        description="A wire name that starts with a dollar sign.",
-    )
-    type: Optional[StrictStr] = Field(
-        default=None,
-        alias="@type",
-        description="A wire name that starts with an at sign.",
-    )
-    a_b: Optional[StrictStr] = Field(
-        default=None, alias="a.b", description="A wire name with a dot."
-    )
+    parent: Optional[StrictStr] = Field(default=None, alias='$parent', description="A wire name that starts with a dollar sign.")
+    type: Optional[StrictStr] = Field(default=None, alias='@type', description="A wire name that starts with an at sign.")
+    a_b: Optional[StrictStr] = Field(default=None, alias='a.b', description="A wire name with a dot.")
     # Example: '^[a-zA-Z-._%+-]+'
-    code: Optional[StrictStr] = Field(
-        default=None,
-        alias="code",
-        description="A pattern and an example that are regexes.",
-    )
+    code: Optional[StrictStr] = Field(default=None, alias='code', description="A pattern and an example that are regexes.")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -54,16 +44,15 @@ class WireNameShapes(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 WireNameShapesDict = typing.TypedDict(
-    "WireNameShapesDict",
+    'WireNameShapesDict',
     {
-        "$parent": "Optional[StrictStr]",
-        "@type": "Optional[StrictStr]",
-        "a.b": "Optional[StrictStr]",
-        "code": "Optional[StrictStr]",
+        '$parent': 'Optional[StrictStr]',
+        '@type': 'Optional[StrictStr]',
+        'a.b': 'Optional[StrictStr]',
+        'code': 'Optional[StrictStr]',
     },
     total=False,
 )

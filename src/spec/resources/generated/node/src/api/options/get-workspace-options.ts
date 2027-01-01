@@ -1,4 +1,4 @@
-import type { GetWorkspaceWindowParameter } from "../../models/index.js";
+import type { GetWorkspaceWindowParameter } from '../../models/index.js';
 
 /**
  * Options for the getWorkspace operation.

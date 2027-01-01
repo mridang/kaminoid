@@ -9,20 +9,24 @@
 
 from __future__ import annotations
 
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import LaxFloat
 from typing import Optional
-
-from pydantic import ConfigDict, Field
-
-from petstore_client._types import ApiModel, LaxFloat, hash_model
-
+from decimal import Decimal
+from enum import Enum
 
 class PhotoMetadataLocation(ApiModel):
     """
     PhotoMetadataLocation
     """
 
-    lat: Optional[LaxFloat] = Field(default=None, alias="lat")
-    lng: Optional[LaxFloat] = Field(default=None, alias="lng")
+    lat: Optional[LaxFloat] = Field(default=None, alias='lat')
+    lng: Optional[LaxFloat] = Field(default=None, alias='lng')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -37,14 +41,13 @@ class PhotoMetadataLocation(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 PhotoMetadataLocationDict = typing.TypedDict(
-    "PhotoMetadataLocationDict",
+    'PhotoMetadataLocationDict',
     {
-        "lat": "Optional[LaxFloat]",
-        "lng": "Optional[LaxFloat]",
+        'lat': 'Optional[LaxFloat]',
+        'lng': 'Optional[LaxFloat]',
     },
     total=False,
 )

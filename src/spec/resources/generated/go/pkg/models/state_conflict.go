@@ -13,7 +13,7 @@ package models
 
 // StateConflict is a model class generated from the OpenAPI schema.
 type StateConflict struct {
-	Code    *int32  `json:"code,omitempty"`
+	Code *int32 `json:"code,omitempty"`
 	Message *string `json:"message,omitempty"`
 }
 
@@ -62,7 +62,8 @@ func (o StateConflict) WithoutMessage() StateConflict {
 
 // NewStateConflict creates a new StateConflict instance.
 func NewStateConflict() *StateConflict {
-	return &StateConflict{}
+	return &StateConflict{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

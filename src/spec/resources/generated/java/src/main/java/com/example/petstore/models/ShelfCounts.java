@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,15 +15,20 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** ShelfCounts. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = ShelfCounts.Builder.class)
 public class ShelfCounts {
 
-  /** The {@code counts} property. */
+  /**
+   * The {@code counts} property.
+   */
   @JsonProperty("counts")
   @Nullable
   public final List<Long> counts;
 
-  /** The {@code byBin} property. */
+  /**
+   * The {@code byBin} property.
+   */
   @JsonProperty("byBin")
   @Nullable
   public final Map<String, Long> byBin;
@@ -40,13 +44,9 @@ public class ShelfCounts {
   private ShelfCounts(Builder builder) {
     builder.requireNullableProperties();
     this.counts =
-        builder.counts == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.counts));
+        builder.counts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.counts));
     this.byBin =
-        builder.byBin == null
-            ? null
-            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.byBin));
+        builder.byBin == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.byBin));
   }
 
   /**
@@ -59,8 +59,8 @@ public class ShelfCounts {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -93,10 +93,7 @@ public class ShelfCounts {
      */
     @JsonProperty("counts")
     public Builder counts(@Nullable List<Long> counts) {
-      this.counts =
-          counts == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(counts));
+      this.counts = counts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(counts));
       return this;
     }
 
@@ -108,15 +105,13 @@ public class ShelfCounts {
      */
     @JsonProperty("byBin")
     public Builder byBin(@Nullable Map<String, Long> byBin) {
-      this.byBin =
-          byBin == null
-              ? null
-              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(byBin));
+      this.byBin = byBin == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(byBin));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -143,15 +138,12 @@ public class ShelfCounts {
     if (!(o instanceof ShelfCounts other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.counts, other.counts)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.byBin, other.byBin);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.counts, other.counts) && com.example.petstore.ObjectSerializer.structuralEquals(this.byBin, other.byBin);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        com.example.petstore.ObjectSerializer.structuralHashCode(counts),
-        com.example.petstore.ObjectSerializer.structuralHashCode(byBin));
+    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(counts), com.example.petstore.ObjectSerializer.structuralHashCode(byBin));
   }
 
   @Override

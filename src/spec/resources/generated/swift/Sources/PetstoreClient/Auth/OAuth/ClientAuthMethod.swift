@@ -12,25 +12,24 @@ import Foundation
 /// How OAuth2 client credentials (client_id / client_secret) are transmitted
 /// to the token endpoint per RFC 6749 §2.3.1.
 public enum ClientAuthMethod: Sendable {
-  /// Send credentials as form parameters in the request body (default).
-  case body
-  /// Send credentials via HTTP Basic Authorization header.
-  case basic
+    /// Send credentials as form parameters in the request body (default).
+    case body
+    /// Send credentials via HTTP Basic Authorization header.
+    case basic
 }
 
 extension ClientAuthMethod {
-  /// The client authentication of a request to the authorization server: form
-  /// fields, or the `Authorization` header of the Basic method.
-  func credentials(
-    clientID: String, clientSecret: String
-  ) -> (params: [String: String], headers: [String: String]) {
-    guard self == .basic else {
-      return (["client_id": clientID, "client_secret": clientSecret], [:])
+    /// The client authentication of a request to the authorization server: form
+    /// fields, or the `Authorization` header of the Basic method.
+    func credentials(
+        clientID: String, clientSecret: String
+    ) -> (params: [String: String], headers: [String: String]) {
+        guard self == .basic else {
+            return (["client_id": clientID, "client_secret": clientSecret], [:])
+        }
+        /* RFC 6749 §2.3.1: form-urlencode the client_id and client_secret
+         * separately before joining with ':' and base64-encoding. */
+        let joined = AuthServerClient.formEncode(clientID) + ":" + AuthServerClient.formEncode(clientSecret)
+        return ([:], ["Authorization": "Basic " + Data(joined.utf8).base64EncodedString()])
     }
-    /* RFC 6749 §2.3.1: form-urlencode the client_id and client_secret
-     * separately before joining with ':' and base64-encoding. */
-    let joined =
-      AuthServerClient.formEncode(clientID) + ":" + AuthServerClient.formEncode(clientSecret)
-    return ([:], ["Authorization": "Basic " + Data(joined.utf8).base64EncodedString()])
-  }
 }

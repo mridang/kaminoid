@@ -21,7 +21,9 @@ pub struct Wrapper {
 impl Wrapper {
     /// Creates a new Wrapper instance with required parameters.
     pub fn new() -> Self {
-        Self { inner: None }
+        Self {
+            inner: None,
+        }
     }
 
     /// Returns this value with `inner` replaced, every other field kept.

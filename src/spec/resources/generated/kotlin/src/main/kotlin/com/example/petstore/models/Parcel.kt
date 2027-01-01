@@ -14,8 +14,11 @@ package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /*
@@ -39,161 +42,138 @@ import kotlinx.serialization.serializer
 
 @Serializable(with = Parcel.Serializer::class)
 class Parcel(
-    @Contextual
-    val actualInstance: Any? = null,
+  @Contextual
+  val actualInstance: Any? = null
 ) {
-    // Value equality: two wrappers are equal when they hold equal variants.
-    override fun equals(other: Any?): Boolean =
-        this === other ||
-            (other is Parcel && deepEquals(actualInstance, other.actualInstance))
+  // Value equality: two wrappers are equal when they hold equal variants.
+  override fun equals(other: Any?): Boolean =
+    this === other ||
+      (other is Parcel && deepEquals(actualInstance, other.actualInstance))
 
-    override fun hashCode(): Int = deepHash(actualInstance)
+  override fun hashCode(): Int = deepHash(actualInstance)
 
-    override fun toString(): String = "Parcel(actualInstance=${renderForToString(actualInstance)})"
+  override fun toString(): String = "Parcel(actualInstance=${renderForToString(actualInstance)})"
 
-    private fun deepEquals(
-        a: Any?,
-        b: Any?,
-    ): Boolean =
-        when {
-            a is ByteArray && b is ByteArray -> a.contentEquals(b)
-            a is List<*> && b is List<*> ->
-                a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
-            else -> a == b
-        }
-
-    private fun deepHash(a: Any?): Int =
-        when (a) {
-            null -> 0
-            is ByteArray -> a.contentHashCode()
-            is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
-            else -> a.hashCode()
-        }
-
-    private fun renderForToString(a: Any?): String =
-        when (a) {
-            is ByteArray -> a.contentToString()
-            is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
-            else -> a.toString()
-        }
-
-    /** Tells whether this union holds a [Letter]. */
-    val isLetter: Boolean
-        get() = actualInstance is Letter
-
-    /** The held variant as a [Letter], or null when this union holds another variant. */
-    fun asLetter(): Letter? = actualInstance as? Letter
-
-    /** Tells whether this union holds a [Packet]. */
-    val isPacket: Boolean
-        get() = actualInstance is Packet
-
-    /** The held variant as a [Packet], or null when this union holds another variant. */
-    fun asPacket(): Packet? = actualInstance as? Packet
-
-    /**
-     * Calls the function of the variant this union holds and returns its result. There is one function
-     * per variant, so a variant that the document gains later is a compile error here and never a case
-     * that is silently missed. The first declared variant that holds is the one called.
-     *
-     * @param onLetter called with the held [Letter]
-     * @param onPacket called with the held [Packet]
-     * @return what the called function returned
-     * @throws IllegalStateException if this union holds no declared variant
-     */
-    inline fun <R> match(
-        onLetter: (Letter) -> R,
-        onPacket: (Packet) -> R,
-    ): R {
-        asLetter()?.let { return onLetter(it) }
-        asPacket()?.let { return onPacket(it) }
-        throw IllegalStateException("The Parcel union holds no declared variant")
+  private fun deepEquals(a: Any?, b: Any?): Boolean =
+    when {
+      a is ByteArray && b is ByteArray -> a.contentEquals(b)
+      a is List<*> && b is List<*> ->
+        a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
+      else -> a == b
     }
 
-    companion object {
-        /** Wraps a [Letter] as this union. */
-        fun fromLetter(value: Letter): Parcel = Parcel(value)
-
-        /** Wraps a [Packet] as this union. */
-        fun fromPacket(value: Packet): Parcel = Parcel(value)
+  private fun deepHash(a: Any?): Int =
+    when (a) {
+      null -> 0
+      is ByteArray -> a.contentHashCode()
+      is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
+      else -> a.hashCode()
     }
 
-    internal object Serializer : kotlinx.serialization.KSerializer<Parcel> {
-        override val descriptor =
-            kotlinx.serialization.descriptors.buildClassSerialDescriptor("Parcel") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
-            }
-
-        override fun serialize(
-            encoder: kotlinx.serialization.encoding.Encoder,
-            value: Parcel,
-        ) {
-            val jsonEncoder =
-                encoder as? kotlinx.serialization.json.JsonEncoder
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "Parcel can only be serialized to JSON",
-                    )
-            val instance =
-                value.actualInstance
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "Parcel has no actualInstance to serialize",
-                    )
-            // Dispatch on the concrete variant type and encode it as its own bare
-            // object; the discriminator property lives on the variant itself.
-            // encodeSerializableValue is an Encoder member, so no extra import is
-            // needed and the variant's own (possibly contextual) serializer is used.
-            when (instance) {
-                is Letter ->
-                    jsonEncoder.encodeJsonElement(
-                        com.example.petstore.ObjectSerializer
-                            .encodeVariant(jsonEncoder.json, Letter.serializer(), instance),
-                    )
-                is Packet ->
-                    jsonEncoder.encodeJsonElement(
-                        com.example.petstore.ObjectSerializer
-                            .encodeVariant(jsonEncoder.json, Packet.serializer(), instance),
-                    )
-                else -> throw kotlinx.serialization.SerializationException(
-                    "Unsupported Parcel variant: ${instance::class.simpleName}",
-                )
-            }
-        }
-
-        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Parcel {
-            val jsonDecoder =
-                decoder as? kotlinx.serialization.json.JsonDecoder
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "Parcel can only be deserialized from JSON",
-                    )
-            val element = jsonDecoder.decodeJsonElement()
-            val obj =
-                element as? kotlinx.serialization.json.JsonObject
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "Expected a JSON object for Parcel but found ${element::class.simpleName}",
-                    )
-            val discriminator =
-                (
-                    obj["kind"]
-                        as? kotlinx.serialization.json.JsonPrimitive
-                )?.content
-                    ?: ""
-            // Resolve the variant from the discriminator value, then decode the
-            // matching concrete type. An unknown value fails loud rather than
-            // silently yielding an empty wrapper.
-            val instance: Any =
-                when (discriminator) {
-                    "letter" ->
-                        com.example.petstore.ObjectSerializer
-                            .decodeVariant(jsonDecoder, Letter.serializer(), obj)
-                    "packet" ->
-                        com.example.petstore.ObjectSerializer
-                            .decodeVariant(jsonDecoder, Packet.serializer(), obj)
-                    // defaultMapping (D187): a missing or unlisted value is the default variant.
-                    else ->
-                        com.example.petstore.ObjectSerializer
-                            .decodeVariant(jsonDecoder, Letter.serializer(), obj)
-                }
-            return Parcel(instance)
-        }
+  private fun renderForToString(a: Any?): String =
+    when (a) {
+      is ByteArray -> a.contentToString()
+      is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
+      else -> a.toString()
     }
+
+  /** Tells whether this union holds a [Letter]. */
+  val isLetter: Boolean
+    get() = actualInstance is Letter
+
+  /** The held variant as a [Letter], or null when this union holds another variant. */
+  fun asLetter(): Letter? = actualInstance as? Letter
+
+  /** Tells whether this union holds a [Packet]. */
+  val isPacket: Boolean
+    get() = actualInstance is Packet
+
+  /** The held variant as a [Packet], or null when this union holds another variant. */
+  fun asPacket(): Packet? = actualInstance as? Packet
+
+  /**
+   * Calls the function of the variant this union holds and returns its result. There is one function
+   * per variant, so a variant that the document gains later is a compile error here and never a case
+   * that is silently missed. The first declared variant that holds is the one called.
+   *
+   * @param onLetter called with the held [Letter]
+   * @param onPacket called with the held [Packet]
+   * @return what the called function returned
+   * @throws IllegalStateException if this union holds no declared variant
+   */
+  inline fun <R> match(
+    onLetter: (Letter) -> R,
+    onPacket: (Packet) -> R,
+  ): R {
+    asLetter()?.let { return onLetter(it) }
+    asPacket()?.let { return onPacket(it) }
+    throw IllegalStateException("The Parcel union holds no declared variant")
+  }
+
+  companion object {
+    /** Wraps a [Letter] as this union. */
+    fun fromLetter(value: Letter): Parcel = Parcel(value)
+
+    /** Wraps a [Packet] as this union. */
+    fun fromPacket(value: Packet): Parcel = Parcel(value)
+  }
+
+  internal object Serializer : kotlinx.serialization.KSerializer<Parcel> {
+    override val descriptor =
+      kotlinx.serialization.descriptors.buildClassSerialDescriptor("Parcel") {
+        annotations = listOf(com.example.petstore.UnionWrapper())
+      }
+
+    override fun serialize(
+      encoder: kotlinx.serialization.encoding.Encoder,
+      value: Parcel,
+    ) {
+      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+        ?: throw kotlinx.serialization.SerializationException(
+          "Parcel can only be serialized to JSON")
+      val instance = value.actualInstance
+        ?: throw kotlinx.serialization.SerializationException(
+          "Parcel has no actualInstance to serialize")
+      // Dispatch on the concrete variant type and encode it as its own bare
+      // object; the discriminator property lives on the variant itself.
+      // encodeSerializableValue is an Encoder member, so no extra import is
+      // needed and the variant's own (possibly contextual) serializer is used.
+      when (instance) {
+        is Letter ->
+          jsonEncoder.encodeJsonElement(
+            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, Letter.serializer(), instance))
+        is Packet ->
+          jsonEncoder.encodeJsonElement(
+            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, Packet.serializer(), instance))
+        else -> throw kotlinx.serialization.SerializationException(
+          "Unsupported Parcel variant: ${instance::class.simpleName}")
+      }
+    }
+
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Parcel {
+      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
+        ?: throw kotlinx.serialization.SerializationException(
+          "Parcel can only be deserialized from JSON")
+      val element = jsonDecoder.decodeJsonElement()
+      val obj = element as? kotlinx.serialization.json.JsonObject
+        ?: throw kotlinx.serialization.SerializationException(
+          "Expected a JSON object for Parcel but found ${element::class.simpleName}")
+      val discriminator =
+        (obj["kind"]
+          as? kotlinx.serialization.json.JsonPrimitive)?.content
+          ?: ""
+      // Resolve the variant from the discriminator value, then decode the
+      // matching concrete type. An unknown value fails loud rather than
+      // silently yielding an empty wrapper.
+      val instance: Any = when (discriminator) {
+        "letter" ->
+          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, Letter.serializer(), obj)
+        "packet" ->
+          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, Packet.serializer(), obj)
+        // defaultMapping (D187): a missing or unlisted value is the default variant.
+        else -> com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, Letter.serializer(), obj)
+      }
+      return Parcel(instance)
+    }
+  }
 }

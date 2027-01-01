@@ -19,9 +19,8 @@ import kotlin.time.TimeSource
  * `delay`. It is the default clock of every client.
  */
 object SystemClock : Clock {
-    override fun now(): Instant =
-        kotlin.time.Clock.System
-            .now()
+
+    override fun now(): Instant = kotlin.time.Clock.System.now()
 
     override fun markNow(): TimeMark = TimeSource.Monotonic.markNow()
 

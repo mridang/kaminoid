@@ -41,8 +41,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator do
   defstruct [:host, :client_id, :authorization_url, :scopes, :access_token, :challenge_responder]
 
   defimpl Inspect do
-    def inspect(auth, opts),
-      do: Inspect.Any.inspect(%{auth | access_token: mask(auth.access_token)}, opts)
+    def inspect(auth, opts), do: Inspect.Any.inspect(%{auth | access_token: mask(auth.access_token)}, opts)
 
     defp mask(nil), do: nil
     defp mask(_secret), do: "***"

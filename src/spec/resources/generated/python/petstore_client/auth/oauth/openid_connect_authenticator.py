@@ -22,9 +22,7 @@ from ...api_http_response import ResponseHeaders
 from ...clock import Clock, SystemClock, clock_of
 from ..base_authenticator import BaseAuthenticator
 from ..http_aware_authenticator import HttpAwareAuthenticator
-from .oauth2_authorization_code_authenticator import (
-    OAuth2AuthorizationCodeAuthenticator,
-)
+from .oauth2_authorization_code_authenticator import OAuth2AuthorizationCodeAuthenticator
 from .oauth2_token import OAuth2Token
 from .oauth2_token_manager import OAuth2TokenManager
 from ...errors import ApiException
@@ -35,10 +33,9 @@ from ...errors.serialization_exception import SerializationException
 _DEFAULT_DISCOVERY_MAX_AGE_SECONDS = 86400
 # One-year ceiling on a server-supplied max-age (D08).
 _MAX_DISCOVERY_MAX_AGE_SECONDS = 31_536_000
-_MAX_AGE_PATTERN = re.compile(r"max-age=([0-9]+)", re.IGNORECASE)
+_MAX_AGE_PATTERN = re.compile(r'max-age=([0-9]+)', re.IGNORECASE)
 # Clock skew allowed when checking the expiry of an id_token.
 _ID_TOKEN_CLOCK_SKEW_SECONDS = 60
-
 
 def _parse_max_age(headers: Optional[ResponseHeaders]) -> int:
     """Parse ``Cache-Control: max-age=<seconds>`` from response headers.
@@ -48,7 +45,7 @@ def _parse_max_age(headers: Optional[ResponseHeaders]) -> int:
     """
     if not headers:
         return _DEFAULT_DISCOVERY_MAX_AGE_SECONDS
-    value = headers.get("cache-control")
+    value = headers.get('cache-control')
     if value is None:
         return _DEFAULT_DISCOVERY_MAX_AGE_SECONDS
     match = _MAX_AGE_PATTERN.search(value)
@@ -59,24 +56,22 @@ def _parse_max_age(headers: Optional[ResponseHeaders]) -> int:
             return _DEFAULT_DISCOVERY_MAX_AGE_SECONDS
     return _DEFAULT_DISCOVERY_MAX_AGE_SECONDS
 
-
 def _decode_id_token(id_token: str) -> Dict[str, object]:
     """The claims of a compact JWS: the second segment, base64url-decoded JSON."""
-    parts = id_token.split(".")
+    parts = id_token.split('.')
     if len(parts) != 3:
-        raise OAuth2TokenException("The id_token is malformed")
+        raise OAuth2TokenException('The id_token is malformed')
     payload = parts[1]
     try:
         decoded = base64.b64decode(
-            payload + "=" * (-len(payload) % 4), altchars=b"-_", validate=True
+            payload + '=' * (-len(payload) % 4), altchars=b'-_', validate=True
         )
-        claims = json.loads(decoded.decode("utf-8"))
+        claims = json.loads(decoded.decode('utf-8'))
     except (binascii.Error, ValueError):
-        raise OAuth2TokenException("The id_token is malformed") from None
+        raise OAuth2TokenException('The id_token is malformed') from None
     if not isinstance(claims, dict):
-        raise OAuth2TokenException("The id_token is malformed")
+        raise OAuth2TokenException('The id_token is malformed')
     return claims
-
 
 def _is_secure_endpoint(url: str) -> bool:
     """True for an https URL, or an http URL on a loopback host.
@@ -89,17 +84,16 @@ def _is_secure_endpoint(url: str) -> bool:
         host = parsed.hostname
     except ValueError:
         return False
-    if parsed.scheme == "https":
+    if parsed.scheme == 'https':
         return True
-    if parsed.scheme != "http" or host is None:
+    if parsed.scheme != 'http' or host is None:
         return False
-    if host in ("localhost", "::1"):
+    if host in ('localhost', '::1'):
         return True
     try:
         return ipaddress.IPv4Address(host).is_loopback
     except ValueError:
         return False
-
 
 class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
     """Authenticator for OpenID Connect.
@@ -139,14 +133,9 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
             redirect_uri: Redirect URI registered with the provider.
             scopes: Requested scopes.
         """
-        for credential, value in (
-            ("client id", client_id),
-            ("client secret", client_secret),
-        ):
-            if any(c in ("\r", "\n", "\x00") for c in value):
-                raise ValueError(
-                    f"OAuth2 {credential} must not contain CR, LF, or NUL characters"
-                )
+        for credential, value in (('client id', client_id), ('client secret', client_secret)):
+            if any(c in ('\r', '\n', '\x00') for c in value):
+                raise ValueError(f'OAuth2 {credential} must not contain CR, LF, or NUL characters')
         self._host = host
         self._openid_connect_url = openid_connect_url
         self._client_id = client_id
@@ -194,19 +183,13 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
                 status (the status-specific subclass where there is one).
             SerializationException: If the discovery document is unusable.
         """
-        if (
-            self._delegate is not None
-            and self._clock.monotonic() < self._discovery_expiry
-        ):
+        if self._delegate is not None and self._clock.monotonic() < self._discovery_expiry:
             return self._delegate
         # Callers run on worker threads (the async layer calls the blocking client
         # through asyncio.to_thread), so a cold or expired cache is filled once:
         # the first caller discovers, and callers that arrived meanwhile reuse it.
         with self._discovery_lock:
-            if (
-                self._delegate is not None
-                and self._clock.monotonic() < self._discovery_expiry
-            ):
+            if self._delegate is not None and self._clock.monotonic() < self._discovery_expiry:
                 return self._delegate
             return self._discover()
 
@@ -217,20 +200,20 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
         """
         if self._api_client is None:
             raise RuntimeError(
-                "ApiClient has not been injected. "
-                "Ensure the Client constructor calls set_api_client() "
-                "on HttpAwareAuthenticator before making API requests."
+                'ApiClient has not been injected. '
+                'Ensure the Client constructor calls set_api_client() '
+                'on HttpAwareAuthenticator before making API requests.'
             )
         # The document names the endpoints that later receive the client secret,
         # so it is only fetched over https or from a loopback host.
         if not _is_secure_endpoint(self._openid_connect_url):
-            raise ValueError("OIDC discovery URL must use https")
-        headers: Dict[str, str] = {"Accept": "application/json"}
+            raise ValueError('OIDC discovery URL must use https')
+        headers: Dict[str, str] = {'Accept': 'application/json'}
         # Discovery follows redirects, but the transport's default headers stay
         # off: an Authorization or API-key header meant for the API never
         # reaches the identity provider's host.
         response = self._api_client.send_request(
-            "GET", self._openid_connect_url, headers, None, no_default_headers=True
+            'GET', self._openid_connect_url, headers, None, no_default_headers=True
         )
         # Guard the HTTP status before parsing: a 500-HTML error page would
         # otherwise surface as a confusing "invalid JSON" error instead of
@@ -241,27 +224,25 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
                 response.status_code,
                 response.headers,
                 response.body,
-                "GET",
+                'GET',
                 urlparse(self._openid_connect_url).path,
             )
         try:
             discovery = json.loads(response.body)
         except ValueError:
             # No parser detail, as in the errors of the token endpoint (D07).
-            raise SerializationException(
-                "OIDC discovery document is not valid JSON"
-            ) from None
+            raise SerializationException('OIDC discovery document is not valid JSON') from None
         if not isinstance(discovery, dict):
-            raise SerializationException("OIDC discovery document is not a JSON object")
+            raise SerializationException('OIDC discovery document is not a JSON object')
         # Validate the endpoints are present and non-empty before building the
         # delegate. A missing/blank endpoint would otherwise raise a KeyError
         # or silently produce a delegate with empty endpoint URLs.
-        authorization_endpoint = discovery.get("authorization_endpoint")
+        authorization_endpoint = discovery.get('authorization_endpoint')
         if not authorization_endpoint:
             raise SerializationException(
                 "OIDC discovery document is missing 'authorization_endpoint'"
             )
-        token_endpoint = discovery.get("token_endpoint")
+        token_endpoint = discovery.get('token_endpoint')
         if not token_endpoint:
             raise SerializationException(
                 "OIDC discovery document is missing 'token_endpoint'"
@@ -285,23 +266,18 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
                 self._redirect_uri,
                 self._scopes,
                 token_manager=self._token_manager,
-                pkce_verifier=self._delegate.pkce_verifier
-                if self._delegate is not None
-                else None,
+                pkce_verifier=self._delegate.pkce_verifier if self._delegate is not None else None,
             )
         self._discovered_endpoints = endpoints
         self._discovered_issuer = issuer
         self._delegate.set_api_client(self._api_client)
         self._discovery_expiry = self._clock.monotonic() + _parse_max_age(
-            getattr(response, "headers", None)
+            getattr(response, 'headers', None)
         )
         return self._delegate
 
     def _validate_discovery(
-        self,
-        discovery: Mapping[str, object],
-        authorization_endpoint: object,
-        token_endpoint: object,
+        self, discovery: Mapping[str, object], authorization_endpoint: object, token_endpoint: object
     ) -> str:
         """Check the discovery document against the URL it was fetched from.
 
@@ -318,19 +294,19 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
             SerializationException: If the issuer is missing or does not match,
                 or an endpoint is not a secure URL.
         """
-        issuer = discovery.get("issuer")
-        well_known = "/.well-known/openid-configuration"
+        issuer = discovery.get('issuer')
+        well_known = '/.well-known/openid-configuration'
         expected = self._openid_connect_url.removesuffix(well_known)
         if not isinstance(issuer, str) or (
             self._openid_connect_url.endswith(well_known)
-            and issuer.rstrip("/") != expected.rstrip("/")
+            and issuer.rstrip('/') != expected.rstrip('/')
         ):
             raise SerializationException(
-                "OIDC discovery document issuer does not match the discovery URL"
+                'OIDC discovery document issuer does not match the discovery URL'
             )
         for field, endpoint in (
-            ("authorization_endpoint", authorization_endpoint),
-            ("token_endpoint", token_endpoint),
+            ('authorization_endpoint', authorization_endpoint),
+            ('token_endpoint', token_endpoint),
         ):
             if not _is_secure_endpoint(str(endpoint)):
                 raise SerializationException(
@@ -352,7 +328,7 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
         # request; the exchange checks it once. 32 random bytes, base64url.
         nonce = secrets.token_urlsafe(32)
         self._pending_nonce = nonce
-        return f"{url}&nonce={nonce}"
+        return f'{url}&nonce={nonce}'
 
     def exchange_code(self, code: str) -> None:
         """Exchange an authorization code for tokens using the discovered token endpoint.
@@ -383,31 +359,24 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
         if id_token is None:
             return
         claims = _decode_id_token(id_token)
-        if nonce is not None and claims.get("nonce") != nonce:
+        if nonce is not None and claims.get('nonce') != nonce:
             raise OAuth2TokenException(
-                "The id_token nonce does not match the authorization request"
+                'The id_token nonce does not match the authorization request'
             )
-        iss = claims.get("iss")
+        iss = claims.get('iss')
         if issuer is None or not isinstance(iss, str) or iss != issuer:
-            raise OAuth2TokenException(
-                "The id_token issuer does not match the discovered issuer"
-            )
-        aud = claims.get("aud")
+            raise OAuth2TokenException('The id_token issuer does not match the discovered issuer')
+        aud = claims.get('aud')
         if not (
             aud == self._client_id
-            or (
-                isinstance(aud, list)
-                and self._client_id in [a for a in aud if isinstance(a, str)]
-            )
+            or (isinstance(aud, list) and self._client_id in [a for a in aud if isinstance(a, str)])
         ):
-            raise OAuth2TokenException(
-                "The id_token audience does not contain the client id"
-            )
-        exp = claims.get("exp")
+            raise OAuth2TokenException('The id_token audience does not contain the client id')
+        exp = claims.get('exp')
         if isinstance(exp, bool) or not isinstance(exp, (int, float)):
-            raise OAuth2TokenException("The id_token is malformed")
+            raise OAuth2TokenException('The id_token is malformed')
         if self._clock.now().timestamp() >= exp + _ID_TOKEN_CLOCK_SKEW_SECONDS:
-            raise OAuth2TokenException("The id_token has expired")
+            raise OAuth2TokenException('The id_token has expired')
 
     def set_token_params(self, params: Mapping[str, str]) -> None:
         """Set fields to add to every token request, refreshes included.
@@ -420,9 +389,7 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
         """
         self._token_manager.set_token_params(params)
 
-    def set_token_listener(
-        self, listener: Optional[Callable[[OAuth2Token], None]]
-    ) -> None:
+    def set_token_listener(self, listener: Optional[Callable[[OAuth2Token], None]]) -> None:
         """Set the function told of every token this authenticator obtains.
 
         It is called after a grant or a refresh, so that the token can be
@@ -472,7 +439,7 @@ class OpenIdConnectAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
             ValueError: If there is no revocation URL, before anything is sent.
             OAuth2ServerException: If the server refuses; the token is then kept.
         """
-        params = {"client_id": self._client_id, "client_secret": self._client_secret}
+        params = {'client_id': self._client_id, 'client_secret': self._client_secret}
         self._token_manager.revoke_token(revocation_url, params)
 
     def invalidate_access_token(self) -> None:

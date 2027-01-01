@@ -13,25 +13,30 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class Shipment(
-    /**
-     * The `kind` property.
-     */
-    @SerialName("kind")
-    val kind: String,
-    /**
-     * The `customsCode` property.
-     */
-    @SerialName("customsCode")
-    val customsCode: String? = null,
-    /**
-     * The `postcode` property.
-     */
-    @SerialName("postcode")
-    val postcode: String? = null,
-)
+  /**
+   * The `kind` property.
+   */
+  @SerialName("kind")
+  val kind: String,
+  /**
+   * The `customsCode` property.
+   */
+  @SerialName("customsCode")
+  val customsCode: String? = null,
+  /**
+   * The `postcode` property.
+   */
+  @SerialName("postcode")
+  val postcode: String? = null,
+) {
+}

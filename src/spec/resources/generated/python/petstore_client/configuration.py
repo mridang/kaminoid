@@ -15,7 +15,6 @@ from .call_hook import CallHook
 from .server_configuration import ServerConfiguration
 from .transport_options import _redact_headers
 
-
 @dataclass(frozen=True, repr=False)
 class Configuration:
     """API-level configuration for generated client classes.
@@ -34,15 +33,13 @@ class Configuration:
             .build()
     """
 
-    base_url: str = "/api/v3"
+    base_url: str = '/api/v3'
     """The base URL for all API requests.
 
     Defaults to the first server URL from the OpenAPI specification.
     """
 
-    default_headers: Mapping[str, str] = field(
-        default_factory=lambda: MappingProxyType({})
-    )
+    default_headers: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     """Default headers included in every API request.
 
     These headers are merged after transport-level headers from
@@ -67,9 +64,7 @@ class Configuration:
     raises ``ValueError``.
     """
 
-    default_query_params: Mapping[str, Any] = field(
-        default_factory=lambda: MappingProxyType({})
-    )
+    default_query_params: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
     """Query parameters added to every request, in the order of the mapping.
 
     A parameter the call sends itself, as a documented parameter or in its raw
@@ -81,38 +76,31 @@ class Configuration:
 
     def __post_init__(self) -> None:
         if not isinstance(self.default_headers, MappingProxyType):
-            object.__setattr__(
-                self, "default_headers", MappingProxyType(dict(self.default_headers))
-            )
+            object.__setattr__(self, 'default_headers', MappingProxyType(dict(self.default_headers)))
         if not isinstance(self.default_query_params, MappingProxyType):
-            object.__setattr__(
-                self,
-                "default_query_params",
-                MappingProxyType(dict(self.default_query_params)),
-            )
+            object.__setattr__(self, 'default_query_params', MappingProxyType(dict(self.default_query_params)))
 
     def __repr__(self) -> str:
         """Redacts credential-bearing default header and default query parameter values."""
         return (
-            f"{type(self).__name__}(base_url={self.base_url!r}, "
-            f"default_headers={_redact_headers(self.default_headers)!r}, "
-            f"default_query_params={_redact_headers(self.default_query_params)!r})"
+            f'{type(self).__name__}(base_url={self.base_url!r}, '
+            f'default_headers={_redact_headers(self.default_headers)!r}, '
+            f'default_query_params={_redact_headers(self.default_query_params)!r})'
         )
 
     @classmethod
-    def builder(cls) -> "ConfigurationBuilder":
+    def builder(cls) -> 'ConfigurationBuilder':
         """Create a new builder for constructing Configuration instances."""
         return ConfigurationBuilder()
 
     @classmethod
-    def default_configuration(cls) -> "Configuration":
+    def default_configuration(cls) -> 'Configuration':
         """Return a Configuration with default values.
 
         A fresh instance every call: the SDK keeps no process-wide default a
         caller could swap out from under another caller.
         """
         return ConfigurationBuilder().build()
-
 
 class ConfigurationBuilder:
     """Builder for creating immutable :class:`Configuration` instances.
@@ -126,13 +114,13 @@ class ConfigurationBuilder:
     """
 
     def __init__(self) -> None:
-        self._base_url: str = "/api/v3"
+        self._base_url: str = '/api/v3'
         self._default_headers: Dict[str, str] = {}
         self._call_hook: Optional[CallHook] = None
         self._validate_constraints: bool = False
         self._default_query_params: Dict[str, Any] = {}
 
-    def base_url(self, base_url: str) -> "ConfigurationBuilder":
+    def base_url(self, base_url: str) -> 'ConfigurationBuilder':
         """Set the base URL for all API requests.
 
         Args:
@@ -144,7 +132,7 @@ class ConfigurationBuilder:
         self._base_url = base_url
         return self
 
-    def default_header(self, name: str, value: str) -> "ConfigurationBuilder":
+    def default_header(self, name: str, value: str) -> 'ConfigurationBuilder':
         """Add a single default header to include in every API request.
 
         Args:
@@ -157,7 +145,7 @@ class ConfigurationBuilder:
         self._default_headers[name] = value
         return self
 
-    def default_headers(self, headers: Dict[str, str]) -> "ConfigurationBuilder":
+    def default_headers(self, headers: Dict[str, str]) -> 'ConfigurationBuilder':
         """Add multiple default headers to include in every API request.
 
         Args:
@@ -169,7 +157,7 @@ class ConfigurationBuilder:
         self._default_headers.update(headers)
         return self
 
-    def default_query_params(self, params: Mapping[str, Any]) -> "ConfigurationBuilder":
+    def default_query_params(self, params: Mapping[str, Any]) -> 'ConfigurationBuilder':
         """Set query parameters that every request carries, for example a tenant or an API version.
 
         A parameter the call sends itself, as a documented parameter or in its
@@ -188,7 +176,7 @@ class ConfigurationBuilder:
         self._default_query_params.update(params)
         return self
 
-    def call_hook(self, hook: Optional[CallHook]) -> "ConfigurationBuilder":
+    def call_hook(self, hook: Optional[CallHook]) -> 'ConfigurationBuilder':
         """Set the hook that runs around every operation call.
 
         Args:
@@ -201,7 +189,7 @@ class ConfigurationBuilder:
         self._call_hook = hook
         return self
 
-    def validate_constraints(self, validate: bool) -> "ConfigurationBuilder":
+    def validate_constraints(self, validate: bool) -> 'ConfigurationBuilder':
         """Turn the check of every request body against its schema on or off.
 
         Args:
@@ -214,11 +202,7 @@ class ConfigurationBuilder:
         self._validate_constraints = validate
         return self
 
-    def server(
-        self,
-        server_config: ServerConfiguration,
-        variables: Optional[Dict[str, str]] = None,
-    ) -> "ConfigurationBuilder":
+    def server(self, server_config: ServerConfiguration, variables: Optional[Dict[str, str]] = None) -> 'ConfigurationBuilder':
         """Set the base URL by resolving a server configuration with optional variable overrides.
 
         Calls :meth:`ServerConfiguration.get_url` to resolve the URL template

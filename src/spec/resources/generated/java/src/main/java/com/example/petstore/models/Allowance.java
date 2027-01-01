@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -20,6 +19,7 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 /** Allowance. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Allowance.Builder.class)
 public class Allowance {
 
@@ -231,92 +231,128 @@ public class Allowance {
     }
   }
 
-  /** The {@code label} property. */
+  /**
+   * The {@code label} property.
+   */
   @JsonProperty("label")
   @Nullable
   public final String label;
 
-  /** The {@code count} property. */
+  /**
+   * The {@code count} property.
+   */
   @JsonProperty("count")
   @Nullable
   public final Integer count;
 
-  /** The {@code ratio} property. */
+  /**
+   * The {@code ratio} property.
+   */
   @JsonProperty("ratio")
   @Nullable
   public final Double ratio;
 
-  /** The {@code grade} property. */
+  /**
+   * The {@code grade} property.
+   */
   @JsonProperty("grade")
   @Nullable
   public final GradeEnum grade;
 
-  /** The {@code offset} property. */
+  /**
+   * The {@code offset} property.
+   */
   @JsonProperty("offset")
   @Nullable
   public final OffsetEnum offset;
 
-  /** The {@code weight} property. */
+  /**
+   * The {@code weight} property.
+   */
   @JsonProperty("weight")
   @Nullable
   public final WeightEnum weight;
 
-  /** The {@code confirmed} property. */
+  /**
+   * The {@code confirmed} property.
+   */
   @JsonProperty("confirmed")
   @Nullable
   public final ConfirmedEnum confirmed;
 
-  /** The {@code step} property. */
+  /**
+   * The {@code step} property.
+   */
   @JsonProperty("step")
   @Nullable
   public final Integer step;
 
-  /** The {@code fee} property. */
+  /**
+   * The {@code fee} property.
+   */
   @JsonProperty("fee")
   @Nullable
   public final BigDecimal fee;
 
-  /** The {@code codes} property. */
+  /**
+   * The {@code codes} property.
+   */
   @JsonProperty("codes")
   @Nullable
   public final List<String> codes;
 
-  /** The {@code limits} property. */
+  /**
+   * The {@code limits} property.
+   */
   @JsonProperty("limits")
   @Nullable
   public final Map<String, Integer> limits;
 
-  /** The {@code tier} property. */
+  /**
+   * The {@code tier} property.
+   */
   @JsonProperty("tier")
   @Nullable
   public final AllowanceTier tier;
 
-  /** The {@code parts} property. */
+  /**
+   * The {@code parts} property.
+   */
   @JsonProperty("parts")
   @Nullable
   public final List<AllowanceTier> parts;
 
-  /** The {@code rows} property. */
+  /**
+   * The {@code rows} property.
+   */
   @JsonProperty("rows")
   @Nullable
   public final List<List<AllowanceTier>> rows;
 
-  /** The {@code byGroup} property. */
+  /**
+   * The {@code byGroup} property.
+   */
   @JsonProperty("byGroup")
   @Nullable
   public final Map<String, List<AllowanceTier>> byGroup;
 
-  /** The {@code reference} property. */
+  /**
+   * The {@code reference} property.
+   */
   @JsonProperty("reference")
   @Nullable
   public final Reference reference;
 
-  /** The {@code referencesByName} property. */
+  /**
+   * The {@code referencesByName} property.
+   */
   @JsonProperty("referencesByName")
   @Nullable
   public final Map<String, Reference> referencesByName;
 
-  /** The {@code badges} property. */
+  /**
+   * The {@code badges} property.
+   */
   @JsonProperty("badges")
   @Nullable
   public final Set<AllowanceBadge> badges;
@@ -331,46 +367,42 @@ public class Allowance {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Allowance(Builder builder) {
     builder.requireNullableProperties();
-    this.label = builder.label;
-    this.count = builder.count;
-    this.ratio = builder.ratio;
-    this.grade = builder.grade;
-    this.offset = builder.offset;
-    this.weight = builder.weight;
-    this.confirmed = builder.confirmed;
-    this.step = builder.step;
-    this.fee = builder.fee;
+    this.label =
+        builder.label;
+    this.count =
+        builder.count;
+    this.ratio =
+        builder.ratio;
+    this.grade =
+        builder.grade;
+    this.offset =
+        builder.offset;
+    this.weight =
+        builder.weight;
+    this.confirmed =
+        builder.confirmed;
+    this.step =
+        builder.step;
+    this.fee =
+        builder.fee;
     this.codes =
-        builder.codes == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.codes));
+        builder.codes == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.codes));
     this.limits =
-        builder.limits == null
-            ? null
-            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.limits));
-    this.tier = builder.tier;
+        builder.limits == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.limits));
+    this.tier =
+        builder.tier;
     this.parts =
-        builder.parts == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.parts));
+        builder.parts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.parts));
     this.rows =
-        builder.rows == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.rows));
+        builder.rows == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.rows));
     this.byGroup =
-        builder.byGroup == null
-            ? null
-            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.byGroup));
-    this.reference = builder.reference;
+        builder.byGroup == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.byGroup));
+    this.reference =
+        builder.reference;
     this.referencesByName =
-        builder.referencesByName == null
-            ? null
-            : java.util.Collections.unmodifiableMap(
-                new java.util.LinkedHashMap<>(builder.referencesByName));
+        builder.referencesByName == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.referencesByName));
     this.badges =
-        builder.badges == null
-            ? null
-            : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(builder.badges));
+        builder.badges == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(builder.badges));
   }
 
   /**
@@ -383,8 +415,8 @@ public class Allowance {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -557,10 +589,7 @@ public class Allowance {
      */
     @JsonProperty("codes")
     public Builder codes(@Nullable List<String> codes) {
-      this.codes =
-          codes == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(codes));
+      this.codes = codes == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(codes));
       return this;
     }
 
@@ -572,10 +601,7 @@ public class Allowance {
      */
     @JsonProperty("limits")
     public Builder limits(@Nullable Map<String, Integer> limits) {
-      this.limits =
-          limits == null
-              ? null
-              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(limits));
+      this.limits = limits == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(limits));
       return this;
     }
 
@@ -599,10 +625,7 @@ public class Allowance {
      */
     @JsonProperty("parts")
     public Builder parts(@Nullable List<AllowanceTier> parts) {
-      this.parts =
-          parts == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(parts));
+      this.parts = parts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(parts));
       return this;
     }
 
@@ -614,10 +637,7 @@ public class Allowance {
      */
     @JsonProperty("rows")
     public Builder rows(@Nullable List<List<AllowanceTier>> rows) {
-      this.rows =
-          rows == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(rows));
+      this.rows = rows == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(rows));
       return this;
     }
 
@@ -629,10 +649,7 @@ public class Allowance {
      */
     @JsonProperty("byGroup")
     public Builder byGroup(@Nullable Map<String, List<AllowanceTier>> byGroup) {
-      this.byGroup =
-          byGroup == null
-              ? null
-              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(byGroup));
+      this.byGroup = byGroup == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(byGroup));
       return this;
     }
 
@@ -656,11 +673,7 @@ public class Allowance {
      */
     @JsonProperty("referencesByName")
     public Builder referencesByName(@Nullable Map<String, Reference> referencesByName) {
-      this.referencesByName =
-          referencesByName == null
-              ? null
-              : java.util.Collections.unmodifiableMap(
-                  new java.util.LinkedHashMap<>(referencesByName));
+      this.referencesByName = referencesByName == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(referencesByName));
       return this;
     }
 
@@ -672,15 +685,13 @@ public class Allowance {
      */
     @JsonProperty("badges")
     public Builder badges(@Nullable Set<AllowanceBadge> badges) {
-      this.badges =
-          badges == null
-              ? null
-              : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(badges));
+      this.badges = badges == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(badges));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -707,48 +718,12 @@ public class Allowance {
     if (!(o instanceof Allowance other)) {
       return false;
     }
-    return java.util.Objects.equals(this.label, other.label)
-        && java.util.Objects.equals(this.count, other.count)
-        && java.util.Objects.equals(this.ratio, other.ratio)
-        && java.util.Objects.equals(this.grade, other.grade)
-        && java.util.Objects.equals(this.offset, other.offset)
-        && java.util.Objects.equals(this.weight, other.weight)
-        && java.util.Objects.equals(this.confirmed, other.confirmed)
-        && java.util.Objects.equals(this.step, other.step)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.fee, other.fee)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.codes, other.codes)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.limits, other.limits)
-        && java.util.Objects.equals(this.tier, other.tier)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.parts, other.parts)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.rows, other.rows)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.byGroup, other.byGroup)
-        && java.util.Objects.equals(this.reference, other.reference)
-        && com.example.petstore.ObjectSerializer.structuralEquals(
-            this.referencesByName, other.referencesByName)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.badges, other.badges);
+    return java.util.Objects.equals(this.label, other.label) && java.util.Objects.equals(this.count, other.count) && java.util.Objects.equals(this.ratio, other.ratio) && java.util.Objects.equals(this.grade, other.grade) && java.util.Objects.equals(this.offset, other.offset) && java.util.Objects.equals(this.weight, other.weight) && java.util.Objects.equals(this.confirmed, other.confirmed) && java.util.Objects.equals(this.step, other.step) && com.example.petstore.ObjectSerializer.structuralEquals(this.fee, other.fee) && com.example.petstore.ObjectSerializer.structuralEquals(this.codes, other.codes) && com.example.petstore.ObjectSerializer.structuralEquals(this.limits, other.limits) && java.util.Objects.equals(this.tier, other.tier) && com.example.petstore.ObjectSerializer.structuralEquals(this.parts, other.parts) && com.example.petstore.ObjectSerializer.structuralEquals(this.rows, other.rows) && com.example.petstore.ObjectSerializer.structuralEquals(this.byGroup, other.byGroup) && java.util.Objects.equals(this.reference, other.reference) && com.example.petstore.ObjectSerializer.structuralEquals(this.referencesByName, other.referencesByName) && com.example.petstore.ObjectSerializer.structuralEquals(this.badges, other.badges);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        label,
-        count,
-        ratio,
-        grade,
-        offset,
-        weight,
-        confirmed,
-        step,
-        com.example.petstore.ObjectSerializer.structuralHashCode(fee),
-        com.example.petstore.ObjectSerializer.structuralHashCode(codes),
-        com.example.petstore.ObjectSerializer.structuralHashCode(limits),
-        tier,
-        com.example.petstore.ObjectSerializer.structuralHashCode(parts),
-        com.example.petstore.ObjectSerializer.structuralHashCode(rows),
-        com.example.petstore.ObjectSerializer.structuralHashCode(byGroup),
-        reference,
-        com.example.petstore.ObjectSerializer.structuralHashCode(referencesByName),
-        com.example.petstore.ObjectSerializer.structuralHashCode(badges));
+    return java.util.Objects.hash(label, count, ratio, grade, offset, weight, confirmed, step, com.example.petstore.ObjectSerializer.structuralHashCode(fee), com.example.petstore.ObjectSerializer.structuralHashCode(codes), com.example.petstore.ObjectSerializer.structuralHashCode(limits), tier, com.example.petstore.ObjectSerializer.structuralHashCode(parts), com.example.petstore.ObjectSerializer.structuralHashCode(rows), com.example.petstore.ObjectSerializer.structuralHashCode(byGroup), reference, com.example.petstore.ObjectSerializer.structuralHashCode(referencesByName), com.example.petstore.ObjectSerializer.structuralHashCode(badges));
   }
 
   @Override
@@ -769,11 +744,9 @@ public class Allowance {
     sb.append(", tier=").append(tier);
     sb.append(", parts=").append(com.example.petstore.ObjectSerializer.structuralToString(parts));
     sb.append(", rows=").append(com.example.petstore.ObjectSerializer.structuralToString(rows));
-    sb.append(", byGroup=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(byGroup));
+    sb.append(", byGroup=").append(com.example.petstore.ObjectSerializer.structuralToString(byGroup));
     sb.append(", reference=").append(reference);
-    sb.append(", referencesByName=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(referencesByName));
+    sb.append(", referencesByName=").append(com.example.petstore.ObjectSerializer.structuralToString(referencesByName));
     sb.append(", badges=").append(com.example.petstore.ObjectSerializer.structuralToString(badges));
     sb.append("}");
     return sb.toString();

@@ -30,13 +30,8 @@ impl<'de> serde::Deserialize<'de> for CountShelvesResponse {
         if let Some(value) = crate::object_serializer::matching_json_text::<ShelfCounts>(&text) {
             return Ok(CountShelvesResponse::ShelfCounts(value));
         }
-        if let Some(value) = crate::object_serializer::matching_json_text::<
-            std::collections::HashMap<String, ShelfSlot>,
-        >(&text)
-        {
-            return Ok(CountShelvesResponse::StdCollectionsHashMapStringShelfSlot(
-                value,
-            ));
+        if let Some(value) = crate::object_serializer::matching_json_text::<std::collections::HashMap<String, ShelfSlot>>(&text) {
+            return Ok(CountShelvesResponse::StdCollectionsHashMapStringShelfSlot(value));
         }
         Err(D::Error::custom(
             "data did not match any variant of untagged enum CountShelvesResponse",
@@ -51,15 +46,11 @@ impl CountShelvesResponse {
     pub fn match_with<R>(
         &self,
         on_shelf_counts: impl FnOnce(&ShelfCounts) -> R,
-        on_std_collections_hash_map_string_shelf_slot: impl FnOnce(
-            &std::collections::HashMap<String, ShelfSlot>,
-        ) -> R,
+        on_std_collections_hash_map_string_shelf_slot: impl FnOnce(&std::collections::HashMap<String, ShelfSlot>) -> R,
     ) -> R {
         match self {
             CountShelvesResponse::ShelfCounts(value) => on_shelf_counts(value),
-            CountShelvesResponse::StdCollectionsHashMapStringShelfSlot(value) => {
-                on_std_collections_hash_map_string_shelf_slot(value)
-            }
+            CountShelvesResponse::StdCollectionsHashMapStringShelfSlot(value) => on_std_collections_hash_map_string_shelf_slot(value),
         }
     }
 }

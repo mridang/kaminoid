@@ -13,7 +13,9 @@ import '../object_serializer.dart';
 class ReservedWordFields {
   final String default_;
 
-  const ReservedWordFields({required this.default_});
+  const ReservedWordFields({
+    required this.default_,
+  });
 
   /// Creates a [ReservedWordFields] from a JSON map.
   factory ReservedWordFields.fromJson(Map<String, dynamic> json) {
@@ -26,9 +28,9 @@ class ReservedWordFields {
       throw missingField(json, 'default', 'ReservedWordFields');
     }
     try {
-      return ReservedWordFields(
-        default_: decodeAt('default', () => json['default'] as String),
-      );
+    return ReservedWordFields(
+      default_: decodeAt('default', () => json['default'] as String),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ReservedWordFields', e);
     }
@@ -46,8 +48,12 @@ class ReservedWordFields {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  ReservedWordFields copyWith({String? default_}) {
-    return ReservedWordFields(default_: default_ ?? this.default_);
+  ReservedWordFields copyWith({
+    String? default_,
+  }) {
+    return ReservedWordFields(
+      default_: default_ ?? this.default_,
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,7 +63,8 @@ class ReservedWordFields {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ReservedWordFields && default_ == other.default_;
+    return other is ReservedWordFields &&
+        default_ == other.default_;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

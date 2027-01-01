@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class DossierSigner {
   final String? initials;
 
-  const DossierSigner({this.initials});
+  const DossierSigner({
+    this.initials,
+  });
 
   /// Creates a [DossierSigner] from a JSON map.
   factory DossierSigner.fromJson(Map<String, dynamic> json) {
     try {
-      return DossierSigner(
-        initials: decodeAt('initials', () => json['initials'] as String?),
-      );
+    return DossierSigner(
+      initials: decodeAt('initials', () => json['initials'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierSigner', e);
     }
@@ -40,8 +42,12 @@ class DossierSigner {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  DossierSigner copyWith({Object? initials = copyUnset}) {
-    return DossierSigner(initials: copyField<String>(initials, this.initials));
+  DossierSigner copyWith({
+    Object? initials = copyUnset,
+  }) {
+    return DossierSigner(
+      initials: copyField<String>(initials, this.initials),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -51,7 +57,8 @@ class DossierSigner {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is DossierSigner && initials == other.initials;
+    return other is DossierSigner &&
+        initials == other.initials;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

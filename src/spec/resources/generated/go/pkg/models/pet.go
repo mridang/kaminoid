@@ -23,8 +23,8 @@ type PetStatusEnum string
 
 const (
 	PetStatusEnumAvailable PetStatusEnum = "available"
-	PetStatusEnumPending   PetStatusEnum = "pending"
-	PetStatusEnumSold      PetStatusEnum = "sold"
+	PetStatusEnumPending PetStatusEnum = "pending"
+	PetStatusEnumSold PetStatusEnum = "sold"
 )
 
 // AllPetStatusEnumValues returns all allowed values.
@@ -88,15 +88,15 @@ type Pet struct {
 	MicrochipId *int64 `json:"microchipId,omitempty"`
 	/* Name The pet's name. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. */
 	// Example: doggie
-	Name      string      `json:"name"`
-	Category  *Category   `json:"category,omitempty"`
+	Name string `json:"name"`
+	Category *Category `json:"category,omitempty"`
 	PhotoUrls Set[string] `json:"photoUrls"`
-	Tags      *[]Tag      `json:"tags,omitempty"`
+	Tags *[]Tag `json:"tags,omitempty"`
 	/* Status pet status in the store */
 	//
 	// Deprecated: This property is deprecated.
-	Status   *PetStatusEnum `json:"status,omitempty"`
-	Location *GeoPoint      `json:"location,omitempty"`
+	Status *PetStatusEnum `json:"status,omitempty"`
+	Location *GeoPoint `json:"location,omitempty"`
 	/* HomepageUrl Absolute URL to the pet's public profile page */
 	// Example: https://example.com/pets/fido
 	HomepageUrl *string `json:"homepageUrl,omitempty"`
@@ -294,7 +294,7 @@ func (o Pet) WithoutNickname() Pet {
 // NewPet creates a new Pet instance.
 func NewPet(name string, photoUrls Set[string]) *Pet {
 	return &Pet{
-		Name:      name,
+		Name: name,
 		PhotoUrls: photoUrls,
 	}
 }

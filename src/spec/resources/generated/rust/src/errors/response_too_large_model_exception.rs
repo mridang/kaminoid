@@ -13,9 +13,9 @@ use crate::api_http_response::ResponseHeaders;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::errors::api_exception::{ApiErrorInfo, ApiException};
-use crate::errors::ServerException;
+use crate::errors::api_exception::{ApiException, ApiErrorInfo};
 use crate::errors::ServiceUnavailableException;
+use crate::errors::ServerException;
 use crate::models::ResponseTooLarge;
 
 /// Error for a response whose body is a [`ResponseTooLarge`], declared under HTTP
@@ -55,14 +55,7 @@ impl ResponseTooLargeModelException {
         request_method: Option<&str>,
         request_path: Option<&str>,
     ) -> Box<dyn std::error::Error + Send + Sync> {
-        Self::from_described_response(
-            status_code,
-            headers,
-            body,
-            request_method,
-            request_path,
-            None,
-        )
+        Self::from_described_response(status_code, headers, body, request_method, request_path, None)
     }
 
     /// As [`from_error_response`](Self::from_error_response), with the description the
@@ -89,16 +82,12 @@ impl ResponseTooLargeModelException {
         if body.is_empty() {
             return ApiException::status_error(base);
         }
-        let error_body =
-            match crate::object_serializer::deserialize::<ResponseTooLarge>(body.as_bytes()) {
-                Ok(Some(decoded)) => decoded,
-                Ok(None) => return ApiException::status_error(base),
-                Err(cause) => return ApiException::status_error(base.with_cause(Arc::new(cause))),
-            };
-        let status_error: Option<ServiceUnavailableException> =
-            ServerException::try_from(base.clone())
-                .ok()
-                .and_then(|server_error| ServiceUnavailableException::try_from(server_error).ok());
+        let error_body = match crate::object_serializer::deserialize::<ResponseTooLarge>(body.as_bytes()) {
+            Ok(Some(decoded)) => decoded,
+            Ok(None) => return ApiException::status_error(base),
+            Err(cause) => return ApiException::status_error(base.with_cause(Arc::new(cause))),
+        };
+        let status_error: Option<ServiceUnavailableException> = ServerException::try_from(base.clone()).ok().and_then(|server_error| ServiceUnavailableException::try_from(server_error).ok());
         match status_error {
             Some(status_error) => Box::new(Self {
                 status_error,

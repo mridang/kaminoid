@@ -28,7 +28,8 @@ enum class ClientAuthMethod {
     internal fun formFields(
         clientId: String,
         clientSecret: String,
-    ): Map<String, String> = if (this == BODY) mapOf("client_id" to clientId, "client_secret" to clientSecret) else emptyMap()
+    ): Map<String, String> =
+        if (this == BODY) mapOf("client_id" to clientId, "client_secret" to clientSecret) else emptyMap()
 
     /**
      * The header that authenticates the client; none for [BODY]. RFC 6749 section 2.3.1: the

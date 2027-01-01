@@ -13,12 +13,16 @@ import '../object_serializer.dart';
 class Token {
   final String? token;
 
-  const Token({this.token});
+  const Token({
+    this.token,
+  });
 
   /// Creates a [Token] from a JSON map.
   factory Token.fromJson(Map<String, dynamic> json) {
     try {
-      return Token(token: decodeAt('token', () => json['token'] as String?));
+    return Token(
+      token: decodeAt('token', () => json['token'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Token', e);
     }
@@ -38,8 +42,12 @@ class Token {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Token copyWith({Object? token = copyUnset}) {
-    return Token(token: copyField<String>(token, this.token));
+  Token copyWith({
+    Object? token = copyUnset,
+  }) {
+    return Token(
+      token: copyField<String>(token, this.token),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -49,7 +57,8 @@ class Token {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Token && token == other.token;
+    return other is Token &&
+        token == other.token;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

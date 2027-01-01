@@ -26,11 +26,7 @@ fn default_availability() -> Option<Availability> {
 pub struct StockItem {
     #[serde(rename = "priority")]
     pub priority: Priority,
-    #[serde(
-        rename = "availability",
-        default = "default_availability",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "availability", default = "default_availability", skip_serializing_if = "Option::is_none")]
     pub availability: Option<Availability>,
     /// Quantity grid as an array of integer arrays
     #[serde(rename = "matrix", skip_serializing_if = "Option::is_none")]
@@ -39,7 +35,7 @@ pub struct StockItem {
 
 impl StockItem {
     /// Creates a new StockItem instance with required parameters.
-    pub fn new(priority: Priority) -> Self {
+    pub fn new(priority: Priority, ) -> Self {
         Self {
             priority,
             /* Optional enum field with a schema default: seed it with the

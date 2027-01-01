@@ -96,4 +96,5 @@ defmodule PetstoreClient.Models.CrewRoster do
       names: "[String.t()]"
     }
   end
+
 end

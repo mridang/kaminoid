@@ -15,7 +15,10 @@ class TicketKeyProof {
 
   final String signature;
 
-  const TicketKeyProof({this.method = 'key', required this.signature});
+  const TicketKeyProof({
+    this.method = 'key',
+    required this.signature,
+  });
 
   /// Creates a [TicketKeyProof] from a JSON map.
   factory TicketKeyProof.fromJson(Map<String, dynamic> json) {
@@ -43,10 +46,10 @@ class TicketKeyProof {
       throw missingField(json, 'signature', 'TicketKeyProof');
     }
     try {
-      return TicketKeyProof(
-        method: decodeAt('method', () => json['method'] as String),
-        signature: decodeAt('signature', () => json['signature'] as String),
-      );
+    return TicketKeyProof(
+      method: decodeAt('method', () => json['method'] as String),
+      signature: decodeAt('signature', () => json['signature'] as String),
+    );
     } on TypeError catch (e) {
       throw invalidValue('TicketKeyProof', e);
     }
@@ -65,7 +68,10 @@ class TicketKeyProof {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  TicketKeyProof copyWith({String? method, String? signature}) {
+  TicketKeyProof copyWith({
+    String? method,
+    String? signature,
+  }) {
     return TicketKeyProof(
       method: method ?? this.method,
       signature: signature ?? this.signature,

@@ -77,9 +77,7 @@ impl<'de> serde::Deserialize<'de> for SlotChoice2 {
         if let Some(variant) = crate::object_serializer::matching_json_text::<SlotChoice>(&text) {
             composite.slot_choice = Some(variant);
         }
-        if let Some(variant) =
-            crate::object_serializer::matching_json_text::<crate::json_value::JsonValue>(&text)
-        {
+        if let Some(variant) = crate::object_serializer::matching_json_text::<crate::json_value::JsonValue>(&text) {
             composite.crate_json_value_json_value = Some(variant);
         }
         if !composite.matches_any() {

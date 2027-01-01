@@ -20,8 +20,10 @@ pub struct LabelNot {
 
 impl LabelNot {
     /// Creates a new LabelNot instance with required parameters.
-    pub fn new(not: Box<LabelFilter>) -> Self {
-        Self { not }
+    pub fn new(not: Box<LabelFilter>, ) -> Self {
+        Self {
+            not,
+        }
     }
 
     /// Returns this value with `not` replaced, every other field kept.

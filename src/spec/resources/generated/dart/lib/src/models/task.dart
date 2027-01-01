@@ -13,12 +13,16 @@ import '../object_serializer.dart';
 class Task {
   final String? title;
 
-  const Task({this.title});
+  const Task({
+    this.title,
+  });
 
   /// Creates a [Task] from a JSON map.
   factory Task.fromJson(Map<String, dynamic> json) {
     try {
-      return Task(title: decodeAt('title', () => json['title'] as String?));
+    return Task(
+      title: decodeAt('title', () => json['title'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Task', e);
     }
@@ -38,8 +42,12 @@ class Task {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Task copyWith({Object? title = copyUnset}) {
-    return Task(title: copyField<String>(title, this.title));
+  Task copyWith({
+    Object? title = copyUnset,
+  }) {
+    return Task(
+      title: copyField<String>(title, this.title),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -49,7 +57,8 @@ class Task {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Task && title == other.title;
+    return other is Task &&
+        title == other.title;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

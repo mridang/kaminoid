@@ -13,8 +13,8 @@ package models
 
 // Audit is a model class generated from the OpenAPI schema.
 type Audit struct {
-	Tags  *[]string `json:"tags,omitempty"`
-	Score *int32    `json:"score,omitempty"`
+	Tags *[]string `json:"tags,omitempty"`
+	Score *int32 `json:"score,omitempty"`
 	/* Payload Content media type: application/json */
 	Payload *string `json:"payload,omitempty"`
 }
@@ -76,7 +76,8 @@ func (o Audit) WithoutPayload() Audit {
 
 // NewAudit creates a new Audit instance.
 func NewAudit() *Audit {
-	return &Audit{}
+	return &Audit{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

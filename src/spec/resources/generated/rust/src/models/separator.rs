@@ -49,9 +49,7 @@ impl<'de> serde::Deserialize<'de> for Separator {
             "@@" => Ok(Separator::VALUE00400040),
             "a-b" => Ok(Separator::AB),
             "a_b" => Ok(Separator::AB2),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum Separator"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Separator"))),
         }
     }
 }

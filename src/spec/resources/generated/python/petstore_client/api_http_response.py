@@ -9,21 +9,9 @@
 
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import (
-    Dict,
-    Iterable,
-    Iterator,
-    List,
-    Mapping,
-    Optional,
-    Tuple,
-    TypeVar,
-    Union,
-    overload,
-)
+from typing import Dict, Iterable, Iterator, List, Mapping, Optional, Tuple, TypeVar, Union, overload
 
-_T = TypeVar("_T")
-
+_T = TypeVar('_T')
 
 class ResponseHeaders:
     """The response headers: every value of every name, in the order received.
@@ -35,11 +23,9 @@ class ResponseHeaders:
     immutable.
     """
 
-    __slots__ = ("_lines",)
+    __slots__ = ('_lines',)
 
-    def __init__(
-        self, lines: Union[Mapping[str, str], Iterable[Tuple[str, str]]] = ()
-    ) -> None:
+    def __init__(self, lines: Union[Mapping[str, str], Iterable[Tuple[str, str]]] = ()) -> None:
         """Build the container from ``(name, value)`` pairs, one per header line, or from a
         mapping of single-line headers."""
         pairs = lines.items() if isinstance(lines, Mapping) else lines
@@ -76,8 +62,7 @@ class ResponseHeaders:
         return len(self._lines)
 
     def __repr__(self) -> str:
-        return f"ResponseHeaders({dict(self._lines)!r})"
-
+        return f'ResponseHeaders({dict(self._lines)!r})'
 
 @dataclass(frozen=True)
 class ApiHttpResponse:

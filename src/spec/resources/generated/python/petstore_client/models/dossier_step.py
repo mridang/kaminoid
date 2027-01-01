@@ -9,45 +9,42 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import List, Optional, Union
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class DossierStepEffectEnum(str, Enum):
     """DossierStep - effect"""
 
-    ATTACH = "attach"
-    DETACH = "detach"
+    ATTACH = 'attach'
+    DETACH = 'detach'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class DossierStep(ApiModel):
     """
     DossierStep
     """
 
-    outputs: Optional[List[StrictStr]] = Field(
-        default=None, alias="outputs", description="What the step produces"
-    )
-    gate: Optional[DossierStepGate] = Field(default=None, alias="gate")
-    effect: Optional[DossierStepEffectEnum] = Field(
-        default=None, alias="effect", description="What the step does"
-    )
-    kind: Optional[DossierStepKind] = Field(default=None, alias="kind")
-    verdict: Optional[DossierVerdict] = Field(default=None, alias="verdict")
-    phase: Optional[DossierStepKind] = Field(default=None, alias="phase")
-    labels: Optional[List[StrictStr]] = Field(default=None, alias="labels")
-    mode: Optional[DossierMode] = Field(
-        default_factory=lambda: DossierMode.DEFAULT, alias="mode"
-    )
-    tag: Optional[DossierTag] = Field(default=None, alias="tag")
+    outputs: Optional[List[StrictStr]] = Field(default=None, alias='outputs', description="What the step produces")
+    gate: Optional[DossierStepGate] = Field(default=None, alias='gate')
+    effect: Optional[DossierStepEffectEnum] = Field(default=None, alias='effect', description="What the step does")
+    kind: Optional[DossierStepKind] = Field(default=None, alias='kind')
+    verdict: Optional[DossierVerdict] = Field(default=None, alias='verdict')
+    phase: Optional[DossierStepKind] = Field(default=None, alias='phase')
+    labels: Optional[List[StrictStr]] = Field(default=None, alias='labels')
+    mode: Optional[DossierMode] = Field(default_factory=lambda: DossierMode.DEFAULT, alias='mode')
+    tag: Optional[DossierTag] = Field(default=None, alias='tag')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -62,7 +59,6 @@ class DossierStep(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
@@ -70,17 +66,17 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.dossier_tag import DossierTagDict
 
 DossierStepDict = typing.TypedDict(
-    "DossierStepDict",
+    'DossierStepDict',
     {
-        "outputs": "Optional[List[StrictStr]]",
-        "gate": "Optional[Union[DossierStepGate, DossierStepGateDict]]",
-        "effect": "Optional[DossierStepEffectEnum]",
-        "kind": "Optional[DossierStepKind]",
-        "verdict": "Optional[DossierVerdict]",
-        "phase": "Optional[DossierStepKind]",
-        "labels": "Optional[List[StrictStr]]",
-        "mode": "Optional[DossierMode]",
-        "tag": "Optional[Union[DossierTag, DossierTagDict]]",
+        'outputs': 'Optional[List[StrictStr]]',
+        'gate': 'Optional[Union[DossierStepGate, DossierStepGateDict]]',
+        'effect': 'Optional[DossierStepEffectEnum]',
+        'kind': 'Optional[DossierStepKind]',
+        'verdict': 'Optional[DossierVerdict]',
+        'phase': 'Optional[DossierStepKind]',
+        'labels': 'Optional[List[StrictStr]]',
+        'mode': 'Optional[DossierMode]',
+        'tag': 'Optional[Union[DossierTag, DossierTagDict]]',
     },
     total=False,
 )

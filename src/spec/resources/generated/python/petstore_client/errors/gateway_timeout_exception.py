@@ -12,7 +12,6 @@ from typing import Any, Optional
 from petstore_client.api_http_response import ResponseHeaders
 from petstore_client.errors.server_exception import ServerException
 
-
 class GatewayTimeoutException(ServerException):
     """Exception for HTTP 504 Gateway Timeout."""
 
@@ -26,13 +25,4 @@ class GatewayTimeoutException(ServerException):
         request_method: Optional[str] = None,
         request_path: Optional[str] = None,
     ) -> None:
-        super().__init__(
-            status_code=504,
-            message=message,
-            response_headers=response_headers,
-            response_body=response_body,
-            error_body=error_body,
-            cause=cause,
-            request_method=request_method,
-            request_path=request_path,
-        )
+        super().__init__(status_code=504, message=message, response_headers=response_headers, response_body=response_body, error_body=error_body, cause=cause, request_method=request_method, request_path=request_path)

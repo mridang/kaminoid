@@ -11,147 +11,146 @@ import Foundation
 
 /// One of the success responses of auditShelves.
 public struct AuditShelvesResponse: Codable, @unchecked Sendable {
-  private let _value: Any
+    private let _value: Any
 
-  /// Wraps a `[ShelfSlot]` as this union's value, so a request body can be
-  /// built in code and not only decoded from JSON.
-  public init(_ value: [ShelfSlot]) {
-    self._value = value
-  }
-
-  /// Wraps a `[String: AnyCodable]` as this union's value, so a request body can be
-  /// built in code and not only decoded from JSON.
-  public init(_ value: [String: AnyCodable]) {
-    self._value = value
-  }
-
-  /// Wraps a `[ShelfSlot]` as this union's value; the named form of `init(_:)`.
-  public static func fromShelfSlotList(_ value: [ShelfSlot]) -> AuditShelvesResponse {
-    return AuditShelvesResponse(value)
-  }
-
-  /// Whether this union holds a `[ShelfSlot]`.
-  public var isShelfSlotList: Bool {
-    return _value is [ShelfSlot]
-  }
-
-  /// The held value as a `[ShelfSlot]`, or nil when this union holds another variant.
-  public var asShelfSlotList: [ShelfSlot]? {
-    return _value as? [ShelfSlot]
-  }
-
-  /// Wraps a `[String: AnyCodable]` as this union's value; the named form of `init(_:)`.
-  public static func fromStringAnyCodableMap(_ value: [String: AnyCodable]) -> AuditShelvesResponse
-  {
-    return AuditShelvesResponse(value)
-  }
-
-  /// Whether this union holds a `[String: AnyCodable]`.
-  public var isStringAnyCodableMap: Bool {
-    return _value is [String: AnyCodable]
-  }
-
-  /// The held value as a `[String: AnyCodable]`, or nil when this union holds another variant.
-  public var asStringAnyCodableMap: [String: AnyCodable]? {
-    return _value as? [String: AnyCodable]
-  }
-
-  /// Calls the function of the variant this union holds and returns its result.
-  /// There is one function per variant, so a variant that the document gains
-  /// later is a compile error here and never a case that is silently missed.
-  /// The first declared variant that holds is the one called.
-  ///
-  /// - Parameters:
-  ///   - onShelfSlotList: Called with a `[ShelfSlot]`.
-  ///   - onStringAnyCodableMap: Called with a `[String: AnyCodable]`.
-  /// - Returns: What the called function returned.
-  /// - Throws: What the called function threw.
-  public func match<R>(
-    onShelfSlotList: ([ShelfSlot]) throws -> R,
-    onStringAnyCodableMap: ([String: AnyCodable]) throws -> R
-  ) rethrows -> R {
-    if let value = asShelfSlotList {
-      return try onShelfSlotList(value)
+    /// Wraps a `[ShelfSlot]` as this union's value, so a request body can be
+    /// built in code and not only decoded from JSON.
+    public init(_ value: [ShelfSlot]) {
+        self._value = value
     }
-    if let value = asStringAnyCodableMap {
-      return try onStringAnyCodableMap(value)
-    }
-    preconditionFailure("The AuditShelvesResponse union holds no declared variant")
-  }
 
-  public init(from decoder: Decoder) throws {
-    let container = try decoder.singleValueContainer()
-    let data = try container.decode(AnyCodable.self)
-    let rawData = try ObjectSerializer.encodeToData(data)
-
-    /* Try each oneOf type in declaration order */
-    if let v = try? ObjectSerializer.decodeFromData(rawData, as: [ShelfSlot].self) {
-      self._value = v
-      return
+    /// Wraps a `[String: AnyCodable]` as this union's value, so a request body can be
+    /// built in code and not only decoded from JSON.
+    public init(_ value: [String: AnyCodable]) {
+        self._value = value
     }
-    if let v = try? ObjectSerializer.decodeFromData(rawData, as: [String: AnyCodable].self) {
-      self._value = v
-      return
-    }
-    throw DecodingError.dataCorrupted(
-      DecodingError.Context(
-        codingPath: decoder.codingPath,
-        debugDescription: "Data does not match any oneOf schemas for AuditShelvesResponse"
-      )
-    )
-  }
 
-  public func encode(to encoder: Encoder) throws {
-    var container = encoder.singleValueContainer()
-    /* A `format: byte` variant is represented as Data (scalar) or [Data]
-       (array). Encoding Data through its own Encodable conformance
-       (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
-       encoder's base64 data strategy. Routing it through the single-value
-       container instead applies the configured .base64 strategy, so a byte
-       variant rides the wire as a base64 string (and an array of byte values
-       as an array of base64 strings), matching the bare format:byte field. */
-    switch _value {
-    case let bytes as Data:
-      try container.encode(bytes)
-    case let byteArrays as [Data]:
-      try container.encode(byteArrays)
-    case let encodable as Encodable:
-      try encodable.encode(to: encoder)
-    default:
-      throw EncodingError.invalidValue(
-        self,
-        EncodingError.Context(
-          codingPath: encoder.codingPath,
-          debugDescription: "AuditShelvesResponse holds no value and cannot be encoded"
+    /// Wraps a `[ShelfSlot]` as this union's value; the named form of `init(_:)`.
+    public static func fromShelfSlotList(_ value: [ShelfSlot]) -> AuditShelvesResponse {
+        return AuditShelvesResponse(value)
+    }
+
+    /// Whether this union holds a `[ShelfSlot]`.
+    public var isShelfSlotList: Bool {
+        return _value is [ShelfSlot]
+    }
+
+    /// The held value as a `[ShelfSlot]`, or nil when this union holds another variant.
+    public var asShelfSlotList: [ShelfSlot]? {
+        return _value as? [ShelfSlot]
+    }
+
+    /// Wraps a `[String: AnyCodable]` as this union's value; the named form of `init(_:)`.
+    public static func fromStringAnyCodableMap(_ value: [String: AnyCodable]) -> AuditShelvesResponse {
+        return AuditShelvesResponse(value)
+    }
+
+    /// Whether this union holds a `[String: AnyCodable]`.
+    public var isStringAnyCodableMap: Bool {
+        return _value is [String: AnyCodable]
+    }
+
+    /// The held value as a `[String: AnyCodable]`, or nil when this union holds another variant.
+    public var asStringAnyCodableMap: [String: AnyCodable]? {
+        return _value as? [String: AnyCodable]
+    }
+
+    /// Calls the function of the variant this union holds and returns its result.
+    /// There is one function per variant, so a variant that the document gains
+    /// later is a compile error here and never a case that is silently missed.
+    /// The first declared variant that holds is the one called.
+    ///
+    /// - Parameters:
+    ///   - onShelfSlotList: Called with a `[ShelfSlot]`.
+    ///   - onStringAnyCodableMap: Called with a `[String: AnyCodable]`.
+    /// - Returns: What the called function returned.
+    /// - Throws: What the called function threw.
+    public func match<R>(
+        onShelfSlotList: ([ShelfSlot]) throws -> R,
+        onStringAnyCodableMap: ([String: AnyCodable]) throws -> R
+    ) rethrows -> R {
+        if let value = asShelfSlotList {
+            return try onShelfSlotList(value)
+        }
+        if let value = asStringAnyCodableMap {
+            return try onStringAnyCodableMap(value)
+        }
+        preconditionFailure("The AuditShelvesResponse union holds no declared variant")
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let data = try container.decode(AnyCodable.self)
+        let rawData = try ObjectSerializer.encodeToData(data)
+
+        /* Try each oneOf type in declaration order */
+        if let v = try? ObjectSerializer.decodeFromData(rawData, as: [ShelfSlot].self) {
+            self._value = v
+            return
+        }
+        if let v = try? ObjectSerializer.decodeFromData(rawData, as: [String: AnyCodable].self) {
+            self._value = v
+            return
+        }
+        throw DecodingError.dataCorrupted(
+            DecodingError.Context(
+                codingPath: decoder.codingPath,
+                debugDescription: "Data does not match any oneOf schemas for AuditShelvesResponse"
+            )
         )
-      )
     }
-  }
 
-  /// Returns the matched value of the union type.
-  public func actualInstance() -> Any {
-    return _value
-  }
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        /* A `format: byte` variant is represented as Data (scalar) or [Data]
+           (array). Encoding Data through its own Encodable conformance
+           (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
+           encoder's base64 data strategy. Routing it through the single-value
+           container instead applies the configured .base64 strategy, so a byte
+           variant rides the wire as a base64 string (and an array of byte values
+           as an array of base64 strings), matching the bare format:byte field. */
+        switch _value {
+        case let bytes as Data:
+            try container.encode(bytes)
+        case let byteArrays as [Data]:
+            try container.encode(byteArrays)
+        case let encodable as Encodable:
+            try encodable.encode(to: encoder)
+        default:
+            throw EncodingError.invalidValue(
+                self,
+                EncodingError.Context(
+                    codingPath: encoder.codingPath,
+                    debugDescription: "AuditShelvesResponse holds no value and cannot be encoded"
+                )
+            )
+        }
+    }
 
-  /// Returns the matched value cast to the specified type.
-  public func actualInstance<T>(as type: T.Type) -> T? {
-    return _value as? T
-  }
+    /// Returns the matched value of the union type.
+    public func actualInstance() -> Any {
+        return _value
+    }
+
+    /// Returns the matched value cast to the specified type.
+    public func actualInstance<T>(as type: T.Type) -> T? {
+        return _value as? T
+    }
 }
 
 /* Union wrappers compare by value: two wrappers are equal when they encode to
    the same canonical JSON, and hash the same bytes. */
 extension AuditShelvesResponse: Hashable {
-  private var canonicalJson: Data? {
-    return try? ObjectSerializer.encodeToData(self)
-  }
+    private var canonicalJson: Data? {
+        return try? ObjectSerializer.encodeToData(self)
+    }
 
-  public static func == (lhs: AuditShelvesResponse, rhs: AuditShelvesResponse) -> Bool {
-    guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
-    return left == right
-  }
+    public static func == (lhs: AuditShelvesResponse, rhs: AuditShelvesResponse) -> Bool {
+        guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
+        return left == right
+    }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(canonicalJson)
-  }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(canonicalJson)
+    }
 }

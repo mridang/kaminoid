@@ -19,7 +19,9 @@ pub struct Label {
 impl Label {
     /// Creates a new Label instance with required parameters.
     pub fn new() -> Self {
-        Self { text: None }
+        Self {
+            text: None,
+        }
     }
 
     /// Returns this value with `text` replaced, every other field kept.

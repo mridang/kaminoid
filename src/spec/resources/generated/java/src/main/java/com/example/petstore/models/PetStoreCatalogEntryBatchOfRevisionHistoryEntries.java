@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,16 +14,16 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** PetStoreCatalogEntryBatchOfRevisionHistoryEntries. */
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-    builder = PetStoreCatalogEntryBatchOfRevisionHistoryEntries.Builder.class)
+
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PetStoreCatalogEntryBatchOfRevisionHistoryEntries.Builder.class)
 public class PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
 
-  /** The {@code entries} property. */
+  /**
+   * The {@code entries} property.
+   */
   @JsonProperty("entries")
   @Nullable
-  public final List<
-          PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields>
-      entries;
+  public final List<PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields> entries;
 
   /** Creates an instance with every property at its default. */
   public PetStoreCatalogEntryBatchOfRevisionHistoryEntries() {
@@ -37,9 +36,7 @@ public class PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
   private PetStoreCatalogEntryBatchOfRevisionHistoryEntries(Builder builder) {
     builder.requireNullableProperties();
     this.entries =
-        builder.entries == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.entries));
+        builder.entries == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.entries));
   }
 
   /**
@@ -52,8 +49,8 @@ public class PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -63,10 +60,7 @@ public class PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
     return builder;
   }
 
-  /**
-   * Builds PetStoreCatalogEntryBatchOfRevisionHistoryEntries instances; it is also what
-   * deserialization populates.
-   */
+  /** Builds PetStoreCatalogEntryBatchOfRevisionHistoryEntries instances; it is also what deserialization populates. */
   @com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder(withPrefix = "")
   @com.fasterxml.jackson.annotation.JsonAutoDetect(
       fieldVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE,
@@ -75,10 +69,7 @@ public class PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
       setterVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE,
       creatorVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
   public static final class Builder {
-    @Nullable
-    private List<
-            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields>
-        entries;
+    @Nullable private List<PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields> entries;
 
     private Builder() {}
 
@@ -89,20 +80,14 @@ public class PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
      * @return this builder
      */
     @JsonProperty("entries")
-    public Builder entries(
-        @Nullable
-            List<
-                    PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields>
-                entries) {
-      this.entries =
-          entries == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(entries));
+    public Builder entries(@Nullable List<PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields> entries) {
+      this.entries = entries == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(entries));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -134,8 +119,7 @@ public class PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        com.example.petstore.ObjectSerializer.structuralHashCode(entries));
+    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(entries));
   }
 
   @Override

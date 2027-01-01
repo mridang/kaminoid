@@ -39,9 +39,7 @@ impl<'de> serde::Deserialize<'de> for FulfilmentState {
         match value.as_str() {
             "pending" => Ok(FulfilmentState::Pending),
             "shipped" => Ok(FulfilmentState::Shipped),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum FulfilmentState"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum FulfilmentState"))),
         }
     }
 }
@@ -49,6 +47,9 @@ impl<'de> serde::Deserialize<'de> for FulfilmentState {
 impl FulfilmentState {
     /// Returns all allowed values of FulfilmentState.
     pub fn all_values() -> Vec<FulfilmentState> {
-        vec![FulfilmentState::Pending, FulfilmentState::Shipped]
+        vec![
+            FulfilmentState::Pending,
+            FulfilmentState::Shipped,
+        ]
     }
 }

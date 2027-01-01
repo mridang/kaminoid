@@ -31,11 +31,7 @@ public class OAuth2PasswordAuthenticatorTest
         public List<(Uri Url, string? Body)> Requests { get; } = new();
 
         public global::System.Threading.Tasks.Task<ApiHttpResponse> SendRequestAsync(
-            string method,
-            Uri url,
-            Dictionary<string, string> headers,
-            object? body
-        )
+            string method, Uri url, Dictionary<string, string> headers, object? body)
         {
             Requests.Add((url, body?.ToString()));
             LastUrl = url;
@@ -56,42 +52,21 @@ public class OAuth2PasswordAuthenticatorTest
             new Uri("https://auth.example.com/token"),
             "testuser",
             "testpass",
-            Scopes
-        );
+            Scopes);
     }
 
-    [Theory(
-        DisplayName = "a client id, client secret, username or password with a control character is refused when the authenticator is built"
-    )]
+    [Theory(DisplayName = "a client id, client secret, username or password with a control character is refused when the authenticator is built")]
     [Trait("bhv", "authoauthtwopassword951")]
     [InlineData("a\r\nb", "secret", "user", "pass", "client id")]
     [InlineData("id", "a\nb", "user", "pass", "client secret")]
     [InlineData("id", "secret", "a\0b", "pass", "username")]
     [InlineData("id", "secret", "user", "a\r\nb", "password")]
-    public void AClientIdClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(
-        string id,
-        string secret,
-        string username,
-        string password,
-        string credential
-    )
+    public void AClientIdClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(string id, string secret, string username, string password, string credential)
     {
-        var refused = Assert.Throws<ArgumentException>(() =>
-            new OAuth2PasswordAuthenticator(
-                "https://api.example.com",
-                id,
-                secret,
-                new Uri("https://auth.example.com/token"),
-                username,
-                password,
-                Scopes
-            )
-        );
+        var refused = Assert.Throws<ArgumentException>(() => new OAuth2PasswordAuthenticator(
+            "https://api.example.com", id, secret, new Uri("https://auth.example.com/token"), username, password, Scopes));
 
-        Assert.Equal(
-            $"OAuth2 {credential} must not contain CR, LF, or NUL characters",
-            refused.Message
-        );
+        Assert.Equal($"OAuth2 {credential} must not contain CR, LF, or NUL characters", refused.Message);
     }
 
     [Fact(DisplayName = "invalidate access token keeps the refresh token and refreshes with it")]
@@ -99,16 +74,11 @@ public class OAuth2PasswordAuthenticatorTest
     public async global::System.Threading.Tasks.Task InvalidateAccessTokenKeepsTheRefreshTokenAndRefreshesWithIt()
     {
         var client = new FakeApiClient();
-        client.Enqueue(
-            "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"
-        );
+        client.Enqueue("{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}");
         client.Enqueue("{\"access_token\":\"tok2\",\"expires_in\":3600}");
         var auth = CreateAuthenticator();
         auth.SetApiClient(client);
-        Assert.Equal(
-            "Bearer tok1",
-            (await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken))["Authorization"]
-        );
+        Assert.Equal("Bearer tok1", (await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken))["Authorization"]);
 
         auth.InvalidateAccessToken();
         var headers = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
@@ -163,11 +133,7 @@ public class OAuth2PasswordAuthenticatorTest
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains("client_id=my-client-id", client.LastBody!, StringComparison.Ordinal);
-        Assert.Contains(
-            "client_secret=my-client-secret",
-            client.LastBody!,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("client_secret=my-client-secret", client.LastBody!, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "returns authorization bearer header")]
@@ -180,9 +146,7 @@ public class OAuth2PasswordAuthenticatorTest
         var auth = CreateAuthenticator();
         auth.SetApiClient(client);
 
-        Dictionary<string, string> headers = await auth.GetAuthHeadersAsync(
-            TestContext.Current.CancellationToken
-        );
+        Dictionary<string, string> headers = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("Bearer tok-pwd", headers["Authorization"]);
     }
@@ -223,8 +187,7 @@ public class OAuth2PasswordAuthenticatorTest
             "testuser",
             "testpass",
             Scopes,
-            new Uri("https://auth.example.com/refresh")
-        );
+            new Uri("https://auth.example.com/refresh"));
         auth.SetApiClient(client);
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
@@ -265,8 +228,7 @@ public class OAuth2PasswordAuthenticatorTest
             "testpass",
             ["read"],
             null,
-            ClientAuthMethod.Basic
-        );
+            ClientAuthMethod.Basic);
         auth.SetApiClient(client);
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
@@ -275,8 +237,7 @@ public class OAuth2PasswordAuthenticatorTest
         Assert.NotNull(authHeader);
         Assert.StartsWith("Basic ", authHeader, StringComparison.Ordinal);
         string decoded = System.Text.Encoding.UTF8.GetString(
-            Convert.FromBase64String(authHeader!.Substring("Basic ".Length))
-        );
+            Convert.FromBase64String(authHeader!.Substring("Basic ".Length)));
         // Expected: form-urlencoded id ':' form-urlencoded secret
         Assert.Equal("id%2Bwith%2Fspecial:secret%26with%3Dstuff", decoded);
     }
@@ -286,9 +247,7 @@ public class OAuth2PasswordAuthenticatorTest
     /// owner password): neither raw value may leak and the masked placeholder
     /// must be present.
     /// </summary>
-    [Fact(
-        DisplayName = "the string form of a password authenticator masks the client secret and the password"
-    )]
+    [Fact(DisplayName = "the string form of a password authenticator masks the client secret and the password")]
     [Trait("bhv", "authbasic006")]
     public void RedactsSecret()
     {
@@ -307,12 +266,11 @@ public class OAuth2PasswordAuthenticatorTest
 
         Assert.StartsWith(
             "OAuth2PasswordAuthenticator(Host=https://api.example.com, ClientId=my-client-id, "
-                + "ClientSecret=***, TokenUrl=https://auth.example.com/token, "
-                + "RefreshUrl=https://auth.example.com/token, Username=testuser, Password=***, "
-                + "Scopes=[read, write], ClientAuthMethod=",
+            + "ClientSecret=***, TokenUrl=https://auth.example.com/token, "
+            + "RefreshUrl=https://auth.example.com/token, Username=testuser, Password=***, "
+            + "Scopes=[read, write], ClientAuthMethod=",
             repr,
-            StringComparison.Ordinal
-        );
+            StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "sends scopes with spaces as plus in the token body")]
@@ -329,9 +287,7 @@ public class OAuth2PasswordAuthenticatorTest
         Assert.Contains("scope=read+write", client.LastBody!, StringComparison.Ordinal);
     }
 
-    [Fact(
-        DisplayName = "the password token body keeps tilde literal and percent encodes reserved punctuation"
-    )]
+    [Fact(DisplayName = "the password token body keeps tilde literal and percent encodes reserved punctuation")]
     [Trait("bhv", "authoauthtwoclientcred006")]
     public async global::System.Threading.Tasks.Task ThePasswordTokenBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation()
     {
@@ -344,8 +300,7 @@ public class OAuth2PasswordAuthenticatorTest
             new Uri("https://auth.example.com/token"),
             "user~*!'()",
             "pass~*!'()",
-            ["a~b", "c*d"]
-        );
+            ["a~b", "c*d"]);
         auth.SetApiClient(client);
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
@@ -358,9 +313,7 @@ public class OAuth2PasswordAuthenticatorTest
         Assert.Contains("scope=a~b+c%2Ad", body, StringComparison.Ordinal);
     }
 
-    [Fact(
-        DisplayName = "basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation"
-    )]
+    [Fact(DisplayName = "basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")]
     [Trait("bhv", "authoauthtwoclientcred001")]
     public async global::System.Threading.Tasks.Task BasicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation()
     {
@@ -375,21 +328,17 @@ public class OAuth2PasswordAuthenticatorTest
             "testpass",
             ["read"],
             null,
-            ClientAuthMethod.Basic
-        );
+            ClientAuthMethod.Basic);
         auth.SetApiClient(client);
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
 
         string decoded = System.Text.Encoding.UTF8.GetString(
-            Convert.FromBase64String(client.LastHeaders["Authorization"].Substring("Basic ".Length))
-        );
+            Convert.FromBase64String(client.LastHeaders["Authorization"].Substring("Basic ".Length)));
         Assert.Equal("id~%2A%21%27%28%29:sec~%2A%21%27%28%29", decoded);
     }
 
-    [Fact(
-        DisplayName = "the password refresh grant goes to the refresh URL and falls back to the token URL"
-    )]
+    [Fact(DisplayName = "the password refresh grant goes to the refresh URL and falls back to the token URL")]
     [Trait("bhv", "authoauthtwopassword006")]
     public async global::System.Threading.Tasks.Task ThePasswordRefreshGrantGoesToTheRefreshURLAndFallsBackToTheTokenURL()
     {
@@ -421,8 +370,7 @@ public class OAuth2PasswordAuthenticatorTest
             "testuser",
             "testpass",
             Scopes,
-            new Uri("https://auth.example.com/refresh")
-        );
+            new Uri("https://auth.example.com/refresh"));
         auth.SetApiClient(client);
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
@@ -431,8 +379,7 @@ public class OAuth2PasswordAuthenticatorTest
         Assert.Equal("https://auth.example.com/refresh", client.LastUrl!.AbsoluteUri);
         Assert.Equal(
             "grant_type=refresh_token&refresh_token=ref1&client_id=my-client-id&client_secret=my-client-secret",
-            client.LastBody
-        );
+            client.LastBody);
     }
 
     [Fact(DisplayName = "refresh in basic mode carries the basic header and no client id")]
@@ -451,8 +398,7 @@ public class OAuth2PasswordAuthenticatorTest
             "testpass",
             Scopes,
             null,
-            ClientAuthMethod.Basic
-        );
+            ClientAuthMethod.Basic);
         auth.SetApiClient(client);
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
@@ -460,12 +406,8 @@ public class OAuth2PasswordAuthenticatorTest
 
         Assert.Equal("grant_type=refresh_token&refresh_token=ref1", client.LastBody);
         Assert.Equal(
-            "Basic "
-                + Convert.ToBase64String(
-                    System.Text.Encoding.UTF8.GetBytes("my-client-id:my-client-secret")
-                ),
-            client.LastHeaders["Authorization"]
-        );
+            "Basic " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("my-client-id:my-client-secret")),
+            client.LastHeaders["Authorization"]);
     }
 
     [Fact(DisplayName = "rejected refresh re runs the password grant")]
@@ -484,14 +426,11 @@ public class OAuth2PasswordAuthenticatorTest
             "testuser",
             "testpass",
             Scopes,
-            new Uri("https://auth.example.com/refresh")
-        );
+            new Uri("https://auth.example.com/refresh"));
         auth.SetApiClient(client);
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-        Dictionary<string, string> headers = await auth.GetAuthHeadersAsync(
-            TestContext.Current.CancellationToken
-        );
+        Dictionary<string, string> headers = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("Bearer tok3", headers["Authorization"]);
         Assert.Equal(3, client.Requests.Count);
@@ -514,13 +453,10 @@ public class OAuth2PasswordAuthenticatorTest
 
         Assert.Equal(
             "grant_type=password&username=testuser&password=testpass&client_id=my-client-id&client_secret=my-client-secret&scope=read+write",
-            client.LastBody
-        );
+            client.LastBody);
     }
 
-    [Fact(
-        DisplayName = "the password wrapper sends the first grant to the token URL and refreshes at its URL"
-    )]
+    [Fact(DisplayName = "the password wrapper sends the first grant to the token URL and refreshes at its URL")]
     [Trait("bhv", "authoauthtwopassword022")]
     public async global::System.Threading.Tasks.Task ThePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL()
     {
@@ -536,8 +472,7 @@ public class OAuth2PasswordAuthenticatorTest
             "testuser",
             "testpass",
             Scopes,
-            new Uri("https://auth.example.com/refresh")
-        );
+            new Uri("https://auth.example.com/refresh"));
         auth.SetApiClient(client);
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
@@ -546,9 +481,7 @@ public class OAuth2PasswordAuthenticatorTest
         Assert.Equal("https://auth.example.com/refresh", client.LastUrl!.AbsoluteUri);
     }
 
-    [Fact(
-        DisplayName = "the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication"
-    )]
+    [Fact(DisplayName = "the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication")]
     [Trait("bhv", "authoauthtwopassword950")]
     public async global::System.Threading.Tasks.Task SendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt()
     {
@@ -559,28 +492,20 @@ public class OAuth2PasswordAuthenticatorTest
         auth.SetApiClient(client);
         auth.SetTokenParams(new Dictionary<string, string> { ["audience"] = "a" });
         List<string> saved = [];
-        auth.SetTokenListener(
-            (token, _) =>
-            {
-                saved.Add(token.AccessToken.Expose());
-                return global::System.Threading.Tasks.Task.CompletedTask;
-            }
-        );
+        auth.SetTokenListener((token, _) =>
+        {
+            saved.Add(token.AccessToken.Expose());
+            return global::System.Threading.Tasks.Task.CompletedTask;
+        });
 
         await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
         string grant = client.LastBody!;
-        await auth.RevokeTokenAsync(
-            new Uri("https://auth.example.com/revoke"),
-            TestContext.Current.CancellationToken
-        );
+        await auth.RevokeTokenAsync(new Uri("https://auth.example.com/revoke"), TestContext.Current.CancellationToken);
 
         Assert.Equal("tok1", Assert.Single(saved));
         Assert.EndsWith("&audience=a", grant, StringComparison.Ordinal);
         Assert.Equal("https://auth.example.com/revoke", client.LastUrl!.AbsoluteUri);
-        Assert.Equal(
-            "client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token",
-            client.LastBody
-        );
+        Assert.Equal("client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token", client.LastBody);
         Assert.False(client.LastHeaders.ContainsKey("Authorization"));
     }
 }

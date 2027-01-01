@@ -55,7 +55,7 @@ impl SetPetPreferencesOptions {
     /// Required fields are taken as constructor arguments so they cannot be
     /// silently omitted; optional fields start as `None` and are populated via
     /// the chained setters below.
-    pub fn new(nickname: String) -> Self {
+    pub fn new(nickname: String, ) -> Self {
         Self {
             nickname,
             tags: None,
@@ -215,8 +215,7 @@ impl SetPetPreferencesOptions {
     /// sent. A name that no default header has does nothing. The names of several calls
     /// add up.
     pub fn omit_headers(mut self, names: &[&str]) -> Self {
-        self.omit_headers
-            .extend(names.iter().map(|name| name.to_string()));
+        self.omit_headers.extend(names.iter().map(|name| name.to_string()));
         self
     }
 

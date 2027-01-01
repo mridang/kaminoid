@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,9 +16,9 @@ import javax.annotation.Nullable;
 /**
  * Account.
  *
- * @see <a href="https://example.com/docs/account">Account {@literal <}docs{@literal >} {@literal &}
- *     "notes" it's here</a>
+ * @see <a href="https://example.com/docs/account">Account {@literal <}docs{@literal >} {@literal &} "notes" it's here</a>
  */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Account.Builder.class)
 public class Account {
 
@@ -32,15 +31,16 @@ public class Account {
   @Nullable
   public final Long id;
 
-  /** The {@code username} property. */
+  /**
+   * The {@code username} property.
+   */
   @JsonProperty("username")
   public final String username;
 
   /**
    * The {@code password} property.
    *
-   * <p>Write-only: never returned by the server, and still sent and received like any other
-   * property.
+   * <p>Write-only: never returned by the server, and still sent and received like any other property.
    */
   @JsonProperty("password")
   @Nullable
@@ -60,9 +60,12 @@ public class Account {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Account(Builder builder) {
     builder.requireNullableProperties();
-    this.id = builder.id;
-    this.username = java.util.Objects.requireNonNull(builder.username, "username is required");
-    this.password = builder.password;
+    this.id =
+        builder.id;
+    this.username =
+        java.util.Objects.requireNonNull(builder.username, "username is required");
+    this.password =
+        builder.password;
   }
 
   /**
@@ -75,8 +78,8 @@ public class Account {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -122,8 +125,7 @@ public class Account {
      * @return this builder
      */
     @JsonProperty("username")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder username(String username) {
       this.username = username;
       return this;
@@ -152,7 +154,8 @@ public class Account {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -179,9 +182,7 @@ public class Account {
     if (!(o instanceof Account other)) {
       return false;
     }
-    return java.util.Objects.equals(this.id, other.id)
-        && java.util.Objects.equals(this.username, other.username)
-        && java.util.Objects.equals(this.password, other.password);
+    return java.util.Objects.equals(this.id, other.id) && java.util.Objects.equals(this.username, other.username) && java.util.Objects.equals(this.password, other.password);
   }
 
   @Override

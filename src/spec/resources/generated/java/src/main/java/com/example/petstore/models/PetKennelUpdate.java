@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,6 +14,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** PetKennelUpdate. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PetKennelUpdate.Builder.class)
 @com.fasterxml.jackson.annotation.JsonTypeInfo(
     use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME,
@@ -24,10 +24,11 @@ import javax.annotation.Nullable;
     defaultImpl = PetKennelUpdate.class)
 public class PetKennelUpdate extends PetHousingUpdate {
 
-  /** The {@code doors} property. */
+  /**
+   * The {@code doors} property.
+   */
   @JsonProperty("doors")
-  @com.fasterxml.jackson.annotation.JsonInclude(
-      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<Integer> doors;
 
   /** Creates an instance with every property at its default. */
@@ -39,16 +40,11 @@ public class PetKennelUpdate extends PetHousingUpdate {
    * constructor, the builder and deserialization alike. A collection is copied into an
    * unmodifiable one, so the instance never shares a list with its caller. */
   private PetKennelUpdate(Builder builder) {
-    super(
-        java.util.Objects.requireNonNull(builder.kind, "kind is required"),
-        builder.addressIsSet
-            ? com.example.petstore.PatchValue.of(builder.address)
-            : com.example.petstore.PatchValue.absent());
+    super(java.util.Objects.requireNonNull(builder.kind, "kind is required"), builder.addressIsSet ? com.example.petstore.PatchValue.of(builder.address) : com.example.petstore.PatchValue.absent());
     builder.requireNullableProperties();
-    this.doors =
-        builder.doorsIsSet
-            ? com.example.petstore.PatchValue.of(builder.doors)
-            : com.example.petstore.PatchValue.absent();
+    this.doors = builder.doorsIsSet
+        ? com.example.petstore.PatchValue.of(builder.doors)
+        : com.example.petstore.PatchValue.absent();
   }
 
   /**
@@ -61,8 +57,8 @@ public class PetKennelUpdate extends PetHousingUpdate {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -100,8 +96,7 @@ public class PetKennelUpdate extends PetHousingUpdate {
      * @return this builder
      */
     @JsonProperty("kind")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder kind(String kind) {
       this.kind = kind;
       return this;
@@ -134,7 +129,8 @@ public class PetKennelUpdate extends PetHousingUpdate {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -161,9 +157,7 @@ public class PetKennelUpdate extends PetHousingUpdate {
     if (!(o instanceof PetKennelUpdate other)) {
       return false;
     }
-    return java.util.Objects.equals(this.kind, other.kind)
-        && java.util.Objects.equals(this.address, other.address)
-        && java.util.Objects.equals(this.doors, other.doors);
+    return java.util.Objects.equals(this.kind, other.kind) && java.util.Objects.equals(this.address, other.address) && java.util.Objects.equals(this.doors, other.doors);
   }
 
   @Override

@@ -39,9 +39,7 @@ final class AuthServerClient {
   /// the `error` of the answer, such as `authorization_pending`, and a 2xx
   /// answer that is not a JSON object throws an [OAuth2TokenException].
   Future<Map<String, Object?>> postForm(
-    String url,
-    Map<String, String> fields,
-  ) async {
+      String url, Map<String, String> fields) async {
     final answer = await postAuthServerForm(_apiClient, url, fields);
     Object? json;
     try {
@@ -51,9 +49,7 @@ final class AuthServerClient {
        * passed on. */
     }
     if (json is! Map<String, Object?>) {
-      throw OAuth2TokenException(
-        'The authorization server did not answer with a JSON object',
-      );
+      throw OAuth2TokenException('The authorization server did not answer with a JSON object');
     }
     return json;
   }
@@ -70,10 +66,8 @@ Future<String> postAuthServerForm(
   CancellationToken? cancellationToken,
 }) async {
   final body = _canonicalEntries(params)
-      .map(
-        (e) =>
-            '${encodeRfc3986QueryComponent(e.key, spaceToPlus: true)}=${encodeRfc3986QueryComponent(e.value, spaceToPlus: true)}',
-      )
+      .map((e) =>
+          '${encodeRfc3986QueryComponent(e.key, spaceToPlus: true)}=${encodeRfc3986QueryComponent(e.value, spaceToPlus: true)}')
       .join('&');
 
   final headers = <String, String>{

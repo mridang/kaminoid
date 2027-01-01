@@ -43,9 +43,14 @@ impl<'de> serde::Deserialize<'de> for Shape {
          * serde_json::Value, so a decimal inside it keeps every digit. */
         let text = crate::object_serializer::json_text(deserializer)?;
         let value: serde_json::Value = serde_json::from_str(&text).map_err(D::Error::custom)?;
-        let found = value.get("shapeType").and_then(|v| v.as_str());
+        let found = value
+            .get("shapeType")
+            .and_then(|v| v.as_str());
         let discriminator = found.ok_or_else(|| {
-            D::Error::custom("Missing discriminator property 'shapeType' in Shape".to_string())
+            D::Error::custom(
+                "Missing discriminator property 'shapeType' in Shape"
+                    .to_string(),
+            )
         })?;
         match discriminator {
             "Circle" => crate::object_serializer::from_json_text::<Circle>(&text)

@@ -132,9 +132,7 @@ defmodule PetstoreClient.ReadmeTest do
     lines = body |> String.split("\n") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
 
     Enum.reduce(lines, 0, fn line, position ->
-      {found, length} =
-        :binary.match(quickstart, line, scope: {position, byte_size(quickstart) - position})
-
+      {found, length} = :binary.match(quickstart, line, scope: {position, byte_size(quickstart) - position})
       found + length
     end)
   end
@@ -148,16 +146,11 @@ defmodule PetstoreClient.ReadmeTest do
 
   @tag bhv: "examples005"
   test "no fence tagged with the SDK language holds a placeholder line" do
-    for name <- ["README.md", "SKILLS.md"],
-        {_, body} <- elixir_fences(File.read!(name)),
-        line <- String.split(body, "\n") do
+    for name <- ["README.md", "SKILLS.md"], {_, body} <- elixir_fences(File.read!(name)), line <- String.split(body, "\n") do
       trimmed = String.trim(line)
 
       refute trimmed in ["...", "# ..."], "#{name}: #{line}"
-
-      refute String.starts_with?(trimmed, "<") and String.ends_with?(trimmed, ">"),
-             "#{name}: #{line}"
-
+      refute String.starts_with?(trimmed, "<") and String.ends_with?(trimmed, ">"), "#{name}: #{line}"
       refute line =~ ~r/(?<!\()%[\w.]*Models\.\w+\{\}(?! =)/, "#{name}: #{line}"
     end
   end
@@ -179,8 +172,7 @@ defmodule PetstoreClient.ReadmeTest do
     assert length(sections) == length(operations)
 
     for section <- sections do
-      assert String.contains?(section, "\n```elixir file\n") !=
-               String.contains?(section, "\nDeprecated: ")
+      assert String.contains?(section, "\n```elixir file\n") != String.contains?(section, "\nDeprecated: ")
     end
   end
 end

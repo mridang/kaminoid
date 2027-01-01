@@ -55,14 +55,11 @@ class Car extends Vehicle {
       throw missingField(json, 'doorCount', 'Car');
     }
     try {
-      return Car(
-        vehicleType: decodeAt(
-          'vehicleType',
-          () => json['vehicleType'] as String,
-        ),
-        plate: decodeAt('plate', () => json['plate'] as String),
-        doorCount: decodeAt('doorCount', () => readInt32(json['doorCount'])),
-      );
+    return Car(
+      vehicleType: decodeAt('vehicleType', () => json['vehicleType'] as String),
+      plate: decodeAt('plate', () => json['plate'] as String),
+      doorCount: decodeAt('doorCount', () => readInt32(json['doorCount'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Car', e);
     }
@@ -83,7 +80,11 @@ class Car extends Vehicle {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Car copyWith({String? vehicleType, String? plate, int? doorCount}) {
+  Car copyWith({
+    String? vehicleType,
+    String? plate,
+    int? doorCount,
+  }) {
     return Car(
       vehicleType: vehicleType ?? this.vehicleType,
       plate: plate ?? this.plate,
@@ -117,6 +118,5 @@ class Car extends Vehicle {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Car(vehicleType: $vehicleType, plate: $plate, doorCount: $doorCount)';
+  String toString() => 'Car(vehicleType: $vehicleType, plate: $plate, doorCount: $doorCount)';
 }

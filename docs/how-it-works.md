@@ -142,7 +142,7 @@ Every language runs its specs in a container built from its own Dockerfile, `src
 
 `SpecImages` tags the image with a hash of its Dockerfile and builds it only when that tag does not exist. On CI it also keeps the image as a tarball in `~/.cache/openapi-gen-images/<name>/`, so a later run loads it and builds nothing. The SDK's own dependencies are installed when the container starts, into `~/.cache/openapi-gen/<language>`, which is mounted into the container as `/root/.cache/<language>` (the `getCacheEnv` of each language points the package manager there).
 
-The workflow therefore has exactly two caches per language, `<language>` for the dependencies, keyed by the language's templates and spec, and `<language>-image` for the image, keyed by its Dockerfile, plus one `helpers-image` cache. Nothing else is cached: the generic `~/.cache` cache and the Docker image cache of `action-runner-common` are switched off, because they would store the same files again.
+The workflow therefore has exactly two caches per language, `<language>` for the dependencies, keyed by the language's templates and spec, and `<language>-image` for the image, keyed by its Dockerfile, plus one `helpers-image` cache. The generic `~/.cache` cache of `action-runner-common` is switched off, because it would store the same files again. Its Docker image cache stays on for the formatter images that the generator tests run in `gradle verify`; the images of the specs are in the caches above.
 
 ### Shared helper containers
 

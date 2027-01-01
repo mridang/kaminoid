@@ -9,15 +9,14 @@
 
 from enum import Enum
 
-
 class DossierFormType(str, Enum):
     """
     DossierFormType
     """
 
-    DOSSIER_FORM_TYPE_UNKNOWN = "DOSSIER_FORM_TYPE_UNKNOWN"
-    DOSSIER_FORM_TYPE_SHORT = "DOSSIER_FORM_TYPE_SHORT"
-    DOSSIER_FORM_TYPE_LONG = "DOSSIER_FORM_TYPE_LONG"
+    DOSSIER_FORM_TYPE_UNKNOWN = 'DOSSIER_FORM_TYPE_UNKNOWN'
+    DOSSIER_FORM_TYPE_SHORT = 'DOSSIER_FORM_TYPE_SHORT'
+    DOSSIER_FORM_TYPE_LONG = 'DOSSIER_FORM_TYPE_LONG'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

@@ -17,31 +17,27 @@ defmodule PetstoreClient.Models.DossierFormType do
   """
 
   @typedoc "One of the allowed enum atoms for DossierFormType."
-  @type t :: :dossier_form_type_unknown | :dossier_form_type_short | :dossier_form_type_long
+  @type t :: :"dossier_form_type_unknown" | :"dossier_form_type_short" | :"dossier_form_type_long"
   @doc "Represents the value \"DOSSIER_FORM_TYPE_UNKNOWN\"."
-  def dossier_form_type_unknown, do: :dossier_form_type_unknown
+  def dossier_form_type_unknown, do: :"dossier_form_type_unknown"
 
   @doc "Represents the value \"DOSSIER_FORM_TYPE_SHORT\"."
-  def dossier_form_type_short, do: :dossier_form_type_short
+  def dossier_form_type_short, do: :"dossier_form_type_short"
 
   @doc "Represents the value \"DOSSIER_FORM_TYPE_LONG\"."
-  def dossier_form_type_long, do: :dossier_form_type_long
+  def dossier_form_type_long, do: :"dossier_form_type_long"
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
   def all_values do
-    [
-      __MODULE__.dossier_form_type_unknown(),
-      __MODULE__.dossier_form_type_short(),
-      __MODULE__.dossier_form_type_long()
-    ]
+    [__MODULE__.dossier_form_type_unknown(), __MODULE__.dossier_form_type_short(), __MODULE__.dossier_form_type_long()]
   end
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:dossier_form_type_unknown), do: "DOSSIER_FORM_TYPE_UNKNOWN"
-  def value(:dossier_form_type_short), do: "DOSSIER_FORM_TYPE_SHORT"
-  def value(:dossier_form_type_long), do: "DOSSIER_FORM_TYPE_LONG"
+  def value(:"dossier_form_type_unknown"), do: "DOSSIER_FORM_TYPE_UNKNOWN"
+  def value(:"dossier_form_type_short"), do: "DOSSIER_FORM_TYPE_SHORT"
+  def value(:"dossier_form_type_long"), do: "DOSSIER_FORM_TYPE_LONG"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -53,8 +49,8 @@ defmodule PetstoreClient.Models.DossierFormType do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("DOSSIER_FORM_TYPE_UNKNOWN"), do: :dossier_form_type_unknown
-  def from_value("DOSSIER_FORM_TYPE_SHORT"), do: :dossier_form_type_short
-  def from_value("DOSSIER_FORM_TYPE_LONG"), do: :dossier_form_type_long
+  def from_value("DOSSIER_FORM_TYPE_UNKNOWN"), do: :"dossier_form_type_unknown"
+  def from_value("DOSSIER_FORM_TYPE_SHORT"), do: :"dossier_form_type_short"
+  def from_value("DOSSIER_FORM_TYPE_LONG"), do: :"dossier_form_type_long"
   def from_value(value), do: {:error, value}
 end

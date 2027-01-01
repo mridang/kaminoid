@@ -1,4 +1,4 @@
-import type { Decimal } from "../../brand.js";
+import type { Decimal } from '../../brand.js';
 
 /**
  * Options for the getAdoption operation.

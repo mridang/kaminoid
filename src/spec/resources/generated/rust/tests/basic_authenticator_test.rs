@@ -93,9 +93,7 @@ fn the_string_form_of_a_basic_authenticator_never_contains_the_password() {
 #[test]
 /* bhv: auth033 */
 fn printing_dumping_or_debugging_an_authenticator_never_reveals_its_secret() {
-    let auth =
-        AdminBasicAuthenticator::new("https://api.example.com", Some("alice"), Some("s3cret"))
-            .unwrap();
+    let auth = AdminBasicAuthenticator::new("https://api.example.com", Some("alice"), Some("s3cret")).unwrap();
     let debug = format!("{:?}", auth);
     assert!(debug.starts_with("AdminBasicAuthenticator("), "{}", debug);
     assert!(!debug.contains("s3cret"), "{}", debug);
@@ -144,10 +142,7 @@ async fn a_basic_password_may_contain_a_colon() {
 /* bhv: authbasic019 */
 async fn generated_basic_scheme_wrappers_emit_the_same_basic_header_as_the_base_authenticator() {
     let host = "https://api.example.com";
-    let base = BasicAuthenticator::new(host, "alice", "s3cret")
-        .unwrap()
-        .auth_headers()
-        .await;
+    let base = BasicAuthenticator::new(host, "alice", "s3cret").unwrap().auth_headers().await;
     let admin = AdminBasicAuthenticator::new(host, Some("alice"), Some("s3cret"))
         .unwrap()
         .auth_headers()
@@ -197,11 +192,7 @@ fn a_credential_refused_at_construction_names_whether_the_username_or_password_i
     assert!(err.to_string().contains("username"), "{}", err);
     let bad_password = BasicAuthenticator::new("https://example.com", "user", "pass\0word")
         .expect_err("a NUL in the password is refused");
-    assert!(
-        bad_password.to_string().contains("password"),
-        "{}",
-        bad_password
-    );
+    assert!(bad_password.to_string().contains("password"), "{}", bad_password);
 }
 
 /// A colon separates user id from password in the Basic credential, so a username holding one is refused.
@@ -209,13 +200,8 @@ fn a_credential_refused_at_construction_names_whether_the_username_or_password_i
 /* bhv: auth036 */
 fn a_basic_authenticator_rejects_a_username_containing_a_colon_with_an_error() {
     match BasicAuthenticator::new("https://api.example.com", "ali:ce", "s3cret") {
-        Err(ConfigurationException::InvalidArgument(reason)) => {
-            assert!(reason.contains("':'"), "{}", reason)
-        }
-        other => panic!(
-            "expected ConfigurationException::InvalidArgument, got {:?}",
-            other
-        ),
+        Err(ConfigurationException::InvalidArgument(reason)) => assert!(reason.contains("':'"), "{}", reason),
+        other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other),
     }
 }
 
@@ -234,11 +220,7 @@ fn digest_authenticator() -> petstore::auth::DigestAuthenticator {
 /// Feeds a challenge and returns the answer for GET /dir/index.html.
 fn digest_answer(challenge: &str) -> String {
     let auth = digest_authenticator();
-    assert!(
-        auth.accept_challenge(challenge),
-        "expected {} to be accepted",
-        challenge
-    );
+    assert!(auth.accept_challenge(challenge), "expected {} to be accepted", challenge);
     auth.challenge_authorization("GET", "/dir/index.html")
         .unwrap_or_else(|| panic!("expected an answer to {}", challenge))
 }
@@ -267,15 +249,9 @@ fn the_md5_answer_to_the_rfc_7616_example_challenge_has_the_expected_response_an
 /* bhv: authdigest701 */
 fn the_sha_256_digest_answer_to_the_rfc_7616_example_challenge_has_the_expected_response() {
     for (algorithm, response) in [
-        (
-            "SHA-256",
-            "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1",
-        ),
+        ("SHA-256", "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1"),
         ("MD5-sess", "e783283f46242139c486a698fec7211d"),
-        (
-            "SHA-256-sess",
-            "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7",
-        ),
+        ("SHA-256-sess", "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7"),
     ] {
         let got = digest_answer(&format!(
             "Basic realm=\"other\", Digest realm=\"http-auth@example.org\", qop=\"auth, auth-int\", algorithm={}, nonce=\"{}\", opaque=\"{}\", Digest realm=\"http-auth@example.org\", algorithm=MD5, nonce=\"other\"",
@@ -299,10 +275,7 @@ fn the_sha_256_digest_answer_to_the_rfc_7616_example_challenge_has_the_expected_
 #[test]
 /* bhv: authdigest704 */
 fn a_challenge_without_qop_is_answered_in_the_rfc_2069_form() {
-    let plain = digest_answer(&format!(
-        "Digest realm=\"http-auth@example.org\", nonce=\"{}\"",
-        DIGEST_NONCE
-    ));
+    let plain = digest_answer(&format!("Digest realm=\"http-auth@example.org\", nonce=\"{}\"", DIGEST_NONCE));
     assert_eq!(
         format!(
             "Digest username=\"Mufasa\", realm=\"http-auth@example.org\", nonce=\"{}\", uri=\"/dir/index.html\", response=\"7b2cc3b30e75b4777ea31027084363fd\"",
@@ -334,17 +307,8 @@ fn a_challenge_offering_only_qop_auth_int_or_an_unknown_algorithm_is_not_answere
         "Basic realm=\"r\"",
     ] {
         let auth = digest_authenticator();
-        assert!(
-            !auth.accept_challenge(challenge),
-            "expected {} not to be accepted",
-            challenge
-        );
-        assert_eq!(
-            None,
-            auth.challenge_authorization("GET", "/dir/index.html"),
-            "{}",
-            challenge
-        );
+        assert!(!auth.accept_challenge(challenge), "expected {} not to be accepted", challenge);
+        assert_eq!(None, auth.challenge_authorization("GET", "/dir/index.html"), "{}", challenge);
     }
 }
 
@@ -355,42 +319,18 @@ fn a_challenge_offering_only_qop_auth_int_or_an_unknown_algorithm_is_not_answere
 fn digest_credentials_are_checked_at_construction_and_the_password_is_masked() {
     for (username, password, expected) in [
         ("", "pw", "Digest username must not be empty"),
-        (
-            "ali\nce",
-            "pw",
-            "Digest credentials must not contain a line break or NUL",
-        ),
-        (
-            "alice",
-            "p\rw",
-            "Digest credentials must not contain a line break or NUL",
-        ),
-        (
-            "alice",
-            "p\0w",
-            "Digest credentials must not contain a line break or NUL",
-        ),
-        (
-            "ali\"ce",
-            "pw",
-            "Digest username must not contain a double quote",
-        ),
+        ("ali\nce", "pw", "Digest credentials must not contain a line break or NUL"),
+        ("alice", "p\rw", "Digest credentials must not contain a line break or NUL"),
+        ("alice", "p\0w", "Digest credentials must not contain a line break or NUL"),
+        ("ali\"ce", "pw", "Digest username must not contain a double quote"),
     ] {
-        match petstore::auth::DigestAuthenticator::new(
-            "https://api.example.com",
-            username,
-            password,
-        ) {
+        match petstore::auth::DigestAuthenticator::new("https://api.example.com", username, password) {
             Err(ConfigurationException::InvalidArgument(reason)) => assert_eq!(expected, reason),
-            other => panic!(
-                "expected InvalidArgument for ({:?}, {:?}), got {:?}",
-                username, password, other
-            ),
+            other => panic!("expected InvalidArgument for ({:?}, {:?}), got {:?}", username, password, other),
         }
     }
-    let auth =
-        petstore::auth::DigestAuthenticator::new("https://api.example.com", "alice", "s3cret")
-            .expect("valid credentials");
+    let auth = petstore::auth::DigestAuthenticator::new("https://api.example.com", "alice", "s3cret")
+        .expect("valid credentials");
     assert_eq!(
         "DigestAuthenticator { host: \"https://api.example.com\", username: \"alice\", password: \"***\" }",
         format!("{:?}", auth)
@@ -402,12 +342,7 @@ fn digest_credentials_are_checked_at_construction_and_the_password_is_masked() {
 async fn a_secret_password_is_sent_as_its_value_and_never_printed() {
     use petstore::SecretString;
 
-    let auth = BasicAuthenticator::new(
-        "https://api.example.com",
-        "alice",
-        SecretString::new("s3cret"),
-    )
-    .unwrap();
+    let auth = BasicAuthenticator::new("https://api.example.com", "alice", SecretString::new("s3cret")).unwrap();
     let headers = auth.auth_headers().await;
     assert_eq!(
         headers.get("Authorization").map(|s| s.as_str()),

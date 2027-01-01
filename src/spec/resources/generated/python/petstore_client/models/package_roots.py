@@ -9,47 +9,46 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class PackageRootsKindEnum(str, Enum):
     """PackageRoots - kind"""
 
-    ALPHA = "alpha"
-    BETA = "beta"
-    NODE = "node"
+    ALPHA = 'alpha'
+    BETA = 'beta'
+    NODE = 'node'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class PackageRootsUiControlEnum(str, Enum):
     """PackageRoots - ui:control"""
 
-    INPUT = "input"
+    INPUT = 'input'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class PackageRoots(ApiModel):
     """
     Read the name through {@link java} and {@code system}, as the prose says.
     """
 
-    java: StrictStr = Field(alias="java")
-    system: StrictStr = Field(alias="system")
-    kind: Optional[PackageRootsKindEnum] = Field(default=None, alias="kind")
-    ui_control: Optional[PackageRootsUiControlEnum] = Field(
-        default=PackageRootsUiControlEnum.INPUT, alias="ui:control"
-    )
+    java: StrictStr = Field(alias='java')
+    system: StrictStr = Field(alias='system')
+    kind: Optional[PackageRootsKindEnum] = Field(default=None, alias='kind')
+    ui_control: Optional[PackageRootsUiControlEnum] = Field(default=PackageRootsUiControlEnum.INPUT, alias='ui:control')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -64,29 +63,26 @@ class PackageRoots(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 _PackageRootsDictRequired = typing.TypedDict(
-    "_PackageRootsDictRequired",
+    '_PackageRootsDictRequired',
     {
-        "java": "StrictStr",
-        "system": "StrictStr",
+        'java': 'StrictStr',
+        'system': 'StrictStr',
     },
 )
 
 _PackageRootsDictOptional = typing.TypedDict(
-    "_PackageRootsDictOptional",
+    '_PackageRootsDictOptional',
     {
-        "kind": "Optional[PackageRootsKindEnum]",
-        "ui:control": "Optional[PackageRootsUiControlEnum]",
+        'kind': 'Optional[PackageRootsKindEnum]',
+        'ui:control': 'Optional[PackageRootsUiControlEnum]',
     },
     total=False,
 )
 
-
 class PackageRootsDict(_PackageRootsDictRequired, _PackageRootsDictOptional):
     """The dict form of :class:`PackageRoots`."""
-
 
 PackageRoots.model_rebuild(raise_errors=False)

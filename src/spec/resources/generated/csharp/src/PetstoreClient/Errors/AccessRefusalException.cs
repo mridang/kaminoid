@@ -69,14 +69,7 @@ public class AccessRefusalException : ForbiddenException
         string? responseBody
     )
     {
-        return BuildDescribed(
-            requestMethod,
-            requestPath,
-            statusCode,
-            responseHeaders,
-            responseBody,
-            null
-        );
+        return BuildDescribed(requestMethod, requestPath, statusCode, responseHeaders, responseBody, null);
     }
 
     /// <summary>

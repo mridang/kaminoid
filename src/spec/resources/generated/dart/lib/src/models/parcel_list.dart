@@ -19,27 +19,18 @@ class ParcelList {
 
   final List<ParcelListParcelsItem>? parcels;
 
-  const ParcelList({this.pageSize, this.parcels});
+  const ParcelList({
+    this.pageSize,
+    this.parcels,
+  });
 
   /// Creates a [ParcelList] from a JSON map.
   factory ParcelList.fromJson(Map<String, dynamic> json) {
     try {
-      return ParcelList(
-        pageSize: decodeAt(
-          'page_size',
-          () => readInt64OrNull(json['page_size']),
-        ),
-        parcels: decodeAt(
-          'parcels',
-          () => json['parcels'] != null
-              ? deserializeArray(
-                  json['parcels'] as List,
-                  (Object? e) =>
-                      ParcelListParcelsItem.fromJson(e as Map<String, dynamic>),
-                )
-              : null,
-        ),
-      );
+    return ParcelList(
+      pageSize: decodeAt('page_size', () => readInt64OrNull(json['page_size'])),
+      parcels: decodeAt('parcels', () => json['parcels'] != null ? deserializeArray(json['parcels'] as List, (Object? e) => ParcelListParcelsItem.fromJson(e as Map<String, dynamic>)) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ParcelList', e);
     }
@@ -52,10 +43,7 @@ class ParcelList {
       json['page_size'] = pageSize;
     }
     if (parcels != null) {
-      json['parcels'] = wireListOrNull(
-        parcels,
-        parcels?.map((e) => e.toJson()),
-      );
+      json['parcels'] = wireListOrNull(parcels, parcels?.map((e) => e.toJson()));
     }
     return json;
   }
@@ -93,8 +81,7 @@ class ParcelList {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([pageSize, const DeepCollectionEquality().hash(parcels)]);
+  int get hashCode => Object.hashAll([pageSize, const DeepCollectionEquality().hash(parcels)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

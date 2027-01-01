@@ -108,4 +108,5 @@ defmodule PetstoreClient.Models.Truck do
       vehicle_type: "String.t()"
     }
   end
+
 end

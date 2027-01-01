@@ -47,8 +47,7 @@ defmodule PetstoreClient.Errors.UpstreamFailureException do
   @impl true
   def exception(opts) when is_map(opts) do
     %__MODULE__{
-      message:
-        Map.get(opts, :message, "API returned status code #{Map.get(opts, :status_code, 500)}"),
+      message: Map.get(opts, :message, "API returned status code #{Map.get(opts, :status_code, 500)}"),
       status_code: Map.get(opts, :status_code, 500),
       response_headers: Map.get(opts, :response_headers),
       response_body: Map.get(opts, :response_body),
@@ -64,15 +63,11 @@ defmodule PetstoreClient.Errors.UpstreamFailureException do
   def exception(msg) when is_binary(msg), do: exception(%{message: msg})
 
   @impl true
-  def message(%__MODULE__{} = error),
-    do: ApiException.message(struct(ApiException, Map.from_struct(error)))
+  def message(%__MODULE__{} = error), do: ApiException.message(struct(ApiException, Map.from_struct(error)))
 
   @doc false
   # The errors this one specialises, nearest first, for the predicates of the status errors.
-  @spec __ancestors__() :: [
-          PetstoreClient.Errors.ServerException | PetstoreClient.Errors.ApiException,
-          ...
-        ]
+  @spec __ancestors__() :: [PetstoreClient.Errors.ServerException | PetstoreClient.Errors.ApiException, ...]
   def __ancestors__ do
     [PetstoreClient.Errors.ServerException, PetstoreClient.Errors.ApiException]
   end
@@ -102,8 +97,7 @@ defmodule PetstoreClient.Errors.UpstreamFailureException do
   """
   @spec from_error_response(integer(), PetstoreClient.ResponseHeaders.t() | nil, String.t() | nil) ::
           Exception.t()
-  def from_error_response(status_code, headers, body),
-    do: from_error_response(status_code, headers, body, nil)
+  def from_error_response(status_code, headers, body), do: from_error_response(status_code, headers, body, nil)
 
   @doc false
   # The error of `from_error_response/3`, whose message is the description of the response when the
@@ -123,12 +117,7 @@ defmodule PetstoreClient.Errors.UpstreamFailureException do
       try do
         case PetstoreClient.ObjectSerializer.deserialize(body, "UpstreamFailure") do
           nil ->
-            %{
-              status
-              | cause: %PetstoreClient.Errors.SerializationException{
-                  message: "Error body is empty"
-                }
-            }
+            %{status | cause: %PetstoreClient.Errors.SerializationException{message: "Error body is empty"}}
 
           decoded ->
             exception(%{

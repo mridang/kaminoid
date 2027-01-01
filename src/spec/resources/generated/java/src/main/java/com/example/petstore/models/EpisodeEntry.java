@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,8 +15,8 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import javax.annotation.Nullable;
 
 /** EpisodeEntry. */
-@com.fasterxml.jackson.annotation.JsonTypeInfo(
-    use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
+
+@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = EpisodeEntry.Builder.class)
 public class EpisodeEntry extends CatalogEntry {
   /* A subtype reads its own discriminator as an ordinary property, so an absent key falls back to the
@@ -83,7 +82,9 @@ public class EpisodeEntry extends CatalogEntry {
   @JsonProperty("legacyCode")
   public final String legacyCode;
 
-  /** The {@code type} property. */
+  /**
+   * The {@code type} property.
+   */
   @JsonProperty("type")
   public final TypeEnum type;
 
@@ -103,7 +104,8 @@ public class EpisodeEntry extends CatalogEntry {
     builder.requireNullableProperties();
     this.legacyCode =
         java.util.Objects.requireNonNull(builder.legacyCode, "legacyCode is required");
-    this.type = java.util.Objects.requireNonNull(builder.type, "type is required");
+    this.type =
+        java.util.Objects.requireNonNull(builder.type, "type is required");
   }
 
   /**
@@ -116,8 +118,8 @@ public class EpisodeEntry extends CatalogEntry {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -151,8 +153,7 @@ public class EpisodeEntry extends CatalogEntry {
      */
     @Deprecated
     @JsonProperty("legacyCode")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder legacyCode(String legacyCode) {
       this.legacyCode = legacyCode;
       return this;
@@ -165,15 +166,15 @@ public class EpisodeEntry extends CatalogEntry {
      * @return this builder
      */
     @JsonProperty("type")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder type(TypeEnum type) {
       this.type = type;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -200,8 +201,7 @@ public class EpisodeEntry extends CatalogEntry {
     if (!(o instanceof EpisodeEntry other)) {
       return false;
     }
-    return java.util.Objects.equals(this.legacyCode, other.legacyCode)
-        && java.util.Objects.equals(this.type, other.type);
+    return java.util.Objects.equals(this.legacyCode, other.legacyCode) && java.util.Objects.equals(this.type, other.type);
   }
 
   @Override

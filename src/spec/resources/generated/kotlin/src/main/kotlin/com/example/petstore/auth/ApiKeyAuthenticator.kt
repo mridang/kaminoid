@@ -36,6 +36,7 @@ open class ApiKeyAuthenticator internal constructor(
     private val apiKeyProvider: (suspend () -> String)?,
     environmentVariable: String,
 ) : BaseAuthenticator() {
+
     /**
      * Creates an authenticator that reads `SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY` when no key is passed.
      *
@@ -55,16 +56,14 @@ open class ApiKeyAuthenticator internal constructor(
     ) : this(host, keyParamName, apiKey, location, apiKeyProvider, "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY")
 
     private val apiKeySecret: SecretString? =
-        (
-            if (apiKeyProvider != null) {
-                require(apiKey == null) { "Pass either apiKey or apiKeyProvider, not both" }
-                null
-            } else {
-                apiKey ?: CredentialEnvironment.read(environmentVariable) ?: throw IllegalArgumentException(
-                    "An API key for '$keyParamName' is required: pass one, pass an apiKeyProvider or set $environmentVariable",
-                )
-            }
-        )?.let { SecretString(it) }
+        (if (apiKeyProvider != null) {
+            require(apiKey == null) { "Pass either apiKey or apiKeyProvider, not both" }
+            null
+        } else {
+            apiKey ?: CredentialEnvironment.read(environmentVariable) ?: throw IllegalArgumentException(
+                "An API key for '$keyParamName' is required: pass one, pass an apiKeyProvider or set $environmentVariable"
+            )
+        })?.let { SecretString(it) }
 
     /**
      * Creates an authenticator whose key is a secret.
@@ -91,19 +90,19 @@ open class ApiKeyAuthenticator internal constructor(
         // ASCII rule still applies to HEADER values.
         if (apiKey.all { c -> c == ' ' || c in '\t'..'\r' }) {
             throw IllegalArgumentException(
-                "API key value for '$keyParamName' must not be empty",
+                "API key value for '$keyParamName' must not be empty"
             )
         }
         if (apiKey.any { c -> c == '\r' || c == '\n' || c == '\u0000' }) {
             throw IllegalArgumentException(
-                "API key value for '$keyParamName' contains forbidden control characters (CR/LF/NUL)",
+                "API key value for '$keyParamName' contains forbidden control characters (CR/LF/NUL)"
             )
         }
         if (location == ApiKeyLocation.HEADER &&
             apiKey.any { c -> c != '\t' && (c.code < 0x20 || c.code >= 0x7F) }
         ) {
             throw IllegalArgumentException(
-                "API key for header '$keyParamName' must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+                "API key for header '$keyParamName' must contain only printable ASCII characters (RFC 7230 §3.2.6)"
             )
         }
     }
@@ -131,9 +130,11 @@ open class ApiKeyAuthenticator internal constructor(
         return if (location == ApiKeyLocation.HEADER) mapOf(keyParamName to key) else emptyMap()
     }
 
-    override fun getQueryParams(): Map<String, String> = if (location == ApiKeyLocation.QUERY) mapOf(keyParamName to requireNotNull(current)) else emptyMap()
+    override fun getQueryParams(): Map<String, String> =
+        if (location == ApiKeyLocation.QUERY) mapOf(keyParamName to requireNotNull(current)) else emptyMap()
 
-    override fun getCookieParams(): Map<String, String> = if (location == ApiKeyLocation.COOKIE) mapOf(keyParamName to requireNotNull(current)) else emptyMap()
+    override fun getCookieParams(): Map<String, String> =
+        if (location == ApiKeyLocation.COOKIE) mapOf(keyParamName to requireNotNull(current)) else emptyMap()
 
     /**
      * Returns a string representation that redacts the API key so credentials
@@ -141,5 +142,6 @@ open class ApiKeyAuthenticator internal constructor(
      *
      * @return a redacted string representation
      */
-    override fun toString(): String = "${this::class.simpleName}(host=$host, keyParamName=$keyParamName, apiKey=***, location=$location)"
+    override fun toString(): String =
+        "${this::class.simpleName}(host=$host, keyParamName=$keyParamName, apiKey=***, location=$location)"
 }

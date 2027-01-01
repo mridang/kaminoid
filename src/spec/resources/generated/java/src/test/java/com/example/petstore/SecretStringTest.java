@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -21,30 +20,30 @@ import org.junit.jupiter.api.Test;
 
 class SecretStringTest {
 
-  @Test
-  @Tag("secretstring001")
-  @DisplayName("every default text form prints the placeholder and never the value")
-  void everyDefaultFormPrintsThePlaceholder() {
-    SecretString secret = new SecretString("hunter2");
-    assertEquals("***", secret.toString());
-    assertEquals("***", String.valueOf(secret));
-    assertEquals("[***]", java.util.List.of(secret).toString());
-    assertFalse(Map.of("k", secret).toString().contains("hunter2"));
-  }
+    @Test
+    @Tag("secretstring001")
+    @DisplayName("every default text form prints the placeholder and never the value")
+    void everyDefaultFormPrintsThePlaceholder() {
+        SecretString secret = new SecretString("hunter2");
+        assertEquals("***", secret.toString());
+        assertEquals("***", String.valueOf(secret));
+        assertEquals("[***]", java.util.List.of(secret).toString());
+        assertFalse(Map.of("k", secret).toString().contains("hunter2"));
+    }
 
-  @Test
-  @Tag("secretstring002")
-  @DisplayName("only the accessor reveals the value")
-  void onlyTheAccessorRevealsTheValue() {
-    assertEquals("hunter2", new SecretString("hunter2").expose());
-  }
+    @Test
+    @Tag("secretstring002")
+    @DisplayName("only the accessor reveals the value")
+    void onlyTheAccessorRevealsTheValue() {
+        assertEquals("hunter2", new SecretString("hunter2").expose());
+    }
 
-  @Test
-  @Tag("secretstring003")
-  @DisplayName("equality compares the values")
-  void equalityComparesTheValues() {
-    assertEquals(new SecretString("a"), new SecretString("a"));
-    assertEquals(new SecretString("a").hashCode(), new SecretString("a").hashCode());
-    assertNotEquals(new SecretString("a"), new SecretString("b"));
-  }
+    @Test
+    @Tag("secretstring003")
+    @DisplayName("equality compares the values")
+    void equalityComparesTheValues() {
+        assertEquals(new SecretString("a"), new SecretString("a"));
+        assertEquals(new SecretString("a").hashCode(), new SecretString("a").hashCode());
+        assertNotEquals(new SecretString("a"), new SecretString("b"));
+    }
 }

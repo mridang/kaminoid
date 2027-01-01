@@ -1,7 +1,7 @@
 package com.example.petstore.api.options
 
-import com.example.petstore.BodySource
 import com.example.petstore.models.Swatch
+import com.example.petstore.BodySource
 import java.time.OffsetDateTime
 
 /**

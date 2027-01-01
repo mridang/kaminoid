@@ -9,22 +9,11 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Optional, Tuple, Union
-
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    SerializationInfo,
-    StrictStr,
-    TypeAdapter,
-    ValidationError,
-    field_validator,
-    model_serializer,
-    model_validator,
-)
-
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, TypeAdapter, ValidationError, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model, lenient_init
-
+from typing import Annotated, Any, ClassVar, Dict, List, Optional, Set, Tuple, Union
+from pydantic import StrictStr
 
 class LabelOrNote(ApiModel):
     """
@@ -47,10 +36,7 @@ class LabelOrNote(ApiModel):
     # schemas in order and the model validators promise "first declared
     # variant wins". A set literal would iterate in hash order and break that
     # contract, so we preserve the oneOf declaration order here.
-    one_of_schemas: ClassVar[Tuple[str, ...]] = (
-        "StrictStr",
-        "Note",
-    )
+    one_of_schemas: ClassVar[Tuple[str, ...]] = ( 'StrictStr', 'Note', )
 
     # Pydantic default mode (lenient) is kept here. strict=True was tried
     # for Gap S but it rejects legitimate JSON-to-Python coercions like
@@ -66,7 +52,7 @@ class LabelOrNote(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-    @model_validator(mode="wrap")
+    @model_validator(mode='wrap')
     @classmethod
     def decode_wire_value(cls, data: Any, handler: Any) -> Any:
         """Decodes a wire value held by a model property through the union rules.
@@ -78,25 +64,19 @@ class LabelOrNote(ApiModel):
         """
         if isinstance(data, cls):
             return data
-        if isinstance(data, dict) and (
-            "actual_instance" in data or "matched_instances" in data
-        ):
+        if isinstance(data, dict) and ('actual_instance' in data or 'matched_instances' in data):
             return handler(data)
         from petstore_client.object_serializer import ObjectSerializer
 
         return ObjectSerializer()._deserialize_composed(data, cls)
 
-    @model_serializer(mode="wrap")
+    @model_serializer(mode='wrap')
     def _encode_wire_value(self, handler: Any, info: SerializationInfo) -> Any:
         """Writes the union as the value it holds when it is a property of another model."""
         instance = self.actual_instance
         if isinstance(instance, BaseModel):
             return instance.model_dump(
-                mode=info.mode,
-                by_alias=True,
-                exclude_none=True,
-                context=info.context,
-                warnings=False,
+                mode=info.mode, by_alias=True, exclude_none=True, context=info.context, warnings=False
             )
         return instance
 
@@ -104,20 +84,16 @@ class LabelOrNote(ApiModel):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         if args:
             if len(args) > 1:
-                raise ValueError(
-                    "If a position argument is used, only 1 is allowed to set `actual_instance`"
-                )
+                raise ValueError('If a position argument is used, only 1 is allowed to set `actual_instance`')
             if kwargs:
-                raise ValueError(
-                    "If a position argument is used, keyword arguments cannot be used."
-                )
+                raise ValueError('If a position argument is used, keyword arguments cannot be used.')
             super().__init__(actual_instance=args[0])
         else:
             # An empty wrapper holds nothing; it is refused when it is serialized.
-            kwargs.setdefault("actual_instance", None)
+            kwargs.setdefault('actual_instance', None)
             super().__init__(**kwargs)
 
-    @field_validator("actual_instance")
+    @field_validator('actual_instance')
     def actual_instance_must_validate_oneof(cls, v: Any) -> Any:
         error_messages = []
         # First-match semantics: return the FIRST oneOf variant the payload
@@ -133,19 +109,18 @@ class LabelOrNote(ApiModel):
             error_messages.append(str(e))
         if isinstance(v, Note):
             return v
-        error_messages.append(f"Error! Input type `{type(v)}` is not `Note`")
+        error_messages.append(f'Error! Input type `{type(v)}` is not `Note`')
         raise ValueError(
-            "No match found when setting `actual_instance` in LabelOrNote with oneOf schemas: StrictStr, Note. Details: "
-            + ", ".join(error_messages)
+            'No match found when setting `actual_instance` in LabelOrNote with oneOf schemas: StrictStr, Note. Details: '
+            + ', '.join(error_messages)
         )
-
 
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.note import NoteDict
 
-LabelOrNoteDict: typing.TypeAlias = Union["NoteDict"]
+LabelOrNoteDict: typing.TypeAlias = Union['NoteDict']
 
 from petstore_client.models.note import Note
 

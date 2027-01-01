@@ -17,7 +17,6 @@ from .api_key_location import ApiKeyLocation
 # Only ASCII whitespace counts as blank; a Unicode space is a valid key.
 _ASCII_WHITESPACE = " \t\n\r\f\v"
 
-
 @dataclass(frozen=True, eq=False)
 class ApiKeyAuthenticator(BaseAuthenticator):
     """Authenticator for API key authentication.
@@ -38,11 +37,11 @@ class ApiKeyAuthenticator(BaseAuthenticator):
     def __post_init__(self) -> None:
         if self.api_key_provider is not None:
             if self.api_key is not None:
-                raise ValueError("Pass either api_key or api_key_provider, not both")
+                raise ValueError('Pass either api_key or api_key_provider, not both')
             return
-        raw = "" if self.api_key is None else plain(self.api_key)
+        raw = '' if self.api_key is None else plain(self.api_key)
         self._check_key(raw)
-        object.__setattr__(self, "api_key", SecretString(raw))
+        object.__setattr__(self, 'api_key', SecretString(raw))
 
     def _check_key(self, raw: str) -> None:
         """Reject a key that is blank or that cannot be sent in its location."""
@@ -53,13 +52,14 @@ class ApiKeyAuthenticator(BaseAuthenticator):
             raise ValueError(
                 f"API key value for '{self.key_param_name}' must not be empty"
             )
-        if any(c in ("\r", "\n", "\x00") for c in raw):
+        if any(c in ('\r', '\n', '\x00') for c in raw):
             raise ValueError(
                 f"API key value for '{self.key_param_name}' contains "
                 f"forbidden control characters (CR/LF/NUL)"
             )
         if self.location == ApiKeyLocation.HEADER and any(
-            c != "\t" and (ord(c) < 0x20 or ord(c) >= 0x7F) for c in raw
+            c != '\t' and (ord(c) < 0x20 or ord(c) >= 0x7F)
+            for c in raw
         ):
             raise ValueError(
                 f"API key for header '{self.key_param_name}' must contain "
@@ -69,7 +69,7 @@ class ApiKeyAuthenticator(BaseAuthenticator):
     def _current_key(self) -> str:
         """The key to send now: the static one, or what the provider returns."""
         if self.api_key_provider is None:
-            return "" if self.api_key is None else plain(self.api_key)
+            return '' if self.api_key is None else plain(self.api_key)
         key = self.api_key_provider()
         self._check_key(key)
         return key

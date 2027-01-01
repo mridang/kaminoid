@@ -14,17 +14,16 @@
 pub struct RequiredNullable {
     /* Required AND nullable: the key must be present on decode (null is a legal
      * value) and is always written on encode, as null when the value is None. */
-    #[serde(
-        rename = "note",
-        deserialize_with = "crate::object_serializer::required_nullable::deserialize"
-    )]
+    #[serde(rename = "note", deserialize_with = "crate::object_serializer::required_nullable::deserialize")]
     pub note: Option<String>,
 }
 
 impl RequiredNullable {
     /// Creates a new RequiredNullable instance with required parameters.
-    pub fn new(note: Option<String>) -> Self {
-        Self { note }
+    pub fn new(note: Option<String>, ) -> Self {
+        Self {
+            note,
+        }
     }
 
     /// Returns this value with `note` replaced, every other field kept.

@@ -18,16 +18,16 @@ defmodule PetstoreClient.Models.Defaults do
     @moduledoc "Allowed values of Defaults.mode"
 
     @typedoc "One of the allowed enum atoms for Defaults.mode."
-    @type t :: :low | :medium | :high
+    @type t :: :"low" | :"medium" | :"high"
 
     @doc "Represents the value \"low\"."
-    def low, do: :low
+    def low, do: :"low"
 
     @doc "Represents the value \"medium\"."
-    def medium, do: :medium
+    def medium, do: :"medium"
 
     @doc "Represents the value \"high\"."
-    def high, do: :high
+    def high, do: :"high"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -37,9 +37,9 @@ defmodule PetstoreClient.Models.Defaults do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:low), do: "low"
-    def value(:medium), do: "medium"
-    def value(:high), do: "high"
+    def value(:"low"), do: "low"
+    def value(:"medium"), do: "medium"
+    def value(:"high"), do: "high"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -47,9 +47,9 @@ defmodule PetstoreClient.Models.Defaults do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("low"), do: :low
-    def from_value("medium"), do: :medium
-    def from_value("high"), do: :high
+    def from_value("low"), do: :"low"
+    def from_value("medium"), do: :"medium"
+    def from_value("high"), do: :"high"
     def from_value(value), do: {:error, value}
   end
 
@@ -71,33 +71,35 @@ defmodule PetstoreClient.Models.Defaults do
           dates: [Date.t()] | nil,
           stamps: [DateTime.t()] | nil,
           categories: [PetstoreClient.Models.Category.t()] | nil,
-          modes: [:low | :medium | :high] | nil,
+          modes: [:"low" | :"medium" | :"high"] | nil,
           amounts: [Decimal.t()] | nil,
           measure: PetstoreClient.Models.DefaultsMeasure.t() | nil,
           readings: [PetstoreClient.Models.ReadingLevel.t()] | nil
         }
 
-  defstruct retries: 3,
-            mode: :medium,
-            label: "untitled",
-            greeting: "it's \"quoted\" \\ back\tslash\nnext $USD \#{x} a*/b",
-            swatch: :green,
-            ratio: 1.5,
-            scale: 0.25,
-            weight: 2,
-            ceiling: 9_000_000_000,
-            enabled: true,
-            tags: ["alpha", "beta"],
-            limits: %{"low" => 1, "high" => 9},
-            since: ~D[2024-01-02],
-            swatches: [:red, :blue],
-            dates: [~D[2024-01-02], ~D[2024-03-04]],
-            stamps: [~U[2024-01-02 03:04:05.000Z]],
-            categories: [%PetstoreClient.Models.Category{id: 1, name: "first"}],
-            modes: [:low, :high],
-            amounts: [Decimal.new("1.5"), Decimal.new("2.25")],
-            measure: 7,
-            readings: ["high"]
+  defstruct [
+    retries: 3,
+    mode: :medium,
+    label: "untitled",
+    greeting: "it's \"quoted\" \\ back\tslash\nnext $USD \#{x} a*/b",
+    swatch: :green,
+    ratio: 1.5,
+    scale: 0.25,
+    weight: 2,
+    ceiling: 9000000000,
+    enabled: true,
+    tags: ["alpha", "beta"],
+    limits: %{"low" => 1, "high" => 9},
+    since: ~D[2024-01-02],
+    swatches: [:red, :blue],
+    dates: [~D[2024-01-02], ~D[2024-03-04]],
+    stamps: [~U[2024-01-02 03:04:05.000Z]],
+    categories: [%PetstoreClient.Models.Category{id: 1, name: "first"}],
+    modes: [:low, :high],
+    amounts: [Decimal.new("1.5"), Decimal.new("2.25")],
+    measure: 7,
+    readings: ["high"]
+  ]
 
   @doc "Attribute mapping from Elixir field name to JSON key."
   @spec attribute_map() :: %{atom() => String.t()}
@@ -231,4 +233,5 @@ defmodule PetstoreClient.Models.Defaults do
       readings: "[ReadingLevel]"
     }
   end
+
 end

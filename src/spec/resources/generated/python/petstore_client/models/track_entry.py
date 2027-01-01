@@ -9,33 +9,34 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class TrackEntryTypeEnum(str, Enum):
     """TrackEntry - type"""
 
-    TRACK = "track"
+    TRACK = 'track'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class TrackEntryMediumEnum(str, Enum):
     """TrackEntry - medium"""
 
-    AUDIO = "audio"
+    AUDIO = 'audio'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class TrackEntry(ApiModel):
     """
@@ -44,13 +45,9 @@ class TrackEntry(ApiModel):
 
     # Example: 'lc-1'
     # .. deprecated:: This property is deprecated.
-    legacy_code: StrictStr = Field(
-        alias="legacyCode", deprecated="field 'legacy_code' on TrackEntry is deprecated"
-    )
-    type: TrackEntryTypeEnum = Field(default=TrackEntryTypeEnum.TRACK, alias="type")
-    medium: Optional[TrackEntryMediumEnum] = Field(
-        default=TrackEntryMediumEnum.AUDIO, alias="medium"
-    )
+    legacy_code: StrictStr = Field(alias='legacyCode', deprecated="field 'legacy_code' on TrackEntry is deprecated")
+    type: TrackEntryTypeEnum = Field(default=TrackEntryTypeEnum.TRACK, alias='type')
+    medium: Optional[TrackEntryMediumEnum] = Field(default=TrackEntryMediumEnum.AUDIO, alias='medium')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -65,28 +62,25 @@ class TrackEntry(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 _TrackEntryDictRequired = typing.TypedDict(
-    "_TrackEntryDictRequired",
+    '_TrackEntryDictRequired',
     {
-        "legacyCode": "StrictStr",
-        "type": "TrackEntryTypeEnum",
+        'legacyCode': 'StrictStr',
+        'type': 'TrackEntryTypeEnum',
     },
 )
 
 _TrackEntryDictOptional = typing.TypedDict(
-    "_TrackEntryDictOptional",
+    '_TrackEntryDictOptional',
     {
-        "medium": "Optional[TrackEntryMediumEnum]",
+        'medium': 'Optional[TrackEntryMediumEnum]',
     },
     total=False,
 )
 
-
 class TrackEntryDict(_TrackEntryDictRequired, _TrackEntryDictOptional):
     """The dict form of :class:`TrackEntry`."""
-
 
 TrackEntry.model_rebuild(raise_errors=False)

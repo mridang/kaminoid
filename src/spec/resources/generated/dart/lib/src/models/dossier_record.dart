@@ -50,29 +50,12 @@ class DossierRecord {
       throw missingField(json, 'window', 'DossierRecord');
     }
     try {
-      return DossierRecord(
-        value: decodeAt('value', () => readDoubleOrNull(json['value'])),
-        window: decodeAt('window', () => readDouble(json['window'])),
-        annotations: decodeAt(
-          'annotations',
-          () => json['annotations'] != null
-              ? deserializeMap(
-                  json['annotations'] as Map<String, dynamic>,
-                  (Object? e) => e as String,
-                )
-              : null,
-        ),
-        steps: decodeAt(
-          'steps',
-          () => json['steps'] != null
-              ? deserializeArray(
-                  json['steps'] as List,
-                  (Object? e) =>
-                      DossierStep.fromJson(e as Map<String, dynamic>),
-                )
-              : null,
-        ),
-      );
+    return DossierRecord(
+      value: decodeAt('value', () => readDoubleOrNull(json['value'])),
+      window: decodeAt('window', () => readDouble(json['window'])),
+      annotations: decodeAt('annotations', () => json['annotations'] != null ? deserializeMap(json['annotations'] as Map<String, dynamic>, (Object? e) => e as String) : null),
+      steps: decodeAt('steps', () => json['steps'] != null ? deserializeArray(json['steps'] as List, (Object? e) => DossierStep.fromJson(e as Map<String, dynamic>)) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierRecord', e);
     }
@@ -108,10 +91,7 @@ class DossierRecord {
     return DossierRecord(
       value: copyField<double>(value, this.value),
       window: window ?? this.window,
-      annotations: copyField<Map<String, String>>(
-        annotations,
-        this.annotations,
-      ),
+      annotations: copyField<Map<String, String>>(annotations, this.annotations),
       steps: copyField<List<DossierStep>>(steps, this.steps),
     );
   }
@@ -136,18 +116,12 @@ class DossierRecord {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    value,
-    window,
-    const DeepCollectionEquality().hash(annotations),
-    const DeepCollectionEquality().hash(steps),
-  ]);
+  int get hashCode => Object.hashAll([value, window, const DeepCollectionEquality().hash(annotations), const DeepCollectionEquality().hash(steps)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'DossierRecord(value: $value, window: $window, annotations: $annotations, steps: $steps)';
+  String toString() => 'DossierRecord(value: $value, window: $window, annotations: $annotations, steps: $steps)';
 }

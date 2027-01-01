@@ -28,7 +28,7 @@ class Category {
   /// GreatDane
   /// ```
   /// ## Any breed, as in */*
-  ///
+  /// 
   /// ```json
   /// */*
   /// ```
@@ -39,21 +39,24 @@ class Category {
 
   final String? type;
 
-  const Category({this.id, this.name, this.annotation, this.type = 'standard'});
+  const Category({
+    this.id,
+    this.name,
+    this.annotation,
+    this.type = 'standard',
+  });
 
   /// Creates a [Category] from a JSON map.
   factory Category.fromJson(Map<String, dynamic> json) {
     try {
-      return Category(
-        id: decodeAt('id', () => readInt64OrNull(json['id'])),
-        name: decodeAt('name', () => json['name'] as String?),
-        annotation: decodeAt('annotation', () => json['annotation'] as Object?),
-        /* A schema `default` fills in only when the key is OMITTED; an explicit
+    return Category(
+      id: decodeAt('id', () => readInt64OrNull(json['id'])),
+      name: decodeAt('name', () => json['name'] as String?),
+      annotation: decodeAt('annotation', () => json['annotation'] as Object?),
+      /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-        type: json.containsKey('type')
-            ? decodeAt('type', () => json['type'] as String?)
-            : 'standard',
-      );
+      type: json.containsKey('type') ? decodeAt('type', () => json['type'] as String?) : 'standard',
+    );
     } on TypeError catch (e) {
       throw invalidValue('Category', e);
     }
@@ -116,18 +119,12 @@ class Category {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    id,
-    name,
-    const DeepCollectionEquality().hash(annotation),
-    type,
-  ]);
+  int get hashCode => Object.hashAll([id, name, const DeepCollectionEquality().hash(annotation), type]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Category(id: $id, name: $name, annotation: $annotation, type: $type)';
+  String toString() => 'Category(id: $id, name: $name, annotation: $annotation, type: $type)';
 }

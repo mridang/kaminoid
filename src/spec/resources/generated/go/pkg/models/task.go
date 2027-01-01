@@ -49,7 +49,8 @@ func (o Task) WithoutTitle() Task {
 
 // NewTask creates a new Task instance.
 func NewTask() *Task {
-	return &Task{}
+	return &Task{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

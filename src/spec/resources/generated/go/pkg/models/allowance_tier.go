@@ -13,12 +13,12 @@ package models
 
 // AllowanceTier is a model class generated from the OpenAPI schema.
 type AllowanceTier struct {
-	Level  *int32             `json:"level,omitempty"`
-	Name   *string            `json:"name,omitempty"`
-	Meta   *any               `json:"meta,omitempty"`
-	Serial *int64             `json:"serial,omitempty"`
-	Note   *string            `json:"note,omitempty"`
-	Tags   *[]string          `json:"tags,omitempty"`
+	Level *int32 `json:"level,omitempty"`
+	Name *string `json:"name,omitempty"`
+	Meta *any `json:"meta,omitempty"`
+	Serial *int64 `json:"serial,omitempty"`
+	Note *string `json:"note,omitempty"`
+	Tags *[]string `json:"tags,omitempty"`
 	Extras *map[string]string `json:"extras,omitempty"`
 }
 
@@ -127,7 +127,8 @@ func (o AllowanceTier) WithoutExtras() AllowanceTier {
 
 // NewAllowanceTier creates a new AllowanceTier instance.
 func NewAllowanceTier() *AllowanceTier {
-	return &AllowanceTier{}
+	return &AllowanceTier{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

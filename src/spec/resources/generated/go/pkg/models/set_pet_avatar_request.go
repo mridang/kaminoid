@@ -57,7 +57,7 @@ func (o SetPetAvatarRequest) WithMimeType(value string) SetPetAvatarRequest {
 // NewSetPetAvatarRequest creates a new SetPetAvatarRequest instance.
 func NewSetPetAvatarRequest(data []byte, mimeType string) *SetPetAvatarRequest {
 	return &SetPetAvatarRequest{
-		Data:     data,
+		Data: data,
 		MimeType: mimeType,
 	}
 }

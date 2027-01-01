@@ -42,24 +42,17 @@ import 'unsupported_media_type_exception.dart';
 /// operation hands the factories of its own declared error responses to
 /// [ApiException.fromResponse], which picks the one for the status that
 /// arrived.
-typedef ErrorFactory =
-    ApiException Function({
-      required int statusCode,
-      ResponseHeaders? responseHeaders,
-      String? responseBody,
-      String? requestMethod,
-      String? requestPath,
-    });
+typedef ErrorFactory = ApiException Function({
+  required int statusCode,
+  ResponseHeaders? responseHeaders,
+  String? responseBody,
+  String? requestMethod,
+  String? requestPath,
+});
 
 /// The members of a JSON error body that hold a message, in the order they are
 /// read.
-const _messageFields = [
-  'message',
-  'error_description',
-  'error',
-  'detail',
-  'title',
-];
+const _messageFields = ['message', 'error_description', 'error', 'detail', 'title'];
 
 /// The most UTF-8 bytes of a message taken from a response.
 const _maxMessageBytes = 512;
@@ -69,8 +62,7 @@ final _blanks = RegExp(r'[\x00-\x20\x7f]+');
 /// One printable line that is not markup and not broken JSON, with the white
 /// space around it left out.
 final _plainLine = RegExp(
-  r'^[ \t\r\n]*([^\x00-\x20\x7f\uFFFD<{\[][^\x00-\x1f\x7f\uFFFD]*?)[ \t\r\n]*$',
-);
+    r'^[ \t\r\n]*([^\x00-\x20\x7f\uFFFD<{\[][^\x00-\x1f\x7f\uFFFD]*?)[ \t\r\n]*$');
 
 /// The words the server sent: a member of a JSON object, a JSON string or a
 /// short plain text body.
@@ -82,10 +74,7 @@ String? _serverMessage(String? responseBody, String? markedField) {
   if (decoded is! Map) {
     return _words(decoded);
   }
-  for (final name in [
-    if (markedField != null) markedField,
-    ..._messageFields,
-  ]) {
+  for (final name in [if (markedField != null) markedField, ..._messageFields]) {
     final found = _words(decoded[name]);
     if (found != null) {
       return found;
@@ -102,7 +91,8 @@ String? _words(Object? value) {
   if (text is! String) {
     return null;
   }
-  final line = text.replaceAll(_blanks, ' ').replaceAll(RegExp(r'^ | $'), '');
+  final line =
+      text.replaceAll(_blanks, ' ').replaceAll(RegExp(r'^ | $'), '');
   final bytes = utf8.encode(line);
   if (bytes.length <= _maxMessageBytes) {
     return line.isEmpty ? null : line;
@@ -498,28 +488,26 @@ class ApiException extends OpenAPIException {
   /// The factory of an error response the document describes without a schema of
   /// its own: it builds the status exception, whose message is the
   /// [description] when the server sent no words.
-  static ErrorFactory describedFactory(String? description) =>
-      ({
+  static ErrorFactory describedFactory(String? description) => ({
         required int statusCode,
         ResponseHeaders? responseHeaders,
         String? responseBody,
         String? requestMethod,
         String? requestPath,
-      }) => fromResponse(
-        statusCode,
-        responseHeaders,
-        responseBody,
-        requestMethod: requestMethod,
-        requestPath: requestPath,
-        description: description,
-      );
+      }) =>
+          fromResponse(
+            statusCode,
+            responseHeaders,
+            responseBody,
+            requestMethod: requestMethod,
+            requestPath: requestPath,
+            description: description,
+          );
 
   /// The factory of [errorSchemas] for [statusCode]: the exact status, then
   /// the `4XX` or `5XX` range, then `default`; null when there is none.
   static ErrorFactory? _factoryFor(
-    Map<String, ErrorFactory>? errorSchemas,
-    int statusCode,
-  ) {
+      Map<String, ErrorFactory>? errorSchemas, int statusCode) {
     if (errorSchemas == null) {
       return null;
     }
@@ -638,9 +626,9 @@ class ApiException extends OpenAPIException {
   /// captured, one labelled field per line.
   @override
   String toString() {
-    final buf = StringBuffer(
-      message.isEmpty ? 'Error message: the server returns an error' : message,
-    );
+    final buf = StringBuffer(message.isEmpty
+        ? 'Error message: the server returns an error'
+        : message);
     if (statusCode != 0) {
       buf.write('\nHTTP status code: $statusCode');
     }
@@ -682,9 +670,7 @@ class ApiException extends OpenAPIException {
   /// The rendered value of the header [name]: every value masked when it is a
   /// credential, one string for a header sent once and a list for a repeated one.
   static Object _renderedHeader(String name, List<String> values) {
-    final lines = [
-      for (final value in values) _isSecretHeader(name) ? '***' : value,
-    ];
+    final lines = [for (final value in values) _isSecretHeader(name) ? '***' : value];
     return lines.length == 1 ? lines.first : lines;
   }
 
@@ -693,9 +679,7 @@ class ApiException extends OpenAPIException {
   static bool _isSecretHeader(String name) {
     final lower = name.toLowerCase();
     return _secretHeaderNames.contains(lower) ||
-        lower.contains('key') ||
-        lower.contains('secret') ||
-        lower.contains('token');
+        lower.contains('key') || lower.contains('secret') || lower.contains('token');
   }
 
   /// The body as shown by [toString]: at most [_maxRenderedBodyBytes] bytes
@@ -712,9 +696,7 @@ class ApiException extends OpenAPIException {
         end--;
       }
     }
-    final shown = end == bytes.length
-        ? body
-        : utf8.decode(bytes.sublist(0, end));
+    final shown = end == bytes.length ? body : utf8.decode(bytes.sublist(0, end));
     final out = StringBuffer();
     for (final unit in shown.runes) {
       if (unit < 0x20 || unit == 0x7F) {

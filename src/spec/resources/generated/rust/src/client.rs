@@ -13,6 +13,18 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::api::base_api::{no_auth_sentinel, query_pairs, BaseApi, CallOptions, InvokeApiParams};
+use crate::api_client::ApiClient;
+use crate::api_result::ApiResult;
+use crate::json_value::JsonValue;
+use crate::request_options::RequestOptions;
+use crate::call_hook::CallHook;
+use crate::auth::{BearerAuthenticator, TokenProvider};
+use crate::errors::configuration_exception::ConfigurationException;
+use crate::auth::Authenticator;
+use crate::configuration::ConfigurationBuilder;
+use crate::credentials::Credentials;
+use crate::default_api_client::DefaultApiClient;
+use crate::transport_options::TransportOptions;
 use crate::api::AdoptionsApi;
 use crate::api::DocumentsApi;
 use crate::api::HealthApi;
@@ -21,18 +33,6 @@ use crate::api::PetApi;
 use crate::api::ProblemsApi;
 use crate::api::StoreApi;
 use crate::api::TasksApi;
-use crate::api_client::ApiClient;
-use crate::api_result::ApiResult;
-use crate::auth::Authenticator;
-use crate::auth::{BearerAuthenticator, TokenProvider};
-use crate::call_hook::CallHook;
-use crate::configuration::ConfigurationBuilder;
-use crate::credentials::Credentials;
-use crate::default_api_client::DefaultApiClient;
-use crate::errors::configuration_exception::ConfigurationException;
-use crate::json_value::JsonValue;
-use crate::request_options::RequestOptions;
-use crate::transport_options::TransportOptions;
 
 /// The value of the environment variable `variable`, or `None` when it is unset or empty.
 fn from_environment(variable: &str) -> Option<String> {
@@ -47,8 +47,7 @@ fn resolve_host(host: Option<&str>) -> Result<String, ConfigurationException> {
         Some(host) => Ok(host.to_string()),
         None => from_environment("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL").ok_or_else(|| {
             ConfigurationException::InvalidArgument(
-                "The API host is required: pass host or set SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"
-                    .to_string(),
+                "The API host is required: pass host or set SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL".to_string(),
             )
         }),
     }
@@ -176,52 +175,16 @@ impl Client {
         let authenticator: Arc<dyn Authenticator> = Arc::from(authenticator);
 
         Self {
-            base: BaseApi::new(
-                api_client.clone(),
-                config.clone(),
-                Some(authenticator.clone()),
-            ),
+            base: BaseApi::new(api_client.clone(), config.clone(), Some(authenticator.clone())),
             api_client: api_client.clone(),
-            adoptions: AdoptionsApi::new(
-                api_client.clone(),
-                config.clone(),
-                Some(authenticator.clone()),
-            ),
-            documents: DocumentsApi::new(
-                api_client.clone(),
-                config.clone(),
-                Some(authenticator.clone()),
-            ),
-            health: HealthApi::new(
-                api_client.clone(),
-                config.clone(),
-                Some(authenticator.clone()),
-            ),
-            notices: NoticesApi::new(
-                api_client.clone(),
-                config.clone(),
-                Some(authenticator.clone()),
-            ),
-            pet: PetApi::new(
-                api_client.clone(),
-                config.clone(),
-                Some(authenticator.clone()),
-            ),
-            problems: ProblemsApi::new(
-                api_client.clone(),
-                config.clone(),
-                Some(authenticator.clone()),
-            ),
-            store: StoreApi::new(
-                api_client.clone(),
-                config.clone(),
-                Some(authenticator.clone()),
-            ),
-            tasks: TasksApi::new(
-                api_client.clone(),
-                config.clone(),
-                Some(authenticator.clone()),
-            ),
+            adoptions: AdoptionsApi::new(api_client.clone(), config.clone(), Some(authenticator.clone())),
+            documents: DocumentsApi::new(api_client.clone(), config.clone(), Some(authenticator.clone())),
+            health: HealthApi::new(api_client.clone(), config.clone(), Some(authenticator.clone())),
+            notices: NoticesApi::new(api_client.clone(), config.clone(), Some(authenticator.clone())),
+            pet: PetApi::new(api_client.clone(), config.clone(), Some(authenticator.clone())),
+            problems: ProblemsApi::new(api_client.clone(), config.clone(), Some(authenticator.clone())),
+            store: StoreApi::new(api_client.clone(), config.clone(), Some(authenticator.clone())),
+            tasks: TasksApi::new(api_client.clone(), config.clone(), Some(authenticator.clone())),
         }
     }
 
@@ -244,10 +207,8 @@ impl Client {
         http_client: reqwest::Client,
         transport_options: Option<TransportOptions>,
     ) -> Result<Self, ConfigurationException> {
-        let api_client: Arc<dyn ApiClient> = Arc::new(DefaultApiClient::with_client(
-            http_client,
-            transport_options,
-        )?);
+        let api_client: Arc<dyn ApiClient> =
+            Arc::new(DefaultApiClient::with_client(http_client, transport_options)?);
         Ok(Self::from_api_client(authenticator, api_client))
     }
 
@@ -315,10 +276,7 @@ impl Client {
         options: Option<RequestOptions>,
     ) -> Result<ApiResult<JsonValue>, crate::Error> {
         let upper = method.to_ascii_uppercase();
-        if !"GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE"
-            .split(", ")
-            .any(|known| known == upper)
-        {
+        if !"GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE".split(", ").any(|known| known == upper) {
             return Err(ConfigurationException::InvalidRequestMethod(method.to_string()).into());
         }
         if !(path.starts_with('/') || path.starts_with("http://") || path.starts_with("https://")) {
@@ -329,19 +287,13 @@ impl Client {
             None => None,
             Some(value) => Some(
                 serde_json::to_vec(&serde_json::Value::from(value.clone())).map_err(|e| {
-                    crate::errors::serialization_exception::SerializationException::new(
-                        e.to_string(),
-                        Some(Box::new(e)),
-                    )
+                    crate::errors::serialization_exception::SerializationException::new(e.to_string(), Some(Box::new(e)))
                 })?,
             ),
         };
         let options = options.unwrap_or_default();
         /* `None` is the credential of the client, the sentinel is none. */
-        let credential = if self
-            .base
-            .credential_allowed(path, &options.credential_origins)
-        {
+        let credential = if self.base.credential_allowed(path, &options.credential_origins) {
             None
         } else {
             Some(no_auth_sentinel())
@@ -442,10 +394,7 @@ impl Client {
     ) -> Result<Self, ConfigurationException> {
         let host = resolve_host(host)?;
         Ok(Self::new(
-            Box::new(BearerAuthenticator::with_token_provider(
-                &host,
-                token_provider,
-            )),
+            Box::new(BearerAuthenticator::with_token_provider(&host, token_provider)),
             transport_options,
         ))
     }
@@ -457,10 +406,7 @@ impl Client {
     /// token (PAT). Supply any [`Authenticator`] implementation; if it is also HTTP-aware,
     /// the shared [`ApiClient`] is injected so its HTTP calls reuse the same transport
     /// configuration.
-    pub fn with_authenticator(
-        authenticator: Box<dyn Authenticator>,
-        transport_options: Option<TransportOptions>,
-    ) -> Self {
+    pub fn with_authenticator(authenticator: Box<dyn Authenticator>, transport_options: Option<TransportOptions>) -> Self {
         Self::new(authenticator, transport_options)
     }
 }

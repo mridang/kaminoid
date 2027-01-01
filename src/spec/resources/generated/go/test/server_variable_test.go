@@ -12,8 +12,9 @@
 package petstore_test
 
 import (
-	petstore "petstore/pkg"
 	"testing"
+
+	"petstore/pkg"
 )
 
 // bhv: servers015

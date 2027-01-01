@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class DossierStepGate {
   final String? condition;
 
-  const DossierStepGate({this.condition});
+  const DossierStepGate({
+    this.condition,
+  });
 
   /// Creates a [DossierStepGate] from a JSON map.
   factory DossierStepGate.fromJson(Map<String, dynamic> json) {
     try {
-      return DossierStepGate(
-        condition: decodeAt('condition', () => json['condition'] as String?),
-      );
+    return DossierStepGate(
+      condition: decodeAt('condition', () => json['condition'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierStepGate', e);
     }
@@ -40,7 +42,9 @@ class DossierStepGate {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  DossierStepGate copyWith({Object? condition = copyUnset}) {
+  DossierStepGate copyWith({
+    Object? condition = copyUnset,
+  }) {
     return DossierStepGate(
       condition: copyField<String>(condition, this.condition),
     );
@@ -53,7 +57,8 @@ class DossierStepGate {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is DossierStepGate && condition == other.condition;
+    return other is DossierStepGate &&
+        condition == other.condition;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

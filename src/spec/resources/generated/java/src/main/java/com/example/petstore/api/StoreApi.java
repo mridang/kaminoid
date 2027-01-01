@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -11,15 +10,57 @@
 package com.example.petstore.api;
 
 import com.example.petstore.ApiClient;
+import com.example.petstore.errors.ApiException;
 import com.example.petstore.ApiResult;
+import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
-import com.example.petstore.Configuration;
 import com.example.petstore.JsonLinesStream;
+import com.example.petstore.Paginator;
 import com.example.petstore.SseStream;
 import com.example.petstore.StreamOptions;
-import com.example.petstore.api.options.AUDITR153Options;
+import com.example.petstore.Configuration;
+import com.example.petstore.auth.Authenticator;
+import com.example.petstore.models.AccessRefusal;
+import com.example.petstore.models.Account;
+import com.example.petstore.models.Allowance;
+import com.example.petstore.models.ApiResponse;
+import com.example.petstore.models.AuditShelvesResponse;
+import java.math.BigDecimal;
+import com.example.petstore.models.Category;
+import com.example.petstore.models.CountShelvesResponse;
+import com.example.petstore.models.Defaults;
+import com.example.petstore.models.Department;
+import java.time.Duration;
+import com.example.petstore.models.ExportShelvesResponse;
+import com.example.petstore.models.File2;
+import com.example.petstore.models.GetWorkspaceWindowParameter;
+import java.util.List;
+import java.time.LocalTime;
+import java.util.Map;
+import com.example.petstore.models.Memo;
+import com.example.petstore.models.NativeValues;
+import com.example.petstore.models.NotImplemented;
+import java.time.OffsetDateTime;
+import com.example.petstore.models.Order;
+import com.example.petstore.models.PhotoMetadata;
+import com.example.petstore.models.ReserveStockResponse;
+import com.example.petstore.models.ResponseTooLarge;
+import java.util.Set;
+import com.example.petstore.models.ShelfLabel;
+import com.example.petstore.models.ShelfSlot;
+import com.example.petstore.models.StockItem;
+import com.example.petstore.models.SubmitTicket;
+import com.example.petstore.models.Swatch;
+import com.example.petstore.models.TicketSettings;
+import com.example.petstore.models.TreeNode;
+import java.util.UUID;
+import com.example.petstore.models.Workspace;
+import com.example.petstore.JsonLinesStream;
+import com.example.petstore.SecretString;
+import com.example.petstore.SseStream;
 import com.example.petstore.api.options.AuditShelvesOptions;
+import com.example.petstore.api.options.AUDITR153Options;
 import com.example.petstore.api.options.CountShelvesOptions;
 import com.example.petstore.api.options.CreateAccountOptions;
 import com.example.petstore.api.options.DeleteOrderOptions;
@@ -43,8 +84,8 @@ import com.example.petstore.api.options.GetNativeValuesOptions;
 import com.example.petstore.api.options.GetOrderByIdOptions;
 import com.example.petstore.api.options.GetOrderByTrackingIdOptions;
 import com.example.petstore.api.options.GetStockItemOptions;
-import com.example.petstore.api.options.GetSwatchGroupsOptions;
 import com.example.petstore.api.options.GetSwatchOptions;
+import com.example.petstore.api.options.GetSwatchGroupsOptions;
 import com.example.petstore.api.options.GetTimestampGroupsOptions;
 import com.example.petstore.api.options.GetTreeOptions;
 import com.example.petstore.api.options.GetWorkspaceOptions;
@@ -58,9081 +99,8356 @@ import com.example.petstore.api.options.PlanShelvesOptions;
 import com.example.petstore.api.options.ReserveStockOptions;
 import com.example.petstore.api.options.SearchStoreOptions;
 import com.example.petstore.api.options.SubmitAllowanceOptions;
-import com.example.petstore.api.options.SubmitTicket0Options;
 import com.example.petstore.api.options.SubmitTicketOptions;
+import com.example.petstore.api.options.SubmitTicket0Options;
 import com.example.petstore.api.options.TicketsSettingsOptions;
 import com.example.petstore.api.options.TraceMemoOptions;
 import com.example.petstore.api.options.WatchNoticesOptions;
 import com.example.petstore.api.options.WatchOrderEnvelopesOptions;
 import com.example.petstore.api.options.WatchOrdersOptions;
-import com.example.petstore.auth.Authenticator;
-import com.example.petstore.errors.ApiException;
-import com.example.petstore.models.Account;
-import com.example.petstore.models.Allowance;
-import com.example.petstore.models.ApiResponse;
-import com.example.petstore.models.AuditShelvesResponse;
-import com.example.petstore.models.Category;
-import com.example.petstore.models.CountShelvesResponse;
-import com.example.petstore.models.Defaults;
-import com.example.petstore.models.Department;
-import com.example.petstore.models.ExportShelvesResponse;
-import com.example.petstore.models.File2;
-import com.example.petstore.models.Memo;
-import com.example.petstore.models.NativeValues;
-import com.example.petstore.models.Order;
-import com.example.petstore.models.ReserveStockResponse;
-import com.example.petstore.models.ShelfSlot;
-import com.example.petstore.models.StockItem;
-import com.example.petstore.models.SubmitTicket;
-import com.example.petstore.models.Swatch;
-import com.example.petstore.models.TicketSettings;
-import com.example.petstore.models.TreeNode;
-import com.example.petstore.models.Workspace;
 import com.fasterxml.jackson.core.type.TypeReference;
-import java.math.BigDecimal;
-import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import javax.annotation.Nullable;
 
-/** StoreApi provides methods for the Store API group. Access to Petstore orders */
+/**
+ * StoreApi provides methods for the Store API group.
+ * Access to Petstore orders
+ */
 public class StoreApi extends BaseApi implements StoreApiInterface {
 
-  private static final java.lang.reflect.Type auditShelvesTypeRef =
-      new TypeReference<AuditShelvesResponse>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata AUDIT_SHELVES_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "auditShelves",
-          "GET",
-          "/store/shelf-audit",
-          List.of("store"),
-          "Audit the shelves, answering with the slots or with a task that was accepted",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final com.example.petstore.OperationMetadata AUDITR153_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "AUDIT_r153",
-          "GET",
-          "/store/tickets/audits",
-          List.of("store"),
-          "Checks the ticket audit log",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type countShelvesTypeRef =
-      new TypeReference<CountShelvesResponse>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata COUNT_SHELVES_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "countShelves",
-          "GET",
-          "/store/shelf-count",
-          List.of("store"),
-          "Count the shelves, answering with the counts or with a task that was accepted",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type createAccountTypeRef =
-      new TypeReference<Account>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata CREATE_ACCOUNT_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "createAccount",
-          "POST",
-          "/store/account",
-          List.of("store"),
-          "Create an account",
-          false,
-          List.of(),
-          orderedEntries(Map.entry("x-fern-retries", "{\"disabled\":true}")));
-
-  private static final com.example.petstore.OperationMetadata DELETE_ORDER_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "deleteOrder",
-          "DELETE",
-          "/store/order/{orderId}",
-          List.of("store"),
-          "Delete purchase order by ID",
-          false,
-          List.of(
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())),
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type exportOrderLinesItemType =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata EXPORT_ORDER_LINES_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "exportOrderLines",
-          "GET",
-          "/store/orders/lines",
-          List.of("store"),
-          "Exports every order as JSON Lines, with an item schema beside the array schema",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type exportOrderPartsItemType =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata EXPORT_ORDER_PARTS_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "exportOrderParts",
-          "GET",
-          "/store/orders/parts",
-          List.of("store"),
-          "Exports every order as a multipart/mixed body, one order per part",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type exportOrdersItemType =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata EXPORT_ORDERS_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "exportOrders",
-          "GET",
-          "/store/orders/export",
-          List.of("store"),
-          "Exports every order as JSON Lines",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type exportOrdersSequenceItemType =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata EXPORT_ORDERS_SEQUENCE_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "exportOrdersSequence",
-          "GET",
-          "/store/orders/sequence",
-          List.of("store"),
-          "Exports every order as a JSON text sequence",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type exportShelvesTypeRef =
-      new TypeReference<ExportShelvesResponse>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata EXPORT_SHELVES_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "exportShelves",
-          "GET",
-          "/store/shelf-export",
-          List.of("store"),
-          "Export the shelves, answering with the file or with the receipt of an export that was"
-              + " accepted",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type followOrdersTypeRef =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata FOLLOW_ORDERS_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "followOrders",
-          "GET",
-          "/store/orders/feed",
-          List.of("store"),
-          "Returns the latest order change, or streams the changes as server-sent events",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type followOrdersItemType =
-      new TypeReference<Order>() {}.getType();
-
-  private static final java.lang.reflect.Type getAuditTrailTypeRef =
-      new TypeReference<ApiResponse>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_AUDIT_TRAIL_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getAuditTrail",
-          "GET",
-          "/store/audit",
-          List.of("store"),
-          "Read the audit trail, which needs a bearer token and an API key together",
-          false,
-          List.of(
-              List.of(
-                  new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()),
-                  new com.example.petstore.SecurityRequirement("apiKeyHeader", List.of()))),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getBySwatchTypeRef =
-      new TypeReference<Category>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_BY_SWATCH_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getBySwatch",
-          "GET",
-          "/store/by-swatch/{pathSwatch}",
-          List.of("store"),
-          "Echoes a swatch supplied via path, query and header parameters.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getDefaultsTypeRef =
-      new TypeReference<Defaults>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_DEFAULTS_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getDefaults",
-          "GET",
-          "/store/defaults",
-          List.of("store"),
-          "Returns a model exercising schema defaults on deserialize.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getDepartmentTypeRef =
-      new TypeReference<Department>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_DEPARTMENT_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getDepartment",
-          "GET",
-          "/store/department",
-          List.of("store"),
-          "Returns a department (mutual-recursion codegen fixture).",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getGroupedCategoriesTypeRef =
-      new TypeReference<List<Map<String, Category>>>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_GROUPED_CATEGORIES_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getGroupedCategories",
-          "GET",
-          "/store/grouped-categories",
-          List.of("store"),
-          "Returns categories grouped into an array of string-keyed maps.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getInventoryTypeRef =
-      new TypeReference<Map<String, Integer>>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_INVENTORY_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getInventory",
-          "GET",
-          "/store/inventory",
-          List.of("store"),
-          "Returns pet inventories by status",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getLedgerEntryTypeRef =
-      new TypeReference<ApiResponse>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_LEDGER_ENTRY_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getLedgerEntry",
-          "GET",
-          "/store/ledgers/{accountId}/{path}",
-          List.of("store"),
-          "Read a ledger entry, whose path parameter is named like a local of the generated method",
-          false,
-          List.of(
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())),
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getMatrixTypeRef =
-      new TypeReference<List<List<Integer>>>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_MATRIX_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getMatrix",
-          "GET",
-          "/store/matrix",
-          List.of("store"),
-          "Returns a matrix as an array of integer arrays.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getMemoTypeRef =
-      new TypeReference<Memo>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_MEMO_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getMemo",
-          "GET",
-          "/store/memos/{memoId}",
-          List.of("store"),
-          "Reads a memo from the server its path declares",
-          false,
-          List.of(),
-          orderedEntries(Map.entry("x-audience", "\"internal-tools\"")));
-
-  private static final java.lang.reflect.Type getNativeAmountTypeRef =
-      new TypeReference<BigDecimal>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_NATIVE_AMOUNT_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getNativeAmount",
-          "GET",
-          "/store/native-values/amount",
-          List.of("store"),
-          "Reads one exact decimal as the whole response body.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getNativeValuesTypeRef =
-      new TypeReference<NativeValues>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_NATIVE_VALUES_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getNativeValues",
-          "GET",
-          "/store/native-values",
-          List.of("store"),
-          "Reads values of the formats the SDKs type natively.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getOrderByIdTypeRef =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_ORDER_BY_ID_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getOrderById",
-          "GET",
-          "/store/order/{orderId}",
-          List.of("store"),
-          "Find purchase order by ID",
-          false,
-          List.of(
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())),
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getOrderByTrackingIdTypeRef =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_ORDER_BY_TRACKING_ID_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getOrderByTrackingId",
-          "GET",
-          "/store/order/by-tracking/{trackingId}",
-          List.of("store"),
-          "Find purchase order by tracking id",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getStockItemTypeRef =
-      new TypeReference<StockItem>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_STOCK_ITEM_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getStockItem",
-          "GET",
-          "/store/stock-item",
-          List.of("store"),
-          "Returns a stock item exercising int-enum, non-lowercase enum and nested-container"
-              + " fields.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getSwatchTypeRef =
-      new TypeReference<Swatch>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_SWATCH_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getSwatch",
-          "GET",
-          "/store/swatch",
-          List.of("store"),
-          "Returns a bare enum (value-type response codegen fixture).",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getSwatchGroupsTypeRef =
-      new TypeReference<List<Map<String, Swatch>>>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_SWATCH_GROUPS_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getSwatchGroups",
-          "GET",
-          "/store/swatch-groups",
-          List.of("store"),
-          "Returns swatches grouped as an array of string-keyed enum maps.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getTimestampGroupsTypeRef =
-      new TypeReference<List<Map<String, OffsetDateTime>>>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_TIMESTAMP_GROUPS_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getTimestampGroups",
-          "GET",
-          "/store/timestamp-groups",
-          List.of("store"),
-          "Returns timestamps grouped as an array of string-keyed maps.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getTreeTypeRef =
-      new TypeReference<TreeNode>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_TREE_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getTree",
-          "GET",
-          "/store/tree",
-          List.of("store"),
-          "Returns a self-referential tree (recursive-type codegen fixture)",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type getWorkspaceTypeRef =
-      new TypeReference<Workspace>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata GET_WORKSPACE_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getWorkspace",
-          "GET",
-          "/store/workspaces/{quote}",
-          List.of("store"),
-          "Reads a workspace",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final com.example.petstore.OperationMetadata HEAD_MEMO_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "headMemo",
-          "HEAD",
-          "/store/memos/{memoId}/revisions",
-          List.of("store"),
-          "Checks that a memo exists with a HEAD request",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type listNativeAmountsTypeRef =
-      new TypeReference<List<BigDecimal>>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata LIST_NATIVE_AMOUNTS_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "listNativeAmounts",
-          "GET",
-          "/store/native-values/amounts",
-          List.of("store"),
-          "Reads a list of exact decimals as the whole response body.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type lookupAccountTypeRef =
-      new TypeReference<Account>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata LOOKUP_ACCOUNT_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "lookupAccount",
-          "GET",
-          "/store/account/lookup",
-          List.of("store"),
-          "Looks an account up by a password-formatted query and header value",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final com.example.petstore.OperationMetadata OPTIONS_MEMO_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "optionsMemo",
-          "OPTIONS",
-          "/store/memos/{memoId}/revisions",
-          List.of("store"),
-          "Lists the methods a memo accepts with an OPTIONS request",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type patchMemoTypeRef =
-      new TypeReference<Memo>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata PATCH_MEMO_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "patchMemo",
-          "PATCH",
-          "/store/memos/{memoId}/revisions",
-          List.of("store"),
-          "Changes a memo with a PATCH request",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type placeOrderTypeRef =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata PLACE_ORDER_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "placeOrder",
-          "POST",
-          "/store/order",
-          List.of("store"),
-          "Place an order for a pet",
-          false,
-          List.of(
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())),
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type planShelvesTypeRef =
-      new TypeReference<File2>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata PLAN_SHELVES_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "planShelves",
-          "POST",
-          "/store/shelf-plan",
-          List.of("store"),
-          "Plan the shelves",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type reserveStockTypeRef =
-      new TypeReference<ReserveStockResponse>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata RESERVE_STOCK_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "reserveStock",
-          "POST",
-          "/store/reservation",
-          List.of("store"),
-          "Reserve stock, answering with the existing or a new reservation",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type searchStoreTypeRef =
-      new TypeReference<List<Order>>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata SEARCH_STORE_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "searchStore",
-          "GET",
-          "/store/search",
-          List.of("store"),
-          "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final com.example.petstore.OperationMetadata SUBMIT_ALLOWANCE_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "submitAllowance",
-          "POST",
-          "/store/allowance",
-          List.of("store"),
-          "Submit an allowance whose schema uses every validation keyword",
-          false,
-          List.of(
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())),
-              List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type submitTicketTypeRef =
-      new TypeReference<SubmitTicket>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata SUBMIT_TICKET_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "submitTicket",
-          "POST",
-          "/store/tickets",
-          List.of("store"),
-          "Submits a support ticket",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final com.example.petstore.OperationMetadata SUBMIT_TICKET_0_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "SubmitTicket",
-          "POST",
-          "/store/tickets/resubmissions",
-          List.of("store"),
-          "Submits the last ticket again",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type ticketsSettingsTypeRef =
-      new TypeReference<TicketSettings>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata TICKETS_SETTINGS_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "tickets/settings",
-          "GET",
-          "/store/tickets/settings/{ticketCode}",
-          List.of("store"),
-          "Reads the settings of a ticket",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final com.example.petstore.OperationMetadata TRACE_MEMO_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "traceMemo",
-          "TRACE",
-          "/store/memos/{memoId}/revisions",
-          List.of("store"),
-          "Echoes a memo request with a TRACE request",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final com.example.petstore.OperationMetadata WATCH_NOTICES_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "watchNotices",
-          "GET",
-          "/store/notices",
-          List.of("store"),
-          "Streams plain text notices as server-sent events",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type watchOrderEnvelopesItemType =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata WATCH_ORDER_ENVELOPES_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "watchOrderEnvelopes",
-          "GET",
-          "/store/orders/envelopes",
-          List.of("store"),
-          "Streams order changes as server-sent events whose data is JSON",
-          false,
-          List.of(),
-          orderedEntries());
-
-  private static final java.lang.reflect.Type watchOrdersItemType =
-      new TypeReference<Order>() {}.getType();
-
-  private static final com.example.petstore.OperationMetadata WATCH_ORDERS_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "watchOrders",
-          "GET",
-          "/store/orders/events",
-          List.of("store"),
-          "Streams order changes as server-sent events",
-          false,
-          List.of(),
-          orderedEntries());
-
-  /** Server type for the getMemo operation. */
-  public sealed interface GetMemoServer {
+    private static final java.lang.reflect.Type auditShelvesTypeRef =
+            new TypeReference<AuditShelvesResponse>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata AUDIT_SHELVES_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "auditShelves",
+                    "GET",
+                    "/store/shelf-audit",
+                    List.of("store"),
+                    "Audit the shelves, answering with the slots or with a task that was accepted",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final com.example.petstore.OperationMetadata AUDITR153_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "AUDIT_r153",
+                    "GET",
+                    "/store/tickets/audits",
+                    List.of("store"),
+                    "Checks the ticket audit log",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type countShelvesTypeRef =
+            new TypeReference<CountShelvesResponse>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata COUNT_SHELVES_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "countShelves",
+                    "GET",
+                    "/store/shelf-count",
+                    List.of("store"),
+                    "Count the shelves, answering with the counts or with a task that was accepted",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type createAccountTypeRef =
+            new TypeReference<Account>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata CREATE_ACCOUNT_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "createAccount",
+                    "POST",
+                    "/store/account",
+                    List.of("store"),
+                    "Create an account",
+                    false,
+                    List.of(),
+                    orderedEntries(Map.entry("x-fern-retries", "{\"disabled\":true}")));
+
+    private static final com.example.petstore.OperationMetadata DELETE_ORDER_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "deleteOrder",
+                    "DELETE",
+                    "/store/order/{orderId}",
+                    List.of("store"),
+                    "Delete purchase order by ID",
+                    false,
+                    List.of(List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())), List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type exportOrderLinesItemType =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata EXPORT_ORDER_LINES_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "exportOrderLines",
+                    "GET",
+                    "/store/orders/lines",
+                    List.of("store"),
+                    "Exports every order as JSON Lines, with an item schema beside the array schema",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type exportOrderPartsItemType =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata EXPORT_ORDER_PARTS_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "exportOrderParts",
+                    "GET",
+                    "/store/orders/parts",
+                    List.of("store"),
+                    "Exports every order as a multipart/mixed body, one order per part",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type exportOrdersItemType =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata EXPORT_ORDERS_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "exportOrders",
+                    "GET",
+                    "/store/orders/export",
+                    List.of("store"),
+                    "Exports every order as JSON Lines",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type exportOrdersSequenceItemType =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata EXPORT_ORDERS_SEQUENCE_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "exportOrdersSequence",
+                    "GET",
+                    "/store/orders/sequence",
+                    List.of("store"),
+                    "Exports every order as a JSON text sequence",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type exportShelvesTypeRef =
+            new TypeReference<ExportShelvesResponse>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata EXPORT_SHELVES_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "exportShelves",
+                    "GET",
+                    "/store/shelf-export",
+                    List.of("store"),
+                    "Export the shelves, answering with the file or with the receipt of an export that was accepted",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type followOrdersTypeRef =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata FOLLOW_ORDERS_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "followOrders",
+                    "GET",
+                    "/store/orders/feed",
+                    List.of("store"),
+                    "Returns the latest order change, or streams the changes as server-sent events",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type followOrdersItemType =
+            new TypeReference<Order>() {}.getType();
+
+    private static final java.lang.reflect.Type getAuditTrailTypeRef =
+            new TypeReference<ApiResponse>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_AUDIT_TRAIL_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getAuditTrail",
+                    "GET",
+                    "/store/audit",
+                    List.of("store"),
+                    "Read the audit trail, which needs a bearer token and an API key together",
+                    false,
+                    List.of(List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()), new com.example.petstore.SecurityRequirement("apiKeyHeader", List.of()))),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getBySwatchTypeRef =
+            new TypeReference<Category>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_BY_SWATCH_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getBySwatch",
+                    "GET",
+                    "/store/by-swatch/{pathSwatch}",
+                    List.of("store"),
+                    "Echoes a swatch supplied via path, query and header parameters.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getDefaultsTypeRef =
+            new TypeReference<Defaults>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_DEFAULTS_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getDefaults",
+                    "GET",
+                    "/store/defaults",
+                    List.of("store"),
+                    "Returns a model exercising schema defaults on deserialize.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getDepartmentTypeRef =
+            new TypeReference<Department>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_DEPARTMENT_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getDepartment",
+                    "GET",
+                    "/store/department",
+                    List.of("store"),
+                    "Returns a department (mutual-recursion codegen fixture).",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getGroupedCategoriesTypeRef =
+            new TypeReference<List<Map<String, Category>>>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_GROUPED_CATEGORIES_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getGroupedCategories",
+                    "GET",
+                    "/store/grouped-categories",
+                    List.of("store"),
+                    "Returns categories grouped into an array of string-keyed maps.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getInventoryTypeRef =
+            new TypeReference<Map<String, Integer>>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_INVENTORY_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getInventory",
+                    "GET",
+                    "/store/inventory",
+                    List.of("store"),
+                    "Returns pet inventories by status",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getLedgerEntryTypeRef =
+            new TypeReference<ApiResponse>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_LEDGER_ENTRY_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getLedgerEntry",
+                    "GET",
+                    "/store/ledgers/{accountId}/{path}",
+                    List.of("store"),
+                    "Read a ledger entry, whose path parameter is named like a local of the generated method",
+                    false,
+                    List.of(List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())), List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getMatrixTypeRef =
+            new TypeReference<List<List<Integer>>>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_MATRIX_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getMatrix",
+                    "GET",
+                    "/store/matrix",
+                    List.of("store"),
+                    "Returns a matrix as an array of integer arrays.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getMemoTypeRef =
+            new TypeReference<Memo>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_MEMO_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getMemo",
+                    "GET",
+                    "/store/memos/{memoId}",
+                    List.of("store"),
+                    "Reads a memo from the server its path declares",
+                    false,
+                    List.of(),
+                    orderedEntries(Map.entry("x-audience", "\"internal-tools\"")));
+
+    private static final java.lang.reflect.Type getNativeAmountTypeRef =
+            new TypeReference<BigDecimal>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_NATIVE_AMOUNT_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getNativeAmount",
+                    "GET",
+                    "/store/native-values/amount",
+                    List.of("store"),
+                    "Reads one exact decimal as the whole response body.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getNativeValuesTypeRef =
+            new TypeReference<NativeValues>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_NATIVE_VALUES_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getNativeValues",
+                    "GET",
+                    "/store/native-values",
+                    List.of("store"),
+                    "Reads values of the formats the SDKs type natively.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getOrderByIdTypeRef =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_ORDER_BY_ID_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getOrderById",
+                    "GET",
+                    "/store/order/{orderId}",
+                    List.of("store"),
+                    "Find purchase order by ID",
+                    false,
+                    List.of(List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())), List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getOrderByTrackingIdTypeRef =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_ORDER_BY_TRACKING_ID_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getOrderByTrackingId",
+                    "GET",
+                    "/store/order/by-tracking/{trackingId}",
+                    List.of("store"),
+                    "Find purchase order by tracking id",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getStockItemTypeRef =
+            new TypeReference<StockItem>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_STOCK_ITEM_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getStockItem",
+                    "GET",
+                    "/store/stock-item",
+                    List.of("store"),
+                    "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getSwatchTypeRef =
+            new TypeReference<Swatch>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_SWATCH_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getSwatch",
+                    "GET",
+                    "/store/swatch",
+                    List.of("store"),
+                    "Returns a bare enum (value-type response codegen fixture).",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getSwatchGroupsTypeRef =
+            new TypeReference<List<Map<String, Swatch>>>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_SWATCH_GROUPS_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getSwatchGroups",
+                    "GET",
+                    "/store/swatch-groups",
+                    List.of("store"),
+                    "Returns swatches grouped as an array of string-keyed enum maps.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getTimestampGroupsTypeRef =
+            new TypeReference<List<Map<String, OffsetDateTime>>>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_TIMESTAMP_GROUPS_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getTimestampGroups",
+                    "GET",
+                    "/store/timestamp-groups",
+                    List.of("store"),
+                    "Returns timestamps grouped as an array of string-keyed maps.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getTreeTypeRef =
+            new TypeReference<TreeNode>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_TREE_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getTree",
+                    "GET",
+                    "/store/tree",
+                    List.of("store"),
+                    "Returns a self-referential tree (recursive-type codegen fixture)",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type getWorkspaceTypeRef =
+            new TypeReference<Workspace>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata GET_WORKSPACE_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getWorkspace",
+                    "GET",
+                    "/store/workspaces/{quote}",
+                    List.of("store"),
+                    "Reads a workspace",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final com.example.petstore.OperationMetadata HEAD_MEMO_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "headMemo",
+                    "HEAD",
+                    "/store/memos/{memoId}/revisions",
+                    List.of("store"),
+                    "Checks that a memo exists with a HEAD request",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type listNativeAmountsTypeRef =
+            new TypeReference<List<BigDecimal>>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata LIST_NATIVE_AMOUNTS_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "listNativeAmounts",
+                    "GET",
+                    "/store/native-values/amounts",
+                    List.of("store"),
+                    "Reads a list of exact decimals as the whole response body.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type lookupAccountTypeRef =
+            new TypeReference<Account>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata LOOKUP_ACCOUNT_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "lookupAccount",
+                    "GET",
+                    "/store/account/lookup",
+                    List.of("store"),
+                    "Looks an account up by a password-formatted query and header value",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final com.example.petstore.OperationMetadata OPTIONS_MEMO_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "optionsMemo",
+                    "OPTIONS",
+                    "/store/memos/{memoId}/revisions",
+                    List.of("store"),
+                    "Lists the methods a memo accepts with an OPTIONS request",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type patchMemoTypeRef =
+            new TypeReference<Memo>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata PATCH_MEMO_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "patchMemo",
+                    "PATCH",
+                    "/store/memos/{memoId}/revisions",
+                    List.of("store"),
+                    "Changes a memo with a PATCH request",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type placeOrderTypeRef =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata PLACE_ORDER_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "placeOrder",
+                    "POST",
+                    "/store/order",
+                    List.of("store"),
+                    "Place an order for a pet",
+                    false,
+                    List.of(List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())), List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type planShelvesTypeRef =
+            new TypeReference<File2>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata PLAN_SHELVES_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "planShelves",
+                    "POST",
+                    "/store/shelf-plan",
+                    List.of("store"),
+                    "Plan the shelves",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type reserveStockTypeRef =
+            new TypeReference<ReserveStockResponse>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata RESERVE_STOCK_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "reserveStock",
+                    "POST",
+                    "/store/reservation",
+                    List.of("store"),
+                    "Reserve stock, answering with the existing or a new reservation",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type searchStoreTypeRef =
+            new TypeReference<List<Order>>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata SEARCH_STORE_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "searchStore",
+                    "GET",
+                    "/store/search",
+                    List.of("store"),
+                    "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final com.example.petstore.OperationMetadata SUBMIT_ALLOWANCE_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "submitAllowance",
+                    "POST",
+                    "/store/allowance",
+                    List.of("store"),
+                    "Submit an allowance whose schema uses every validation keyword",
+                    false,
+                    List.of(List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())), List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type submitTicketTypeRef =
+            new TypeReference<SubmitTicket>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata SUBMIT_TICKET_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "submitTicket",
+                    "POST",
+                    "/store/tickets",
+                    List.of("store"),
+                    "Submits a support ticket",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final com.example.petstore.OperationMetadata SUBMIT_TICKET_0_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "SubmitTicket",
+                    "POST",
+                    "/store/tickets/resubmissions",
+                    List.of("store"),
+                    "Submits the last ticket again",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type ticketsSettingsTypeRef =
+            new TypeReference<TicketSettings>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata TICKETS_SETTINGS_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "tickets/settings",
+                    "GET",
+                    "/store/tickets/settings/{ticketCode}",
+                    List.of("store"),
+                    "Reads the settings of a ticket",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final com.example.petstore.OperationMetadata TRACE_MEMO_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "traceMemo",
+                    "TRACE",
+                    "/store/memos/{memoId}/revisions",
+                    List.of("store"),
+                    "Echoes a memo request with a TRACE request",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final com.example.petstore.OperationMetadata WATCH_NOTICES_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "watchNotices",
+                    "GET",
+                    "/store/notices",
+                    List.of("store"),
+                    "Streams plain text notices as server-sent events",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type watchOrderEnvelopesItemType =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata WATCH_ORDER_ENVELOPES_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "watchOrderEnvelopes",
+                    "GET",
+                    "/store/orders/envelopes",
+                    List.of("store"),
+                    "Streams order changes as server-sent events whose data is JSON",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
+    private static final java.lang.reflect.Type watchOrdersItemType =
+            new TypeReference<Order>() {}.getType();
+
+    private static final com.example.petstore.OperationMetadata WATCH_ORDERS_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "watchOrders",
+                    "GET",
+                    "/store/orders/events",
+                    List.of("store"),
+                    "Streams order changes as server-sent events",
+                    false,
+                    List.of(),
+                    orderedEntries());
+
     /**
-     * Returns the resolved base URL for this server.
-     *
-     * @return the resolved base URL
+     * Server type for the getMemo operation.
      */
-    String getUrl();
-
-    /** Memos */
-    record Memos() implements GetMemoServer {
-
-      @Override
-      public String getUrl() {
-        String url = "https://memos.example.com/v1";
-        return url;
-      }
-    }
-  }
-
-  /** Creates an instance with the default client and configuration. */
-  public StoreApi() {
-    super();
-  }
-
-  /**
-   * Creates an instance with the given client and configuration.
-   *
-   * @param apiClient the API client used to execute requests
-   * @param config the client configuration
-   */
-  public StoreApi(ApiClient apiClient, Configuration config) {
-    super(apiClient, config);
-  }
-
-  /**
-   * Creates an instance with the given client, configuration, and authenticator.
-   *
-   * @param apiClient the API client used to execute requests
-   * @param config the client configuration
-   * @param authenticator the default authenticator, or {@code null} for none
-   */
-  public StoreApi(
-      ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
-    super(apiClient, config, authenticator);
-  }
-
-  /**
-   * Creates an instance with the given client, configuration, default authenticator and one
-   * credential per security scheme. Each operation uses the credential of the first scheme its spec
-   * lists that is held here, and falls back to {@code authenticator} when it holds none.
-   *
-   * @param apiClient the API client used to execute requests
-   * @param config the client configuration
-   * @param authenticator the default authenticator, or {@code null} for none
-   * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
-   */
-  public StoreApi(
-      ApiClient apiClient,
-      Configuration config,
-      @Nullable Authenticator authenticator,
-      Map<String, Authenticator> schemeAuthenticators) {
-    super(apiClient, config, authenticator, schemeAuthenticators);
-  }
-
-  /**
-   * Audit the shelves, answering with the slots or with a task that was accepted
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code AuditShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "auditShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-audit",
-      tags = {"store"},
-      summary = "Audit the shelves, answering with the slots or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public AuditShelvesResponse auditShelves() {
-    return auditShelves(null);
-  }
-
-  /**
-   * Audit the shelves, answering with the slots or with a task that was accepted
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code AuditShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "auditShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-audit",
-      tags = {"store"},
-      summary = "Audit the shelves, answering with the slots or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<AuditShelvesResponse> auditShelvesWithHttpInfo() {
-    return auditShelvesWithHttpInfo(null);
-  }
-
-  /**
-   * Audit the shelves, answering with the slots or with a task that was accepted
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code AuditShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "auditShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-audit",
-      tags = {"store"},
-      summary = "Audit the shelves, answering with the slots or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public AuditShelvesResponse auditShelves(@Nullable AuditShelvesOptions options) {
-    return requireBody(auditShelvesWithHttpInfo(options), "auditShelves");
-  }
-
-  /**
-   * Audit the shelves, answering with the slots or with a task that was accepted, with its status
-   * code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code AuditShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "auditShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-audit",
-      tags = {"store"},
-      summary = "Audit the shelves, answering with the slots or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<AuditShelvesResponse> auditShelvesWithHttpInfo(
-      @Nullable AuditShelvesOptions options) {
-    /* More than one 2xx response is declared with its own schema, so the body is
-     * decoded as the schema of the status that arrived and wrapped in the union. */
-    java.util.function.BiFunction<Integer, String, AuditShelvesResponse> successDecoder =
-        (successStatus, successBody) -> {
-          if (successStatus == 200) {
-            return decodeVariant(
-                successBody,
-                new TypeReference<List<ShelfSlot>>() {}.getType(),
-                AuditShelvesResponse::new);
-          }
-          if (successStatus == 202) {
-            return decodeVariant(
-                successBody,
-                new TypeReference<Map<String, Object>>() {}.getType(),
-                AuditShelvesResponse::new);
-          }
-          /* A success status the document does not name decodes as the union itself. */
-          return objectSerializer.deserialize(
-              successBody, new TypeReference<AuditShelvesResponse>() {}.getType());
-        };
-    DescribedCall call = auditShelvesDescribed(options);
-    return invokeForResult(call, auditShelvesTypeRef, successDecoder);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "auditShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-audit",
-      tags = {"store"},
-      summary = "Audit the shelves, answering with the slots or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest auditShelvesAsRequest(@Nullable AuditShelvesOptions options) {
-    return buildRequest(auditShelvesDescribed(options), null);
-  }
-
-  /* Checks the arguments of auditShelves and describes its call, for every method that sends or builds it. */
-  private DescribedCall auditShelvesDescribed(@Nullable AuditShelvesOptions options) {
-    String path = "/store/shelf-audit";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "auditShelves",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        AUDIT_SHELVES_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "auditShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-audit",
-      tags = {"store"},
-      summary = "Audit the shelves, answering with the slots or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream auditShelvesWithStreamingResponse(@Nullable AuditShelvesOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(auditShelvesDescribed(options)).data());
-  }
-
-  /**
-   * Checks the ticket audit log
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "AUDIT_r153",
-      method = "GET",
-      urlTemplate = "/store/tickets/audits",
-      tags = {"store"},
-      summary = "Checks the ticket audit log",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void auditr153() {
-    auditr153(null);
-  }
-
-  /**
-   * Checks the ticket audit log
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "AUDIT_r153",
-      method = "GET",
-      urlTemplate = "/store/tickets/audits",
-      tags = {"store"},
-      summary = "Checks the ticket audit log",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> auditr153WithHttpInfo() {
-    return auditr153WithHttpInfo(null);
-  }
-
-  /**
-   * Checks the ticket audit log
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "AUDIT_r153",
-      method = "GET",
-      urlTemplate = "/store/tickets/audits",
-      tags = {"store"},
-      summary = "Checks the ticket audit log",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void auditr153(@Nullable AUDITR153Options options) {
-    auditr153WithHttpInfo(options);
-  }
-
-  /**
-   * Checks the ticket audit log, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "AUDIT_r153",
-      method = "GET",
-      urlTemplate = "/store/tickets/audits",
-      tags = {"store"},
-      summary = "Checks the ticket audit log",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> auditr153WithHttpInfo(@Nullable AUDITR153Options options) {
-    DescribedCall call = auditr153Described(options);
-    return invokeForResult(call, null, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "AUDIT_r153",
-      method = "GET",
-      urlTemplate = "/store/tickets/audits",
-      tags = {"store"},
-      summary = "Checks the ticket audit log",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest auditr153AsRequest(@Nullable AUDITR153Options options) {
-    return buildRequest(auditr153Described(options), null);
-  }
-
-  /* Checks the arguments of auditr153 and describes its call, for every method that sends or builds it. */
-  private DescribedCall auditr153Described(@Nullable AUDITR153Options options) {
-    String path = "/store/tickets/audits";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "auditr153",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of(),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        AUDITR153_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Count the shelves, answering with the counts or with a task that was accepted
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code CountShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "countShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-count",
-      tags = {"store"},
-      summary = "Count the shelves, answering with the counts or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public CountShelvesResponse countShelves() {
-    return countShelves(null);
-  }
-
-  /**
-   * Count the shelves, answering with the counts or with a task that was accepted
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code CountShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "countShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-count",
-      tags = {"store"},
-      summary = "Count the shelves, answering with the counts or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<CountShelvesResponse> countShelvesWithHttpInfo() {
-    return countShelvesWithHttpInfo(null);
-  }
-
-  /**
-   * Count the shelves, answering with the counts or with a task that was accepted
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code CountShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "countShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-count",
-      tags = {"store"},
-      summary = "Count the shelves, answering with the counts or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public CountShelvesResponse countShelves(@Nullable CountShelvesOptions options) {
-    return requireBody(countShelvesWithHttpInfo(options), "countShelves");
-  }
-
-  /**
-   * Count the shelves, answering with the counts or with a task that was accepted, with its status
-   * code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code CountShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "countShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-count",
-      tags = {"store"},
-      summary = "Count the shelves, answering with the counts or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<CountShelvesResponse> countShelvesWithHttpInfo(
-      @Nullable CountShelvesOptions options) {
-    /* More than one 2xx response is declared with its own schema, so the body is
-     * decoded as the schema of the status that arrived and wrapped in the union. */
-    java.util.function.BiFunction<Integer, String, CountShelvesResponse> successDecoder =
-        (successStatus, successBody) -> {
-          if (successStatus == 200) {
-            return decodeVariant(
-                successBody,
-                new TypeReference<com.example.petstore.models.ShelfCounts>() {}.getType(),
-                CountShelvesResponse::new);
-          }
-          if (successStatus == 203) {
-            return decodeVariant(
-                successBody,
-                new TypeReference<Map<String, ShelfSlot>>() {}.getType(),
-                CountShelvesResponse::new);
-          }
-          /* A success status the document does not name decodes as the union itself. */
-          return objectSerializer.deserialize(
-              successBody, new TypeReference<CountShelvesResponse>() {}.getType());
-        };
-    DescribedCall call = countShelvesDescribed(options);
-    return invokeForResult(call, countShelvesTypeRef, successDecoder);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "countShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-count",
-      tags = {"store"},
-      summary = "Count the shelves, answering with the counts or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest countShelvesAsRequest(@Nullable CountShelvesOptions options) {
-    return buildRequest(countShelvesDescribed(options), null);
-  }
-
-  /* Checks the arguments of countShelves and describes its call, for every method that sends or builds it. */
-  private DescribedCall countShelvesDescribed(@Nullable CountShelvesOptions options) {
-    String path = "/store/shelf-count";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "countShelves",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        COUNT_SHELVES_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "countShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-count",
-      tags = {"store"},
-      summary = "Count the shelves, answering with the counts or with a task that was accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream countShelvesWithStreamingResponse(@Nullable CountShelvesOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(countShelvesDescribed(options)).data());
-  }
-
-  /**
-   * Create an account
-   *
-   * <p>Tags: store <br>
-   * Extensions: x-fern-retries={"disabled":true}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param account (required)
-   * @return {@code Account}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "createAccount",
-      method = "POST",
-      urlTemplate = "/store/account",
-      tags = {"store"},
-      summary = "Create an account",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-fern-retries",
-            value = "{\"disabled\":true}")
-      })
-  @Override
-  public Account createAccount(Account account) {
-    return createAccount(account, null);
-  }
-
-  /**
-   * Create an account
-   *
-   * <p>Tags: store <br>
-   * Extensions: x-fern-retries={"disabled":true}
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param account (required)
-   * @return the API result wrapping {@code Account}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "createAccount",
-      method = "POST",
-      urlTemplate = "/store/account",
-      tags = {"store"},
-      summary = "Create an account",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-fern-retries",
-            value = "{\"disabled\":true}")
-      })
-  @Override
-  public ApiResult<Account> createAccountWithHttpInfo(Account account) {
-    return createAccountWithHttpInfo(account, null);
-  }
-
-  /**
-   * Create an account
-   *
-   * <p>Tags: store <br>
-   * Extensions: x-fern-retries={"disabled":true}
-   *
-   * @param account (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Account}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "createAccount",
-      method = "POST",
-      urlTemplate = "/store/account",
-      tags = {"store"},
-      summary = "Create an account",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-fern-retries",
-            value = "{\"disabled\":true}")
-      })
-  @Override
-  public Account createAccount(Account account, @Nullable CreateAccountOptions options) {
-    return requireBody(createAccountWithHttpInfo(account, options), "createAccount");
-  }
-
-  /**
-   * Create an account, with its status code, headers and body.
-   *
-   * <p>Tags: store <br>
-   * Extensions: x-fern-retries={"disabled":true}
-   *
-   * @param account (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Account}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "createAccount",
-      method = "POST",
-      urlTemplate = "/store/account",
-      tags = {"store"},
-      summary = "Create an account",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-fern-retries",
-            value = "{\"disabled\":true}")
-      })
-  @Override
-  public ApiResult<Account> createAccountWithHttpInfo(
-      Account account, @Nullable CreateAccountOptions options) {
-    DescribedCall call = createAccountDescribed(account, options);
-    return invokeForResult(call, createAccountTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "createAccount",
-      method = "POST",
-      urlTemplate = "/store/account",
-      tags = {"store"},
-      summary = "Create an account",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-fern-retries",
-            value = "{\"disabled\":true}")
-      })
-  @Override
-  public BuiltRequest createAccountAsRequest(
-      Account account, @Nullable CreateAccountOptions options) {
-    return buildRequest(createAccountDescribed(account, options), null);
-  }
-
-  /* Checks the arguments of createAccount and describes its call, for every method that sends or builds it. */
-  private DescribedCall createAccountDescribed(
-      Account account, @Nullable CreateAccountOptions options) {
-    if (account == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'account' when calling StoreApi.createAccount");
-    }
-    String path = "/store/account";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = 0;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "createAccount",
-        "POST",
-        path,
-        queryParams,
-        headerParams,
-        account,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        CREATE_ACCOUNT_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "createAccount",
-      method = "POST",
-      urlTemplate = "/store/account",
-      tags = {"store"},
-      summary = "Create an account",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-fern-retries",
-            value = "{\"disabled\":true}")
-      })
-  @Override
-  public ByteStream createAccountWithStreamingResponse(
-      Account account, @Nullable CreateAccountOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(createAccountDescribed(account, options)).data());
-  }
-
-  /**
-   * Delete purchase order by ID
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param orderId ID of the order to delete (required)
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "deleteOrder",
-      method = "DELETE",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Delete purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public void deleteOrder(Long orderId) {
-    deleteOrder(orderId, null);
-  }
-
-  /**
-   * Delete purchase order by ID
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param orderId ID of the order to delete (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "deleteOrder",
-      method = "DELETE",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Delete purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<Void> deleteOrderWithHttpInfo(Long orderId) {
-    return deleteOrderWithHttpInfo(orderId, null);
-  }
-
-  /**
-   * Delete purchase order by ID
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param orderId ID of the order to delete (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "deleteOrder",
-      method = "DELETE",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Delete purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public void deleteOrder(Long orderId, @Nullable DeleteOrderOptions options) {
-    deleteOrderWithHttpInfo(orderId, options);
-  }
-
-  /**
-   * Delete purchase order by ID, with its status code, headers and body.
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param orderId ID of the order to delete (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "deleteOrder",
-      method = "DELETE",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Delete purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<Void> deleteOrderWithHttpInfo(
-      Long orderId, @Nullable DeleteOrderOptions options) {
-    DescribedCall call = deleteOrderDescribed(orderId, options);
-    return invokeForResult(call, null, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "deleteOrder",
-      method = "DELETE",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Delete purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public BuiltRequest deleteOrderAsRequest(Long orderId, @Nullable DeleteOrderOptions options) {
-    return buildRequest(deleteOrderDescribed(orderId, options), null);
-  }
-
-  /* Checks the arguments of deleteOrder and describes its call, for every method that sends or builds it. */
-  private DescribedCall deleteOrderDescribed(Long orderId, @Nullable DeleteOrderOptions options) {
-    if (orderId == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'orderId' when calling StoreApi.deleteOrder");
-    }
-    String path =
-        "/store/order/{orderId}"
-            .replace(
-                "{" + "orderId" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "orderId", orderId, "path", "integer", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "deleteOrder",
-        "DELETE",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of(),
-        "application/json",
-        resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
-        callTimeout,
-        callMaxRetries,
-        java.util.Map.ofEntries(
-            java.util.Map.entry(
-                "400",
-                com.example.petstore.errors.ApiException.describedFactory("Invalid ID supplied")),
-            java.util.Map.entry(
-                "404",
-                com.example.petstore.errors.ApiException.describedFactory("Order not found"))),
-        DELETE_ORDER_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Exports every order as JSON Lines, with an item schema beside the array schema
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param streamOptions the stream settings, or {@code null} for the defaults
-   * @return the open stream; close it when you stop early
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "exportOrderLines",
-      method = "GET",
-      urlTemplate = "/store/orders/lines",
-      tags = {"store"},
-      summary = "Exports every order as JSON Lines, with an item schema beside the array schema",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public JsonLinesStream<Order> exportOrderLinesStream(
-      @Nullable ExportOrderLinesOptions options, @Nullable StreamOptions streamOptions) {
-    return invokeForJsonLines(
-        exportOrderLinesDescribed(options), exportOrderLinesItemType, streamOptions, false);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "exportOrderLines",
-      method = "GET",
-      urlTemplate = "/store/orders/lines",
-      tags = {"store"},
-      summary = "Exports every order as JSON Lines, with an item schema beside the array schema",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest exportOrderLinesStreamAsRequest(
-      @Nullable ExportOrderLinesOptions options, @Nullable StreamOptions streamOptions) {
-    return buildRequest(exportOrderLinesDescribed(options), streamOptions);
-  }
-
-  /* Checks the arguments of exportOrderLines and describes its call, for every method that sends or builds it. */
-  private DescribedCall exportOrderLinesDescribed(@Nullable ExportOrderLinesOptions options) {
-    String path = "/store/orders/lines";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "exportOrderLines",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/x-ndjson"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        EXPORT_ORDER_LINES_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Exports every order as a multipart/mixed body, one order per part
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param streamOptions the stream settings, or {@code null} for the defaults
-   * @return the open stream; close it when you stop early
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "exportOrderParts",
-      method = "GET",
-      urlTemplate = "/store/orders/parts",
-      tags = {"store"},
-      summary = "Exports every order as a multipart/mixed body, one order per part",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public JsonLinesStream<Order> exportOrderPartsStream(
-      @Nullable ExportOrderPartsOptions options, @Nullable StreamOptions streamOptions) {
-    return invokeForJsonLines(
-        exportOrderPartsDescribed(options), exportOrderPartsItemType, streamOptions, false);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "exportOrderParts",
-      method = "GET",
-      urlTemplate = "/store/orders/parts",
-      tags = {"store"},
-      summary = "Exports every order as a multipart/mixed body, one order per part",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest exportOrderPartsStreamAsRequest(
-      @Nullable ExportOrderPartsOptions options, @Nullable StreamOptions streamOptions) {
-    return buildRequest(exportOrderPartsDescribed(options), streamOptions);
-  }
-
-  /* Checks the arguments of exportOrderParts and describes its call, for every method that sends or builds it. */
-  private DescribedCall exportOrderPartsDescribed(@Nullable ExportOrderPartsOptions options) {
-    String path = "/store/orders/parts";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "exportOrderParts",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("multipart/mixed"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        EXPORT_ORDER_PARTS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Exports every order as JSON Lines
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param streamOptions the stream settings, or {@code null} for the defaults
-   * @return the open stream; close it when you stop early
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "exportOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/export",
-      tags = {"store"},
-      summary = "Exports every order as JSON Lines",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public JsonLinesStream<Order> exportOrdersStream(
-      @Nullable ExportOrdersOptions options, @Nullable StreamOptions streamOptions) {
-    return invokeForJsonLines(
-        exportOrdersDescribed(options), exportOrdersItemType, streamOptions, false);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "exportOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/export",
-      tags = {"store"},
-      summary = "Exports every order as JSON Lines",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest exportOrdersStreamAsRequest(
-      @Nullable ExportOrdersOptions options, @Nullable StreamOptions streamOptions) {
-    return buildRequest(exportOrdersDescribed(options), streamOptions);
-  }
-
-  /* Checks the arguments of exportOrders and describes its call, for every method that sends or builds it. */
-  private DescribedCall exportOrdersDescribed(@Nullable ExportOrdersOptions options) {
-    String path = "/store/orders/export";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "exportOrders",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/x-ndjson"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        EXPORT_ORDERS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Exports every order as a JSON text sequence
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param streamOptions the stream settings, or {@code null} for the defaults
-   * @return the open stream; close it when you stop early
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "exportOrdersSequence",
-      method = "GET",
-      urlTemplate = "/store/orders/sequence",
-      tags = {"store"},
-      summary = "Exports every order as a JSON text sequence",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public JsonLinesStream<Order> exportOrdersSequenceStream(
-      @Nullable ExportOrdersSequenceOptions options, @Nullable StreamOptions streamOptions) {
-    return invokeForJsonLines(
-        exportOrdersSequenceDescribed(options), exportOrdersSequenceItemType, streamOptions, true);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "exportOrdersSequence",
-      method = "GET",
-      urlTemplate = "/store/orders/sequence",
-      tags = {"store"},
-      summary = "Exports every order as a JSON text sequence",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest exportOrdersSequenceStreamAsRequest(
-      @Nullable ExportOrdersSequenceOptions options, @Nullable StreamOptions streamOptions) {
-    return buildRequest(exportOrdersSequenceDescribed(options), streamOptions);
-  }
-
-  /* Checks the arguments of exportOrdersSequence and describes its call, for every method that sends or builds it. */
-  private DescribedCall exportOrdersSequenceDescribed(
-      @Nullable ExportOrdersSequenceOptions options) {
-    String path = "/store/orders/sequence";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "exportOrdersSequence",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json-seq"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        EXPORT_ORDERS_SEQUENCE_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Export the shelves, answering with the file or with the receipt of an export that was accepted
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code ExportShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "exportShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-export",
-      tags = {"store"},
-      summary =
-          "Export the shelves, answering with the file or with the receipt of an export that was"
-              + " accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ExportShelvesResponse exportShelves() {
-    return exportShelves(null);
-  }
-
-  /**
-   * Export the shelves, answering with the file or with the receipt of an export that was accepted
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code ExportShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "exportShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-export",
-      tags = {"store"},
-      summary =
-          "Export the shelves, answering with the file or with the receipt of an export that was"
-              + " accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<ExportShelvesResponse> exportShelvesWithHttpInfo() {
-    return exportShelvesWithHttpInfo(null);
-  }
-
-  /**
-   * Export the shelves, answering with the file or with the receipt of an export that was accepted
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ExportShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "exportShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-export",
-      tags = {"store"},
-      summary =
-          "Export the shelves, answering with the file or with the receipt of an export that was"
-              + " accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ExportShelvesResponse exportShelves(@Nullable ExportShelvesOptions options) {
-    return requireBody(exportShelvesWithHttpInfo(options), "exportShelves");
-  }
-
-  /**
-   * Export the shelves, answering with the file or with the receipt of an export that was accepted,
-   * with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ExportShelvesResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "exportShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-export",
-      tags = {"store"},
-      summary =
-          "Export the shelves, answering with the file or with the receipt of an export that was"
-              + " accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<ExportShelvesResponse> exportShelvesWithHttpInfo(
-      @Nullable ExportShelvesOptions options) {
-    /* More than one 2xx response is declared with its own schema, so the body is
-     * decoded as the schema of the status that arrived and wrapped in the union. */
-    java.util.function.BiFunction<Integer, String, ExportShelvesResponse> successDecoder =
-        (successStatus, successBody) -> {
-          if (successStatus == 200) {
-            return decodeVariant(
-                successBody, new TypeReference<byte[]>() {}.getType(), ExportShelvesResponse::new);
-          }
-          if (successStatus == 202) {
-            return decodeVariant(
-                successBody,
-                new TypeReference<com.example.petstore.models.ReservationReceipt>() {}.getType(),
-                ExportShelvesResponse::new);
-          }
-          /* A success status the document does not name decodes as the union itself. */
-          return objectSerializer.deserialize(
-              successBody, new TypeReference<ExportShelvesResponse>() {}.getType());
-        };
-    DescribedCall call = exportShelvesDescribed(options);
-    return invokeForResult(call, exportShelvesTypeRef, successDecoder);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "exportShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-export",
-      tags = {"store"},
-      summary =
-          "Export the shelves, answering with the file or with the receipt of an export that was"
-              + " accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest exportShelvesAsRequest(@Nullable ExportShelvesOptions options) {
-    return buildRequest(exportShelvesDescribed(options), null);
-  }
-
-  /* Checks the arguments of exportShelves and describes its call, for every method that sends or builds it. */
-  private DescribedCall exportShelvesDescribed(@Nullable ExportShelvesOptions options) {
-    String path = "/store/shelf-export";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "exportShelves",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/octet-stream", "application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        EXPORT_SHELVES_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "exportShelves",
-      method = "GET",
-      urlTemplate = "/store/shelf-export",
-      tags = {"store"},
-      summary =
-          "Export the shelves, answering with the file or with the receipt of an export that was"
-              + " accepted",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream exportShelvesWithStreamingResponse(@Nullable ExportShelvesOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(exportShelvesDescribed(options)).data());
-  }
-
-  /**
-   * Returns the latest order change, or streams the changes as server-sent events
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code Order}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "followOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/feed",
-      tags = {"store"},
-      summary = "Returns the latest order change, or streams the changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Order followOrders() {
-    return followOrders(null);
-  }
-
-  /**
-   * Returns the latest order change, or streams the changes as server-sent events
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code Order}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "followOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/feed",
-      tags = {"store"},
-      summary = "Returns the latest order change, or streams the changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Order> followOrdersWithHttpInfo() {
-    return followOrdersWithHttpInfo(null);
-  }
-
-  /**
-   * Returns the latest order change, or streams the changes as server-sent events
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Order}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "followOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/feed",
-      tags = {"store"},
-      summary = "Returns the latest order change, or streams the changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Order followOrders(@Nullable FollowOrdersOptions options) {
-    return requireBody(followOrdersWithHttpInfo(options), "followOrders");
-  }
-
-  /**
-   * Returns the latest order change, or streams the changes as server-sent events, with its status
-   * code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Order}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "followOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/feed",
-      tags = {"store"},
-      summary = "Returns the latest order change, or streams the changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Order> followOrdersWithHttpInfo(@Nullable FollowOrdersOptions options) {
-    DescribedCall call = followOrdersDescribed(options);
-    return invokeForResult(call, followOrdersTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "followOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/feed",
-      tags = {"store"},
-      summary = "Returns the latest order change, or streams the changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest followOrdersAsRequest(@Nullable FollowOrdersOptions options) {
-    return buildRequest(followOrdersDescribed(options), null);
-  }
-
-  /* Checks the arguments of followOrders and describes its call, for every method that sends or builds it. */
-  private DescribedCall followOrdersDescribed(@Nullable FollowOrdersOptions options) {
-    String path = "/store/orders/feed";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "followOrders",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        FOLLOW_ORDERS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "followOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/feed",
-      tags = {"store"},
-      summary = "Returns the latest order change, or streams the changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream followOrdersWithStreamingResponse(@Nullable FollowOrdersOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(followOrdersDescribed(options)).data());
-  }
-
-  /**
-   * Returns the latest order change, or streams the changes as server-sent events
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param streamOptions the stream settings, or {@code null} for the defaults
-   * @return the open stream; close it when you stop early
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "followOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/feed",
-      tags = {"store"},
-      summary = "Returns the latest order change, or streams the changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public SseStream<Order> followOrdersStream(
-      @Nullable FollowOrdersOptions options, @Nullable StreamOptions streamOptions) {
-    return invokeForSse(
-        followOrdersStreamDescribed(options), followOrdersItemType, null, streamOptions);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "followOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/feed",
-      tags = {"store"},
-      summary = "Returns the latest order change, or streams the changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest followOrdersStreamAsRequest(
-      @Nullable FollowOrdersOptions options, @Nullable StreamOptions streamOptions) {
-    return buildRequest(followOrdersStreamDescribed(options), streamOptions);
-  }
-
-  /* Checks the arguments of followOrders and describes its call, for every method that sends or builds it. */
-  private DescribedCall followOrdersStreamDescribed(@Nullable FollowOrdersOptions options) {
-    String path = "/store/orders/feed";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "followOrders",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("text/event-stream"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        FOLLOW_ORDERS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Read the audit trail, which needs a bearer token and an API key together
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBearer and apiKeyHeader
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getAuditTrail",
-      method = "GET",
-      urlTemplate = "/store/audit",
-      tags = {"store"},
-      summary = "Read the audit trail, which needs a bearer token and an API key together",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {}),
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "apiKeyHeader",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResponse getAuditTrail() {
-    return getAuditTrail(null);
-  }
-
-  /**
-   * Read the audit trail, which needs a bearer token and an API key together
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBearer and apiKeyHeader
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getAuditTrail",
-      method = "GET",
-      urlTemplate = "/store/audit",
-      tags = {"store"},
-      summary = "Read the audit trail, which needs a bearer token and an API key together",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {}),
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "apiKeyHeader",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<ApiResponse> getAuditTrailWithHttpInfo() {
-    return getAuditTrailWithHttpInfo(null);
-  }
-
-  /**
-   * Read the audit trail, which needs a bearer token and an API key together
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBearer and apiKeyHeader One security requirement that names two schemes, so a
-   * request carries both credentials.
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getAuditTrail",
-      method = "GET",
-      urlTemplate = "/store/audit",
-      tags = {"store"},
-      summary = "Read the audit trail, which needs a bearer token and an API key together",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {}),
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "apiKeyHeader",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResponse getAuditTrail(@Nullable GetAuditTrailOptions options) {
-    return requireBody(getAuditTrailWithHttpInfo(options), "getAuditTrail");
-  }
-
-  /**
-   * Read the audit trail, which needs a bearer token and an API key together, with its status code,
-   * headers and body.
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBearer and apiKeyHeader One security requirement that names two schemes, so a
-   * request carries both credentials.
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getAuditTrail",
-      method = "GET",
-      urlTemplate = "/store/audit",
-      tags = {"store"},
-      summary = "Read the audit trail, which needs a bearer token and an API key together",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {}),
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "apiKeyHeader",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<ApiResponse> getAuditTrailWithHttpInfo(@Nullable GetAuditTrailOptions options) {
-    DescribedCall call = getAuditTrailDescribed(options);
-    return invokeForResult(call, getAuditTrailTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getAuditTrail",
-      method = "GET",
-      urlTemplate = "/store/audit",
-      tags = {"store"},
-      summary = "Read the audit trail, which needs a bearer token and an API key together",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {}),
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "apiKeyHeader",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public BuiltRequest getAuditTrailAsRequest(@Nullable GetAuditTrailOptions options) {
-    return buildRequest(getAuditTrailDescribed(options), null);
-  }
-
-  /* Checks the arguments of getAuditTrail and describes its call, for every method that sends or builds it. */
-  private DescribedCall getAuditTrailDescribed(@Nullable GetAuditTrailOptions options) {
-    String path = "/store/audit";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getAuditTrail",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        resolveRequirementAuth(new String[] {"petStoreBearer", "apiKeyHeader"}),
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_AUDIT_TRAIL_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getAuditTrail",
-      method = "GET",
-      urlTemplate = "/store/audit",
-      tags = {"store"},
-      summary = "Read the audit trail, which needs a bearer token and an API key together",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {}),
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "apiKeyHeader",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ByteStream getAuditTrailWithStreamingResponse(@Nullable GetAuditTrailOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getAuditTrailDescribed(options)).data());
-  }
-
-  /**
-   * Echoes a swatch supplied via path, query and header parameters.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param pathSwatch (required)
-   * @return {@code Category}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getBySwatch",
-      method = "GET",
-      urlTemplate = "/store/by-swatch/{pathSwatch}",
-      tags = {"store"},
-      summary = "Echoes a swatch supplied via path, query and header parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Category getBySwatch(Swatch pathSwatch) {
-    return getBySwatch(pathSwatch, null);
-  }
-
-  /**
-   * Echoes a swatch supplied via path, query and header parameters.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param pathSwatch (required)
-   * @return the API result wrapping {@code Category}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getBySwatch",
-      method = "GET",
-      urlTemplate = "/store/by-swatch/{pathSwatch}",
-      tags = {"store"},
-      summary = "Echoes a swatch supplied via path, query and header parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Category> getBySwatchWithHttpInfo(Swatch pathSwatch) {
-    return getBySwatchWithHttpInfo(pathSwatch, null);
-  }
-
-  /**
-   * Echoes a swatch supplied via path, query and header parameters.
-   *
-   * <p>Tags: store
-   *
-   * @param pathSwatch (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code Category}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getBySwatch",
-      method = "GET",
-      urlTemplate = "/store/by-swatch/{pathSwatch}",
-      tags = {"store"},
-      summary = "Echoes a swatch supplied via path, query and header parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Category getBySwatch(Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
-    return requireBody(getBySwatchWithHttpInfo(pathSwatch, options), "getBySwatch");
-  }
-
-  /**
-   * Echoes a swatch supplied via path, query and header parameters, with its status code, headers
-   * and body.
-   *
-   * <p>Tags: store
-   *
-   * @param pathSwatch (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code Category}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getBySwatch",
-      method = "GET",
-      urlTemplate = "/store/by-swatch/{pathSwatch}",
-      tags = {"store"},
-      summary = "Echoes a swatch supplied via path, query and header parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Category> getBySwatchWithHttpInfo(
-      Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
-    DescribedCall call = getBySwatchDescribed(pathSwatch, options);
-    return invokeForResult(call, getBySwatchTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getBySwatch",
-      method = "GET",
-      urlTemplate = "/store/by-swatch/{pathSwatch}",
-      tags = {"store"},
-      summary = "Echoes a swatch supplied via path, query and header parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getBySwatchAsRequest(
-      Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
-    return buildRequest(getBySwatchDescribed(pathSwatch, options), null);
-  }
-
-  /* Checks the arguments of getBySwatch and describes its call, for every method that sends or builds it. */
-  private DescribedCall getBySwatchDescribed(
-      Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
-    if (pathSwatch == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'pathSwatch' when calling StoreApi.getBySwatch");
-    }
-    String path =
-        "/store/by-swatch/{pathSwatch}"
-            .replace(
-                "{" + "pathSwatch" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "pathSwatch", pathSwatch, "path", "Swatch", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options != null && options.querySwatch() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "querySwatch",
-          ValueSerializer.serializeStyled(
-              "querySwatch", options.querySwatch(), "query", "Swatch", null, "form", true),
-          false);
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    if (options != null && options.preferredSwatch() != null) {
-      headerParams.put(
-          "Preferred-Swatch",
-          (String)
-              ValueSerializer.serializeStyled(
-                  "Preferred-Swatch",
-                  options.preferredSwatch(),
-                  "header",
-                  "Swatch",
-                  null,
-                  "simple",
-                  false));
-    }
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getBySwatch",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_BY_SWATCH_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getBySwatch",
-      method = "GET",
-      urlTemplate = "/store/by-swatch/{pathSwatch}",
-      tags = {"store"},
-      summary = "Echoes a swatch supplied via path, query and header parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getBySwatchWithStreamingResponse(
-      Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getBySwatchDescribed(pathSwatch, options)).data());
-  }
-
-  /**
-   * Returns a model exercising schema defaults on deserialize.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code Defaults}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getDefaults",
-      method = "GET",
-      urlTemplate = "/store/defaults",
-      tags = {"store"},
-      summary = "Returns a model exercising schema defaults on deserialize.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Defaults getDefaults() {
-    return getDefaults(null);
-  }
-
-  /**
-   * Returns a model exercising schema defaults on deserialize.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code Defaults}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getDefaults",
-      method = "GET",
-      urlTemplate = "/store/defaults",
-      tags = {"store"},
-      summary = "Returns a model exercising schema defaults on deserialize.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Defaults> getDefaultsWithHttpInfo() {
-    return getDefaultsWithHttpInfo(null);
-  }
-
-  /**
-   * Returns a model exercising schema defaults on deserialize.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Defaults}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getDefaults",
-      method = "GET",
-      urlTemplate = "/store/defaults",
-      tags = {"store"},
-      summary = "Returns a model exercising schema defaults on deserialize.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Defaults getDefaults(@Nullable GetDefaultsOptions options) {
-    return requireBody(getDefaultsWithHttpInfo(options), "getDefaults");
-  }
-
-  /**
-   * Returns a model exercising schema defaults on deserialize, with its status code, headers and
-   * body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Defaults}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getDefaults",
-      method = "GET",
-      urlTemplate = "/store/defaults",
-      tags = {"store"},
-      summary = "Returns a model exercising schema defaults on deserialize.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Defaults> getDefaultsWithHttpInfo(@Nullable GetDefaultsOptions options) {
-    DescribedCall call = getDefaultsDescribed(options);
-    return invokeForResult(call, getDefaultsTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getDefaults",
-      method = "GET",
-      urlTemplate = "/store/defaults",
-      tags = {"store"},
-      summary = "Returns a model exercising schema defaults on deserialize.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getDefaultsAsRequest(@Nullable GetDefaultsOptions options) {
-    return buildRequest(getDefaultsDescribed(options), null);
-  }
-
-  /* Checks the arguments of getDefaults and describes its call, for every method that sends or builds it. */
-  private DescribedCall getDefaultsDescribed(@Nullable GetDefaultsOptions options) {
-    String path = "/store/defaults";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getDefaults",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_DEFAULTS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getDefaults",
-      method = "GET",
-      urlTemplate = "/store/defaults",
-      tags = {"store"},
-      summary = "Returns a model exercising schema defaults on deserialize.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getDefaultsWithStreamingResponse(@Nullable GetDefaultsOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(getDefaultsDescribed(options)).data());
-  }
-
-  /**
-   * Returns a department (mutual-recursion codegen fixture).
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code Department}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getDepartment",
-      method = "GET",
-      urlTemplate = "/store/department",
-      tags = {"store"},
-      summary = "Returns a department (mutual-recursion codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Department getDepartment() {
-    return getDepartment(null);
-  }
-
-  /**
-   * Returns a department (mutual-recursion codegen fixture).
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code Department}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getDepartment",
-      method = "GET",
-      urlTemplate = "/store/department",
-      tags = {"store"},
-      summary = "Returns a department (mutual-recursion codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Department> getDepartmentWithHttpInfo() {
-    return getDepartmentWithHttpInfo(null);
-  }
-
-  /**
-   * Returns a department (mutual-recursion codegen fixture).
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Department}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getDepartment",
-      method = "GET",
-      urlTemplate = "/store/department",
-      tags = {"store"},
-      summary = "Returns a department (mutual-recursion codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Department getDepartment(@Nullable GetDepartmentOptions options) {
-    return requireBody(getDepartmentWithHttpInfo(options), "getDepartment");
-  }
-
-  /**
-   * Returns a department (mutual-recursion codegen fixture), with its status code, headers and
-   * body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Department}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getDepartment",
-      method = "GET",
-      urlTemplate = "/store/department",
-      tags = {"store"},
-      summary = "Returns a department (mutual-recursion codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Department> getDepartmentWithHttpInfo(@Nullable GetDepartmentOptions options) {
-    DescribedCall call = getDepartmentDescribed(options);
-    return invokeForResult(call, getDepartmentTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getDepartment",
-      method = "GET",
-      urlTemplate = "/store/department",
-      tags = {"store"},
-      summary = "Returns a department (mutual-recursion codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getDepartmentAsRequest(@Nullable GetDepartmentOptions options) {
-    return buildRequest(getDepartmentDescribed(options), null);
-  }
-
-  /* Checks the arguments of getDepartment and describes its call, for every method that sends or builds it. */
-  private DescribedCall getDepartmentDescribed(@Nullable GetDepartmentOptions options) {
-    String path = "/store/department";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getDepartment",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_DEPARTMENT_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getDepartment",
-      method = "GET",
-      urlTemplate = "/store/department",
-      tags = {"store"},
-      summary = "Returns a department (mutual-recursion codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getDepartmentWithStreamingResponse(@Nullable GetDepartmentOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getDepartmentDescribed(options)).data());
-  }
-
-  /**
-   * Returns categories grouped into an array of string-keyed maps.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code List<Map<String, Category>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getGroupedCategories",
-      method = "GET",
-      urlTemplate = "/store/grouped-categories",
-      tags = {"store"},
-      summary = "Returns categories grouped into an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<Map<String, Category>> getGroupedCategories() {
-    return getGroupedCategories(null);
-  }
-
-  /**
-   * Returns categories grouped into an array of string-keyed maps.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code List<Map<String, Category>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getGroupedCategories",
-      method = "GET",
-      urlTemplate = "/store/grouped-categories",
-      tags = {"store"},
-      summary = "Returns categories grouped into an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<Map<String, Category>>> getGroupedCategoriesWithHttpInfo() {
-    return getGroupedCategoriesWithHttpInfo(null);
-  }
-
-  /**
-   * Returns categories grouped into an array of string-keyed maps.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code List<Map<String, Category>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getGroupedCategories",
-      method = "GET",
-      urlTemplate = "/store/grouped-categories",
-      tags = {"store"},
-      summary = "Returns categories grouped into an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<Map<String, Category>> getGroupedCategories(
-      @Nullable GetGroupedCategoriesOptions options) {
-    return requireBody(getGroupedCategoriesWithHttpInfo(options), "getGroupedCategories");
-  }
-
-  /**
-   * Returns categories grouped into an array of string-keyed maps, with its status code, headers
-   * and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<Map<String, Category>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getGroupedCategories",
-      method = "GET",
-      urlTemplate = "/store/grouped-categories",
-      tags = {"store"},
-      summary = "Returns categories grouped into an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<Map<String, Category>>> getGroupedCategoriesWithHttpInfo(
-      @Nullable GetGroupedCategoriesOptions options) {
-    DescribedCall call = getGroupedCategoriesDescribed(options);
-    return invokeForResult(call, getGroupedCategoriesTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getGroupedCategories",
-      method = "GET",
-      urlTemplate = "/store/grouped-categories",
-      tags = {"store"},
-      summary = "Returns categories grouped into an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getGroupedCategoriesAsRequest(@Nullable GetGroupedCategoriesOptions options) {
-    return buildRequest(getGroupedCategoriesDescribed(options), null);
-  }
-
-  /* Checks the arguments of getGroupedCategories and describes its call, for every method that sends or builds it. */
-  private DescribedCall getGroupedCategoriesDescribed(
-      @Nullable GetGroupedCategoriesOptions options) {
-    String path = "/store/grouped-categories";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getGroupedCategories",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_GROUPED_CATEGORIES_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getGroupedCategories",
-      method = "GET",
-      urlTemplate = "/store/grouped-categories",
-      tags = {"store"},
-      summary = "Returns categories grouped into an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getGroupedCategoriesWithStreamingResponse(
-      @Nullable GetGroupedCategoriesOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getGroupedCategoriesDescribed(options)).data());
-  }
-
-  /**
-   * Returns pet inventories by status
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code Map<String, Integer>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getInventory",
-      method = "GET",
-      urlTemplate = "/store/inventory",
-      tags = {"store"},
-      summary = "Returns pet inventories by status",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Map<String, Integer> getInventory() {
-    return getInventory(null);
-  }
-
-  /**
-   * Returns pet inventories by status
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code Map<String, Integer>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getInventory",
-      method = "GET",
-      urlTemplate = "/store/inventory",
-      tags = {"store"},
-      summary = "Returns pet inventories by status",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Map<String, Integer>> getInventoryWithHttpInfo() {
-    return getInventoryWithHttpInfo(null);
-  }
-
-  /**
-   * Returns pet inventories by status
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Map<String, Integer>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getInventory",
-      method = "GET",
-      urlTemplate = "/store/inventory",
-      tags = {"store"},
-      summary = "Returns pet inventories by status",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Map<String, Integer> getInventory(@Nullable GetInventoryOptions options) {
-    return requireBody(getInventoryWithHttpInfo(options), "getInventory");
-  }
-
-  /**
-   * Returns pet inventories by status, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Map<String, Integer>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getInventory",
-      method = "GET",
-      urlTemplate = "/store/inventory",
-      tags = {"store"},
-      summary = "Returns pet inventories by status",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Map<String, Integer>> getInventoryWithHttpInfo(
-      @Nullable GetInventoryOptions options) {
-    DescribedCall call = getInventoryDescribed(options);
-    return invokeForResult(call, getInventoryTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getInventory",
-      method = "GET",
-      urlTemplate = "/store/inventory",
-      tags = {"store"},
-      summary = "Returns pet inventories by status",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getInventoryAsRequest(@Nullable GetInventoryOptions options) {
-    return buildRequest(getInventoryDescribed(options), null);
-  }
-
-  /* Checks the arguments of getInventory and describes its call, for every method that sends or builds it. */
-  private DescribedCall getInventoryDescribed(@Nullable GetInventoryOptions options) {
-    String path = "/store/inventory";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getInventory",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_INVENTORY_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getInventory",
-      method = "GET",
-      urlTemplate = "/store/inventory",
-      tags = {"store"},
-      summary = "Returns pet inventories by status",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getInventoryWithStreamingResponse(@Nullable GetInventoryOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(getInventoryDescribed(options)).data());
-  }
-
-  /**
-   * Read a ledger entry, whose path parameter is named like a local of the generated method
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param accountId (required)
-   * @param pathParam (required)
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getLedgerEntry",
-      method = "GET",
-      urlTemplate = "/store/ledgers/{accountId}/{path}",
-      tags = {"store"},
-      summary =
-          "Read a ledger entry, whose path parameter is named like a local of the generated method",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResponse getLedgerEntry(String accountId, String pathParam) {
-    return getLedgerEntry(accountId, pathParam, null);
-  }
-
-  /**
-   * Read a ledger entry, whose path parameter is named like a local of the generated method
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param accountId (required)
-   * @param pathParam (required)
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getLedgerEntry",
-      method = "GET",
-      urlTemplate = "/store/ledgers/{accountId}/{path}",
-      tags = {"store"},
-      summary =
-          "Read a ledger entry, whose path parameter is named like a local of the generated method",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<ApiResponse> getLedgerEntryWithHttpInfo(String accountId, String pathParam) {
-    return getLedgerEntryWithHttpInfo(accountId, pathParam, null);
-  }
-
-  /**
-   * Read a ledger entry, whose path parameter is named like a local of the generated method
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer The query parameter has the wire name of a path
-   * parameter, and the path parameter is named path.
-   *
-   * @param accountId (required)
-   * @param pathParam (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getLedgerEntry",
-      method = "GET",
-      urlTemplate = "/store/ledgers/{accountId}/{path}",
-      tags = {"store"},
-      summary =
-          "Read a ledger entry, whose path parameter is named like a local of the generated method",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResponse getLedgerEntry(
-      String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
-    return requireBody(getLedgerEntryWithHttpInfo(accountId, pathParam, options), "getLedgerEntry");
-  }
-
-  /**
-   * Read a ledger entry, whose path parameter is named like a local of the generated method, with
-   * its status code, headers and body.
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer The query parameter has the wire name of a path
-   * parameter, and the path parameter is named path.
-   *
-   * @param accountId (required)
-   * @param pathParam (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code ApiResponse}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getLedgerEntry",
-      method = "GET",
-      urlTemplate = "/store/ledgers/{accountId}/{path}",
-      tags = {"store"},
-      summary =
-          "Read a ledger entry, whose path parameter is named like a local of the generated method",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<ApiResponse> getLedgerEntryWithHttpInfo(
-      String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
-    DescribedCall call = getLedgerEntryDescribed(accountId, pathParam, options);
-    return invokeForResult(call, getLedgerEntryTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getLedgerEntry",
-      method = "GET",
-      urlTemplate = "/store/ledgers/{accountId}/{path}",
-      tags = {"store"},
-      summary =
-          "Read a ledger entry, whose path parameter is named like a local of the generated method",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public BuiltRequest getLedgerEntryAsRequest(
-      String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
-    return buildRequest(getLedgerEntryDescribed(accountId, pathParam, options), null);
-  }
-
-  /* Checks the arguments of getLedgerEntry and describes its call, for every method that sends or builds it. */
-  private DescribedCall getLedgerEntryDescribed(
-      String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
-    if (accountId == null || accountId.isEmpty()) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'accountId' when calling StoreApi.getLedgerEntry");
-    }
-    if (pathParam == null || pathParam.isEmpty()) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'path' when calling StoreApi.getLedgerEntry");
-    }
-    String path =
-        "/store/ledgers/{accountId}/{path}"
-            .replace(
-                "{" + "accountId" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "accountId", accountId, "path", "string", null, "simple", false))
-            .replace(
-                "{" + "path" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "path", pathParam, "path", "string", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options != null && options.accountId2() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "accountId",
-          ValueSerializer.serializeStyled(
-              "accountId", options.accountId2(), "query", "string", null, "form", true),
-          false);
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getLedgerEntry",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_LEDGER_ENTRY_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getLedgerEntry",
-      method = "GET",
-      urlTemplate = "/store/ledgers/{accountId}/{path}",
-      tags = {"store"},
-      summary =
-          "Read a ledger entry, whose path parameter is named like a local of the generated method",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ByteStream getLedgerEntryWithStreamingResponse(
-      String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getLedgerEntryDescribed(accountId, pathParam, options)).data());
-  }
-
-  /**
-   * Returns a matrix as an array of integer arrays.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code List<List<Integer>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMatrix",
-      method = "GET",
-      urlTemplate = "/store/matrix",
-      tags = {"store"},
-      summary = "Returns a matrix as an array of integer arrays.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<List<Integer>> getMatrix() {
-    return getMatrix(null);
-  }
-
-  /**
-   * Returns a matrix as an array of integer arrays.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code List<List<Integer>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMatrix",
-      method = "GET",
-      urlTemplate = "/store/matrix",
-      tags = {"store"},
-      summary = "Returns a matrix as an array of integer arrays.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<List<Integer>>> getMatrixWithHttpInfo() {
-    return getMatrixWithHttpInfo(null);
-  }
-
-  /**
-   * Returns a matrix as an array of integer arrays.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code List<List<Integer>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMatrix",
-      method = "GET",
-      urlTemplate = "/store/matrix",
-      tags = {"store"},
-      summary = "Returns a matrix as an array of integer arrays.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<List<Integer>> getMatrix(@Nullable GetMatrixOptions options) {
-    return requireBody(getMatrixWithHttpInfo(options), "getMatrix");
-  }
-
-  /**
-   * Returns a matrix as an array of integer arrays, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<List<Integer>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMatrix",
-      method = "GET",
-      urlTemplate = "/store/matrix",
-      tags = {"store"},
-      summary = "Returns a matrix as an array of integer arrays.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<List<Integer>>> getMatrixWithHttpInfo(@Nullable GetMatrixOptions options) {
-    DescribedCall call = getMatrixDescribed(options);
-    return invokeForResult(call, getMatrixTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getMatrix",
-      method = "GET",
-      urlTemplate = "/store/matrix",
-      tags = {"store"},
-      summary = "Returns a matrix as an array of integer arrays.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getMatrixAsRequest(@Nullable GetMatrixOptions options) {
-    return buildRequest(getMatrixDescribed(options), null);
-  }
-
-  /* Checks the arguments of getMatrix and describes its call, for every method that sends or builds it. */
-  private DescribedCall getMatrixDescribed(@Nullable GetMatrixOptions options) {
-    String path = "/store/matrix";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getMatrix",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_MATRIX_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getMatrix",
-      method = "GET",
-      urlTemplate = "/store/matrix",
-      tags = {"store"},
-      summary = "Returns a matrix as an array of integer arrays.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getMatrixWithStreamingResponse(@Nullable GetMatrixOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(getMatrixDescribed(options)).data());
-  }
-
-  /**
-   * Reads a memo from the server its path declares
-   *
-   * <p>Tags: store
-   *
-   * <p>Response 200 example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
-   *
-   * <p>Extension x-audience: internal-tools
-   *
-   * @param memoId The memo to address (required) Example — Example: {@code m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Memo}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @throws com.example.petstore.errors.ServerException on HTTP 5XX
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMemo",
-      method = "GET",
-      urlTemplate = "/store/memos/{memoId}",
-      tags = {"store"},
-      summary = "Reads a memo from the server its path declares",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-audience",
-            value = "\"internal-tools\"")
-      })
-  @Override
-  public Memo getMemo(String memoId, @Nullable GetMemoOptions options) {
-    return getMemo(memoId, null, options);
-  }
-
-  /**
-   * Reads a memo from the server its path declares, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * <p>Response 200 example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
-   *
-   * <p>Extension x-audience: internal-tools
-   *
-   * @param memoId The memo to address (required) Example — Example: {@code m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Memo}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @throws com.example.petstore.errors.ServerException on HTTP 5XX
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMemo",
-      method = "GET",
-      urlTemplate = "/store/memos/{memoId}",
-      tags = {"store"},
-      summary = "Reads a memo from the server its path declares",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-audience",
-            value = "\"internal-tools\"")
-      })
-  @Override
-  public ApiResult<Memo> getMemoWithHttpInfo(String memoId, @Nullable GetMemoOptions options) {
-    return getMemoWithHttpInfo(memoId, null, options);
-  }
-
-  /**
-   * Reads a memo from the server its path declares
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo to address (required) Example — Example: {@code m1}
-   * @return {@code Memo}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @throws com.example.petstore.errors.ServerException on HTTP 5XX
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMemo",
-      method = "GET",
-      urlTemplate = "/store/memos/{memoId}",
-      tags = {"store"},
-      summary = "Reads a memo from the server its path declares",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-audience",
-            value = "\"internal-tools\"")
-      })
-  @Override
-  public Memo getMemo(String memoId) {
-    return getMemo(memoId, null);
-  }
-
-  /**
-   * Reads a memo from the server its path declares
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo to address (required) Example — Example: {@code m1}
-   * @return the API result wrapping {@code Memo}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @throws com.example.petstore.errors.ServerException on HTTP 5XX
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMemo",
-      method = "GET",
-      urlTemplate = "/store/memos/{memoId}",
-      tags = {"store"},
-      summary = "Reads a memo from the server its path declares",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-audience",
-            value = "\"internal-tools\"")
-      })
-  @Override
-  public ApiResult<Memo> getMemoWithHttpInfo(String memoId) {
-    return getMemoWithHttpInfo(memoId, null);
-  }
-
-  /**
-   * Reads a memo from the server its path declares
-   *
-   * <p>Tags: store
-   *
-   * <p>Response 200 example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
-   *
-   * <p>Extension x-audience: internal-tools
-   *
-   * @param memoId The memo to address (required) Example — Example: {@code m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return {@code Memo}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @throws com.example.petstore.errors.ServerException on HTTP 5XX
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMemo",
-      method = "GET",
-      urlTemplate = "/store/memos/{memoId}",
-      tags = {"store"},
-      summary = "Reads a memo from the server its path declares",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-audience",
-            value = "\"internal-tools\"")
-      })
-  @Override
-  public Memo getMemo(
-      String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
-    return requireBody(getMemoWithHttpInfo(memoId, server, options), "getMemo");
-  }
-
-  /**
-   * Reads a memo from the server its path declares, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * <p>Response 200 example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
-   *
-   * <p>Extension x-audience: internal-tools
-   *
-   * @param memoId The memo to address (required) Example — Example: {@code m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param server The server to send the request to, or {@code null} for the default.
-   * @return the API result wrapping {@code Memo}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   * @throws com.example.petstore.errors.ServerException on HTTP 5XX
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getMemo",
-      method = "GET",
-      urlTemplate = "/store/memos/{memoId}",
-      tags = {"store"},
-      summary = "Reads a memo from the server its path declares",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-audience",
-            value = "\"internal-tools\"")
-      })
-  @Override
-  public ApiResult<Memo> getMemoWithHttpInfo(
-      String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
-    DescribedCall call = getMemoDescribed(memoId, server, options);
-    return invokeForResult(call, getMemoTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getMemo",
-      method = "GET",
-      urlTemplate = "/store/memos/{memoId}",
-      tags = {"store"},
-      summary = "Reads a memo from the server its path declares",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-audience",
-            value = "\"internal-tools\"")
-      })
-  @Override
-  public BuiltRequest getMemoAsRequest(
-      String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
-    return buildRequest(getMemoDescribed(memoId, server, options), null);
-  }
-
-  /* Checks the arguments of getMemo and describes its call, for every method that sends or builds it. */
-  private DescribedCall getMemoDescribed(
-      String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
-    if (memoId == null || memoId.isEmpty()) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'memoId' when calling StoreApi.getMemo");
-    }
-    String path =
-        "/store/memos/{memoId}"
-            .replace(
-                "{" + "memoId" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "memoId", memoId, "path", "string", null, "simple", false));
-    if (server != null) {
-      String serverUrl = server.getUrl();
-      if (serverUrl.startsWith("http://") || serverUrl.startsWith("https://")) {
-        path = serverUrl + path;
-      }
-    }
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getMemo",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        java.util.Map.ofEntries(
-            java.util.Map.entry(
-                "404",
-                com.example.petstore.errors.ApiException.describedFactory(
-                    "The memo does not exist")),
-            java.util.Map.entry(
-                "5XX",
-                com.example.petstore.errors.ApiException.describedFactory("The server failed"))),
-        GET_MEMO_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getMemo",
-      method = "GET",
-      urlTemplate = "/store/memos/{memoId}",
-      tags = {"store"},
-      summary = "Reads a memo from the server its path declares",
-      deprecated = false,
-      security = {},
-      extensions = {
-        @com.example.petstore.OperationDetails.Extension(
-            name = "x-audience",
-            value = "\"internal-tools\"")
-      })
-  @Override
-  public ByteStream getMemoWithStreamingResponse(
-      String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getMemoDescribed(memoId, server, options)).data());
-  }
-
-  /**
-   * Reads one exact decimal as the whole response body.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code BigDecimal}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeAmount",
-      method = "GET",
-      urlTemplate = "/store/native-values/amount",
-      tags = {"store"},
-      summary = "Reads one exact decimal as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BigDecimal getNativeAmount() {
-    return getNativeAmount(null);
-  }
-
-  /**
-   * Reads one exact decimal as the whole response body.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code BigDecimal}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeAmount",
-      method = "GET",
-      urlTemplate = "/store/native-values/amount",
-      tags = {"store"},
-      summary = "Reads one exact decimal as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<BigDecimal> getNativeAmountWithHttpInfo() {
-    return getNativeAmountWithHttpInfo(null);
-  }
-
-  /**
-   * Reads one exact decimal as the whole response body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code BigDecimal}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeAmount",
-      method = "GET",
-      urlTemplate = "/store/native-values/amount",
-      tags = {"store"},
-      summary = "Reads one exact decimal as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BigDecimal getNativeAmount(@Nullable GetNativeAmountOptions options) {
-    return requireBody(getNativeAmountWithHttpInfo(options), "getNativeAmount");
-  }
-
-  /**
-   * Reads one exact decimal as the whole response body, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code BigDecimal}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeAmount",
-      method = "GET",
-      urlTemplate = "/store/native-values/amount",
-      tags = {"store"},
-      summary = "Reads one exact decimal as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<BigDecimal> getNativeAmountWithHttpInfo(
-      @Nullable GetNativeAmountOptions options) {
-    DescribedCall call = getNativeAmountDescribed(options);
-    return invokeForResult(call, getNativeAmountTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeAmount",
-      method = "GET",
-      urlTemplate = "/store/native-values/amount",
-      tags = {"store"},
-      summary = "Reads one exact decimal as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getNativeAmountAsRequest(@Nullable GetNativeAmountOptions options) {
-    return buildRequest(getNativeAmountDescribed(options), null);
-  }
-
-  /* Checks the arguments of getNativeAmount and describes its call, for every method that sends or builds it. */
-  private DescribedCall getNativeAmountDescribed(@Nullable GetNativeAmountOptions options) {
-    String path = "/store/native-values/amount";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getNativeAmount",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_NATIVE_AMOUNT_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeAmount",
-      method = "GET",
-      urlTemplate = "/store/native-values/amount",
-      tags = {"store"},
-      summary = "Reads one exact decimal as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getNativeAmountWithStreamingResponse(@Nullable GetNativeAmountOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getNativeAmountDescribed(options)).data());
-  }
-
-  /**
-   * Reads values of the formats the SDKs type natively.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code NativeValues}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeValues",
-      method = "GET",
-      urlTemplate = "/store/native-values",
-      tags = {"store"},
-      summary = "Reads values of the formats the SDKs type natively.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public NativeValues getNativeValues() {
-    return getNativeValues(null);
-  }
-
-  /**
-   * Reads values of the formats the SDKs type natively.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code NativeValues}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeValues",
-      method = "GET",
-      urlTemplate = "/store/native-values",
-      tags = {"store"},
-      summary = "Reads values of the formats the SDKs type natively.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<NativeValues> getNativeValuesWithHttpInfo() {
-    return getNativeValuesWithHttpInfo(null);
-  }
-
-  /**
-   * Reads values of the formats the SDKs type natively.
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code NativeValues}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeValues",
-      method = "GET",
-      urlTemplate = "/store/native-values",
-      tags = {"store"},
-      summary = "Reads values of the formats the SDKs type natively.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public NativeValues getNativeValues(@Nullable GetNativeValuesOptions options) {
-    return requireBody(getNativeValuesWithHttpInfo(options), "getNativeValues");
-  }
-
-  /**
-   * Reads values of the formats the SDKs type natively, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code NativeValues}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeValues",
-      method = "GET",
-      urlTemplate = "/store/native-values",
-      tags = {"store"},
-      summary = "Reads values of the formats the SDKs type natively.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<NativeValues> getNativeValuesWithHttpInfo(
-      @Nullable GetNativeValuesOptions options) {
-    DescribedCall call = getNativeValuesDescribed(options);
-    return invokeForResult(call, getNativeValuesTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeValues",
-      method = "GET",
-      urlTemplate = "/store/native-values",
-      tags = {"store"},
-      summary = "Reads values of the formats the SDKs type natively.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getNativeValuesAsRequest(@Nullable GetNativeValuesOptions options) {
-    return buildRequest(getNativeValuesDescribed(options), null);
-  }
-
-  /* Checks the arguments of getNativeValues and describes its call, for every method that sends or builds it. */
-  private DescribedCall getNativeValuesDescribed(@Nullable GetNativeValuesOptions options) {
-    String path = "/store/native-values";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options != null && options.address4() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "address4",
-          ValueSerializer.serializeStyled(
-              "address4", options.address4(), "query", "string", null, "form", true),
-          false);
-    }
-    if (options != null && options.delay() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "delay",
-          ValueSerializer.serializeStyled(
-              "delay", options.delay(), "query", "string", null, "form", true),
-          false);
-    }
-    if (options != null && options.amount() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "amount",
-          ValueSerializer.serializeStyled(
-              "amount", options.amount(), "query", "number", null, "form", true),
-          false);
-    }
-    if (options != null && options.waitValue() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "wait",
-          ValueSerializer.serializeStyled(
-              "wait", options.waitValue(), "query", "boolean", null, "form", true),
-          false);
-    }
-    if (options != null && options.toStringValue() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "toString",
-          ValueSerializer.serializeStyled(
-              "toString", options.toStringValue(), "query", "boolean", null, "form", true),
-          false);
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    if (options != null && options.xAddress6() != null) {
-      headerParams.put(
-          "X-Address6",
-          (String)
-              ValueSerializer.serializeStyled(
-                  "X-Address6", options.xAddress6(), "header", "string", null, "simple", false));
-    }
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getNativeValues",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_NATIVE_VALUES_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getNativeValues",
-      method = "GET",
-      urlTemplate = "/store/native-values",
-      tags = {"store"},
-      summary = "Reads values of the formats the SDKs type natively.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getNativeValuesWithStreamingResponse(@Nullable GetNativeValuesOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getNativeValuesDescribed(options)).data());
-  }
-
-  /**
-   * Find purchase order by ID
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param orderId ID of order to return (required)
-   * @return {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderById",
-      method = "GET",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Find purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public Order getOrderById(Long orderId) {
-    return getOrderById(orderId, null);
-  }
-
-  /**
-   * Find purchase order by ID
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param orderId ID of order to return (required)
-   * @return the API result wrapping {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderById",
-      method = "GET",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Find purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<Order> getOrderByIdWithHttpInfo(Long orderId) {
-    return getOrderByIdWithHttpInfo(orderId, null);
-  }
-
-  /**
-   * Find purchase order by ID
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param orderId ID of order to return (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderById",
-      method = "GET",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Find purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public Order getOrderById(Long orderId, @Nullable GetOrderByIdOptions options) {
-    return requireBody(getOrderByIdWithHttpInfo(orderId, options), "getOrderById");
-  }
-
-  /**
-   * Find purchase order by ID, with its status code, headers and body.
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param orderId ID of order to return (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderById",
-      method = "GET",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Find purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<Order> getOrderByIdWithHttpInfo(
-      Long orderId, @Nullable GetOrderByIdOptions options) {
-    DescribedCall call = getOrderByIdDescribed(orderId, options);
-    return invokeForResult(call, getOrderByIdTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderById",
-      method = "GET",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Find purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public BuiltRequest getOrderByIdAsRequest(Long orderId, @Nullable GetOrderByIdOptions options) {
-    return buildRequest(getOrderByIdDescribed(orderId, options), null);
-  }
-
-  /* Checks the arguments of getOrderById and describes its call, for every method that sends or builds it. */
-  private DescribedCall getOrderByIdDescribed(Long orderId, @Nullable GetOrderByIdOptions options) {
-    if (orderId == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'orderId' when calling StoreApi.getOrderById");
-    }
-    String path =
-        "/store/order/{orderId}"
-            .replace(
-                "{" + "orderId" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "orderId", orderId, "path", "integer", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getOrderById",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
-        callTimeout,
-        callMaxRetries,
-        java.util.Map.ofEntries(
-            java.util.Map.entry(
-                "400",
-                com.example.petstore.errors.ApiException.describedFactory("Invalid ID supplied")),
-            java.util.Map.entry(
-                "404",
-                com.example.petstore.errors.ApiException.describedFactory("Order not found"))),
-        GET_ORDER_BY_ID_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderById",
-      method = "GET",
-      urlTemplate = "/store/order/{orderId}",
-      tags = {"store"},
-      summary = "Find purchase order by ID",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ByteStream getOrderByIdWithStreamingResponse(
-      Long orderId, @Nullable GetOrderByIdOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getOrderByIdDescribed(orderId, options)).data());
-  }
-
-  /**
-   * Find purchase order by tracking id
-   *
-   * <p>Tags: store
-   *
-   * @param trackingId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code Order}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderByTrackingId",
-      method = "GET",
-      urlTemplate = "/store/order/by-tracking/{trackingId}",
-      tags = {"store"},
-      summary = "Find purchase order by tracking id",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Order getOrderByTrackingId(UUID trackingId, GetOrderByTrackingIdOptions options) {
-    return requireBody(
-        getOrderByTrackingIdWithHttpInfo(trackingId, options), "getOrderByTrackingId");
-  }
-
-  /**
-   * Find purchase order by tracking id, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param trackingId (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code Order}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderByTrackingId",
-      method = "GET",
-      urlTemplate = "/store/order/by-tracking/{trackingId}",
-      tags = {"store"},
-      summary = "Find purchase order by tracking id",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Order> getOrderByTrackingIdWithHttpInfo(
-      UUID trackingId, GetOrderByTrackingIdOptions options) {
-    DescribedCall call = getOrderByTrackingIdDescribed(trackingId, options);
-    return invokeForResult(call, getOrderByTrackingIdTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderByTrackingId",
-      method = "GET",
-      urlTemplate = "/store/order/by-tracking/{trackingId}",
-      tags = {"store"},
-      summary = "Find purchase order by tracking id",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getOrderByTrackingIdAsRequest(
-      UUID trackingId, GetOrderByTrackingIdOptions options) {
-    return buildRequest(getOrderByTrackingIdDescribed(trackingId, options), null);
-  }
-
-  /* Checks the arguments of getOrderByTrackingId and describes its call, for every method that sends or builds it. */
-  private DescribedCall getOrderByTrackingIdDescribed(
-      UUID trackingId, GetOrderByTrackingIdOptions options) {
-    if (trackingId == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'trackingId' when calling StoreApi.getOrderByTrackingId");
-    }
-    if (java.util.Objects.isNull(options) || options.sessionId() == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'sessionId' when calling StoreApi.getOrderByTrackingId");
-    }
-    if (java.util.Objects.isNull(options) || options.since() == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'since' when calling StoreApi.getOrderByTrackingId");
-    }
-    String path =
-        "/store/order/by-tracking/{trackingId}"
-            .replace(
-                "{" + "trackingId" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "trackingId", trackingId, "path", "uuid", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options.sessionId() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "sessionId",
-          ValueSerializer.serializeStyled(
-              "sessionId", options.sessionId(), "query", "uuid", null, "form", true),
-          false);
-    }
-    if (options.since() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "since",
-          ValueSerializer.serializeStyled(
-              "since", options.since(), "query", "string", null, "form", true),
-          false);
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options.timeout();
-    Integer callMaxRetries = options.maxRetries();
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options.shouldRetry();
-    Map<String, String> callHeaders = options.headers();
-    String callRawQuery = options.rawQuery();
-    Map<String, Object> callRawBody = options.rawBody();
-    List<String> callOmitHeaders = options.omitHeaders();
-    String callRequestUrl = options.requestUrl();
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getOrderByTrackingId",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_ORDER_BY_TRACKING_ID_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getOrderByTrackingId",
-      method = "GET",
-      urlTemplate = "/store/order/by-tracking/{trackingId}",
-      tags = {"store"},
-      summary = "Find purchase order by tracking id",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getOrderByTrackingIdWithStreamingResponse(
-      UUID trackingId, GetOrderByTrackingIdOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getOrderByTrackingIdDescribed(trackingId, options)).data());
-  }
-
-  /**
-   * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code StockItem}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getStockItem",
-      method = "GET",
-      urlTemplate = "/store/stock-item",
-      tags = {"store"},
-      summary =
-          "Returns a stock item exercising int-enum, non-lowercase enum and nested-container"
-              + " fields.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public StockItem getStockItem() {
-    return getStockItem(null);
-  }
-
-  /**
-   * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code StockItem}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getStockItem",
-      method = "GET",
-      urlTemplate = "/store/stock-item",
-      tags = {"store"},
-      summary =
-          "Returns a stock item exercising int-enum, non-lowercase enum and nested-container"
-              + " fields.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<StockItem> getStockItemWithHttpInfo() {
-    return getStockItemWithHttpInfo(null);
-  }
-
-  /**
-   * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code StockItem}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getStockItem",
-      method = "GET",
-      urlTemplate = "/store/stock-item",
-      tags = {"store"},
-      summary =
-          "Returns a stock item exercising int-enum, non-lowercase enum and nested-container"
-              + " fields.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public StockItem getStockItem(@Nullable GetStockItemOptions options) {
-    return requireBody(getStockItemWithHttpInfo(options), "getStockItem");
-  }
-
-  /**
-   * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields, with
-   * its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code StockItem}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getStockItem",
-      method = "GET",
-      urlTemplate = "/store/stock-item",
-      tags = {"store"},
-      summary =
-          "Returns a stock item exercising int-enum, non-lowercase enum and nested-container"
-              + " fields.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<StockItem> getStockItemWithHttpInfo(@Nullable GetStockItemOptions options) {
-    DescribedCall call = getStockItemDescribed(options);
-    return invokeForResult(call, getStockItemTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getStockItem",
-      method = "GET",
-      urlTemplate = "/store/stock-item",
-      tags = {"store"},
-      summary =
-          "Returns a stock item exercising int-enum, non-lowercase enum and nested-container"
-              + " fields.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getStockItemAsRequest(@Nullable GetStockItemOptions options) {
-    return buildRequest(getStockItemDescribed(options), null);
-  }
-
-  /* Checks the arguments of getStockItem and describes its call, for every method that sends or builds it. */
-  private DescribedCall getStockItemDescribed(@Nullable GetStockItemOptions options) {
-    String path = "/store/stock-item";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options != null && options.asOf() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "asOf",
-          ValueSerializer.serializeStyled(
-              "asOf", options.asOf(), "query", "string", null, "form", true),
-          false);
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getStockItem",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_STOCK_ITEM_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getStockItem",
-      method = "GET",
-      urlTemplate = "/store/stock-item",
-      tags = {"store"},
-      summary =
-          "Returns a stock item exercising int-enum, non-lowercase enum and nested-container"
-              + " fields.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getStockItemWithStreamingResponse(@Nullable GetStockItemOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(getStockItemDescribed(options)).data());
-  }
-
-  /**
-   * Returns a bare enum (value-type response codegen fixture).
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code Swatch}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatch",
-      method = "GET",
-      urlTemplate = "/store/swatch",
-      tags = {"store"},
-      summary = "Returns a bare enum (value-type response codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Swatch getSwatch() {
-    return getSwatch(null);
-  }
-
-  /**
-   * Returns a bare enum (value-type response codegen fixture).
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code Swatch}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatch",
-      method = "GET",
-      urlTemplate = "/store/swatch",
-      tags = {"store"},
-      summary = "Returns a bare enum (value-type response codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Swatch> getSwatchWithHttpInfo() {
-    return getSwatchWithHttpInfo(null);
-  }
-
-  /**
-   * Returns a bare enum (value-type response codegen fixture).
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Swatch}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatch",
-      method = "GET",
-      urlTemplate = "/store/swatch",
-      tags = {"store"},
-      summary = "Returns a bare enum (value-type response codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Swatch getSwatch(@Nullable GetSwatchOptions options) {
-    return requireBody(getSwatchWithHttpInfo(options), "getSwatch");
-  }
-
-  /**
-   * Returns a bare enum (value-type response codegen fixture), with its status code, headers and
-   * body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Swatch}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatch",
-      method = "GET",
-      urlTemplate = "/store/swatch",
-      tags = {"store"},
-      summary = "Returns a bare enum (value-type response codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Swatch> getSwatchWithHttpInfo(@Nullable GetSwatchOptions options) {
-    DescribedCall call = getSwatchDescribed(options);
-    return invokeForResult(call, getSwatchTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatch",
-      method = "GET",
-      urlTemplate = "/store/swatch",
-      tags = {"store"},
-      summary = "Returns a bare enum (value-type response codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getSwatchAsRequest(@Nullable GetSwatchOptions options) {
-    return buildRequest(getSwatchDescribed(options), null);
-  }
-
-  /* Checks the arguments of getSwatch and describes its call, for every method that sends or builds it. */
-  private DescribedCall getSwatchDescribed(@Nullable GetSwatchOptions options) {
-    String path = "/store/swatch";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getSwatch",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_SWATCH_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatch",
-      method = "GET",
-      urlTemplate = "/store/swatch",
-      tags = {"store"},
-      summary = "Returns a bare enum (value-type response codegen fixture).",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getSwatchWithStreamingResponse(@Nullable GetSwatchOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(getSwatchDescribed(options)).data());
-  }
-
-  /**
-   * Returns swatches grouped as an array of string-keyed enum maps.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code List<Map<String, Swatch>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatchGroups",
-      method = "GET",
-      urlTemplate = "/store/swatch-groups",
-      tags = {"store"},
-      summary = "Returns swatches grouped as an array of string-keyed enum maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<Map<String, Swatch>> getSwatchGroups() {
-    return getSwatchGroups(null);
-  }
-
-  /**
-   * Returns swatches grouped as an array of string-keyed enum maps.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code List<Map<String, Swatch>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatchGroups",
-      method = "GET",
-      urlTemplate = "/store/swatch-groups",
-      tags = {"store"},
-      summary = "Returns swatches grouped as an array of string-keyed enum maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<Map<String, Swatch>>> getSwatchGroupsWithHttpInfo() {
-    return getSwatchGroupsWithHttpInfo(null);
-  }
-
-  /**
-   * Returns swatches grouped as an array of string-keyed enum maps.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code List<Map<String, Swatch>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatchGroups",
-      method = "GET",
-      urlTemplate = "/store/swatch-groups",
-      tags = {"store"},
-      summary = "Returns swatches grouped as an array of string-keyed enum maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<Map<String, Swatch>> getSwatchGroups(@Nullable GetSwatchGroupsOptions options) {
-    return requireBody(getSwatchGroupsWithHttpInfo(options), "getSwatchGroups");
-  }
-
-  /**
-   * Returns swatches grouped as an array of string-keyed enum maps, with its status code, headers
-   * and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<Map<String, Swatch>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatchGroups",
-      method = "GET",
-      urlTemplate = "/store/swatch-groups",
-      tags = {"store"},
-      summary = "Returns swatches grouped as an array of string-keyed enum maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<Map<String, Swatch>>> getSwatchGroupsWithHttpInfo(
-      @Nullable GetSwatchGroupsOptions options) {
-    DescribedCall call = getSwatchGroupsDescribed(options);
-    return invokeForResult(call, getSwatchGroupsTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatchGroups",
-      method = "GET",
-      urlTemplate = "/store/swatch-groups",
-      tags = {"store"},
-      summary = "Returns swatches grouped as an array of string-keyed enum maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getSwatchGroupsAsRequest(@Nullable GetSwatchGroupsOptions options) {
-    return buildRequest(getSwatchGroupsDescribed(options), null);
-  }
-
-  /* Checks the arguments of getSwatchGroups and describes its call, for every method that sends or builds it. */
-  private DescribedCall getSwatchGroupsDescribed(@Nullable GetSwatchGroupsOptions options) {
-    String path = "/store/swatch-groups";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getSwatchGroups",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_SWATCH_GROUPS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getSwatchGroups",
-      method = "GET",
-      urlTemplate = "/store/swatch-groups",
-      tags = {"store"},
-      summary = "Returns swatches grouped as an array of string-keyed enum maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getSwatchGroupsWithStreamingResponse(@Nullable GetSwatchGroupsOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getSwatchGroupsDescribed(options)).data());
-  }
-
-  /**
-   * Returns timestamps grouped as an array of string-keyed maps.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code List<Map<String, OffsetDateTime>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getTimestampGroups",
-      method = "GET",
-      urlTemplate = "/store/timestamp-groups",
-      tags = {"store"},
-      summary = "Returns timestamps grouped as an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<Map<String, OffsetDateTime>> getTimestampGroups() {
-    return getTimestampGroups(null);
-  }
-
-  /**
-   * Returns timestamps grouped as an array of string-keyed maps.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code List<Map<String, OffsetDateTime>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getTimestampGroups",
-      method = "GET",
-      urlTemplate = "/store/timestamp-groups",
-      tags = {"store"},
-      summary = "Returns timestamps grouped as an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<Map<String, OffsetDateTime>>> getTimestampGroupsWithHttpInfo() {
-    return getTimestampGroupsWithHttpInfo(null);
-  }
-
-  /**
-   * Returns timestamps grouped as an array of string-keyed maps.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code List<Map<String, OffsetDateTime>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getTimestampGroups",
-      method = "GET",
-      urlTemplate = "/store/timestamp-groups",
-      tags = {"store"},
-      summary = "Returns timestamps grouped as an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<Map<String, OffsetDateTime>> getTimestampGroups(
-      @Nullable GetTimestampGroupsOptions options) {
-    return requireBody(getTimestampGroupsWithHttpInfo(options), "getTimestampGroups");
-  }
-
-  /**
-   * Returns timestamps grouped as an array of string-keyed maps, with its status code, headers and
-   * body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<Map<String, OffsetDateTime>>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getTimestampGroups",
-      method = "GET",
-      urlTemplate = "/store/timestamp-groups",
-      tags = {"store"},
-      summary = "Returns timestamps grouped as an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<Map<String, OffsetDateTime>>> getTimestampGroupsWithHttpInfo(
-      @Nullable GetTimestampGroupsOptions options) {
-    DescribedCall call = getTimestampGroupsDescribed(options);
-    return invokeForResult(call, getTimestampGroupsTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getTimestampGroups",
-      method = "GET",
-      urlTemplate = "/store/timestamp-groups",
-      tags = {"store"},
-      summary = "Returns timestamps grouped as an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getTimestampGroupsAsRequest(@Nullable GetTimestampGroupsOptions options) {
-    return buildRequest(getTimestampGroupsDescribed(options), null);
-  }
-
-  /* Checks the arguments of getTimestampGroups and describes its call, for every method that sends or builds it. */
-  private DescribedCall getTimestampGroupsDescribed(@Nullable GetTimestampGroupsOptions options) {
-    String path = "/store/timestamp-groups";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getTimestampGroups",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_TIMESTAMP_GROUPS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getTimestampGroups",
-      method = "GET",
-      urlTemplate = "/store/timestamp-groups",
-      tags = {"store"},
-      summary = "Returns timestamps grouped as an array of string-keyed maps.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getTimestampGroupsWithStreamingResponse(
-      @Nullable GetTimestampGroupsOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getTimestampGroupsDescribed(options)).data());
-  }
-
-  /**
-   * Returns a self-referential tree (recursive-type codegen fixture)
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code TreeNode}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getTree",
-      method = "GET",
-      urlTemplate = "/store/tree",
-      tags = {"store"},
-      summary = "Returns a self-referential tree (recursive-type codegen fixture)",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public TreeNode getTree() {
-    return getTree(null);
-  }
-
-  /**
-   * Returns a self-referential tree (recursive-type codegen fixture)
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code TreeNode}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getTree",
-      method = "GET",
-      urlTemplate = "/store/tree",
-      tags = {"store"},
-      summary = "Returns a self-referential tree (recursive-type codegen fixture)",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<TreeNode> getTreeWithHttpInfo() {
-    return getTreeWithHttpInfo(null);
-  }
-
-  /**
-   * Returns a self-referential tree (recursive-type codegen fixture)
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code TreeNode}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getTree",
-      method = "GET",
-      urlTemplate = "/store/tree",
-      tags = {"store"},
-      summary = "Returns a self-referential tree (recursive-type codegen fixture)",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public TreeNode getTree(@Nullable GetTreeOptions options) {
-    return requireBody(getTreeWithHttpInfo(options), "getTree");
-  }
-
-  /**
-   * Returns a self-referential tree (recursive-type codegen fixture), with its status code, headers
-   * and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code TreeNode}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getTree",
-      method = "GET",
-      urlTemplate = "/store/tree",
-      tags = {"store"},
-      summary = "Returns a self-referential tree (recursive-type codegen fixture)",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<TreeNode> getTreeWithHttpInfo(@Nullable GetTreeOptions options) {
-    DescribedCall call = getTreeDescribed(options);
-    return invokeForResult(call, getTreeTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getTree",
-      method = "GET",
-      urlTemplate = "/store/tree",
-      tags = {"store"},
-      summary = "Returns a self-referential tree (recursive-type codegen fixture)",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getTreeAsRequest(@Nullable GetTreeOptions options) {
-    return buildRequest(getTreeDescribed(options), null);
-  }
-
-  /* Checks the arguments of getTree and describes its call, for every method that sends or builds it. */
-  private DescribedCall getTreeDescribed(@Nullable GetTreeOptions options) {
-    String path = "/store/tree";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getTree",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_TREE_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getTree",
-      method = "GET",
-      urlTemplate = "/store/tree",
-      tags = {"store"},
-      summary = "Returns a self-referential tree (recursive-type codegen fixture)",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getTreeWithStreamingResponse(@Nullable GetTreeOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(getTreeDescribed(options)).data());
-  }
-
-  /**
-   * Reads a workspace
-   *
-   * <p>Tags: store
-   *
-   * <p>Response 200 example: Example {"accept":"*{@literal /}*"}
-   *
-   * @param quote (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code Workspace}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getWorkspace",
-      method = "GET",
-      urlTemplate = "/store/workspaces/{quote}",
-      tags = {"store"},
-      summary = "Reads a workspace",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Workspace getWorkspace(String quote, GetWorkspaceOptions options) {
-    return requireBody(getWorkspaceWithHttpInfo(quote, options), "getWorkspace");
-  }
-
-  /**
-   * Reads a workspace, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * <p>Response 200 example: Example {"accept":"*{@literal /}*"}
-   *
-   * @param quote (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code Workspace}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getWorkspace",
-      method = "GET",
-      urlTemplate = "/store/workspaces/{quote}",
-      tags = {"store"},
-      summary = "Reads a workspace",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Workspace> getWorkspaceWithHttpInfo(String quote, GetWorkspaceOptions options) {
-    DescribedCall call = getWorkspaceDescribed(quote, options);
-    return invokeForResult(call, getWorkspaceTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getWorkspace",
-      method = "GET",
-      urlTemplate = "/store/workspaces/{quote}",
-      tags = {"store"},
-      summary = "Reads a workspace",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getWorkspaceAsRequest(String quote, GetWorkspaceOptions options) {
-    return buildRequest(getWorkspaceDescribed(quote, options), null);
-  }
-
-  /* Checks the arguments of getWorkspace and describes its call, for every method that sends or builds it. */
-  private DescribedCall getWorkspaceDescribed(String quote, GetWorkspaceOptions options) {
-    if (quote == null || quote.isEmpty()) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'quote' when calling StoreApi.getWorkspace");
-    }
-    if (java.util.Objects.isNull(options) || options.window() == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'window' when calling StoreApi.getWorkspace");
-    }
-    String path =
-        "/store/workspaces/{quote}"
-            .replace(
-                "{" + "quote" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "quote", quote, "path", "string", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options.window() != null) {
-      queryParams.putAll(ValueSerializer.serializeDeepObject("window", options.window()));
-    }
-    if (options.expand() != null) {
-      queryParams.putAll(ValueSerializer.serializeDeepObject("expand", options.expand()));
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options.timeout();
-    Integer callMaxRetries = options.maxRetries();
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options.shouldRetry();
-    Map<String, String> callHeaders = options.headers();
-    String callRawQuery = options.rawQuery();
-    Map<String, Object> callRawBody = options.rawBody();
-    List<String> callOmitHeaders = options.omitHeaders();
-    String callRequestUrl = options.requestUrl();
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "getWorkspace",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_WORKSPACE_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getWorkspace",
-      method = "GET",
-      urlTemplate = "/store/workspaces/{quote}",
-      tags = {"store"},
-      summary = "Reads a workspace",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getWorkspaceWithStreamingResponse(String quote, GetWorkspaceOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getWorkspaceDescribed(quote, options)).data());
-  }
-
-  /**
-   * Checks that a memo exists with a HEAD request
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "headMemo",
-      method = "HEAD",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Checks that a memo exists with a HEAD request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void headMemo(String memoId) {
-    headMemo(memoId, null);
-  }
-
-  /**
-   * Checks that a memo exists with a HEAD request
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "headMemo",
-      method = "HEAD",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Checks that a memo exists with a HEAD request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> headMemoWithHttpInfo(String memoId) {
-    return headMemoWithHttpInfo(memoId, null);
-  }
-
-  /**
-   * Checks that a memo exists with a HEAD request
-   *
-   * <p>Tags: store Revisions of one memo, read and changed with the less common HTTP methods.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "headMemo",
-      method = "HEAD",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Checks that a memo exists with a HEAD request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void headMemo(String memoId, @Nullable HeadMemoOptions options) {
-    headMemoWithHttpInfo(memoId, options);
-  }
-
-  /**
-   * Checks that a memo exists with a HEAD request, with its status code, headers and body.
-   *
-   * <p>Tags: store Revisions of one memo, read and changed with the less common HTTP methods.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "headMemo",
-      method = "HEAD",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Checks that a memo exists with a HEAD request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> headMemoWithHttpInfo(String memoId, @Nullable HeadMemoOptions options) {
-    DescribedCall call = headMemoDescribed(memoId, options);
-    return invokeForResult(call, null, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "headMemo",
-      method = "HEAD",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Checks that a memo exists with a HEAD request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest headMemoAsRequest(String memoId, @Nullable HeadMemoOptions options) {
-    return buildRequest(headMemoDescribed(memoId, options), null);
-  }
-
-  /* Checks the arguments of headMemo and describes its call, for every method that sends or builds it. */
-  private DescribedCall headMemoDescribed(String memoId, @Nullable HeadMemoOptions options) {
-    if (memoId == null || memoId.isEmpty()) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'memoId' when calling StoreApi.headMemo");
-    }
-    String path =
-        "/store/memos/{memoId}/revisions"
-            .replace(
-                "{" + "memoId" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "memoId", memoId, "path", "string", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "headMemo",
-        "HEAD",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of(),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        HEAD_MEMO_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Reads a list of exact decimals as the whole response body.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code List<BigDecimal>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "listNativeAmounts",
-      method = "GET",
-      urlTemplate = "/store/native-values/amounts",
-      tags = {"store"},
-      summary = "Reads a list of exact decimals as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<BigDecimal> listNativeAmounts() {
-    return listNativeAmounts(null);
-  }
-
-  /**
-   * Reads a list of exact decimals as the whole response body.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code List<BigDecimal>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "listNativeAmounts",
-      method = "GET",
-      urlTemplate = "/store/native-values/amounts",
-      tags = {"store"},
-      summary = "Reads a list of exact decimals as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<BigDecimal>> listNativeAmountsWithHttpInfo() {
-    return listNativeAmountsWithHttpInfo(null);
-  }
-
-  /**
-   * Reads a list of exact decimals as the whole response body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code List<BigDecimal>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "listNativeAmounts",
-      method = "GET",
-      urlTemplate = "/store/native-values/amounts",
-      tags = {"store"},
-      summary = "Reads a list of exact decimals as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<BigDecimal> listNativeAmounts(@Nullable ListNativeAmountsOptions options) {
-    return requireBody(listNativeAmountsWithHttpInfo(options), "listNativeAmounts");
-  }
-
-  /**
-   * Reads a list of exact decimals as the whole response body, with its status code, headers and
-   * body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<BigDecimal>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "listNativeAmounts",
-      method = "GET",
-      urlTemplate = "/store/native-values/amounts",
-      tags = {"store"},
-      summary = "Reads a list of exact decimals as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<BigDecimal>> listNativeAmountsWithHttpInfo(
-      @Nullable ListNativeAmountsOptions options) {
-    DescribedCall call = listNativeAmountsDescribed(options);
-    return invokeForResult(call, listNativeAmountsTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "listNativeAmounts",
-      method = "GET",
-      urlTemplate = "/store/native-values/amounts",
-      tags = {"store"},
-      summary = "Reads a list of exact decimals as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest listNativeAmountsAsRequest(@Nullable ListNativeAmountsOptions options) {
-    return buildRequest(listNativeAmountsDescribed(options), null);
-  }
-
-  /* Checks the arguments of listNativeAmounts and describes its call, for every method that sends or builds it. */
-  private DescribedCall listNativeAmountsDescribed(@Nullable ListNativeAmountsOptions options) {
-    String path = "/store/native-values/amounts";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "listNativeAmounts",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        LIST_NATIVE_AMOUNTS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "listNativeAmounts",
-      method = "GET",
-      urlTemplate = "/store/native-values/amounts",
-      tags = {"store"},
-      summary = "Reads a list of exact decimals as the whole response body.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream listNativeAmountsWithStreamingResponse(
-      @Nullable ListNativeAmountsOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(listNativeAmountsDescribed(options)).data());
-  }
-
-  /**
-   * Looks an account up by a password-formatted query and header value
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code Account}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "lookupAccount",
-      method = "GET",
-      urlTemplate = "/store/account/lookup",
-      tags = {"store"},
-      summary = "Looks an account up by a password-formatted query and header value",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Account lookupAccount(LookupAccountOptions options) {
-    return requireBody(lookupAccountWithHttpInfo(options), "lookupAccount");
-  }
-
-  /**
-   * Looks an account up by a password-formatted query and header value, with its status code,
-   * headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code Account}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "lookupAccount",
-      method = "GET",
-      urlTemplate = "/store/account/lookup",
-      tags = {"store"},
-      summary = "Looks an account up by a password-formatted query and header value",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Account> lookupAccountWithHttpInfo(LookupAccountOptions options) {
-    DescribedCall call = lookupAccountDescribed(options);
-    return invokeForResult(call, lookupAccountTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "lookupAccount",
-      method = "GET",
-      urlTemplate = "/store/account/lookup",
-      tags = {"store"},
-      summary = "Looks an account up by a password-formatted query and header value",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest lookupAccountAsRequest(LookupAccountOptions options) {
-    return buildRequest(lookupAccountDescribed(options), null);
-  }
-
-  /* Checks the arguments of lookupAccount and describes its call, for every method that sends or builds it. */
-  private DescribedCall lookupAccountDescribed(LookupAccountOptions options) {
-    if (java.util.Objects.isNull(options) || options.passphrase() == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'passphrase' when calling StoreApi.lookupAccount");
-    }
-    String path = "/store/account/lookup";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options.passphrase() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "passphrase",
-          ValueSerializer.serializeStyled(
-              "passphrase", options.passphrase(), "query", "string", null, "form", true),
-          false);
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    if (options.xAccountPin() != null) {
-      headerParams.put(
-          "X-Account-Pin",
-          (String)
-              ValueSerializer.serializeStyled(
-                  "X-Account-Pin",
-                  options.xAccountPin(),
-                  "header",
-                  "string",
-                  null,
-                  "simple",
-                  false));
-    }
-    Integer callTimeout = options.timeout();
-    Integer callMaxRetries = options.maxRetries();
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options.shouldRetry();
-    Map<String, String> callHeaders = options.headers();
-    String callRawQuery = options.rawQuery();
-    Map<String, Object> callRawBody = options.rawBody();
-    List<String> callOmitHeaders = options.omitHeaders();
-    String callRequestUrl = options.requestUrl();
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "lookupAccount",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        LOOKUP_ACCOUNT_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "lookupAccount",
-      method = "GET",
-      urlTemplate = "/store/account/lookup",
-      tags = {"store"},
-      summary = "Looks an account up by a password-formatted query and header value",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream lookupAccountWithStreamingResponse(LookupAccountOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(lookupAccountDescribed(options)).data());
-  }
-
-  /**
-   * Lists the methods a memo accepts with an OPTIONS request
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "optionsMemo",
-      method = "OPTIONS",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Lists the methods a memo accepts with an OPTIONS request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void optionsMemo(String memoId) {
-    optionsMemo(memoId, null);
-  }
-
-  /**
-   * Lists the methods a memo accepts with an OPTIONS request
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "optionsMemo",
-      method = "OPTIONS",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Lists the methods a memo accepts with an OPTIONS request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> optionsMemoWithHttpInfo(String memoId) {
-    return optionsMemoWithHttpInfo(memoId, null);
-  }
-
-  /**
-   * Lists the methods a memo accepts with an OPTIONS request
-   *
-   * <p>Tags: store Revisions of one memo, read and changed with the less common HTTP methods.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "optionsMemo",
-      method = "OPTIONS",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Lists the methods a memo accepts with an OPTIONS request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void optionsMemo(String memoId, @Nullable OptionsMemoOptions options) {
-    optionsMemoWithHttpInfo(memoId, options);
-  }
-
-  /**
-   * Lists the methods a memo accepts with an OPTIONS request, with its status code, headers and
-   * body.
-   *
-   * <p>Tags: store Revisions of one memo, read and changed with the less common HTTP methods.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "optionsMemo",
-      method = "OPTIONS",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Lists the methods a memo accepts with an OPTIONS request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> optionsMemoWithHttpInfo(
-      String memoId, @Nullable OptionsMemoOptions options) {
-    DescribedCall call = optionsMemoDescribed(memoId, options);
-    return invokeForResult(call, null, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "optionsMemo",
-      method = "OPTIONS",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Lists the methods a memo accepts with an OPTIONS request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest optionsMemoAsRequest(String memoId, @Nullable OptionsMemoOptions options) {
-    return buildRequest(optionsMemoDescribed(memoId, options), null);
-  }
-
-  /* Checks the arguments of optionsMemo and describes its call, for every method that sends or builds it. */
-  private DescribedCall optionsMemoDescribed(String memoId, @Nullable OptionsMemoOptions options) {
-    if (memoId == null || memoId.isEmpty()) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'memoId' when calling StoreApi.optionsMemo");
-    }
-    String path =
-        "/store/memos/{memoId}/revisions"
-            .replace(
-                "{" + "memoId" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "memoId", memoId, "path", "string", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "optionsMemo",
-        "OPTIONS",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of(),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        OPTIONS_MEMO_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Changes a memo with a PATCH request
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param memo The fields of the memo to change (required)
-   * @return {@code Memo}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "patchMemo",
-      method = "PATCH",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Changes a memo with a PATCH request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Memo patchMemo(String memoId, Memo memo) {
-    return patchMemo(memoId, memo, null);
-  }
-
-  /**
-   * Changes a memo with a PATCH request
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param memo The fields of the memo to change (required)
-   * @return the API result wrapping {@code Memo}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "patchMemo",
-      method = "PATCH",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Changes a memo with a PATCH request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Memo> patchMemoWithHttpInfo(String memoId, Memo memo) {
-    return patchMemoWithHttpInfo(memoId, memo, null);
-  }
-
-  /**
-   * Changes a memo with a PATCH request
-   *
-   * <p>Tags: store Revisions of one memo, read and changed with the less common HTTP methods.
-   *
-   * <p>Request body example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
-   * Request body example: A memo kept as a file {@code https://example.com/memos/m1.json} Request
-   * body example: A memo that names C:\{@literal u}sers\Nina and *{@literal /}* C:\{@literal
-   * u}sers\Nina\*{@literal /}* Response 200 example: A short memo {@code
-   * {"memoId":"m1","text":"Restock on Friday"}}
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param memo The fields of the memo to change (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Memo}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "patchMemo",
-      method = "PATCH",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Changes a memo with a PATCH request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Memo patchMemo(String memoId, Memo memo, @Nullable PatchMemoOptions options) {
-    return requireBody(patchMemoWithHttpInfo(memoId, memo, options), "patchMemo");
-  }
-
-  /**
-   * Changes a memo with a PATCH request, with its status code, headers and body.
-   *
-   * <p>Tags: store Revisions of one memo, read and changed with the less common HTTP methods.
-   *
-   * <p>Request body example: A short memo {@code {"memoId":"m1","text":"Restock on Friday"}}
-   * Request body example: A memo kept as a file {@code https://example.com/memos/m1.json} Request
-   * body example: A memo that names C:\{@literal u}sers\Nina and *{@literal /}* C:\{@literal
-   * u}sers\Nina\*{@literal /}* Response 200 example: A short memo {@code
-   * {"memoId":"m1","text":"Restock on Friday"}}
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param memo The fields of the memo to change (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Memo}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "patchMemo",
-      method = "PATCH",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Changes a memo with a PATCH request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Memo> patchMemoWithHttpInfo(
-      String memoId, Memo memo, @Nullable PatchMemoOptions options) {
-    DescribedCall call = patchMemoDescribed(memoId, memo, options);
-    return invokeForResult(call, patchMemoTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "patchMemo",
-      method = "PATCH",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Changes a memo with a PATCH request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest patchMemoAsRequest(
-      String memoId, Memo memo, @Nullable PatchMemoOptions options) {
-    return buildRequest(patchMemoDescribed(memoId, memo, options), null);
-  }
-
-  /* Checks the arguments of patchMemo and describes its call, for every method that sends or builds it. */
-  private DescribedCall patchMemoDescribed(
-      String memoId, Memo memo, @Nullable PatchMemoOptions options) {
-    if (memoId == null || memoId.isEmpty()) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'memoId' when calling StoreApi.patchMemo");
-    }
-    if (memo == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'memo' when calling StoreApi.patchMemo");
-    }
-    String path =
-        "/store/memos/{memoId}/revisions"
-            .replace(
-                "{" + "memoId" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "memoId", memoId, "path", "string", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "patchMemo",
-        "PATCH",
-        path,
-        queryParams,
-        headerParams,
-        memo,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        PATCH_MEMO_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "patchMemo",
-      method = "PATCH",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Changes a memo with a PATCH request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream patchMemoWithStreamingResponse(
-      String memoId, Memo memo, @Nullable PatchMemoOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(patchMemoDescribed(memoId, memo, options)).data());
-  }
-
-  /**
-   * Place an order for a pet
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param order (optional)
-   * @return {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "placeOrder",
-      method = "POST",
-      urlTemplate = "/store/order",
-      tags = {"store"},
-      summary = "Place an order for a pet",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public Order placeOrder(@Nullable Order order) {
-    return placeOrder(order, null);
-  }
-
-  /**
-   * Place an order for a pet
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param order (optional)
-   * @return the API result wrapping {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "placeOrder",
-      method = "POST",
-      urlTemplate = "/store/order",
-      tags = {"store"},
-      summary = "Place an order for a pet",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<Order> placeOrderWithHttpInfo(@Nullable Order order) {
-    return placeOrderWithHttpInfo(order, null);
-  }
-
-  /**
-   * Place an order for a pet
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional request body.
-   *
-   * @return {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "placeOrder",
-      method = "POST",
-      urlTemplate = "/store/order",
-      tags = {"store"},
-      summary = "Place an order for a pet",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public Order placeOrder() {
-    return placeOrder(null);
-  }
-
-  /**
-   * Place an order for a pet
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional request body.
-   *
-   * @return the API result wrapping {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "placeOrder",
-      method = "POST",
-      urlTemplate = "/store/order",
-      tags = {"store"},
-      summary = "Place an order for a pet",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<Order> placeOrderWithHttpInfo() {
-    return placeOrderWithHttpInfo(null);
-  }
-
-  /**
-   * Place an order for a pet
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param order (optional)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "placeOrder",
-      method = "POST",
-      urlTemplate = "/store/order",
-      tags = {"store"},
-      summary = "Place an order for a pet",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public Order placeOrder(@Nullable Order order, @Nullable PlaceOrderOptions options) {
-    return requireBody(placeOrderWithHttpInfo(order, options), "placeOrder");
-  }
-
-  /**
-   * Place an order for a pet, with its status code, headers and body.
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param order (optional)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Order}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "placeOrder",
-      method = "POST",
-      urlTemplate = "/store/order",
-      tags = {"store"},
-      summary = "Place an order for a pet",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<Order> placeOrderWithHttpInfo(
-      @Nullable Order order, @Nullable PlaceOrderOptions options) {
-    DescribedCall call = placeOrderDescribed(order, options);
-    return invokeForResult(call, placeOrderTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "placeOrder",
-      method = "POST",
-      urlTemplate = "/store/order",
-      tags = {"store"},
-      summary = "Place an order for a pet",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public BuiltRequest placeOrderAsRequest(
-      @Nullable Order order, @Nullable PlaceOrderOptions options) {
-    return buildRequest(placeOrderDescribed(order, options), null);
-  }
-
-  /* Checks the arguments of placeOrder and describes its call, for every method that sends or builds it. */
-  private DescribedCall placeOrderDescribed(
-      @Nullable Order order, @Nullable PlaceOrderOptions options) {
-    String path = "/store/order";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "placeOrder",
-        "POST",
-        path,
-        queryParams,
-        headerParams,
-        order,
-        List.of("application/json"),
-        "application/json",
-        resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
-        callTimeout,
-        callMaxRetries,
-        java.util.Map.ofEntries(
-            java.util.Map.entry(
-                "400", com.example.petstore.errors.ApiException.describedFactory("Invalid Order"))),
-        PLACE_ORDER_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "placeOrder",
-      method = "POST",
-      urlTemplate = "/store/order",
-      tags = {"store"},
-      summary = "Place an order for a pet",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ByteStream placeOrderWithStreamingResponse(
-      @Nullable Order order, @Nullable PlaceOrderOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(placeOrderDescribed(order, options)).data());
-  }
-
-  /**
-   * Plan the shelves
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code File2}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "planShelves",
-      method = "POST",
-      urlTemplate = "/store/shelf-plan",
-      tags = {"store"},
-      summary = "Plan the shelves",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public File2 planShelves(PlanShelvesOptions options) {
-    return requireBody(planShelvesWithHttpInfo(options), "planShelves");
-  }
-
-  /**
-   * Plan the shelves, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code File2}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "planShelves",
-      method = "POST",
-      urlTemplate = "/store/shelf-plan",
-      tags = {"store"},
-      summary = "Plan the shelves",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<File2> planShelvesWithHttpInfo(PlanShelvesOptions options) {
-    DescribedCall call = planShelvesDescribed(options);
-    return invokeForResult(call, planShelvesTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "planShelves",
-      method = "POST",
-      urlTemplate = "/store/shelf-plan",
-      tags = {"store"},
-      summary = "Plan the shelves",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest planShelvesAsRequest(PlanShelvesOptions options) {
-    return buildRequest(planShelvesDescribed(options), null);
-  }
-
-  /* Checks the arguments of planShelves and describes its call, for every method that sends or builds it. */
-  private DescribedCall planShelvesDescribed(PlanShelvesOptions options) {
-    if (java.util.Objects.isNull(options) || options.slots() == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'slots' when calling StoreApi.planShelves");
-    }
-    String path = "/store/shelf-plan";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options.labels() != null) {
-      queryParams.put("labels", objectSerializer.serialize(options.labels()));
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    Map<String, Object> formBody = new LinkedHashMap<>();
-    formBody.put("slots", options.slots());
-
-    Integer callTimeout = options.timeout();
-    Integer callMaxRetries = options.maxRetries();
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options.shouldRetry();
-    Map<String, String> callHeaders = options.headers();
-    String callRawQuery = options.rawQuery();
-    Map<String, Object> callRawBody = options.rawBody();
-    List<String> callOmitHeaders = options.omitHeaders();
-    String callRequestUrl = options.requestUrl();
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "planShelves",
-        "POST",
-        path,
-        queryParams,
-        headerParams,
-        formBody,
-        List.of("application/json"),
-        "application/x-www-form-urlencoded",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        PLAN_SHELVES_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "planShelves",
-      method = "POST",
-      urlTemplate = "/store/shelf-plan",
-      tags = {"store"},
-      summary = "Plan the shelves",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream planShelvesWithStreamingResponse(PlanShelvesOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(planShelvesDescribed(options)).data());
-  }
-
-  /**
-   * Reserve stock, answering with the existing or a new reservation
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code ReserveStockResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "reserveStock",
-      method = "POST",
-      urlTemplate = "/store/reservation",
-      tags = {"store"},
-      summary = "Reserve stock, answering with the existing or a new reservation",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ReserveStockResponse reserveStock() {
-    return reserveStock(null);
-  }
-
-  /**
-   * Reserve stock, answering with the existing or a new reservation
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code ReserveStockResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "reserveStock",
-      method = "POST",
-      urlTemplate = "/store/reservation",
-      tags = {"store"},
-      summary = "Reserve stock, answering with the existing or a new reservation",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<ReserveStockResponse> reserveStockWithHttpInfo() {
-    return reserveStockWithHttpInfo(null);
-  }
-
-  /**
-   * Reserve stock, answering with the existing or a new reservation
-   *
-   * <p>Tags: store Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for
-   * a newly created one; the two success bodies have different schemas.
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code ReserveStockResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "reserveStock",
-      method = "POST",
-      urlTemplate = "/store/reservation",
-      tags = {"store"},
-      summary = "Reserve stock, answering with the existing or a new reservation",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ReserveStockResponse reserveStock(@Nullable ReserveStockOptions options) {
-    return requireBody(reserveStockWithHttpInfo(options), "reserveStock");
-  }
-
-  /**
-   * Reserve stock, answering with the existing or a new reservation, with its status code, headers
-   * and body.
-   *
-   * <p>Tags: store Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for
-   * a newly created one; the two success bodies have different schemas.
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code ReserveStockResponse}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "reserveStock",
-      method = "POST",
-      urlTemplate = "/store/reservation",
-      tags = {"store"},
-      summary = "Reserve stock, answering with the existing or a new reservation",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<ReserveStockResponse> reserveStockWithHttpInfo(
-      @Nullable ReserveStockOptions options) {
-    /* More than one 2xx response is declared with its own schema, so the body is
-     * decoded as the schema of the status that arrived and wrapped in the union. */
-    java.util.function.BiFunction<Integer, String, ReserveStockResponse> successDecoder =
-        (successStatus, successBody) -> {
-          if (successStatus == 200) {
-            return decodeVariant(
-                successBody,
-                new TypeReference<com.example.petstore.models.Reservation>() {}.getType(),
-                ReserveStockResponse::new);
-          }
-          if (successStatus == 201) {
-            return decodeVariant(
-                successBody,
-                new TypeReference<com.example.petstore.models.ReservationReceipt>() {}.getType(),
-                ReserveStockResponse::new);
-          }
-          /* A success status the document does not name decodes as the union itself. */
-          return objectSerializer.deserialize(
-              successBody, new TypeReference<ReserveStockResponse>() {}.getType());
-        };
-    DescribedCall call = reserveStockDescribed(options);
-    return invokeForResult(call, reserveStockTypeRef, successDecoder);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "reserveStock",
-      method = "POST",
-      urlTemplate = "/store/reservation",
-      tags = {"store"},
-      summary = "Reserve stock, answering with the existing or a new reservation",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest reserveStockAsRequest(@Nullable ReserveStockOptions options) {
-    return buildRequest(reserveStockDescribed(options), null);
-  }
-
-  /* Checks the arguments of reserveStock and describes its call, for every method that sends or builds it. */
-  private DescribedCall reserveStockDescribed(@Nullable ReserveStockOptions options) {
-    String path = "/store/reservation";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "reserveStock",
-        "POST",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        java.util.Map.ofEntries(
-            java.util.Map.entry(
-                "400",
-                com.example.petstore.errors.ApiException.describedFactory("Invalid reservation"))),
-        RESERVE_STOCK_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "reserveStock",
-      method = "POST",
-      urlTemplate = "/store/reservation",
-      tags = {"store"},
-      summary = "Reserve stock, answering with the existing or a new reservation",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream reserveStockWithStreamingResponse(@Nullable ReserveStockOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(reserveStockDescribed(options)).data());
-  }
-
-  /**
-   * Searches the store; exercises content-encoded, Set and time-of-day parameters.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code List<Order>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "searchStore",
-      method = "GET",
-      urlTemplate = "/store/search",
-      tags = {"store"},
-      summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<Order> searchStore() {
-    return searchStore(null);
-  }
-
-  /**
-   * Searches the store; exercises content-encoded, Set and time-of-day parameters.
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code List<Order>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "searchStore",
-      method = "GET",
-      urlTemplate = "/store/search",
-      tags = {"store"},
-      summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<Order>> searchStoreWithHttpInfo() {
-    return searchStoreWithHttpInfo(null);
-  }
-
-  /**
-   * Searches the store; exercises content-encoded, Set and time-of-day parameters.
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code List<Order>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "searchStore",
-      method = "GET",
-      urlTemplate = "/store/search",
-      tags = {"store"},
-      summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public List<Order> searchStore(@Nullable SearchStoreOptions options) {
-    return requireBody(searchStoreWithHttpInfo(options), "searchStore");
-  }
-
-  /**
-   * Searches the store; exercises content-encoded, Set and time-of-day parameters, with its status
-   * code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code List<Order>}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "searchStore",
-      method = "GET",
-      urlTemplate = "/store/search",
-      tags = {"store"},
-      summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<List<Order>> searchStoreWithHttpInfo(@Nullable SearchStoreOptions options) {
-    DescribedCall call = searchStoreDescribed(options);
-    return invokeForResult(call, searchStoreTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "searchStore",
-      method = "GET",
-      urlTemplate = "/store/search",
-      tags = {"store"},
-      summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest searchStoreAsRequest(@Nullable SearchStoreOptions options) {
-    return buildRequest(searchStoreDescribed(options), null);
-  }
-
-  /* Checks the arguments of searchStore and describes its call, for every method that sends or builds it. */
-  private DescribedCall searchStoreDescribed(@Nullable SearchStoreOptions options) {
-    String path = "/store/search";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options != null && options.q() != null) {
-      queryParams.put("q", objectSerializer.serialize(options.q()));
-    }
-    if (options != null && options.labels() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "labels",
-          ValueSerializer.serializeStyled(
-              "labels", options.labels(), "query", "array", "multi", "form", true),
-          false);
-    }
-    if (options != null && options.at() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "at",
-          ValueSerializer.serializeStyled("at", options.at(), "query", "time", null, "form", true),
-          false);
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    if (options != null && options.xFilter() != null) {
-      headerParams.put("X-Filter", objectSerializer.serialize(options.xFilter()));
-    }
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "searchStore",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        SEARCH_STORE_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "searchStore",
-      method = "GET",
-      urlTemplate = "/store/search",
-      tags = {"store"},
-      summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream searchStoreWithStreamingResponse(@Nullable SearchStoreOptions options) {
-    return java.util.Objects.requireNonNull(invokeForStream(searchStoreDescribed(options)).data());
-  }
-
-  /**
-   * Submit an allowance whose schema uses every validation keyword
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param allowance (required)
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "submitAllowance",
-      method = "POST",
-      urlTemplate = "/store/allowance",
-      tags = {"store"},
-      summary = "Submit an allowance whose schema uses every validation keyword",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public void submitAllowance(Allowance allowance) {
-    submitAllowance(allowance, null);
-  }
-
-  /**
-   * Submit an allowance whose schema uses every validation keyword
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param allowance (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "submitAllowance",
-      method = "POST",
-      urlTemplate = "/store/allowance",
-      tags = {"store"},
-      summary = "Submit an allowance whose schema uses every validation keyword",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<Void> submitAllowanceWithHttpInfo(Allowance allowance) {
-    return submitAllowanceWithHttpInfo(allowance, null);
-  }
-
-  /**
-   * Submit an allowance whose schema uses every validation keyword
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param allowance (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "submitAllowance",
-      method = "POST",
-      urlTemplate = "/store/allowance",
-      tags = {"store"},
-      summary = "Submit an allowance whose schema uses every validation keyword",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public void submitAllowance(Allowance allowance, @Nullable SubmitAllowanceOptions options) {
-    submitAllowanceWithHttpInfo(allowance, options);
-  }
-
-  /**
-   * Submit an allowance whose schema uses every validation keyword, with its status code, headers
-   * and body.
-   *
-   * <p>Tags: store <br>
-   * Security: petStoreBasic or petStoreBearer
-   *
-   * @param allowance (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "submitAllowance",
-      method = "POST",
-      urlTemplate = "/store/allowance",
-      tags = {"store"},
-      summary = "Submit an allowance whose schema uses every validation keyword",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public ApiResult<Void> submitAllowanceWithHttpInfo(
-      Allowance allowance, @Nullable SubmitAllowanceOptions options) {
-    DescribedCall call = submitAllowanceDescribed(allowance, options);
-    return invokeForResult(call, null, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "submitAllowance",
-      method = "POST",
-      urlTemplate = "/store/allowance",
-      tags = {"store"},
-      summary = "Submit an allowance whose schema uses every validation keyword",
-      deprecated = false,
-      security = {
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBasic",
-              scopes = {})
-        }),
-        @com.example.petstore.OperationDetails.Alternative({
-          @com.example.petstore.OperationDetails.Requirement(
-              scheme = "petStoreBearer",
-              scopes = {})
-        })
-      },
-      extensions = {})
-  @Override
-  public BuiltRequest submitAllowanceAsRequest(
-      Allowance allowance, @Nullable SubmitAllowanceOptions options) {
-    return buildRequest(submitAllowanceDescribed(allowance, options), null);
-  }
-
-  /* Checks the arguments of submitAllowance and describes its call, for every method that sends or builds it. */
-  private DescribedCall submitAllowanceDescribed(
-      Allowance allowance, @Nullable SubmitAllowanceOptions options) {
-    if (allowance == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'allowance' when calling StoreApi.submitAllowance");
-    }
-    String path = "/store/allowance";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "submitAllowance",
-        "POST",
-        path,
-        queryParams,
-        headerParams,
-        allowance,
-        List.of(),
-        "application/json",
-        resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
-        callTimeout,
-        callMaxRetries,
-        null,
-        SUBMIT_ALLOWANCE_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Submits a support ticket
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param submitTicket (required)
-   * @return {@code SubmitTicket}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.AccessRefusalException on HTTP 403 with a {@code
-   *     AccessRefusal} body
-   * @throws com.example.petstore.errors.NotImplementedModelException on HTTP 501 with a {@code
-   *     NotImplemented} body
-   * @throws com.example.petstore.errors.ResponseTooLargeModelException on HTTP 503 with a {@code
-   *     ResponseTooLarge} body
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "submitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets",
-      tags = {"store"},
-      summary = "Submits a support ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public SubmitTicket submitTicket(SubmitTicket submitTicket) {
-    return submitTicket(submitTicket, null);
-  }
-
-  /**
-   * Submits a support ticket
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param submitTicket (required)
-   * @return the API result wrapping {@code SubmitTicket}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.AccessRefusalException on HTTP 403 with a {@code
-   *     AccessRefusal} body
-   * @throws com.example.petstore.errors.NotImplementedModelException on HTTP 501 with a {@code
-   *     NotImplemented} body
-   * @throws com.example.petstore.errors.ResponseTooLargeModelException on HTTP 503 with a {@code
-   *     ResponseTooLarge} body
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "submitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets",
-      tags = {"store"},
-      summary = "Submits a support ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<SubmitTicket> submitTicketWithHttpInfo(SubmitTicket submitTicket) {
-    return submitTicketWithHttpInfo(submitTicket, null);
-  }
-
-  /**
-   * Submits a support ticket
-   *
-   * <p>Tags: store
-   *
-   * <p>Request body example: A ticket that refers to an external schema URL. The first line of the
-   * description and its second line. {@code {}}
-   *
-   * @param submitTicket (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code SubmitTicket}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.AccessRefusalException on HTTP 403 with a {@code
-   *     AccessRefusal} body
-   * @throws com.example.petstore.errors.NotImplementedModelException on HTTP 501 with a {@code
-   *     NotImplemented} body
-   * @throws com.example.petstore.errors.ResponseTooLargeModelException on HTTP 503 with a {@code
-   *     ResponseTooLarge} body
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "submitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets",
-      tags = {"store"},
-      summary = "Submits a support ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public SubmitTicket submitTicket(
-      SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
-    return requireBody(submitTicketWithHttpInfo(submitTicket, options), "submitTicket");
-  }
-
-  /**
-   * Submits a support ticket, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * <p>Request body example: A ticket that refers to an external schema URL. The first line of the
-   * description and its second line. {@code {}}
-   *
-   * @param submitTicket (required)
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code SubmitTicket}
-   * @throws ApiException if fails to make API call
-   * @throws com.example.petstore.errors.AccessRefusalException on HTTP 403 with a {@code
-   *     AccessRefusal} body
-   * @throws com.example.petstore.errors.NotImplementedModelException on HTTP 501 with a {@code
-   *     NotImplemented} body
-   * @throws com.example.petstore.errors.ResponseTooLargeModelException on HTTP 503 with a {@code
-   *     ResponseTooLarge} body
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "submitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets",
-      tags = {"store"},
-      summary = "Submits a support ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<SubmitTicket> submitTicketWithHttpInfo(
-      SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
-    DescribedCall call = submitTicketDescribed(submitTicket, options);
-    return invokeForResult(call, submitTicketTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "submitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets",
-      tags = {"store"},
-      summary = "Submits a support ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest submitTicketAsRequest(
-      SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
-    return buildRequest(submitTicketDescribed(submitTicket, options), null);
-  }
-
-  /* Checks the arguments of submitTicket and describes its call, for every method that sends or builds it. */
-  private DescribedCall submitTicketDescribed(
-      SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
-    if (submitTicket == null) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'submitTicket' when calling StoreApi.submitTicket");
-    }
-    String path = "/store/tickets";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    if (options != null && options.xTicketChannel() != null) {
-      headerParams.put(
-          "X-Ticket-Channel",
-          (String)
-              ValueSerializer.serializeStyled(
-                  "X-Ticket-Channel",
-                  options.xTicketChannel(),
-                  "header",
-                  "string",
-                  null,
-                  "simple",
-                  false));
-    }
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "submitTicket",
-        "POST",
-        path,
-        queryParams,
-        headerParams,
-        submitTicket,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        java.util.Map.ofEntries(
-            java.util.Map.entry(
-                "403",
-                com.example.petstore.errors.AccessRefusalException.schemaFactory(
-                    "The caller may not submit tickets")),
-            java.util.Map.entry(
-                "501",
-                com.example.petstore.errors.NotImplementedModelException.schemaFactory(
-                    "Tickets are not supported here")),
-            java.util.Map.entry(
-                "503",
-                com.example.petstore.errors.ResponseTooLargeModelException.schemaFactory(
-                    "The answer of the ticket system is too large"))),
-        SUBMIT_TICKET_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "submitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets",
-      tags = {"store"},
-      summary = "Submits a support ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream submitTicketWithStreamingResponse(
-      SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(submitTicketDescribed(submitTicket, options)).data());
-  }
-
-  /**
-   * Submits the last ticket again
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "SubmitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets/resubmissions",
-      tags = {"store"},
-      summary = "Submits the last ticket again",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void submitTicket_0() {
-    submitTicket_0(null);
-  }
-
-  /**
-   * Submits the last ticket again
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "SubmitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets/resubmissions",
-      tags = {"store"},
-      summary = "Submits the last ticket again",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> submitTicket_0WithHttpInfo() {
-    return submitTicket_0WithHttpInfo(null);
-  }
-
-  /**
-   * Submits the last ticket again
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "SubmitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets/resubmissions",
-      tags = {"store"},
-      summary = "Submits the last ticket again",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void submitTicket_0(@Nullable SubmitTicket0Options options) {
-    submitTicket_0WithHttpInfo(options);
-  }
-
-  /**
-   * Submits the last ticket again, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "SubmitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets/resubmissions",
-      tags = {"store"},
-      summary = "Submits the last ticket again",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> submitTicket_0WithHttpInfo(@Nullable SubmitTicket0Options options) {
-    DescribedCall call = submitTicket_0Described(options);
-    return invokeForResult(call, null, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "SubmitTicket",
-      method = "POST",
-      urlTemplate = "/store/tickets/resubmissions",
-      tags = {"store"},
-      summary = "Submits the last ticket again",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest submitTicket_0AsRequest(@Nullable SubmitTicket0Options options) {
-    return buildRequest(submitTicket_0Described(options), null);
-  }
-
-  /* Checks the arguments of submitTicket_0 and describes its call, for every method that sends or builds it. */
-  private DescribedCall submitTicket_0Described(@Nullable SubmitTicket0Options options) {
-    String path = "/store/tickets/resubmissions";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "submitTicket_0",
-        "POST",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of(),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        SUBMIT_TICKET_0_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Reads the settings of a ticket
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param ticketCode (required)
-   * @return {@code TicketSettings}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "tickets/settings",
-      method = "GET",
-      urlTemplate = "/store/tickets/settings/{ticketCode}",
-      tags = {"store"},
-      summary = "Reads the settings of a ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public TicketSettings ticketsSettings(String ticketCode) {
-    return ticketsSettings(ticketCode, null);
-  }
-
-  /**
-   * Reads the settings of a ticket
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param ticketCode (required)
-   * @return the API result wrapping {@code TicketSettings}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "tickets/settings",
-      method = "GET",
-      urlTemplate = "/store/tickets/settings/{ticketCode}",
-      tags = {"store"},
-      summary = "Reads the settings of a ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<TicketSettings> ticketsSettingsWithHttpInfo(String ticketCode) {
-    return ticketsSettingsWithHttpInfo(ticketCode, null);
-  }
-
-  /**
-   * Reads the settings of a ticket
-   *
-   * <p>Tags: store
-   *
-   * @param ticketCode (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code TicketSettings}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "tickets/settings",
-      method = "GET",
-      urlTemplate = "/store/tickets/settings/{ticketCode}",
-      tags = {"store"},
-      summary = "Reads the settings of a ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public TicketSettings ticketsSettings(
-      String ticketCode, @Nullable TicketsSettingsOptions options) {
-    return requireBody(ticketsSettingsWithHttpInfo(ticketCode, options), "ticketsSettings");
-  }
-
-  /**
-   * Reads the settings of a ticket, with its status code, headers and body.
-   *
-   * <p>Tags: store
-   *
-   * @param ticketCode (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code TicketSettings}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "tickets/settings",
-      method = "GET",
-      urlTemplate = "/store/tickets/settings/{ticketCode}",
-      tags = {"store"},
-      summary = "Reads the settings of a ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<TicketSettings> ticketsSettingsWithHttpInfo(
-      String ticketCode, @Nullable TicketsSettingsOptions options) {
-    DescribedCall call = ticketsSettingsDescribed(ticketCode, options);
-    return invokeForResult(call, ticketsSettingsTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "tickets/settings",
-      method = "GET",
-      urlTemplate = "/store/tickets/settings/{ticketCode}",
-      tags = {"store"},
-      summary = "Reads the settings of a ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest ticketsSettingsAsRequest(
-      String ticketCode, @Nullable TicketsSettingsOptions options) {
-    return buildRequest(ticketsSettingsDescribed(ticketCode, options), null);
-  }
-
-  /* Checks the arguments of ticketsSettings and describes its call, for every method that sends or builds it. */
-  private DescribedCall ticketsSettingsDescribed(
-      String ticketCode, @Nullable TicketsSettingsOptions options) {
-    if (ticketCode == null || ticketCode.isEmpty()) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'ticketCode' when calling StoreApi.ticketsSettings");
-    }
-    String path =
-        "/store/tickets/settings/{ticketCode}"
-            .replace(
-                "{" + "ticketCode" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "ticketCode", ticketCode, "path", "string", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "ticketsSettings",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        TICKETS_SETTINGS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "tickets/settings",
-      method = "GET",
-      urlTemplate = "/store/tickets/settings/{ticketCode}",
-      tags = {"store"},
-      summary = "Reads the settings of a ticket",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream ticketsSettingsWithStreamingResponse(
-      String ticketCode, @Nullable TicketsSettingsOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(ticketsSettingsDescribed(ticketCode, options)).data());
-  }
-
-  /**
-   * Echoes a memo request with a TRACE request
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "traceMemo",
-      method = "TRACE",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Echoes a memo request with a TRACE request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void traceMemo(String memoId) {
-    traceMemo(memoId, null);
-  }
-
-  /**
-   * Echoes a memo request with a TRACE request
-   *
-   * <p>Tags: store
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "traceMemo",
-      method = "TRACE",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Echoes a memo request with a TRACE request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> traceMemoWithHttpInfo(String memoId) {
-    return traceMemoWithHttpInfo(memoId, null);
-  }
-
-  /**
-   * Echoes a memo request with a TRACE request
-   *
-   * <p>Tags: store Revisions of one memo, read and changed with the less common HTTP methods.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "traceMemo",
-      method = "TRACE",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Echoes a memo request with a TRACE request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public void traceMemo(String memoId, @Nullable TraceMemoOptions options) {
-    traceMemoWithHttpInfo(memoId, options);
-  }
-
-  /**
-   * Echoes a memo request with a TRACE request, with its status code, headers and body.
-   *
-   * <p>Tags: store Revisions of one memo, read and changed with the less common HTTP methods.
-   *
-   * @param memoId The memo whose revisions are read or changed (required) Example — Example: {@code
-   *     m1}
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "traceMemo",
-      method = "TRACE",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Echoes a memo request with a TRACE request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Void> traceMemoWithHttpInfo(String memoId, @Nullable TraceMemoOptions options) {
-    DescribedCall call = traceMemoDescribed(memoId, options);
-    return invokeForResult(call, null, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "traceMemo",
-      method = "TRACE",
-      urlTemplate = "/store/memos/{memoId}/revisions",
-      tags = {"store"},
-      summary = "Echoes a memo request with a TRACE request",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest traceMemoAsRequest(String memoId, @Nullable TraceMemoOptions options) {
-    return buildRequest(traceMemoDescribed(memoId, options), null);
-  }
-
-  /* Checks the arguments of traceMemo and describes its call, for every method that sends or builds it. */
-  private DescribedCall traceMemoDescribed(String memoId, @Nullable TraceMemoOptions options) {
-    if (memoId == null || memoId.isEmpty()) {
-      throw new IllegalArgumentException(
-          "Missing the required parameter 'memoId' when calling StoreApi.traceMemo");
-    }
-    String path =
-        "/store/memos/{memoId}/revisions"
-            .replace(
-                "{" + "memoId" + "}",
-                (String)
-                    ValueSerializer.serializeStyled(
-                        "memoId", memoId, "path", "string", null, "simple", false));
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "traceMemo",
-        "TRACE",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of(),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        TRACE_MEMO_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Streams plain text notices as server-sent events
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param streamOptions the stream settings, or {@code null} for the defaults
-   * @return the open stream; close it when you stop early
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "watchNotices",
-      method = "GET",
-      urlTemplate = "/store/notices",
-      tags = {"store"},
-      summary = "Streams plain text notices as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public SseStream<String> watchNoticesStream(
-      @Nullable WatchNoticesOptions options, @Nullable StreamOptions streamOptions) {
-    return invokeForSse(watchNoticesDescribed(options), null, null, streamOptions);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "watchNotices",
-      method = "GET",
-      urlTemplate = "/store/notices",
-      tags = {"store"},
-      summary = "Streams plain text notices as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest watchNoticesStreamAsRequest(
-      @Nullable WatchNoticesOptions options, @Nullable StreamOptions streamOptions) {
-    return buildRequest(watchNoticesDescribed(options), streamOptions);
-  }
-
-  /* Checks the arguments of watchNotices and describes its call, for every method that sends or builds it. */
-  private DescribedCall watchNoticesDescribed(@Nullable WatchNoticesOptions options) {
-    String path = "/store/notices";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "watchNotices",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("text/event-stream"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        WATCH_NOTICES_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Streams order changes as server-sent events whose data is JSON
-   *
-   * <p>Tags: store
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param streamOptions the stream settings, or {@code null} for the defaults
-   * @return the open stream; close it when you stop early
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "watchOrderEnvelopes",
-      method = "GET",
-      urlTemplate = "/store/orders/envelopes",
-      tags = {"store"},
-      summary = "Streams order changes as server-sent events whose data is JSON",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public SseStream<Order> watchOrderEnvelopesStream(
-      @Nullable WatchOrderEnvelopesOptions options, @Nullable StreamOptions streamOptions) {
-    return invokeForSse(
-        watchOrderEnvelopesDescribed(options), watchOrderEnvelopesItemType, null, streamOptions);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "watchOrderEnvelopes",
-      method = "GET",
-      urlTemplate = "/store/orders/envelopes",
-      tags = {"store"},
-      summary = "Streams order changes as server-sent events whose data is JSON",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest watchOrderEnvelopesStreamAsRequest(
-      @Nullable WatchOrderEnvelopesOptions options, @Nullable StreamOptions streamOptions) {
-    return buildRequest(watchOrderEnvelopesDescribed(options), streamOptions);
-  }
-
-  /* Checks the arguments of watchOrderEnvelopes and describes its call, for every method that sends or builds it. */
-  private DescribedCall watchOrderEnvelopesDescribed(@Nullable WatchOrderEnvelopesOptions options) {
-    String path = "/store/orders/envelopes";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "watchOrderEnvelopes",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("text/event-stream"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        WATCH_ORDER_ENVELOPES_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /**
-   * Streams order changes as server-sent events
-   *
-   * <p>Tags: store
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @param streamOptions the stream settings, or {@code null} for the defaults
-   * @return the open stream; close it when you stop early
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "watchOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/events",
-      tags = {"store"},
-      summary = "Streams order changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public SseStream<Order> watchOrdersStream(
-      @Nullable WatchOrdersOptions options, @Nullable StreamOptions streamOptions) {
-    return invokeForSse(watchOrdersDescribed(options), watchOrdersItemType, null, streamOptions);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "watchOrders",
-      method = "GET",
-      urlTemplate = "/store/orders/events",
-      tags = {"store"},
-      summary = "Streams order changes as server-sent events",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest watchOrdersStreamAsRequest(
-      @Nullable WatchOrdersOptions options, @Nullable StreamOptions streamOptions) {
-    return buildRequest(watchOrdersDescribed(options), streamOptions);
-  }
-
-  /* Checks the arguments of watchOrders and describes its call, for every method that sends or builds it. */
-  private DescribedCall watchOrdersDescribed(@Nullable WatchOrdersOptions options) {
-    String path = "/store/orders/events";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    if (options != null && options.status() != null) {
-      ValueSerializer.putQuery(
-          queryParams,
-          "status",
-          ValueSerializer.serializeStyled(
-              "status", options.status(), "query", "string", null, "form", true),
-          false);
-    }
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
-    }
-    return new DescribedCall(
-        "watchOrders",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("text/event-stream"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        WATCH_ORDERS_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
-
-  /* The extensions in document order, which Map.of does not keep. */
-  @SafeVarargs
-  private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
-    Map<String, String> ordered = new LinkedHashMap<>();
-    for (Map.Entry<String, String> entry : entries) {
-      ordered.put(entry.getKey(), entry.getValue());
-    }
-    return ordered;
-  }
-
-  /**
-   * Unwrap the body of a body-returning operation, throwing a typed {@link ApiException} when the
-   * server returned no decodable body (for example an empty or 204 response). The plain convenience
-   * accessor must never hand back a silent {@code null} for a declared non-void return type —
-   * callers get a catchable, typed error instead.
-   *
-   * @param result the API result whose data should be present
-   * @param operation the operation id, for the error message
-   * @param <T> the response body type
-   * @return the non-null response body
-   * @throws ApiException if the result carries no body
-   */
-  private static <T> T requireBody(ApiResult<T> result, String operation) {
-    T data = result.data();
-    if (data == null) {
-      throw new ApiException(
-          result.statusCode(),
-          "Expected a response body for " + operation + " but received none",
-          result.headers(),
-          result.rawBody());
-    }
-    return data;
-  }
+    public sealed interface GetMemoServer {
+        /**
+         * Returns the resolved base URL for this server.
+         *
+         * @return the resolved base URL
+         */
+        String getUrl();
+
+        /**
+         * Memos
+         */
+        record Memos() implements GetMemoServer {
+
+            @Override
+            public String getUrl() {
+                String url = "https://memos.example.com/v1";
+                return url;
+            }
+        }
+    }
+
+    /** Creates an instance with the default client and configuration. */
+    public StoreApi() {
+        super();
+    }
+
+    /**
+     * Creates an instance with the given client and configuration.
+     *
+     * @param apiClient the API client used to execute requests
+     * @param config the client configuration
+     */
+    public StoreApi(ApiClient apiClient, Configuration config) {
+        super(apiClient, config);
+    }
+
+    /**
+     * Creates an instance with the given client, configuration, and authenticator.
+     *
+     * @param apiClient the API client used to execute requests
+     * @param config the client configuration
+     * @param authenticator the default authenticator, or {@code null} for none
+     */
+    public StoreApi(ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
+        super(apiClient, config, authenticator);
+    }
+
+    /**
+     * Creates an instance with the given client, configuration, default authenticator and one
+     * credential per security scheme. Each operation uses the credential of the first scheme its
+     * spec lists that is held here, and falls back to {@code authenticator} when it holds none.
+     *
+     * @param apiClient the API client used to execute requests
+     * @param config the client configuration
+     * @param authenticator the default authenticator, or {@code null} for none
+     * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
+     */
+    public StoreApi(
+            ApiClient apiClient,
+            Configuration config,
+            @Nullable Authenticator authenticator,
+            Map<String, Authenticator> schemeAuthenticators) {
+        super(apiClient, config, authenticator, schemeAuthenticators);
+    }
+
+    /**
+     * Audit the shelves, answering with the slots or with a task that was accepted
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code AuditShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "auditShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-audit",
+            tags = { "store" },
+            summary = "Audit the shelves, answering with the slots or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public AuditShelvesResponse auditShelves() {
+        return auditShelves(null);
+    }
+
+    /**
+     * Audit the shelves, answering with the slots or with a task that was accepted
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code AuditShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "auditShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-audit",
+            tags = { "store" },
+            summary = "Audit the shelves, answering with the slots or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<AuditShelvesResponse> auditShelvesWithHttpInfo() {
+        return auditShelvesWithHttpInfo(null);
+    }
+    /**
+     * Audit the shelves, answering with the slots or with a task that was accepted
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code AuditShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "auditShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-audit",
+            tags = { "store" },
+            summary = "Audit the shelves, answering with the slots or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public AuditShelvesResponse auditShelves(@Nullable AuditShelvesOptions options) {
+        return requireBody(auditShelvesWithHttpInfo(options), "auditShelves");
+    }
+
+    /**
+     * Audit the shelves, answering with the slots or with a task that was accepted, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code AuditShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "auditShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-audit",
+            tags = { "store" },
+            summary = "Audit the shelves, answering with the slots or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<AuditShelvesResponse> auditShelvesWithHttpInfo(@Nullable AuditShelvesOptions options) {
+        /* More than one 2xx response is declared with its own schema, so the body is
+         * decoded as the schema of the status that arrived and wrapped in the union. */
+        java.util.function.BiFunction<Integer, String, AuditShelvesResponse> successDecoder =
+                (successStatus, successBody) -> {
+                    if (successStatus == 200) {
+                        return decodeVariant(
+                                successBody,
+                                new TypeReference<List<ShelfSlot>>() {}.getType(),
+                                AuditShelvesResponse::new);
+                    }
+                    if (successStatus == 202) {
+                        return decodeVariant(
+                                successBody,
+                                new TypeReference<Map<String, Object>>() {}.getType(),
+                                AuditShelvesResponse::new);
+                    }
+                    /* A success status the document does not name decodes as the union itself. */
+                    return objectSerializer.deserialize(
+                            successBody, new TypeReference<AuditShelvesResponse>() {}.getType());
+                };
+        DescribedCall call = auditShelvesDescribed(options);
+        return invokeForResult(
+                call,
+                auditShelvesTypeRef,
+                successDecoder);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "auditShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-audit",
+            tags = { "store" },
+            summary = "Audit the shelves, answering with the slots or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest auditShelvesAsRequest(@Nullable AuditShelvesOptions options) {
+        return buildRequest(auditShelvesDescribed(options), null);
+    }
+
+    /* Checks the arguments of auditShelves and describes its call, for every method that sends or builds it. */
+    private DescribedCall auditShelvesDescribed(@Nullable AuditShelvesOptions options) {
+        String path = "/store/shelf-audit";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "auditShelves",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                AUDIT_SHELVES_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "auditShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-audit",
+            tags = { "store" },
+            summary = "Audit the shelves, answering with the slots or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream auditShelvesWithStreamingResponse(@Nullable AuditShelvesOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(auditShelvesDescribed(options)).data());
+    }
+
+    /**
+     * Checks the ticket audit log
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "AUDIT_r153",
+            method = "GET",
+            urlTemplate = "/store/tickets/audits",
+            tags = { "store" },
+            summary = "Checks the ticket audit log",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void auditr153() {
+        auditr153(null);
+    }
+
+    /**
+     * Checks the ticket audit log
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "AUDIT_r153",
+            method = "GET",
+            urlTemplate = "/store/tickets/audits",
+            tags = { "store" },
+            summary = "Checks the ticket audit log",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> auditr153WithHttpInfo() {
+        return auditr153WithHttpInfo(null);
+    }
+    /**
+     * Checks the ticket audit log
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "AUDIT_r153",
+            method = "GET",
+            urlTemplate = "/store/tickets/audits",
+            tags = { "store" },
+            summary = "Checks the ticket audit log",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void auditr153(@Nullable AUDITR153Options options) {
+        auditr153WithHttpInfo(options);
+    }
+
+    /**
+     * Checks the ticket audit log, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "AUDIT_r153",
+            method = "GET",
+            urlTemplate = "/store/tickets/audits",
+            tags = { "store" },
+            summary = "Checks the ticket audit log",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> auditr153WithHttpInfo(@Nullable AUDITR153Options options) {
+        DescribedCall call = auditr153Described(options);
+        return invokeForResult(
+                call,
+                null,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "AUDIT_r153",
+            method = "GET",
+            urlTemplate = "/store/tickets/audits",
+            tags = { "store" },
+            summary = "Checks the ticket audit log",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest auditr153AsRequest(@Nullable AUDITR153Options options) {
+        return buildRequest(auditr153Described(options), null);
+    }
+
+    /* Checks the arguments of auditr153 and describes its call, for every method that sends or builds it. */
+    private DescribedCall auditr153Described(@Nullable AUDITR153Options options) {
+        String path = "/store/tickets/audits";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "auditr153",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of(),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                AUDITR153_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Count the shelves, answering with the counts or with a task that was accepted
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code CountShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "countShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-count",
+            tags = { "store" },
+            summary = "Count the shelves, answering with the counts or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public CountShelvesResponse countShelves() {
+        return countShelves(null);
+    }
+
+    /**
+     * Count the shelves, answering with the counts or with a task that was accepted
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code CountShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "countShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-count",
+            tags = { "store" },
+            summary = "Count the shelves, answering with the counts or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<CountShelvesResponse> countShelvesWithHttpInfo() {
+        return countShelvesWithHttpInfo(null);
+    }
+    /**
+     * Count the shelves, answering with the counts or with a task that was accepted
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code CountShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "countShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-count",
+            tags = { "store" },
+            summary = "Count the shelves, answering with the counts or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public CountShelvesResponse countShelves(@Nullable CountShelvesOptions options) {
+        return requireBody(countShelvesWithHttpInfo(options), "countShelves");
+    }
+
+    /**
+     * Count the shelves, answering with the counts or with a task that was accepted, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code CountShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "countShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-count",
+            tags = { "store" },
+            summary = "Count the shelves, answering with the counts or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<CountShelvesResponse> countShelvesWithHttpInfo(@Nullable CountShelvesOptions options) {
+        /* More than one 2xx response is declared with its own schema, so the body is
+         * decoded as the schema of the status that arrived and wrapped in the union. */
+        java.util.function.BiFunction<Integer, String, CountShelvesResponse> successDecoder =
+                (successStatus, successBody) -> {
+                    if (successStatus == 200) {
+                        return decodeVariant(
+                                successBody,
+                                new TypeReference<com.example.petstore.models.ShelfCounts>() {}.getType(),
+                                CountShelvesResponse::new);
+                    }
+                    if (successStatus == 203) {
+                        return decodeVariant(
+                                successBody,
+                                new TypeReference<Map<String, ShelfSlot>>() {}.getType(),
+                                CountShelvesResponse::new);
+                    }
+                    /* A success status the document does not name decodes as the union itself. */
+                    return objectSerializer.deserialize(
+                            successBody, new TypeReference<CountShelvesResponse>() {}.getType());
+                };
+        DescribedCall call = countShelvesDescribed(options);
+        return invokeForResult(
+                call,
+                countShelvesTypeRef,
+                successDecoder);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "countShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-count",
+            tags = { "store" },
+            summary = "Count the shelves, answering with the counts or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest countShelvesAsRequest(@Nullable CountShelvesOptions options) {
+        return buildRequest(countShelvesDescribed(options), null);
+    }
+
+    /* Checks the arguments of countShelves and describes its call, for every method that sends or builds it. */
+    private DescribedCall countShelvesDescribed(@Nullable CountShelvesOptions options) {
+        String path = "/store/shelf-count";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "countShelves",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                COUNT_SHELVES_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "countShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-count",
+            tags = { "store" },
+            summary = "Count the shelves, answering with the counts or with a task that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream countShelvesWithStreamingResponse(@Nullable CountShelvesOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(countShelvesDescribed(options)).data());
+    }
+
+    /**
+     * Create an account
+     * <p>Tags: store
+     * <br>Extensions: x-fern-retries={"disabled":true}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param account  (required)
+     * @return {@code Account}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "createAccount",
+            method = "POST",
+            urlTemplate = "/store/account",
+            tags = { "store" },
+            summary = "Create an account",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-fern-retries", value = "{\"disabled\":true}") })
+    @Override
+    public Account createAccount(Account account) {
+        return createAccount(account, null);
+    }
+
+    /**
+     * Create an account
+     * <p>Tags: store
+     * <br>Extensions: x-fern-retries={"disabled":true}
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param account  (required)
+     * @return the API result wrapping {@code Account}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "createAccount",
+            method = "POST",
+            urlTemplate = "/store/account",
+            tags = { "store" },
+            summary = "Create an account",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-fern-retries", value = "{\"disabled\":true}") })
+    @Override
+    public ApiResult<Account> createAccountWithHttpInfo(Account account) {
+        return createAccountWithHttpInfo(account, null);
+    }
+    /**
+     * Create an account
+     * <p>Tags: store
+     * <br>Extensions: x-fern-retries={"disabled":true}
+     * @param account  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Account}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "createAccount",
+            method = "POST",
+            urlTemplate = "/store/account",
+            tags = { "store" },
+            summary = "Create an account",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-fern-retries", value = "{\"disabled\":true}") })
+    @Override
+    public Account createAccount(Account account, @Nullable CreateAccountOptions options) {
+        return requireBody(createAccountWithHttpInfo(account, options), "createAccount");
+    }
+
+    /**
+     * Create an account, with its status code, headers and body.
+     * <p>Tags: store
+     * <br>Extensions: x-fern-retries={"disabled":true}
+     * @param account  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Account}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "createAccount",
+            method = "POST",
+            urlTemplate = "/store/account",
+            tags = { "store" },
+            summary = "Create an account",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-fern-retries", value = "{\"disabled\":true}") })
+    @Override
+    public ApiResult<Account> createAccountWithHttpInfo(Account account, @Nullable CreateAccountOptions options) {
+        DescribedCall call = createAccountDescribed(account, options);
+        return invokeForResult(
+                call,
+                createAccountTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "createAccount",
+            method = "POST",
+            urlTemplate = "/store/account",
+            tags = { "store" },
+            summary = "Create an account",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-fern-retries", value = "{\"disabled\":true}") })
+    @Override
+    public BuiltRequest createAccountAsRequest(Account account, @Nullable CreateAccountOptions options) {
+        return buildRequest(createAccountDescribed(account, options), null);
+    }
+
+    /* Checks the arguments of createAccount and describes its call, for every method that sends or builds it. */
+    private DescribedCall createAccountDescribed(Account account, @Nullable CreateAccountOptions options) {
+        if (account == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'account' when calling StoreApi.createAccount");
+        }
+        String path = "/store/account";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = 0;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "createAccount",
+                "POST",
+                path,
+                queryParams,
+                headerParams,
+                account,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                CREATE_ACCOUNT_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "createAccount",
+            method = "POST",
+            urlTemplate = "/store/account",
+            tags = { "store" },
+            summary = "Create an account",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-fern-retries", value = "{\"disabled\":true}") })
+    @Override
+    public ByteStream createAccountWithStreamingResponse(Account account, @Nullable CreateAccountOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(createAccountDescribed(account, options)).data());
+    }
+
+    /**
+     * Delete purchase order by ID
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param orderId ID of the order to delete (required)
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "deleteOrder",
+            method = "DELETE",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Delete purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public void deleteOrder(Long orderId) {
+        deleteOrder(orderId, null);
+    }
+
+    /**
+     * Delete purchase order by ID
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param orderId ID of the order to delete (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "deleteOrder",
+            method = "DELETE",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Delete purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> deleteOrderWithHttpInfo(Long orderId) {
+        return deleteOrderWithHttpInfo(orderId, null);
+    }
+    /**
+     * Delete purchase order by ID
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param orderId ID of the order to delete (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "deleteOrder",
+            method = "DELETE",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Delete purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public void deleteOrder(Long orderId, @Nullable DeleteOrderOptions options) {
+        deleteOrderWithHttpInfo(orderId, options);
+    }
+
+    /**
+     * Delete purchase order by ID, with its status code, headers and body.
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param orderId ID of the order to delete (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "deleteOrder",
+            method = "DELETE",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Delete purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> deleteOrderWithHttpInfo(Long orderId, @Nullable DeleteOrderOptions options) {
+        DescribedCall call = deleteOrderDescribed(orderId, options);
+        return invokeForResult(
+                call,
+                null,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "deleteOrder",
+            method = "DELETE",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Delete purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public BuiltRequest deleteOrderAsRequest(Long orderId, @Nullable DeleteOrderOptions options) {
+        return buildRequest(deleteOrderDescribed(orderId, options), null);
+    }
+
+    /* Checks the arguments of deleteOrder and describes its call, for every method that sends or builds it. */
+    private DescribedCall deleteOrderDescribed(Long orderId, @Nullable DeleteOrderOptions options) {
+        if (orderId == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'orderId' when calling StoreApi.deleteOrder");
+        }
+        String path =
+                "/store/order/{orderId}"
+                        .replace(
+                                "{" + "orderId" + "}",
+                                (String) ValueSerializer.serializeStyled("orderId", orderId, "path", "integer", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "deleteOrder",
+                "DELETE",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of(),
+                "application/json",
+                resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
+                callTimeout,
+                callMaxRetries,
+                java.util.Map.ofEntries(
+                        java.util.Map.entry("400", com.example.petstore.errors.ApiException.describedFactory("Invalid ID supplied")),
+                        java.util.Map.entry("404", com.example.petstore.errors.ApiException.describedFactory("Order not found"))
+                ),
+                DELETE_ORDER_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Exports every order as JSON Lines, with an item schema beside the array schema
+     * <p>Tags: store
+     *
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param streamOptions the stream settings, or {@code null} for the defaults
+     * @return the open stream; close it when you stop early
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "exportOrderLines",
+            method = "GET",
+            urlTemplate = "/store/orders/lines",
+            tags = { "store" },
+            summary = "Exports every order as JSON Lines, with an item schema beside the array schema",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public JsonLinesStream<Order> exportOrderLinesStream(@Nullable ExportOrderLinesOptions options, @Nullable StreamOptions streamOptions) {
+        return invokeForJsonLines(
+                exportOrderLinesDescribed(options),
+                exportOrderLinesItemType,
+                streamOptions,
+                false);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "exportOrderLines",
+            method = "GET",
+            urlTemplate = "/store/orders/lines",
+            tags = { "store" },
+            summary = "Exports every order as JSON Lines, with an item schema beside the array schema",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest exportOrderLinesStreamAsRequest(@Nullable ExportOrderLinesOptions options, @Nullable StreamOptions streamOptions) {
+        return buildRequest(exportOrderLinesDescribed(options), streamOptions);
+    }
+
+    /* Checks the arguments of exportOrderLines and describes its call, for every method that sends or builds it. */
+    private DescribedCall exportOrderLinesDescribed(@Nullable ExportOrderLinesOptions options) {
+        String path = "/store/orders/lines";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "exportOrderLines",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/x-ndjson"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                EXPORT_ORDER_LINES_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Exports every order as a multipart/mixed body, one order per part
+     * <p>Tags: store
+     *
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param streamOptions the stream settings, or {@code null} for the defaults
+     * @return the open stream; close it when you stop early
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "exportOrderParts",
+            method = "GET",
+            urlTemplate = "/store/orders/parts",
+            tags = { "store" },
+            summary = "Exports every order as a multipart/mixed body, one order per part",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public JsonLinesStream<Order> exportOrderPartsStream(@Nullable ExportOrderPartsOptions options, @Nullable StreamOptions streamOptions) {
+        return invokeForJsonLines(
+                exportOrderPartsDescribed(options),
+                exportOrderPartsItemType,
+                streamOptions,
+                false);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "exportOrderParts",
+            method = "GET",
+            urlTemplate = "/store/orders/parts",
+            tags = { "store" },
+            summary = "Exports every order as a multipart/mixed body, one order per part",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest exportOrderPartsStreamAsRequest(@Nullable ExportOrderPartsOptions options, @Nullable StreamOptions streamOptions) {
+        return buildRequest(exportOrderPartsDescribed(options), streamOptions);
+    }
+
+    /* Checks the arguments of exportOrderParts and describes its call, for every method that sends or builds it. */
+    private DescribedCall exportOrderPartsDescribed(@Nullable ExportOrderPartsOptions options) {
+        String path = "/store/orders/parts";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "exportOrderParts",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("multipart/mixed"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                EXPORT_ORDER_PARTS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Exports every order as JSON Lines
+     * <p>Tags: store
+     *
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param streamOptions the stream settings, or {@code null} for the defaults
+     * @return the open stream; close it when you stop early
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "exportOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/export",
+            tags = { "store" },
+            summary = "Exports every order as JSON Lines",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public JsonLinesStream<Order> exportOrdersStream(@Nullable ExportOrdersOptions options, @Nullable StreamOptions streamOptions) {
+        return invokeForJsonLines(
+                exportOrdersDescribed(options),
+                exportOrdersItemType,
+                streamOptions,
+                false);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "exportOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/export",
+            tags = { "store" },
+            summary = "Exports every order as JSON Lines",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest exportOrdersStreamAsRequest(@Nullable ExportOrdersOptions options, @Nullable StreamOptions streamOptions) {
+        return buildRequest(exportOrdersDescribed(options), streamOptions);
+    }
+
+    /* Checks the arguments of exportOrders and describes its call, for every method that sends or builds it. */
+    private DescribedCall exportOrdersDescribed(@Nullable ExportOrdersOptions options) {
+        String path = "/store/orders/export";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "exportOrders",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/x-ndjson"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                EXPORT_ORDERS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Exports every order as a JSON text sequence
+     * <p>Tags: store
+     *
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param streamOptions the stream settings, or {@code null} for the defaults
+     * @return the open stream; close it when you stop early
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "exportOrdersSequence",
+            method = "GET",
+            urlTemplate = "/store/orders/sequence",
+            tags = { "store" },
+            summary = "Exports every order as a JSON text sequence",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public JsonLinesStream<Order> exportOrdersSequenceStream(@Nullable ExportOrdersSequenceOptions options, @Nullable StreamOptions streamOptions) {
+        return invokeForJsonLines(
+                exportOrdersSequenceDescribed(options),
+                exportOrdersSequenceItemType,
+                streamOptions,
+                true);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "exportOrdersSequence",
+            method = "GET",
+            urlTemplate = "/store/orders/sequence",
+            tags = { "store" },
+            summary = "Exports every order as a JSON text sequence",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest exportOrdersSequenceStreamAsRequest(@Nullable ExportOrdersSequenceOptions options, @Nullable StreamOptions streamOptions) {
+        return buildRequest(exportOrdersSequenceDescribed(options), streamOptions);
+    }
+
+    /* Checks the arguments of exportOrdersSequence and describes its call, for every method that sends or builds it. */
+    private DescribedCall exportOrdersSequenceDescribed(@Nullable ExportOrdersSequenceOptions options) {
+        String path = "/store/orders/sequence";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "exportOrdersSequence",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json-seq"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                EXPORT_ORDERS_SEQUENCE_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Export the shelves, answering with the file or with the receipt of an export that was accepted
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code ExportShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "exportShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-export",
+            tags = { "store" },
+            summary = "Export the shelves, answering with the file or with the receipt of an export that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ExportShelvesResponse exportShelves() {
+        return exportShelves(null);
+    }
+
+    /**
+     * Export the shelves, answering with the file or with the receipt of an export that was accepted
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code ExportShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "exportShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-export",
+            tags = { "store" },
+            summary = "Export the shelves, answering with the file or with the receipt of an export that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<ExportShelvesResponse> exportShelvesWithHttpInfo() {
+        return exportShelvesWithHttpInfo(null);
+    }
+    /**
+     * Export the shelves, answering with the file or with the receipt of an export that was accepted
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ExportShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "exportShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-export",
+            tags = { "store" },
+            summary = "Export the shelves, answering with the file or with the receipt of an export that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ExportShelvesResponse exportShelves(@Nullable ExportShelvesOptions options) {
+        return requireBody(exportShelvesWithHttpInfo(options), "exportShelves");
+    }
+
+    /**
+     * Export the shelves, answering with the file or with the receipt of an export that was accepted, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ExportShelvesResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "exportShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-export",
+            tags = { "store" },
+            summary = "Export the shelves, answering with the file or with the receipt of an export that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<ExportShelvesResponse> exportShelvesWithHttpInfo(@Nullable ExportShelvesOptions options) {
+        /* More than one 2xx response is declared with its own schema, so the body is
+         * decoded as the schema of the status that arrived and wrapped in the union. */
+        java.util.function.BiFunction<Integer, String, ExportShelvesResponse> successDecoder =
+                (successStatus, successBody) -> {
+                    if (successStatus == 200) {
+                        return decodeVariant(
+                                successBody,
+                                new TypeReference<byte[]>() {}.getType(),
+                                ExportShelvesResponse::new);
+                    }
+                    if (successStatus == 202) {
+                        return decodeVariant(
+                                successBody,
+                                new TypeReference<com.example.petstore.models.ReservationReceipt>() {}.getType(),
+                                ExportShelvesResponse::new);
+                    }
+                    /* A success status the document does not name decodes as the union itself. */
+                    return objectSerializer.deserialize(
+                            successBody, new TypeReference<ExportShelvesResponse>() {}.getType());
+                };
+        DescribedCall call = exportShelvesDescribed(options);
+        return invokeForResult(
+                call,
+                exportShelvesTypeRef,
+                successDecoder);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "exportShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-export",
+            tags = { "store" },
+            summary = "Export the shelves, answering with the file or with the receipt of an export that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest exportShelvesAsRequest(@Nullable ExportShelvesOptions options) {
+        return buildRequest(exportShelvesDescribed(options), null);
+    }
+
+    /* Checks the arguments of exportShelves and describes its call, for every method that sends or builds it. */
+    private DescribedCall exportShelvesDescribed(@Nullable ExportShelvesOptions options) {
+        String path = "/store/shelf-export";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "exportShelves",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/octet-stream", "application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                EXPORT_SHELVES_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "exportShelves",
+            method = "GET",
+            urlTemplate = "/store/shelf-export",
+            tags = { "store" },
+            summary = "Export the shelves, answering with the file or with the receipt of an export that was accepted",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream exportShelvesWithStreamingResponse(@Nullable ExportShelvesOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(exportShelvesDescribed(options)).data());
+    }
+
+    /**
+     * Returns the latest order change, or streams the changes as server-sent events
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code Order}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "followOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/feed",
+            tags = { "store" },
+            summary = "Returns the latest order change, or streams the changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Order followOrders() {
+        return followOrders(null);
+    }
+
+    /**
+     * Returns the latest order change, or streams the changes as server-sent events
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code Order}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "followOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/feed",
+            tags = { "store" },
+            summary = "Returns the latest order change, or streams the changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Order> followOrdersWithHttpInfo() {
+        return followOrdersWithHttpInfo(null);
+    }
+    /**
+     * Returns the latest order change, or streams the changes as server-sent events
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Order}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "followOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/feed",
+            tags = { "store" },
+            summary = "Returns the latest order change, or streams the changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Order followOrders(@Nullable FollowOrdersOptions options) {
+        return requireBody(followOrdersWithHttpInfo(options), "followOrders");
+    }
+
+    /**
+     * Returns the latest order change, or streams the changes as server-sent events, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Order}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "followOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/feed",
+            tags = { "store" },
+            summary = "Returns the latest order change, or streams the changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Order> followOrdersWithHttpInfo(@Nullable FollowOrdersOptions options) {
+        DescribedCall call = followOrdersDescribed(options);
+        return invokeForResult(
+                call,
+                followOrdersTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "followOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/feed",
+            tags = { "store" },
+            summary = "Returns the latest order change, or streams the changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest followOrdersAsRequest(@Nullable FollowOrdersOptions options) {
+        return buildRequest(followOrdersDescribed(options), null);
+    }
+
+    /* Checks the arguments of followOrders and describes its call, for every method that sends or builds it. */
+    private DescribedCall followOrdersDescribed(@Nullable FollowOrdersOptions options) {
+        String path = "/store/orders/feed";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "followOrders",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                FOLLOW_ORDERS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "followOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/feed",
+            tags = { "store" },
+            summary = "Returns the latest order change, or streams the changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream followOrdersWithStreamingResponse(@Nullable FollowOrdersOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(followOrdersDescribed(options)).data());
+    }
+
+    /**
+     * Returns the latest order change, or streams the changes as server-sent events
+     * <p>Tags: store
+     *
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param streamOptions the stream settings, or {@code null} for the defaults
+     * @return the open stream; close it when you stop early
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "followOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/feed",
+            tags = { "store" },
+            summary = "Returns the latest order change, or streams the changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public SseStream<Order> followOrdersStream(@Nullable FollowOrdersOptions options, @Nullable StreamOptions streamOptions) {
+        return invokeForSse(
+                followOrdersStreamDescribed(options),
+                followOrdersItemType,
+                null,
+                streamOptions);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "followOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/feed",
+            tags = { "store" },
+            summary = "Returns the latest order change, or streams the changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest followOrdersStreamAsRequest(@Nullable FollowOrdersOptions options, @Nullable StreamOptions streamOptions) {
+        return buildRequest(followOrdersStreamDescribed(options), streamOptions);
+    }
+
+    /* Checks the arguments of followOrders and describes its call, for every method that sends or builds it. */
+    private DescribedCall followOrdersStreamDescribed(@Nullable FollowOrdersOptions options) {
+        String path = "/store/orders/feed";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "followOrders",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("text/event-stream"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                FOLLOW_ORDERS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Read the audit trail, which needs a bearer token and an API key together
+     * <p>Tags: store
+     * <br>Security: petStoreBearer and apiKeyHeader
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getAuditTrail",
+            method = "GET",
+            urlTemplate = "/store/audit",
+            tags = { "store" },
+            summary = "Read the audit trail, which needs a bearer token and an API key together",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }), @com.example.petstore.OperationDetails.Requirement(scheme = "apiKeyHeader", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResponse getAuditTrail() {
+        return getAuditTrail(null);
+    }
+
+    /**
+     * Read the audit trail, which needs a bearer token and an API key together
+     * <p>Tags: store
+     * <br>Security: petStoreBearer and apiKeyHeader
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getAuditTrail",
+            method = "GET",
+            urlTemplate = "/store/audit",
+            tags = { "store" },
+            summary = "Read the audit trail, which needs a bearer token and an API key together",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }), @com.example.petstore.OperationDetails.Requirement(scheme = "apiKeyHeader", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<ApiResponse> getAuditTrailWithHttpInfo() {
+        return getAuditTrailWithHttpInfo(null);
+    }
+    /**
+     * Read the audit trail, which needs a bearer token and an API key together
+     * <p>Tags: store
+     * <br>Security: petStoreBearer and apiKeyHeader
+     * One security requirement that names two schemes, so a request carries both credentials.
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getAuditTrail",
+            method = "GET",
+            urlTemplate = "/store/audit",
+            tags = { "store" },
+            summary = "Read the audit trail, which needs a bearer token and an API key together",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }), @com.example.petstore.OperationDetails.Requirement(scheme = "apiKeyHeader", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResponse getAuditTrail(@Nullable GetAuditTrailOptions options) {
+        return requireBody(getAuditTrailWithHttpInfo(options), "getAuditTrail");
+    }
+
+    /**
+     * Read the audit trail, which needs a bearer token and an API key together, with its status code, headers and body.
+     * <p>Tags: store
+     * <br>Security: petStoreBearer and apiKeyHeader
+     * One security requirement that names two schemes, so a request carries both credentials.
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getAuditTrail",
+            method = "GET",
+            urlTemplate = "/store/audit",
+            tags = { "store" },
+            summary = "Read the audit trail, which needs a bearer token and an API key together",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }), @com.example.petstore.OperationDetails.Requirement(scheme = "apiKeyHeader", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<ApiResponse> getAuditTrailWithHttpInfo(@Nullable GetAuditTrailOptions options) {
+        DescribedCall call = getAuditTrailDescribed(options);
+        return invokeForResult(
+                call,
+                getAuditTrailTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getAuditTrail",
+            method = "GET",
+            urlTemplate = "/store/audit",
+            tags = { "store" },
+            summary = "Read the audit trail, which needs a bearer token and an API key together",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }), @com.example.petstore.OperationDetails.Requirement(scheme = "apiKeyHeader", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public BuiltRequest getAuditTrailAsRequest(@Nullable GetAuditTrailOptions options) {
+        return buildRequest(getAuditTrailDescribed(options), null);
+    }
+
+    /* Checks the arguments of getAuditTrail and describes its call, for every method that sends or builds it. */
+    private DescribedCall getAuditTrailDescribed(@Nullable GetAuditTrailOptions options) {
+        String path = "/store/audit";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getAuditTrail",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                resolveRequirementAuth(new String[] { "petStoreBearer", "apiKeyHeader" }),
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_AUDIT_TRAIL_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getAuditTrail",
+            method = "GET",
+            urlTemplate = "/store/audit",
+            tags = { "store" },
+            summary = "Read the audit trail, which needs a bearer token and an API key together",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }), @com.example.petstore.OperationDetails.Requirement(scheme = "apiKeyHeader", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ByteStream getAuditTrailWithStreamingResponse(@Nullable GetAuditTrailOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getAuditTrailDescribed(options)).data());
+    }
+
+    /**
+     * Echoes a swatch supplied via path, query and header parameters.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param pathSwatch  (required)
+     * @return {@code Category}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getBySwatch",
+            method = "GET",
+            urlTemplate = "/store/by-swatch/{pathSwatch}",
+            tags = { "store" },
+            summary = "Echoes a swatch supplied via path, query and header parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Category getBySwatch(Swatch pathSwatch) {
+        return getBySwatch(pathSwatch, null);
+    }
+
+    /**
+     * Echoes a swatch supplied via path, query and header parameters.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param pathSwatch  (required)
+     * @return the API result wrapping {@code Category}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getBySwatch",
+            method = "GET",
+            urlTemplate = "/store/by-swatch/{pathSwatch}",
+            tags = { "store" },
+            summary = "Echoes a swatch supplied via path, query and header parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Category> getBySwatchWithHttpInfo(Swatch pathSwatch) {
+        return getBySwatchWithHttpInfo(pathSwatch, null);
+    }
+    /**
+     * Echoes a swatch supplied via path, query and header parameters.
+     * <p>Tags: store
+     * @param pathSwatch  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Category}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getBySwatch",
+            method = "GET",
+            urlTemplate = "/store/by-swatch/{pathSwatch}",
+            tags = { "store" },
+            summary = "Echoes a swatch supplied via path, query and header parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Category getBySwatch(Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
+        return requireBody(getBySwatchWithHttpInfo(pathSwatch, options), "getBySwatch");
+    }
+
+    /**
+     * Echoes a swatch supplied via path, query and header parameters, with its status code, headers and body.
+     * <p>Tags: store
+     * @param pathSwatch  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Category}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getBySwatch",
+            method = "GET",
+            urlTemplate = "/store/by-swatch/{pathSwatch}",
+            tags = { "store" },
+            summary = "Echoes a swatch supplied via path, query and header parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Category> getBySwatchWithHttpInfo(Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
+        DescribedCall call = getBySwatchDescribed(pathSwatch, options);
+        return invokeForResult(
+                call,
+                getBySwatchTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getBySwatch",
+            method = "GET",
+            urlTemplate = "/store/by-swatch/{pathSwatch}",
+            tags = { "store" },
+            summary = "Echoes a swatch supplied via path, query and header parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getBySwatchAsRequest(Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
+        return buildRequest(getBySwatchDescribed(pathSwatch, options), null);
+    }
+
+    /* Checks the arguments of getBySwatch and describes its call, for every method that sends or builds it. */
+    private DescribedCall getBySwatchDescribed(Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
+        if (pathSwatch == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'pathSwatch' when calling StoreApi.getBySwatch");
+        }
+        String path =
+                "/store/by-swatch/{pathSwatch}"
+                        .replace(
+                                "{" + "pathSwatch" + "}",
+                                (String) ValueSerializer.serializeStyled("pathSwatch", pathSwatch, "path", "Swatch", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options != null && options.querySwatch() != null) {
+            ValueSerializer.putQuery(queryParams, "querySwatch", ValueSerializer.serializeStyled("querySwatch", options.querySwatch(), "query", "Swatch", null, "form", true), false);
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        if (options != null && options.preferredSwatch() != null) {
+            headerParams.put(
+                    "Preferred-Swatch", (String) ValueSerializer.serializeStyled("Preferred-Swatch", options.preferredSwatch(), "header", "Swatch", null, "simple", false));
+        }
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getBySwatch",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_BY_SWATCH_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getBySwatch",
+            method = "GET",
+            urlTemplate = "/store/by-swatch/{pathSwatch}",
+            tags = { "store" },
+            summary = "Echoes a swatch supplied via path, query and header parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getBySwatchWithStreamingResponse(Swatch pathSwatch, @Nullable GetBySwatchOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getBySwatchDescribed(pathSwatch, options)).data());
+    }
+
+    /**
+     * Returns a model exercising schema defaults on deserialize.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code Defaults}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getDefaults",
+            method = "GET",
+            urlTemplate = "/store/defaults",
+            tags = { "store" },
+            summary = "Returns a model exercising schema defaults on deserialize.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Defaults getDefaults() {
+        return getDefaults(null);
+    }
+
+    /**
+     * Returns a model exercising schema defaults on deserialize.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code Defaults}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getDefaults",
+            method = "GET",
+            urlTemplate = "/store/defaults",
+            tags = { "store" },
+            summary = "Returns a model exercising schema defaults on deserialize.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Defaults> getDefaultsWithHttpInfo() {
+        return getDefaultsWithHttpInfo(null);
+    }
+    /**
+     * Returns a model exercising schema defaults on deserialize.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Defaults}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getDefaults",
+            method = "GET",
+            urlTemplate = "/store/defaults",
+            tags = { "store" },
+            summary = "Returns a model exercising schema defaults on deserialize.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Defaults getDefaults(@Nullable GetDefaultsOptions options) {
+        return requireBody(getDefaultsWithHttpInfo(options), "getDefaults");
+    }
+
+    /**
+     * Returns a model exercising schema defaults on deserialize, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Defaults}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getDefaults",
+            method = "GET",
+            urlTemplate = "/store/defaults",
+            tags = { "store" },
+            summary = "Returns a model exercising schema defaults on deserialize.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Defaults> getDefaultsWithHttpInfo(@Nullable GetDefaultsOptions options) {
+        DescribedCall call = getDefaultsDescribed(options);
+        return invokeForResult(
+                call,
+                getDefaultsTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getDefaults",
+            method = "GET",
+            urlTemplate = "/store/defaults",
+            tags = { "store" },
+            summary = "Returns a model exercising schema defaults on deserialize.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getDefaultsAsRequest(@Nullable GetDefaultsOptions options) {
+        return buildRequest(getDefaultsDescribed(options), null);
+    }
+
+    /* Checks the arguments of getDefaults and describes its call, for every method that sends or builds it. */
+    private DescribedCall getDefaultsDescribed(@Nullable GetDefaultsOptions options) {
+        String path = "/store/defaults";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getDefaults",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_DEFAULTS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getDefaults",
+            method = "GET",
+            urlTemplate = "/store/defaults",
+            tags = { "store" },
+            summary = "Returns a model exercising schema defaults on deserialize.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getDefaultsWithStreamingResponse(@Nullable GetDefaultsOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getDefaultsDescribed(options)).data());
+    }
+
+    /**
+     * Returns a department (mutual-recursion codegen fixture).
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code Department}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getDepartment",
+            method = "GET",
+            urlTemplate = "/store/department",
+            tags = { "store" },
+            summary = "Returns a department (mutual-recursion codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Department getDepartment() {
+        return getDepartment(null);
+    }
+
+    /**
+     * Returns a department (mutual-recursion codegen fixture).
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code Department}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getDepartment",
+            method = "GET",
+            urlTemplate = "/store/department",
+            tags = { "store" },
+            summary = "Returns a department (mutual-recursion codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Department> getDepartmentWithHttpInfo() {
+        return getDepartmentWithHttpInfo(null);
+    }
+    /**
+     * Returns a department (mutual-recursion codegen fixture).
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Department}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getDepartment",
+            method = "GET",
+            urlTemplate = "/store/department",
+            tags = { "store" },
+            summary = "Returns a department (mutual-recursion codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Department getDepartment(@Nullable GetDepartmentOptions options) {
+        return requireBody(getDepartmentWithHttpInfo(options), "getDepartment");
+    }
+
+    /**
+     * Returns a department (mutual-recursion codegen fixture), with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Department}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getDepartment",
+            method = "GET",
+            urlTemplate = "/store/department",
+            tags = { "store" },
+            summary = "Returns a department (mutual-recursion codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Department> getDepartmentWithHttpInfo(@Nullable GetDepartmentOptions options) {
+        DescribedCall call = getDepartmentDescribed(options);
+        return invokeForResult(
+                call,
+                getDepartmentTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getDepartment",
+            method = "GET",
+            urlTemplate = "/store/department",
+            tags = { "store" },
+            summary = "Returns a department (mutual-recursion codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getDepartmentAsRequest(@Nullable GetDepartmentOptions options) {
+        return buildRequest(getDepartmentDescribed(options), null);
+    }
+
+    /* Checks the arguments of getDepartment and describes its call, for every method that sends or builds it. */
+    private DescribedCall getDepartmentDescribed(@Nullable GetDepartmentOptions options) {
+        String path = "/store/department";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getDepartment",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_DEPARTMENT_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getDepartment",
+            method = "GET",
+            urlTemplate = "/store/department",
+            tags = { "store" },
+            summary = "Returns a department (mutual-recursion codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getDepartmentWithStreamingResponse(@Nullable GetDepartmentOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getDepartmentDescribed(options)).data());
+    }
+
+    /**
+     * Returns categories grouped into an array of string-keyed maps.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code List<Map<String, Category>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getGroupedCategories",
+            method = "GET",
+            urlTemplate = "/store/grouped-categories",
+            tags = { "store" },
+            summary = "Returns categories grouped into an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<Map<String, Category>> getGroupedCategories() {
+        return getGroupedCategories(null);
+    }
+
+    /**
+     * Returns categories grouped into an array of string-keyed maps.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code List<Map<String, Category>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getGroupedCategories",
+            method = "GET",
+            urlTemplate = "/store/grouped-categories",
+            tags = { "store" },
+            summary = "Returns categories grouped into an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<Map<String, Category>>> getGroupedCategoriesWithHttpInfo() {
+        return getGroupedCategoriesWithHttpInfo(null);
+    }
+    /**
+     * Returns categories grouped into an array of string-keyed maps.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<Map<String, Category>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getGroupedCategories",
+            method = "GET",
+            urlTemplate = "/store/grouped-categories",
+            tags = { "store" },
+            summary = "Returns categories grouped into an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<Map<String, Category>> getGroupedCategories(@Nullable GetGroupedCategoriesOptions options) {
+        return requireBody(getGroupedCategoriesWithHttpInfo(options), "getGroupedCategories");
+    }
+
+    /**
+     * Returns categories grouped into an array of string-keyed maps, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<Map<String, Category>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getGroupedCategories",
+            method = "GET",
+            urlTemplate = "/store/grouped-categories",
+            tags = { "store" },
+            summary = "Returns categories grouped into an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<Map<String, Category>>> getGroupedCategoriesWithHttpInfo(@Nullable GetGroupedCategoriesOptions options) {
+        DescribedCall call = getGroupedCategoriesDescribed(options);
+        return invokeForResult(
+                call,
+                getGroupedCategoriesTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getGroupedCategories",
+            method = "GET",
+            urlTemplate = "/store/grouped-categories",
+            tags = { "store" },
+            summary = "Returns categories grouped into an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getGroupedCategoriesAsRequest(@Nullable GetGroupedCategoriesOptions options) {
+        return buildRequest(getGroupedCategoriesDescribed(options), null);
+    }
+
+    /* Checks the arguments of getGroupedCategories and describes its call, for every method that sends or builds it. */
+    private DescribedCall getGroupedCategoriesDescribed(@Nullable GetGroupedCategoriesOptions options) {
+        String path = "/store/grouped-categories";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getGroupedCategories",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_GROUPED_CATEGORIES_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getGroupedCategories",
+            method = "GET",
+            urlTemplate = "/store/grouped-categories",
+            tags = { "store" },
+            summary = "Returns categories grouped into an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getGroupedCategoriesWithStreamingResponse(@Nullable GetGroupedCategoriesOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getGroupedCategoriesDescribed(options)).data());
+    }
+
+    /**
+     * Returns pet inventories by status
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code Map<String, Integer>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getInventory",
+            method = "GET",
+            urlTemplate = "/store/inventory",
+            tags = { "store" },
+            summary = "Returns pet inventories by status",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Map<String, Integer> getInventory() {
+        return getInventory(null);
+    }
+
+    /**
+     * Returns pet inventories by status
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code Map<String, Integer>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getInventory",
+            method = "GET",
+            urlTemplate = "/store/inventory",
+            tags = { "store" },
+            summary = "Returns pet inventories by status",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Map<String, Integer>> getInventoryWithHttpInfo() {
+        return getInventoryWithHttpInfo(null);
+    }
+    /**
+     * Returns pet inventories by status
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Map<String, Integer>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getInventory",
+            method = "GET",
+            urlTemplate = "/store/inventory",
+            tags = { "store" },
+            summary = "Returns pet inventories by status",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Map<String, Integer> getInventory(@Nullable GetInventoryOptions options) {
+        return requireBody(getInventoryWithHttpInfo(options), "getInventory");
+    }
+
+    /**
+     * Returns pet inventories by status, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Map<String, Integer>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getInventory",
+            method = "GET",
+            urlTemplate = "/store/inventory",
+            tags = { "store" },
+            summary = "Returns pet inventories by status",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Map<String, Integer>> getInventoryWithHttpInfo(@Nullable GetInventoryOptions options) {
+        DescribedCall call = getInventoryDescribed(options);
+        return invokeForResult(
+                call,
+                getInventoryTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getInventory",
+            method = "GET",
+            urlTemplate = "/store/inventory",
+            tags = { "store" },
+            summary = "Returns pet inventories by status",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getInventoryAsRequest(@Nullable GetInventoryOptions options) {
+        return buildRequest(getInventoryDescribed(options), null);
+    }
+
+    /* Checks the arguments of getInventory and describes its call, for every method that sends or builds it. */
+    private DescribedCall getInventoryDescribed(@Nullable GetInventoryOptions options) {
+        String path = "/store/inventory";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getInventory",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_INVENTORY_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getInventory",
+            method = "GET",
+            urlTemplate = "/store/inventory",
+            tags = { "store" },
+            summary = "Returns pet inventories by status",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getInventoryWithStreamingResponse(@Nullable GetInventoryOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getInventoryDescribed(options)).data());
+    }
+
+    /**
+     * Read a ledger entry, whose path parameter is named like a local of the generated method
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param accountId  (required)
+     * @param pathParam  (required)
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getLedgerEntry",
+            method = "GET",
+            urlTemplate = "/store/ledgers/{accountId}/{path}",
+            tags = { "store" },
+            summary = "Read a ledger entry, whose path parameter is named like a local of the generated method",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResponse getLedgerEntry(String accountId, String pathParam) {
+        return getLedgerEntry(accountId, pathParam, null);
+    }
+
+    /**
+     * Read a ledger entry, whose path parameter is named like a local of the generated method
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param accountId  (required)
+     * @param pathParam  (required)
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getLedgerEntry",
+            method = "GET",
+            urlTemplate = "/store/ledgers/{accountId}/{path}",
+            tags = { "store" },
+            summary = "Read a ledger entry, whose path parameter is named like a local of the generated method",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<ApiResponse> getLedgerEntryWithHttpInfo(String accountId, String pathParam) {
+        return getLedgerEntryWithHttpInfo(accountId, pathParam, null);
+    }
+    /**
+     * Read a ledger entry, whose path parameter is named like a local of the generated method
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * The query parameter has the wire name of a path parameter, and the path parameter is named path.
+     * @param accountId  (required)
+     * @param pathParam  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getLedgerEntry",
+            method = "GET",
+            urlTemplate = "/store/ledgers/{accountId}/{path}",
+            tags = { "store" },
+            summary = "Read a ledger entry, whose path parameter is named like a local of the generated method",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResponse getLedgerEntry(String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
+        return requireBody(getLedgerEntryWithHttpInfo(accountId, pathParam, options), "getLedgerEntry");
+    }
+
+    /**
+     * Read a ledger entry, whose path parameter is named like a local of the generated method, with its status code, headers and body.
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * The query parameter has the wire name of a path parameter, and the path parameter is named path.
+     * @param accountId  (required)
+     * @param pathParam  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ApiResponse}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getLedgerEntry",
+            method = "GET",
+            urlTemplate = "/store/ledgers/{accountId}/{path}",
+            tags = { "store" },
+            summary = "Read a ledger entry, whose path parameter is named like a local of the generated method",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<ApiResponse> getLedgerEntryWithHttpInfo(String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
+        DescribedCall call = getLedgerEntryDescribed(accountId, pathParam, options);
+        return invokeForResult(
+                call,
+                getLedgerEntryTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getLedgerEntry",
+            method = "GET",
+            urlTemplate = "/store/ledgers/{accountId}/{path}",
+            tags = { "store" },
+            summary = "Read a ledger entry, whose path parameter is named like a local of the generated method",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public BuiltRequest getLedgerEntryAsRequest(String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
+        return buildRequest(getLedgerEntryDescribed(accountId, pathParam, options), null);
+    }
+
+    /* Checks the arguments of getLedgerEntry and describes its call, for every method that sends or builds it. */
+    private DescribedCall getLedgerEntryDescribed(String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
+        if (accountId == null || accountId.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'accountId' when calling StoreApi.getLedgerEntry");
+        }
+        if (pathParam == null || pathParam.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'path' when calling StoreApi.getLedgerEntry");
+        }
+        String path =
+                "/store/ledgers/{accountId}/{path}"
+                        .replace(
+                                "{" + "accountId" + "}",
+                                (String) ValueSerializer.serializeStyled("accountId", accountId, "path", "string", null, "simple", false))
+                        .replace(
+                                "{" + "path" + "}",
+                                (String) ValueSerializer.serializeStyled("path", pathParam, "path", "string", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options != null && options.accountId2() != null) {
+            ValueSerializer.putQuery(queryParams, "accountId", ValueSerializer.serializeStyled("accountId", options.accountId2(), "query", "string", null, "form", true), false);
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getLedgerEntry",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_LEDGER_ENTRY_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getLedgerEntry",
+            method = "GET",
+            urlTemplate = "/store/ledgers/{accountId}/{path}",
+            tags = { "store" },
+            summary = "Read a ledger entry, whose path parameter is named like a local of the generated method",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ByteStream getLedgerEntryWithStreamingResponse(String accountId, String pathParam, @Nullable GetLedgerEntryOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getLedgerEntryDescribed(accountId, pathParam, options)).data());
+    }
+
+    /**
+     * Returns a matrix as an array of integer arrays.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code List<List<Integer>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMatrix",
+            method = "GET",
+            urlTemplate = "/store/matrix",
+            tags = { "store" },
+            summary = "Returns a matrix as an array of integer arrays.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<List<Integer>> getMatrix() {
+        return getMatrix(null);
+    }
+
+    /**
+     * Returns a matrix as an array of integer arrays.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code List<List<Integer>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMatrix",
+            method = "GET",
+            urlTemplate = "/store/matrix",
+            tags = { "store" },
+            summary = "Returns a matrix as an array of integer arrays.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<List<Integer>>> getMatrixWithHttpInfo() {
+        return getMatrixWithHttpInfo(null);
+    }
+    /**
+     * Returns a matrix as an array of integer arrays.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<List<Integer>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMatrix",
+            method = "GET",
+            urlTemplate = "/store/matrix",
+            tags = { "store" },
+            summary = "Returns a matrix as an array of integer arrays.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<List<Integer>> getMatrix(@Nullable GetMatrixOptions options) {
+        return requireBody(getMatrixWithHttpInfo(options), "getMatrix");
+    }
+
+    /**
+     * Returns a matrix as an array of integer arrays, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<List<Integer>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMatrix",
+            method = "GET",
+            urlTemplate = "/store/matrix",
+            tags = { "store" },
+            summary = "Returns a matrix as an array of integer arrays.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<List<Integer>>> getMatrixWithHttpInfo(@Nullable GetMatrixOptions options) {
+        DescribedCall call = getMatrixDescribed(options);
+        return invokeForResult(
+                call,
+                getMatrixTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getMatrix",
+            method = "GET",
+            urlTemplate = "/store/matrix",
+            tags = { "store" },
+            summary = "Returns a matrix as an array of integer arrays.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getMatrixAsRequest(@Nullable GetMatrixOptions options) {
+        return buildRequest(getMatrixDescribed(options), null);
+    }
+
+    /* Checks the arguments of getMatrix and describes its call, for every method that sends or builds it. */
+    private DescribedCall getMatrixDescribed(@Nullable GetMatrixOptions options) {
+        String path = "/store/matrix";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getMatrix",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_MATRIX_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getMatrix",
+            method = "GET",
+            urlTemplate = "/store/matrix",
+            tags = { "store" },
+            summary = "Returns a matrix as an array of integer arrays.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getMatrixWithStreamingResponse(@Nullable GetMatrixOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getMatrixDescribed(options)).data());
+    }
+
+    /**
+     * Reads a memo from the server its path declares
+     * <p>Tags: store
+     *
+     * <p>Response 200 example: A short memo
+     * {@code {"memoId":"m1","text":"Restock on Friday"}}
+     *
+     * <p>Extension x-audience: internal-tools
+     * @param memoId The memo to address (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Memo}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @throws com.example.petstore.errors.ServerException on HTTP 5XX
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMemo",
+            method = "GET",
+            urlTemplate = "/store/memos/{memoId}",
+            tags = { "store" },
+            summary = "Reads a memo from the server its path declares",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-audience", value = "\"internal-tools\"") })
+    @Override
+    public Memo getMemo(String memoId, @Nullable GetMemoOptions options) {
+        return getMemo(memoId, null, options);
+    }
+
+    /**
+     * Reads a memo from the server its path declares, with its status code, headers and body.
+     * <p>Tags: store
+     *
+     * <p>Response 200 example: A short memo
+     * {@code {"memoId":"m1","text":"Restock on Friday"}}
+     *
+     * <p>Extension x-audience: internal-tools
+     * @param memoId The memo to address (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Memo}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @throws com.example.petstore.errors.ServerException on HTTP 5XX
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMemo",
+            method = "GET",
+            urlTemplate = "/store/memos/{memoId}",
+            tags = { "store" },
+            summary = "Reads a memo from the server its path declares",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-audience", value = "\"internal-tools\"") })
+    @Override
+    public ApiResult<Memo> getMemoWithHttpInfo(String memoId, @Nullable GetMemoOptions options) {
+        return getMemoWithHttpInfo(memoId, null, options);
+    }
+
+    /**
+     * Reads a memo from the server its path declares
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo to address (required)
+     *     Example — Example: {@code m1}
+     * @return {@code Memo}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @throws com.example.petstore.errors.ServerException on HTTP 5XX
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMemo",
+            method = "GET",
+            urlTemplate = "/store/memos/{memoId}",
+            tags = { "store" },
+            summary = "Reads a memo from the server its path declares",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-audience", value = "\"internal-tools\"") })
+    @Override
+    public Memo getMemo(String memoId) {
+        return getMemo(memoId, null);
+    }
+
+    /**
+     * Reads a memo from the server its path declares
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo to address (required)
+     *     Example — Example: {@code m1}
+     * @return the API result wrapping {@code Memo}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @throws com.example.petstore.errors.ServerException on HTTP 5XX
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMemo",
+            method = "GET",
+            urlTemplate = "/store/memos/{memoId}",
+            tags = { "store" },
+            summary = "Reads a memo from the server its path declares",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-audience", value = "\"internal-tools\"") })
+    @Override
+    public ApiResult<Memo> getMemoWithHttpInfo(String memoId) {
+        return getMemoWithHttpInfo(memoId, null);
+    }
+    /**
+     * Reads a memo from the server its path declares
+     * <p>Tags: store
+     *
+     * <p>Response 200 example: A short memo
+     * {@code {"memoId":"m1","text":"Restock on Friday"}}
+     *
+     * <p>Extension x-audience: internal-tools
+     * @param memoId The memo to address (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return {@code Memo}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @throws com.example.petstore.errors.ServerException on HTTP 5XX
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMemo",
+            method = "GET",
+            urlTemplate = "/store/memos/{memoId}",
+            tags = { "store" },
+            summary = "Reads a memo from the server its path declares",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-audience", value = "\"internal-tools\"") })
+    @Override
+    public Memo getMemo(String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
+        return requireBody(getMemoWithHttpInfo(memoId, server, options), "getMemo");
+    }
+
+    /**
+     * Reads a memo from the server its path declares, with its status code, headers and body.
+     * <p>Tags: store
+     *
+     * <p>Response 200 example: A short memo
+     * {@code {"memoId":"m1","text":"Restock on Friday"}}
+     *
+     * <p>Extension x-audience: internal-tools
+     * @param memoId The memo to address (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param server The server to send the request to, or {@code null} for the default.
+
+     * @return the API result wrapping {@code Memo}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     * @throws com.example.petstore.errors.ServerException on HTTP 5XX
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getMemo",
+            method = "GET",
+            urlTemplate = "/store/memos/{memoId}",
+            tags = { "store" },
+            summary = "Reads a memo from the server its path declares",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-audience", value = "\"internal-tools\"") })
+    @Override
+    public ApiResult<Memo> getMemoWithHttpInfo(String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
+        DescribedCall call = getMemoDescribed(memoId, server, options);
+        return invokeForResult(
+                call,
+                getMemoTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getMemo",
+            method = "GET",
+            urlTemplate = "/store/memos/{memoId}",
+            tags = { "store" },
+            summary = "Reads a memo from the server its path declares",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-audience", value = "\"internal-tools\"") })
+    @Override
+    public BuiltRequest getMemoAsRequest(String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
+        return buildRequest(getMemoDescribed(memoId, server, options), null);
+    }
+
+    /* Checks the arguments of getMemo and describes its call, for every method that sends or builds it. */
+    private DescribedCall getMemoDescribed(String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
+        if (memoId == null || memoId.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'memoId' when calling StoreApi.getMemo");
+        }
+        String path =
+                "/store/memos/{memoId}"
+                        .replace(
+                                "{" + "memoId" + "}",
+                                (String) ValueSerializer.serializeStyled("memoId", memoId, "path", "string", null, "simple", false));
+        if (server != null) {
+            String serverUrl = server.getUrl();
+            if (serverUrl.startsWith("http://") || serverUrl.startsWith("https://")) {
+                path = serverUrl + path;
+            }
+        }
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getMemo",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                java.util.Map.ofEntries(
+                        java.util.Map.entry("404", com.example.petstore.errors.ApiException.describedFactory("The memo does not exist")),
+                        java.util.Map.entry("5XX", com.example.petstore.errors.ApiException.describedFactory("The server failed"))
+                ),
+                GET_MEMO_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getMemo",
+            method = "GET",
+            urlTemplate = "/store/memos/{memoId}",
+            tags = { "store" },
+            summary = "Reads a memo from the server its path declares",
+            deprecated = false,
+            security = {  },
+            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-audience", value = "\"internal-tools\"") })
+    @Override
+    public ByteStream getMemoWithStreamingResponse(String memoId, @Nullable GetMemoServer server, @Nullable GetMemoOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getMemoDescribed(memoId, server, options)).data());
+    }
+
+    /**
+     * Reads one exact decimal as the whole response body.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code BigDecimal}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeAmount",
+            method = "GET",
+            urlTemplate = "/store/native-values/amount",
+            tags = { "store" },
+            summary = "Reads one exact decimal as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BigDecimal getNativeAmount() {
+        return getNativeAmount(null);
+    }
+
+    /**
+     * Reads one exact decimal as the whole response body.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code BigDecimal}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeAmount",
+            method = "GET",
+            urlTemplate = "/store/native-values/amount",
+            tags = { "store" },
+            summary = "Reads one exact decimal as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<BigDecimal> getNativeAmountWithHttpInfo() {
+        return getNativeAmountWithHttpInfo(null);
+    }
+    /**
+     * Reads one exact decimal as the whole response body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code BigDecimal}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeAmount",
+            method = "GET",
+            urlTemplate = "/store/native-values/amount",
+            tags = { "store" },
+            summary = "Reads one exact decimal as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BigDecimal getNativeAmount(@Nullable GetNativeAmountOptions options) {
+        return requireBody(getNativeAmountWithHttpInfo(options), "getNativeAmount");
+    }
+
+    /**
+     * Reads one exact decimal as the whole response body, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code BigDecimal}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeAmount",
+            method = "GET",
+            urlTemplate = "/store/native-values/amount",
+            tags = { "store" },
+            summary = "Reads one exact decimal as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<BigDecimal> getNativeAmountWithHttpInfo(@Nullable GetNativeAmountOptions options) {
+        DescribedCall call = getNativeAmountDescribed(options);
+        return invokeForResult(
+                call,
+                getNativeAmountTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeAmount",
+            method = "GET",
+            urlTemplate = "/store/native-values/amount",
+            tags = { "store" },
+            summary = "Reads one exact decimal as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getNativeAmountAsRequest(@Nullable GetNativeAmountOptions options) {
+        return buildRequest(getNativeAmountDescribed(options), null);
+    }
+
+    /* Checks the arguments of getNativeAmount and describes its call, for every method that sends or builds it. */
+    private DescribedCall getNativeAmountDescribed(@Nullable GetNativeAmountOptions options) {
+        String path = "/store/native-values/amount";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getNativeAmount",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_NATIVE_AMOUNT_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeAmount",
+            method = "GET",
+            urlTemplate = "/store/native-values/amount",
+            tags = { "store" },
+            summary = "Reads one exact decimal as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getNativeAmountWithStreamingResponse(@Nullable GetNativeAmountOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getNativeAmountDescribed(options)).data());
+    }
+
+    /**
+     * Reads values of the formats the SDKs type natively.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code NativeValues}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeValues",
+            method = "GET",
+            urlTemplate = "/store/native-values",
+            tags = { "store" },
+            summary = "Reads values of the formats the SDKs type natively.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public NativeValues getNativeValues() {
+        return getNativeValues(null);
+    }
+
+    /**
+     * Reads values of the formats the SDKs type natively.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code NativeValues}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeValues",
+            method = "GET",
+            urlTemplate = "/store/native-values",
+            tags = { "store" },
+            summary = "Reads values of the formats the SDKs type natively.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<NativeValues> getNativeValuesWithHttpInfo() {
+        return getNativeValuesWithHttpInfo(null);
+    }
+    /**
+     * Reads values of the formats the SDKs type natively.
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code NativeValues}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeValues",
+            method = "GET",
+            urlTemplate = "/store/native-values",
+            tags = { "store" },
+            summary = "Reads values of the formats the SDKs type natively.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public NativeValues getNativeValues(@Nullable GetNativeValuesOptions options) {
+        return requireBody(getNativeValuesWithHttpInfo(options), "getNativeValues");
+    }
+
+    /**
+     * Reads values of the formats the SDKs type natively, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code NativeValues}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeValues",
+            method = "GET",
+            urlTemplate = "/store/native-values",
+            tags = { "store" },
+            summary = "Reads values of the formats the SDKs type natively.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<NativeValues> getNativeValuesWithHttpInfo(@Nullable GetNativeValuesOptions options) {
+        DescribedCall call = getNativeValuesDescribed(options);
+        return invokeForResult(
+                call,
+                getNativeValuesTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeValues",
+            method = "GET",
+            urlTemplate = "/store/native-values",
+            tags = { "store" },
+            summary = "Reads values of the formats the SDKs type natively.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getNativeValuesAsRequest(@Nullable GetNativeValuesOptions options) {
+        return buildRequest(getNativeValuesDescribed(options), null);
+    }
+
+    /* Checks the arguments of getNativeValues and describes its call, for every method that sends or builds it. */
+    private DescribedCall getNativeValuesDescribed(@Nullable GetNativeValuesOptions options) {
+        String path = "/store/native-values";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options != null && options.address4() != null) {
+            ValueSerializer.putQuery(queryParams, "address4", ValueSerializer.serializeStyled("address4", options.address4(), "query", "string", null, "form", true), false);
+        }
+        if (options != null && options.delay() != null) {
+            ValueSerializer.putQuery(queryParams, "delay", ValueSerializer.serializeStyled("delay", options.delay(), "query", "string", null, "form", true), false);
+        }
+        if (options != null && options.amount() != null) {
+            ValueSerializer.putQuery(queryParams, "amount", ValueSerializer.serializeStyled("amount", options.amount(), "query", "number", null, "form", true), false);
+        }
+        if (options != null && options.waitValue() != null) {
+            ValueSerializer.putQuery(queryParams, "wait", ValueSerializer.serializeStyled("wait", options.waitValue(), "query", "boolean", null, "form", true), false);
+        }
+        if (options != null && options.toStringValue() != null) {
+            ValueSerializer.putQuery(queryParams, "toString", ValueSerializer.serializeStyled("toString", options.toStringValue(), "query", "boolean", null, "form", true), false);
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        if (options != null && options.xAddress6() != null) {
+            headerParams.put(
+                    "X-Address6", (String) ValueSerializer.serializeStyled("X-Address6", options.xAddress6(), "header", "string", null, "simple", false));
+        }
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getNativeValues",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_NATIVE_VALUES_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getNativeValues",
+            method = "GET",
+            urlTemplate = "/store/native-values",
+            tags = { "store" },
+            summary = "Reads values of the formats the SDKs type natively.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getNativeValuesWithStreamingResponse(@Nullable GetNativeValuesOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getNativeValuesDescribed(options)).data());
+    }
+
+    /**
+     * Find purchase order by ID
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param orderId ID of order to return (required)
+     * @return {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderById",
+            method = "GET",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Find purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public Order getOrderById(Long orderId) {
+        return getOrderById(orderId, null);
+    }
+
+    /**
+     * Find purchase order by ID
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param orderId ID of order to return (required)
+     * @return the API result wrapping {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderById",
+            method = "GET",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Find purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<Order> getOrderByIdWithHttpInfo(Long orderId) {
+        return getOrderByIdWithHttpInfo(orderId, null);
+    }
+    /**
+     * Find purchase order by ID
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param orderId ID of order to return (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderById",
+            method = "GET",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Find purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public Order getOrderById(Long orderId, @Nullable GetOrderByIdOptions options) {
+        return requireBody(getOrderByIdWithHttpInfo(orderId, options), "getOrderById");
+    }
+
+    /**
+     * Find purchase order by ID, with its status code, headers and body.
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param orderId ID of order to return (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderById",
+            method = "GET",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Find purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<Order> getOrderByIdWithHttpInfo(Long orderId, @Nullable GetOrderByIdOptions options) {
+        DescribedCall call = getOrderByIdDescribed(orderId, options);
+        return invokeForResult(
+                call,
+                getOrderByIdTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderById",
+            method = "GET",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Find purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public BuiltRequest getOrderByIdAsRequest(Long orderId, @Nullable GetOrderByIdOptions options) {
+        return buildRequest(getOrderByIdDescribed(orderId, options), null);
+    }
+
+    /* Checks the arguments of getOrderById and describes its call, for every method that sends or builds it. */
+    private DescribedCall getOrderByIdDescribed(Long orderId, @Nullable GetOrderByIdOptions options) {
+        if (orderId == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'orderId' when calling StoreApi.getOrderById");
+        }
+        String path =
+                "/store/order/{orderId}"
+                        .replace(
+                                "{" + "orderId" + "}",
+                                (String) ValueSerializer.serializeStyled("orderId", orderId, "path", "integer", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getOrderById",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
+                callTimeout,
+                callMaxRetries,
+                java.util.Map.ofEntries(
+                        java.util.Map.entry("400", com.example.petstore.errors.ApiException.describedFactory("Invalid ID supplied")),
+                        java.util.Map.entry("404", com.example.petstore.errors.ApiException.describedFactory("Order not found"))
+                ),
+                GET_ORDER_BY_ID_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderById",
+            method = "GET",
+            urlTemplate = "/store/order/{orderId}",
+            tags = { "store" },
+            summary = "Find purchase order by ID",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ByteStream getOrderByIdWithStreamingResponse(Long orderId, @Nullable GetOrderByIdOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getOrderByIdDescribed(orderId, options)).data());
+    }
+
+    /**
+     * Find purchase order by tracking id
+     * <p>Tags: store
+     * @param trackingId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Order}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderByTrackingId",
+            method = "GET",
+            urlTemplate = "/store/order/by-tracking/{trackingId}",
+            tags = { "store" },
+            summary = "Find purchase order by tracking id",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Order getOrderByTrackingId(UUID trackingId, GetOrderByTrackingIdOptions options) {
+        return requireBody(getOrderByTrackingIdWithHttpInfo(trackingId, options), "getOrderByTrackingId");
+    }
+
+    /**
+     * Find purchase order by tracking id, with its status code, headers and body.
+     * <p>Tags: store
+     * @param trackingId  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Order}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderByTrackingId",
+            method = "GET",
+            urlTemplate = "/store/order/by-tracking/{trackingId}",
+            tags = { "store" },
+            summary = "Find purchase order by tracking id",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Order> getOrderByTrackingIdWithHttpInfo(UUID trackingId, GetOrderByTrackingIdOptions options) {
+        DescribedCall call = getOrderByTrackingIdDescribed(trackingId, options);
+        return invokeForResult(
+                call,
+                getOrderByTrackingIdTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderByTrackingId",
+            method = "GET",
+            urlTemplate = "/store/order/by-tracking/{trackingId}",
+            tags = { "store" },
+            summary = "Find purchase order by tracking id",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getOrderByTrackingIdAsRequest(UUID trackingId, GetOrderByTrackingIdOptions options) {
+        return buildRequest(getOrderByTrackingIdDescribed(trackingId, options), null);
+    }
+
+    /* Checks the arguments of getOrderByTrackingId and describes its call, for every method that sends or builds it. */
+    private DescribedCall getOrderByTrackingIdDescribed(UUID trackingId, GetOrderByTrackingIdOptions options) {
+        if (trackingId == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'trackingId' when calling StoreApi.getOrderByTrackingId");
+        }
+        if (java.util.Objects.isNull(options) || options.sessionId() == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'sessionId' when calling StoreApi.getOrderByTrackingId");
+        }
+        if (java.util.Objects.isNull(options) || options.since() == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'since' when calling StoreApi.getOrderByTrackingId");
+        }
+        String path =
+                "/store/order/by-tracking/{trackingId}"
+                        .replace(
+                                "{" + "trackingId" + "}",
+                                (String) ValueSerializer.serializeStyled("trackingId", trackingId, "path", "uuid", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options.sessionId() != null) {
+            ValueSerializer.putQuery(queryParams, "sessionId", ValueSerializer.serializeStyled("sessionId", options.sessionId(), "query", "uuid", null, "form", true), false);
+        }
+        if (options.since() != null) {
+            ValueSerializer.putQuery(queryParams, "since", ValueSerializer.serializeStyled("since", options.since(), "query", "string", null, "form", true), false);
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options.timeout();
+        Integer callMaxRetries = options.maxRetries();
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options.shouldRetry();
+        Map<String, String> callHeaders = options.headers();
+        String callRawQuery = options.rawQuery();
+        Map<String, Object> callRawBody = options.rawBody();
+        List<String> callOmitHeaders = options.omitHeaders();
+        String callRequestUrl = options.requestUrl();
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getOrderByTrackingId",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_ORDER_BY_TRACKING_ID_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getOrderByTrackingId",
+            method = "GET",
+            urlTemplate = "/store/order/by-tracking/{trackingId}",
+            tags = { "store" },
+            summary = "Find purchase order by tracking id",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getOrderByTrackingIdWithStreamingResponse(UUID trackingId, GetOrderByTrackingIdOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getOrderByTrackingIdDescribed(trackingId, options)).data());
+    }
+
+    /**
+     * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code StockItem}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getStockItem",
+            method = "GET",
+            urlTemplate = "/store/stock-item",
+            tags = { "store" },
+            summary = "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public StockItem getStockItem() {
+        return getStockItem(null);
+    }
+
+    /**
+     * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code StockItem}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getStockItem",
+            method = "GET",
+            urlTemplate = "/store/stock-item",
+            tags = { "store" },
+            summary = "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<StockItem> getStockItemWithHttpInfo() {
+        return getStockItemWithHttpInfo(null);
+    }
+    /**
+     * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code StockItem}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getStockItem",
+            method = "GET",
+            urlTemplate = "/store/stock-item",
+            tags = { "store" },
+            summary = "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public StockItem getStockItem(@Nullable GetStockItemOptions options) {
+        return requireBody(getStockItemWithHttpInfo(options), "getStockItem");
+    }
+
+    /**
+     * Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code StockItem}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getStockItem",
+            method = "GET",
+            urlTemplate = "/store/stock-item",
+            tags = { "store" },
+            summary = "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<StockItem> getStockItemWithHttpInfo(@Nullable GetStockItemOptions options) {
+        DescribedCall call = getStockItemDescribed(options);
+        return invokeForResult(
+                call,
+                getStockItemTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getStockItem",
+            method = "GET",
+            urlTemplate = "/store/stock-item",
+            tags = { "store" },
+            summary = "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getStockItemAsRequest(@Nullable GetStockItemOptions options) {
+        return buildRequest(getStockItemDescribed(options), null);
+    }
+
+    /* Checks the arguments of getStockItem and describes its call, for every method that sends or builds it. */
+    private DescribedCall getStockItemDescribed(@Nullable GetStockItemOptions options) {
+        String path = "/store/stock-item";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options != null && options.asOf() != null) {
+            ValueSerializer.putQuery(queryParams, "asOf", ValueSerializer.serializeStyled("asOf", options.asOf(), "query", "string", null, "form", true), false);
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getStockItem",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_STOCK_ITEM_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getStockItem",
+            method = "GET",
+            urlTemplate = "/store/stock-item",
+            tags = { "store" },
+            summary = "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getStockItemWithStreamingResponse(@Nullable GetStockItemOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getStockItemDescribed(options)).data());
+    }
+
+    /**
+     * Returns a bare enum (value-type response codegen fixture).
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code Swatch}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatch",
+            method = "GET",
+            urlTemplate = "/store/swatch",
+            tags = { "store" },
+            summary = "Returns a bare enum (value-type response codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Swatch getSwatch() {
+        return getSwatch(null);
+    }
+
+    /**
+     * Returns a bare enum (value-type response codegen fixture).
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code Swatch}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatch",
+            method = "GET",
+            urlTemplate = "/store/swatch",
+            tags = { "store" },
+            summary = "Returns a bare enum (value-type response codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Swatch> getSwatchWithHttpInfo() {
+        return getSwatchWithHttpInfo(null);
+    }
+    /**
+     * Returns a bare enum (value-type response codegen fixture).
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Swatch}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatch",
+            method = "GET",
+            urlTemplate = "/store/swatch",
+            tags = { "store" },
+            summary = "Returns a bare enum (value-type response codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Swatch getSwatch(@Nullable GetSwatchOptions options) {
+        return requireBody(getSwatchWithHttpInfo(options), "getSwatch");
+    }
+
+    /**
+     * Returns a bare enum (value-type response codegen fixture), with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Swatch}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatch",
+            method = "GET",
+            urlTemplate = "/store/swatch",
+            tags = { "store" },
+            summary = "Returns a bare enum (value-type response codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Swatch> getSwatchWithHttpInfo(@Nullable GetSwatchOptions options) {
+        DescribedCall call = getSwatchDescribed(options);
+        return invokeForResult(
+                call,
+                getSwatchTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatch",
+            method = "GET",
+            urlTemplate = "/store/swatch",
+            tags = { "store" },
+            summary = "Returns a bare enum (value-type response codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getSwatchAsRequest(@Nullable GetSwatchOptions options) {
+        return buildRequest(getSwatchDescribed(options), null);
+    }
+
+    /* Checks the arguments of getSwatch and describes its call, for every method that sends or builds it. */
+    private DescribedCall getSwatchDescribed(@Nullable GetSwatchOptions options) {
+        String path = "/store/swatch";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getSwatch",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_SWATCH_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatch",
+            method = "GET",
+            urlTemplate = "/store/swatch",
+            tags = { "store" },
+            summary = "Returns a bare enum (value-type response codegen fixture).",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getSwatchWithStreamingResponse(@Nullable GetSwatchOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getSwatchDescribed(options)).data());
+    }
+
+    /**
+     * Returns swatches grouped as an array of string-keyed enum maps.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code List<Map<String, Swatch>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatchGroups",
+            method = "GET",
+            urlTemplate = "/store/swatch-groups",
+            tags = { "store" },
+            summary = "Returns swatches grouped as an array of string-keyed enum maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<Map<String, Swatch>> getSwatchGroups() {
+        return getSwatchGroups(null);
+    }
+
+    /**
+     * Returns swatches grouped as an array of string-keyed enum maps.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code List<Map<String, Swatch>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatchGroups",
+            method = "GET",
+            urlTemplate = "/store/swatch-groups",
+            tags = { "store" },
+            summary = "Returns swatches grouped as an array of string-keyed enum maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<Map<String, Swatch>>> getSwatchGroupsWithHttpInfo() {
+        return getSwatchGroupsWithHttpInfo(null);
+    }
+    /**
+     * Returns swatches grouped as an array of string-keyed enum maps.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<Map<String, Swatch>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatchGroups",
+            method = "GET",
+            urlTemplate = "/store/swatch-groups",
+            tags = { "store" },
+            summary = "Returns swatches grouped as an array of string-keyed enum maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<Map<String, Swatch>> getSwatchGroups(@Nullable GetSwatchGroupsOptions options) {
+        return requireBody(getSwatchGroupsWithHttpInfo(options), "getSwatchGroups");
+    }
+
+    /**
+     * Returns swatches grouped as an array of string-keyed enum maps, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<Map<String, Swatch>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatchGroups",
+            method = "GET",
+            urlTemplate = "/store/swatch-groups",
+            tags = { "store" },
+            summary = "Returns swatches grouped as an array of string-keyed enum maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<Map<String, Swatch>>> getSwatchGroupsWithHttpInfo(@Nullable GetSwatchGroupsOptions options) {
+        DescribedCall call = getSwatchGroupsDescribed(options);
+        return invokeForResult(
+                call,
+                getSwatchGroupsTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatchGroups",
+            method = "GET",
+            urlTemplate = "/store/swatch-groups",
+            tags = { "store" },
+            summary = "Returns swatches grouped as an array of string-keyed enum maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getSwatchGroupsAsRequest(@Nullable GetSwatchGroupsOptions options) {
+        return buildRequest(getSwatchGroupsDescribed(options), null);
+    }
+
+    /* Checks the arguments of getSwatchGroups and describes its call, for every method that sends or builds it. */
+    private DescribedCall getSwatchGroupsDescribed(@Nullable GetSwatchGroupsOptions options) {
+        String path = "/store/swatch-groups";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getSwatchGroups",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_SWATCH_GROUPS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getSwatchGroups",
+            method = "GET",
+            urlTemplate = "/store/swatch-groups",
+            tags = { "store" },
+            summary = "Returns swatches grouped as an array of string-keyed enum maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getSwatchGroupsWithStreamingResponse(@Nullable GetSwatchGroupsOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getSwatchGroupsDescribed(options)).data());
+    }
+
+    /**
+     * Returns timestamps grouped as an array of string-keyed maps.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code List<Map<String, OffsetDateTime>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getTimestampGroups",
+            method = "GET",
+            urlTemplate = "/store/timestamp-groups",
+            tags = { "store" },
+            summary = "Returns timestamps grouped as an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<Map<String, OffsetDateTime>> getTimestampGroups() {
+        return getTimestampGroups(null);
+    }
+
+    /**
+     * Returns timestamps grouped as an array of string-keyed maps.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code List<Map<String, OffsetDateTime>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getTimestampGroups",
+            method = "GET",
+            urlTemplate = "/store/timestamp-groups",
+            tags = { "store" },
+            summary = "Returns timestamps grouped as an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<Map<String, OffsetDateTime>>> getTimestampGroupsWithHttpInfo() {
+        return getTimestampGroupsWithHttpInfo(null);
+    }
+    /**
+     * Returns timestamps grouped as an array of string-keyed maps.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<Map<String, OffsetDateTime>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getTimestampGroups",
+            method = "GET",
+            urlTemplate = "/store/timestamp-groups",
+            tags = { "store" },
+            summary = "Returns timestamps grouped as an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<Map<String, OffsetDateTime>> getTimestampGroups(@Nullable GetTimestampGroupsOptions options) {
+        return requireBody(getTimestampGroupsWithHttpInfo(options), "getTimestampGroups");
+    }
+
+    /**
+     * Returns timestamps grouped as an array of string-keyed maps, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<Map<String, OffsetDateTime>>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getTimestampGroups",
+            method = "GET",
+            urlTemplate = "/store/timestamp-groups",
+            tags = { "store" },
+            summary = "Returns timestamps grouped as an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<Map<String, OffsetDateTime>>> getTimestampGroupsWithHttpInfo(@Nullable GetTimestampGroupsOptions options) {
+        DescribedCall call = getTimestampGroupsDescribed(options);
+        return invokeForResult(
+                call,
+                getTimestampGroupsTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getTimestampGroups",
+            method = "GET",
+            urlTemplate = "/store/timestamp-groups",
+            tags = { "store" },
+            summary = "Returns timestamps grouped as an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getTimestampGroupsAsRequest(@Nullable GetTimestampGroupsOptions options) {
+        return buildRequest(getTimestampGroupsDescribed(options), null);
+    }
+
+    /* Checks the arguments of getTimestampGroups and describes its call, for every method that sends or builds it. */
+    private DescribedCall getTimestampGroupsDescribed(@Nullable GetTimestampGroupsOptions options) {
+        String path = "/store/timestamp-groups";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getTimestampGroups",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_TIMESTAMP_GROUPS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getTimestampGroups",
+            method = "GET",
+            urlTemplate = "/store/timestamp-groups",
+            tags = { "store" },
+            summary = "Returns timestamps grouped as an array of string-keyed maps.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getTimestampGroupsWithStreamingResponse(@Nullable GetTimestampGroupsOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getTimestampGroupsDescribed(options)).data());
+    }
+
+    /**
+     * Returns a self-referential tree (recursive-type codegen fixture)
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code TreeNode}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getTree",
+            method = "GET",
+            urlTemplate = "/store/tree",
+            tags = { "store" },
+            summary = "Returns a self-referential tree (recursive-type codegen fixture)",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public TreeNode getTree() {
+        return getTree(null);
+    }
+
+    /**
+     * Returns a self-referential tree (recursive-type codegen fixture)
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code TreeNode}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getTree",
+            method = "GET",
+            urlTemplate = "/store/tree",
+            tags = { "store" },
+            summary = "Returns a self-referential tree (recursive-type codegen fixture)",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<TreeNode> getTreeWithHttpInfo() {
+        return getTreeWithHttpInfo(null);
+    }
+    /**
+     * Returns a self-referential tree (recursive-type codegen fixture)
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code TreeNode}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getTree",
+            method = "GET",
+            urlTemplate = "/store/tree",
+            tags = { "store" },
+            summary = "Returns a self-referential tree (recursive-type codegen fixture)",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public TreeNode getTree(@Nullable GetTreeOptions options) {
+        return requireBody(getTreeWithHttpInfo(options), "getTree");
+    }
+
+    /**
+     * Returns a self-referential tree (recursive-type codegen fixture), with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code TreeNode}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getTree",
+            method = "GET",
+            urlTemplate = "/store/tree",
+            tags = { "store" },
+            summary = "Returns a self-referential tree (recursive-type codegen fixture)",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<TreeNode> getTreeWithHttpInfo(@Nullable GetTreeOptions options) {
+        DescribedCall call = getTreeDescribed(options);
+        return invokeForResult(
+                call,
+                getTreeTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getTree",
+            method = "GET",
+            urlTemplate = "/store/tree",
+            tags = { "store" },
+            summary = "Returns a self-referential tree (recursive-type codegen fixture)",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getTreeAsRequest(@Nullable GetTreeOptions options) {
+        return buildRequest(getTreeDescribed(options), null);
+    }
+
+    /* Checks the arguments of getTree and describes its call, for every method that sends or builds it. */
+    private DescribedCall getTreeDescribed(@Nullable GetTreeOptions options) {
+        String path = "/store/tree";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getTree",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_TREE_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getTree",
+            method = "GET",
+            urlTemplate = "/store/tree",
+            tags = { "store" },
+            summary = "Returns a self-referential tree (recursive-type codegen fixture)",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getTreeWithStreamingResponse(@Nullable GetTreeOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getTreeDescribed(options)).data());
+    }
+
+    /**
+     * Reads a workspace
+     * <p>Tags: store
+     *
+     * <p>Response 200 example: Example
+     * {"accept":"*{@literal /}*"}
+     * @param quote  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Workspace}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getWorkspace",
+            method = "GET",
+            urlTemplate = "/store/workspaces/{quote}",
+            tags = { "store" },
+            summary = "Reads a workspace",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Workspace getWorkspace(String quote, GetWorkspaceOptions options) {
+        return requireBody(getWorkspaceWithHttpInfo(quote, options), "getWorkspace");
+    }
+
+    /**
+     * Reads a workspace, with its status code, headers and body.
+     * <p>Tags: store
+     *
+     * <p>Response 200 example: Example
+     * {"accept":"*{@literal /}*"}
+     * @param quote  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Workspace}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getWorkspace",
+            method = "GET",
+            urlTemplate = "/store/workspaces/{quote}",
+            tags = { "store" },
+            summary = "Reads a workspace",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Workspace> getWorkspaceWithHttpInfo(String quote, GetWorkspaceOptions options) {
+        DescribedCall call = getWorkspaceDescribed(quote, options);
+        return invokeForResult(
+                call,
+                getWorkspaceTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getWorkspace",
+            method = "GET",
+            urlTemplate = "/store/workspaces/{quote}",
+            tags = { "store" },
+            summary = "Reads a workspace",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getWorkspaceAsRequest(String quote, GetWorkspaceOptions options) {
+        return buildRequest(getWorkspaceDescribed(quote, options), null);
+    }
+
+    /* Checks the arguments of getWorkspace and describes its call, for every method that sends or builds it. */
+    private DescribedCall getWorkspaceDescribed(String quote, GetWorkspaceOptions options) {
+        if (quote == null || quote.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'quote' when calling StoreApi.getWorkspace");
+        }
+        if (java.util.Objects.isNull(options) || options.window() == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'window' when calling StoreApi.getWorkspace");
+        }
+        String path =
+                "/store/workspaces/{quote}"
+                        .replace(
+                                "{" + "quote" + "}",
+                                (String) ValueSerializer.serializeStyled("quote", quote, "path", "string", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options.window() != null) {
+            queryParams.putAll(ValueSerializer.serializeDeepObject("window", options.window()));
+        }
+        if (options.expand() != null) {
+            queryParams.putAll(ValueSerializer.serializeDeepObject("expand", options.expand()));
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options.timeout();
+        Integer callMaxRetries = options.maxRetries();
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options.shouldRetry();
+        Map<String, String> callHeaders = options.headers();
+        String callRawQuery = options.rawQuery();
+        Map<String, Object> callRawBody = options.rawBody();
+        List<String> callOmitHeaders = options.omitHeaders();
+        String callRequestUrl = options.requestUrl();
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getWorkspace",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_WORKSPACE_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getWorkspace",
+            method = "GET",
+            urlTemplate = "/store/workspaces/{quote}",
+            tags = { "store" },
+            summary = "Reads a workspace",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getWorkspaceWithStreamingResponse(String quote, GetWorkspaceOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getWorkspaceDescribed(quote, options)).data());
+    }
+
+    /**
+     * Checks that a memo exists with a HEAD request
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "headMemo",
+            method = "HEAD",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Checks that a memo exists with a HEAD request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void headMemo(String memoId) {
+        headMemo(memoId, null);
+    }
+
+    /**
+     * Checks that a memo exists with a HEAD request
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "headMemo",
+            method = "HEAD",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Checks that a memo exists with a HEAD request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> headMemoWithHttpInfo(String memoId) {
+        return headMemoWithHttpInfo(memoId, null);
+    }
+    /**
+     * Checks that a memo exists with a HEAD request
+     * <p>Tags: store
+     * Revisions of one memo, read and changed with the less common HTTP methods.
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "headMemo",
+            method = "HEAD",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Checks that a memo exists with a HEAD request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void headMemo(String memoId, @Nullable HeadMemoOptions options) {
+        headMemoWithHttpInfo(memoId, options);
+    }
+
+    /**
+     * Checks that a memo exists with a HEAD request, with its status code, headers and body.
+     * <p>Tags: store
+     * Revisions of one memo, read and changed with the less common HTTP methods.
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "headMemo",
+            method = "HEAD",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Checks that a memo exists with a HEAD request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> headMemoWithHttpInfo(String memoId, @Nullable HeadMemoOptions options) {
+        DescribedCall call = headMemoDescribed(memoId, options);
+        return invokeForResult(
+                call,
+                null,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "headMemo",
+            method = "HEAD",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Checks that a memo exists with a HEAD request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest headMemoAsRequest(String memoId, @Nullable HeadMemoOptions options) {
+        return buildRequest(headMemoDescribed(memoId, options), null);
+    }
+
+    /* Checks the arguments of headMemo and describes its call, for every method that sends or builds it. */
+    private DescribedCall headMemoDescribed(String memoId, @Nullable HeadMemoOptions options) {
+        if (memoId == null || memoId.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'memoId' when calling StoreApi.headMemo");
+        }
+        String path =
+                "/store/memos/{memoId}/revisions"
+                        .replace(
+                                "{" + "memoId" + "}",
+                                (String) ValueSerializer.serializeStyled("memoId", memoId, "path", "string", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "headMemo",
+                "HEAD",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of(),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                HEAD_MEMO_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Reads a list of exact decimals as the whole response body.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code List<BigDecimal>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "listNativeAmounts",
+            method = "GET",
+            urlTemplate = "/store/native-values/amounts",
+            tags = { "store" },
+            summary = "Reads a list of exact decimals as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<BigDecimal> listNativeAmounts() {
+        return listNativeAmounts(null);
+    }
+
+    /**
+     * Reads a list of exact decimals as the whole response body.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code List<BigDecimal>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "listNativeAmounts",
+            method = "GET",
+            urlTemplate = "/store/native-values/amounts",
+            tags = { "store" },
+            summary = "Reads a list of exact decimals as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<BigDecimal>> listNativeAmountsWithHttpInfo() {
+        return listNativeAmountsWithHttpInfo(null);
+    }
+    /**
+     * Reads a list of exact decimals as the whole response body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<BigDecimal>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "listNativeAmounts",
+            method = "GET",
+            urlTemplate = "/store/native-values/amounts",
+            tags = { "store" },
+            summary = "Reads a list of exact decimals as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<BigDecimal> listNativeAmounts(@Nullable ListNativeAmountsOptions options) {
+        return requireBody(listNativeAmountsWithHttpInfo(options), "listNativeAmounts");
+    }
+
+    /**
+     * Reads a list of exact decimals as the whole response body, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<BigDecimal>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "listNativeAmounts",
+            method = "GET",
+            urlTemplate = "/store/native-values/amounts",
+            tags = { "store" },
+            summary = "Reads a list of exact decimals as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<BigDecimal>> listNativeAmountsWithHttpInfo(@Nullable ListNativeAmountsOptions options) {
+        DescribedCall call = listNativeAmountsDescribed(options);
+        return invokeForResult(
+                call,
+                listNativeAmountsTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "listNativeAmounts",
+            method = "GET",
+            urlTemplate = "/store/native-values/amounts",
+            tags = { "store" },
+            summary = "Reads a list of exact decimals as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest listNativeAmountsAsRequest(@Nullable ListNativeAmountsOptions options) {
+        return buildRequest(listNativeAmountsDescribed(options), null);
+    }
+
+    /* Checks the arguments of listNativeAmounts and describes its call, for every method that sends or builds it. */
+    private DescribedCall listNativeAmountsDescribed(@Nullable ListNativeAmountsOptions options) {
+        String path = "/store/native-values/amounts";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "listNativeAmounts",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                LIST_NATIVE_AMOUNTS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "listNativeAmounts",
+            method = "GET",
+            urlTemplate = "/store/native-values/amounts",
+            tags = { "store" },
+            summary = "Reads a list of exact decimals as the whole response body.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream listNativeAmountsWithStreamingResponse(@Nullable ListNativeAmountsOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(listNativeAmountsDescribed(options)).data());
+    }
+
+    /**
+     * Looks an account up by a password-formatted query and header value
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Account}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "lookupAccount",
+            method = "GET",
+            urlTemplate = "/store/account/lookup",
+            tags = { "store" },
+            summary = "Looks an account up by a password-formatted query and header value",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Account lookupAccount(LookupAccountOptions options) {
+        return requireBody(lookupAccountWithHttpInfo(options), "lookupAccount");
+    }
+
+    /**
+     * Looks an account up by a password-formatted query and header value, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Account}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "lookupAccount",
+            method = "GET",
+            urlTemplate = "/store/account/lookup",
+            tags = { "store" },
+            summary = "Looks an account up by a password-formatted query and header value",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Account> lookupAccountWithHttpInfo(LookupAccountOptions options) {
+        DescribedCall call = lookupAccountDescribed(options);
+        return invokeForResult(
+                call,
+                lookupAccountTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "lookupAccount",
+            method = "GET",
+            urlTemplate = "/store/account/lookup",
+            tags = { "store" },
+            summary = "Looks an account up by a password-formatted query and header value",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest lookupAccountAsRequest(LookupAccountOptions options) {
+        return buildRequest(lookupAccountDescribed(options), null);
+    }
+
+    /* Checks the arguments of lookupAccount and describes its call, for every method that sends or builds it. */
+    private DescribedCall lookupAccountDescribed(LookupAccountOptions options) {
+        if (java.util.Objects.isNull(options) || options.passphrase() == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'passphrase' when calling StoreApi.lookupAccount");
+        }
+        String path = "/store/account/lookup";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options.passphrase() != null) {
+            ValueSerializer.putQuery(queryParams, "passphrase", ValueSerializer.serializeStyled("passphrase", options.passphrase(), "query", "string", null, "form", true), false);
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        if (options.xAccountPin() != null) {
+            headerParams.put(
+                    "X-Account-Pin", (String) ValueSerializer.serializeStyled("X-Account-Pin", options.xAccountPin(), "header", "string", null, "simple", false));
+        }
+        Integer callTimeout = options.timeout();
+        Integer callMaxRetries = options.maxRetries();
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options.shouldRetry();
+        Map<String, String> callHeaders = options.headers();
+        String callRawQuery = options.rawQuery();
+        Map<String, Object> callRawBody = options.rawBody();
+        List<String> callOmitHeaders = options.omitHeaders();
+        String callRequestUrl = options.requestUrl();
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "lookupAccount",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                LOOKUP_ACCOUNT_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "lookupAccount",
+            method = "GET",
+            urlTemplate = "/store/account/lookup",
+            tags = { "store" },
+            summary = "Looks an account up by a password-formatted query and header value",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream lookupAccountWithStreamingResponse(LookupAccountOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(lookupAccountDescribed(options)).data());
+    }
+
+    /**
+     * Lists the methods a memo accepts with an OPTIONS request
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "optionsMemo",
+            method = "OPTIONS",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Lists the methods a memo accepts with an OPTIONS request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void optionsMemo(String memoId) {
+        optionsMemo(memoId, null);
+    }
+
+    /**
+     * Lists the methods a memo accepts with an OPTIONS request
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "optionsMemo",
+            method = "OPTIONS",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Lists the methods a memo accepts with an OPTIONS request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> optionsMemoWithHttpInfo(String memoId) {
+        return optionsMemoWithHttpInfo(memoId, null);
+    }
+    /**
+     * Lists the methods a memo accepts with an OPTIONS request
+     * <p>Tags: store
+     * Revisions of one memo, read and changed with the less common HTTP methods.
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "optionsMemo",
+            method = "OPTIONS",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Lists the methods a memo accepts with an OPTIONS request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void optionsMemo(String memoId, @Nullable OptionsMemoOptions options) {
+        optionsMemoWithHttpInfo(memoId, options);
+    }
+
+    /**
+     * Lists the methods a memo accepts with an OPTIONS request, with its status code, headers and body.
+     * <p>Tags: store
+     * Revisions of one memo, read and changed with the less common HTTP methods.
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "optionsMemo",
+            method = "OPTIONS",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Lists the methods a memo accepts with an OPTIONS request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> optionsMemoWithHttpInfo(String memoId, @Nullable OptionsMemoOptions options) {
+        DescribedCall call = optionsMemoDescribed(memoId, options);
+        return invokeForResult(
+                call,
+                null,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "optionsMemo",
+            method = "OPTIONS",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Lists the methods a memo accepts with an OPTIONS request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest optionsMemoAsRequest(String memoId, @Nullable OptionsMemoOptions options) {
+        return buildRequest(optionsMemoDescribed(memoId, options), null);
+    }
+
+    /* Checks the arguments of optionsMemo and describes its call, for every method that sends or builds it. */
+    private DescribedCall optionsMemoDescribed(String memoId, @Nullable OptionsMemoOptions options) {
+        if (memoId == null || memoId.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'memoId' when calling StoreApi.optionsMemo");
+        }
+        String path =
+                "/store/memos/{memoId}/revisions"
+                        .replace(
+                                "{" + "memoId" + "}",
+                                (String) ValueSerializer.serializeStyled("memoId", memoId, "path", "string", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "optionsMemo",
+                "OPTIONS",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of(),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                OPTIONS_MEMO_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Changes a memo with a PATCH request
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @param memo The fields of the memo to change (required)
+     * @return {@code Memo}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "patchMemo",
+            method = "PATCH",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Changes a memo with a PATCH request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Memo patchMemo(String memoId, Memo memo) {
+        return patchMemo(memoId, memo, null);
+    }
+
+    /**
+     * Changes a memo with a PATCH request
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @param memo The fields of the memo to change (required)
+     * @return the API result wrapping {@code Memo}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "patchMemo",
+            method = "PATCH",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Changes a memo with a PATCH request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Memo> patchMemoWithHttpInfo(String memoId, Memo memo) {
+        return patchMemoWithHttpInfo(memoId, memo, null);
+    }
+    /**
+     * Changes a memo with a PATCH request
+     * <p>Tags: store
+     * Revisions of one memo, read and changed with the less common HTTP methods.
+     *
+     * <p>Request body example: A short memo
+     * {@code {"memoId":"m1","text":"Restock on Friday"}}
+     * Request body example: A memo kept as a file
+     * {@code https://example.com/memos/m1.json}
+     * Request body example: A memo that names C:\{@literal u}sers\Nina and *{@literal /}*
+     * C:\{@literal u}sers\Nina\*{@literal /}*
+     * Response 200 example: A short memo
+     * {@code {"memoId":"m1","text":"Restock on Friday"}}
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @param memo The fields of the memo to change (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Memo}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "patchMemo",
+            method = "PATCH",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Changes a memo with a PATCH request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Memo patchMemo(String memoId, Memo memo, @Nullable PatchMemoOptions options) {
+        return requireBody(patchMemoWithHttpInfo(memoId, memo, options), "patchMemo");
+    }
+
+    /**
+     * Changes a memo with a PATCH request, with its status code, headers and body.
+     * <p>Tags: store
+     * Revisions of one memo, read and changed with the less common HTTP methods.
+     *
+     * <p>Request body example: A short memo
+     * {@code {"memoId":"m1","text":"Restock on Friday"}}
+     * Request body example: A memo kept as a file
+     * {@code https://example.com/memos/m1.json}
+     * Request body example: A memo that names C:\{@literal u}sers\Nina and *{@literal /}*
+     * C:\{@literal u}sers\Nina\*{@literal /}*
+     * Response 200 example: A short memo
+     * {@code {"memoId":"m1","text":"Restock on Friday"}}
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @param memo The fields of the memo to change (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Memo}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "patchMemo",
+            method = "PATCH",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Changes a memo with a PATCH request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Memo> patchMemoWithHttpInfo(String memoId, Memo memo, @Nullable PatchMemoOptions options) {
+        DescribedCall call = patchMemoDescribed(memoId, memo, options);
+        return invokeForResult(
+                call,
+                patchMemoTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "patchMemo",
+            method = "PATCH",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Changes a memo with a PATCH request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest patchMemoAsRequest(String memoId, Memo memo, @Nullable PatchMemoOptions options) {
+        return buildRequest(patchMemoDescribed(memoId, memo, options), null);
+    }
+
+    /* Checks the arguments of patchMemo and describes its call, for every method that sends or builds it. */
+    private DescribedCall patchMemoDescribed(String memoId, Memo memo, @Nullable PatchMemoOptions options) {
+        if (memoId == null || memoId.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'memoId' when calling StoreApi.patchMemo");
+        }
+        if (memo == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'memo' when calling StoreApi.patchMemo");
+        }
+        String path =
+                "/store/memos/{memoId}/revisions"
+                        .replace(
+                                "{" + "memoId" + "}",
+                                (String) ValueSerializer.serializeStyled("memoId", memoId, "path", "string", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "patchMemo",
+                "PATCH",
+                path,
+                queryParams,
+                headerParams,
+                memo,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                PATCH_MEMO_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "patchMemo",
+            method = "PATCH",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Changes a memo with a PATCH request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream patchMemoWithStreamingResponse(String memoId, Memo memo, @Nullable PatchMemoOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(patchMemoDescribed(memoId, memo, options)).data());
+    }
+
+    /**
+     * Place an order for a pet
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param order  (optional)
+     * @return {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "placeOrder",
+            method = "POST",
+            urlTemplate = "/store/order",
+            tags = { "store" },
+            summary = "Place an order for a pet",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public Order placeOrder(@Nullable Order order) {
+        return placeOrder(order, null);
+    }
+
+    /**
+     * Place an order for a pet
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param order  (optional)
+     * @return the API result wrapping {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "placeOrder",
+            method = "POST",
+            urlTemplate = "/store/order",
+            tags = { "store" },
+            summary = "Place an order for a pet",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<Order> placeOrderWithHttpInfo(@Nullable Order order) {
+        return placeOrderWithHttpInfo(order, null);
+    }
+    /**
+     * Place an order for a pet
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional request body.
+     *
+     * @return {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "placeOrder",
+            method = "POST",
+            urlTemplate = "/store/order",
+            tags = { "store" },
+            summary = "Place an order for a pet",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public Order placeOrder() {
+        return placeOrder(null);
+    }
+
+    /**
+     * Place an order for a pet
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional request body.
+     *
+     * @return the API result wrapping {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "placeOrder",
+            method = "POST",
+            urlTemplate = "/store/order",
+            tags = { "store" },
+            summary = "Place an order for a pet",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<Order> placeOrderWithHttpInfo() {
+        return placeOrderWithHttpInfo(null);
+    }
+
+    /**
+     * Place an order for a pet
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param order  (optional)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "placeOrder",
+            method = "POST",
+            urlTemplate = "/store/order",
+            tags = { "store" },
+            summary = "Place an order for a pet",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public Order placeOrder(@Nullable Order order, @Nullable PlaceOrderOptions options) {
+        return requireBody(placeOrderWithHttpInfo(order, options), "placeOrder");
+    }
+
+    /**
+     * Place an order for a pet, with its status code, headers and body.
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param order  (optional)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Order}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "placeOrder",
+            method = "POST",
+            urlTemplate = "/store/order",
+            tags = { "store" },
+            summary = "Place an order for a pet",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<Order> placeOrderWithHttpInfo(@Nullable Order order, @Nullable PlaceOrderOptions options) {
+        DescribedCall call = placeOrderDescribed(order, options);
+        return invokeForResult(
+                call,
+                placeOrderTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "placeOrder",
+            method = "POST",
+            urlTemplate = "/store/order",
+            tags = { "store" },
+            summary = "Place an order for a pet",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public BuiltRequest placeOrderAsRequest(@Nullable Order order, @Nullable PlaceOrderOptions options) {
+        return buildRequest(placeOrderDescribed(order, options), null);
+    }
+
+    /* Checks the arguments of placeOrder and describes its call, for every method that sends or builds it. */
+    private DescribedCall placeOrderDescribed(@Nullable Order order, @Nullable PlaceOrderOptions options) {
+        String path = "/store/order";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "placeOrder",
+                "POST",
+                path,
+                queryParams,
+                headerParams,
+                order,
+                List.of("application/json"),
+                "application/json",
+                resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
+                callTimeout,
+                callMaxRetries,
+                java.util.Map.ofEntries(
+                        java.util.Map.entry("400", com.example.petstore.errors.ApiException.describedFactory("Invalid Order"))
+                ),
+                PLACE_ORDER_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "placeOrder",
+            method = "POST",
+            urlTemplate = "/store/order",
+            tags = { "store" },
+            summary = "Place an order for a pet",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ByteStream placeOrderWithStreamingResponse(@Nullable Order order, @Nullable PlaceOrderOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(placeOrderDescribed(order, options)).data());
+    }
+
+    /**
+     * Plan the shelves
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code File2}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "planShelves",
+            method = "POST",
+            urlTemplate = "/store/shelf-plan",
+            tags = { "store" },
+            summary = "Plan the shelves",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public File2 planShelves(PlanShelvesOptions options) {
+        return requireBody(planShelvesWithHttpInfo(options), "planShelves");
+    }
+
+    /**
+     * Plan the shelves, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code File2}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "planShelves",
+            method = "POST",
+            urlTemplate = "/store/shelf-plan",
+            tags = { "store" },
+            summary = "Plan the shelves",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<File2> planShelvesWithHttpInfo(PlanShelvesOptions options) {
+        DescribedCall call = planShelvesDescribed(options);
+        return invokeForResult(
+                call,
+                planShelvesTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "planShelves",
+            method = "POST",
+            urlTemplate = "/store/shelf-plan",
+            tags = { "store" },
+            summary = "Plan the shelves",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest planShelvesAsRequest(PlanShelvesOptions options) {
+        return buildRequest(planShelvesDescribed(options), null);
+    }
+
+    /* Checks the arguments of planShelves and describes its call, for every method that sends or builds it. */
+    private DescribedCall planShelvesDescribed(PlanShelvesOptions options) {
+        if (java.util.Objects.isNull(options) || options.slots() == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'slots' when calling StoreApi.planShelves");
+        }
+        String path = "/store/shelf-plan";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options.labels() != null) {
+            queryParams.put("labels", objectSerializer.serialize(options.labels()));
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        Map<String, Object> formBody = new LinkedHashMap<>();
+        formBody.put("slots", options.slots());
+
+        Integer callTimeout = options.timeout();
+        Integer callMaxRetries = options.maxRetries();
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options.shouldRetry();
+        Map<String, String> callHeaders = options.headers();
+        String callRawQuery = options.rawQuery();
+        Map<String, Object> callRawBody = options.rawBody();
+        List<String> callOmitHeaders = options.omitHeaders();
+        String callRequestUrl = options.requestUrl();
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "planShelves",
+                "POST",
+                path,
+                queryParams,
+                headerParams,
+                formBody,
+                List.of("application/json"),
+                "application/x-www-form-urlencoded",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                PLAN_SHELVES_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "planShelves",
+            method = "POST",
+            urlTemplate = "/store/shelf-plan",
+            tags = { "store" },
+            summary = "Plan the shelves",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream planShelvesWithStreamingResponse(PlanShelvesOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(planShelvesDescribed(options)).data());
+    }
+
+    /**
+     * Reserve stock, answering with the existing or a new reservation
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code ReserveStockResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "reserveStock",
+            method = "POST",
+            urlTemplate = "/store/reservation",
+            tags = { "store" },
+            summary = "Reserve stock, answering with the existing or a new reservation",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ReserveStockResponse reserveStock() {
+        return reserveStock(null);
+    }
+
+    /**
+     * Reserve stock, answering with the existing or a new reservation
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code ReserveStockResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "reserveStock",
+            method = "POST",
+            urlTemplate = "/store/reservation",
+            tags = { "store" },
+            summary = "Reserve stock, answering with the existing or a new reservation",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<ReserveStockResponse> reserveStockWithHttpInfo() {
+        return reserveStockWithHttpInfo(null);
+    }
+    /**
+     * Reserve stock, answering with the existing or a new reservation
+     * <p>Tags: store
+     * Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for a newly created one; the two success bodies have different schemas.
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code ReserveStockResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "reserveStock",
+            method = "POST",
+            urlTemplate = "/store/reservation",
+            tags = { "store" },
+            summary = "Reserve stock, answering with the existing or a new reservation",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ReserveStockResponse reserveStock(@Nullable ReserveStockOptions options) {
+        return requireBody(reserveStockWithHttpInfo(options), "reserveStock");
+    }
+
+    /**
+     * Reserve stock, answering with the existing or a new reservation, with its status code, headers and body.
+     * <p>Tags: store
+     * Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for a newly created one; the two success bodies have different schemas.
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code ReserveStockResponse}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "reserveStock",
+            method = "POST",
+            urlTemplate = "/store/reservation",
+            tags = { "store" },
+            summary = "Reserve stock, answering with the existing or a new reservation",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<ReserveStockResponse> reserveStockWithHttpInfo(@Nullable ReserveStockOptions options) {
+        /* More than one 2xx response is declared with its own schema, so the body is
+         * decoded as the schema of the status that arrived and wrapped in the union. */
+        java.util.function.BiFunction<Integer, String, ReserveStockResponse> successDecoder =
+                (successStatus, successBody) -> {
+                    if (successStatus == 200) {
+                        return decodeVariant(
+                                successBody,
+                                new TypeReference<com.example.petstore.models.Reservation>() {}.getType(),
+                                ReserveStockResponse::new);
+                    }
+                    if (successStatus == 201) {
+                        return decodeVariant(
+                                successBody,
+                                new TypeReference<com.example.petstore.models.ReservationReceipt>() {}.getType(),
+                                ReserveStockResponse::new);
+                    }
+                    /* A success status the document does not name decodes as the union itself. */
+                    return objectSerializer.deserialize(
+                            successBody, new TypeReference<ReserveStockResponse>() {}.getType());
+                };
+        DescribedCall call = reserveStockDescribed(options);
+        return invokeForResult(
+                call,
+                reserveStockTypeRef,
+                successDecoder);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "reserveStock",
+            method = "POST",
+            urlTemplate = "/store/reservation",
+            tags = { "store" },
+            summary = "Reserve stock, answering with the existing or a new reservation",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest reserveStockAsRequest(@Nullable ReserveStockOptions options) {
+        return buildRequest(reserveStockDescribed(options), null);
+    }
+
+    /* Checks the arguments of reserveStock and describes its call, for every method that sends or builds it. */
+    private DescribedCall reserveStockDescribed(@Nullable ReserveStockOptions options) {
+        String path = "/store/reservation";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "reserveStock",
+                "POST",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                java.util.Map.ofEntries(
+                        java.util.Map.entry("400", com.example.petstore.errors.ApiException.describedFactory("Invalid reservation"))
+                ),
+                RESERVE_STOCK_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "reserveStock",
+            method = "POST",
+            urlTemplate = "/store/reservation",
+            tags = { "store" },
+            summary = "Reserve stock, answering with the existing or a new reservation",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream reserveStockWithStreamingResponse(@Nullable ReserveStockOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(reserveStockDescribed(options)).data());
+    }
+
+    /**
+     * Searches the store; exercises content-encoded, Set and time-of-day parameters.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code List<Order>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "searchStore",
+            method = "GET",
+            urlTemplate = "/store/search",
+            tags = { "store" },
+            summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<Order> searchStore() {
+        return searchStore(null);
+    }
+
+    /**
+     * Searches the store; exercises content-encoded, Set and time-of-day parameters.
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code List<Order>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "searchStore",
+            method = "GET",
+            urlTemplate = "/store/search",
+            tags = { "store" },
+            summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<Order>> searchStoreWithHttpInfo() {
+        return searchStoreWithHttpInfo(null);
+    }
+    /**
+     * Searches the store; exercises content-encoded, Set and time-of-day parameters.
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code List<Order>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "searchStore",
+            method = "GET",
+            urlTemplate = "/store/search",
+            tags = { "store" },
+            summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public List<Order> searchStore(@Nullable SearchStoreOptions options) {
+        return requireBody(searchStoreWithHttpInfo(options), "searchStore");
+    }
+
+    /**
+     * Searches the store; exercises content-encoded, Set and time-of-day parameters, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code List<Order>}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "searchStore",
+            method = "GET",
+            urlTemplate = "/store/search",
+            tags = { "store" },
+            summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<List<Order>> searchStoreWithHttpInfo(@Nullable SearchStoreOptions options) {
+        DescribedCall call = searchStoreDescribed(options);
+        return invokeForResult(
+                call,
+                searchStoreTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "searchStore",
+            method = "GET",
+            urlTemplate = "/store/search",
+            tags = { "store" },
+            summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest searchStoreAsRequest(@Nullable SearchStoreOptions options) {
+        return buildRequest(searchStoreDescribed(options), null);
+    }
+
+    /* Checks the arguments of searchStore and describes its call, for every method that sends or builds it. */
+    private DescribedCall searchStoreDescribed(@Nullable SearchStoreOptions options) {
+        String path = "/store/search";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options != null && options.q() != null) {
+            queryParams.put("q", objectSerializer.serialize(options.q()));
+        }
+        if (options != null && options.labels() != null) {
+            ValueSerializer.putQuery(queryParams, "labels", ValueSerializer.serializeStyled("labels", options.labels(), "query", "array", "multi", "form", true), false);
+        }
+        if (options != null && options.at() != null) {
+            ValueSerializer.putQuery(queryParams, "at", ValueSerializer.serializeStyled("at", options.at(), "query", "time", null, "form", true), false);
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        if (options != null && options.xFilter() != null) {
+            headerParams.put(
+                    "X-Filter", objectSerializer.serialize(options.xFilter()));
+        }
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "searchStore",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                SEARCH_STORE_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "searchStore",
+            method = "GET",
+            urlTemplate = "/store/search",
+            tags = { "store" },
+            summary = "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream searchStoreWithStreamingResponse(@Nullable SearchStoreOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(searchStoreDescribed(options)).data());
+    }
+
+    /**
+     * Submit an allowance whose schema uses every validation keyword
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param allowance  (required)
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "submitAllowance",
+            method = "POST",
+            urlTemplate = "/store/allowance",
+            tags = { "store" },
+            summary = "Submit an allowance whose schema uses every validation keyword",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public void submitAllowance(Allowance allowance) {
+        submitAllowance(allowance, null);
+    }
+
+    /**
+     * Submit an allowance whose schema uses every validation keyword
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param allowance  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "submitAllowance",
+            method = "POST",
+            urlTemplate = "/store/allowance",
+            tags = { "store" },
+            summary = "Submit an allowance whose schema uses every validation keyword",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> submitAllowanceWithHttpInfo(Allowance allowance) {
+        return submitAllowanceWithHttpInfo(allowance, null);
+    }
+    /**
+     * Submit an allowance whose schema uses every validation keyword
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param allowance  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "submitAllowance",
+            method = "POST",
+            urlTemplate = "/store/allowance",
+            tags = { "store" },
+            summary = "Submit an allowance whose schema uses every validation keyword",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public void submitAllowance(Allowance allowance, @Nullable SubmitAllowanceOptions options) {
+        submitAllowanceWithHttpInfo(allowance, options);
+    }
+
+    /**
+     * Submit an allowance whose schema uses every validation keyword, with its status code, headers and body.
+     * <p>Tags: store
+     * <br>Security: petStoreBasic or petStoreBearer
+     * @param allowance  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "submitAllowance",
+            method = "POST",
+            urlTemplate = "/store/allowance",
+            tags = { "store" },
+            summary = "Submit an allowance whose schema uses every validation keyword",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> submitAllowanceWithHttpInfo(Allowance allowance, @Nullable SubmitAllowanceOptions options) {
+        DescribedCall call = submitAllowanceDescribed(allowance, options);
+        return invokeForResult(
+                call,
+                null,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "submitAllowance",
+            method = "POST",
+            urlTemplate = "/store/allowance",
+            tags = { "store" },
+            summary = "Submit an allowance whose schema uses every validation keyword",
+            deprecated = false,
+            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
+            extensions = {  })
+    @Override
+    public BuiltRequest submitAllowanceAsRequest(Allowance allowance, @Nullable SubmitAllowanceOptions options) {
+        return buildRequest(submitAllowanceDescribed(allowance, options), null);
+    }
+
+    /* Checks the arguments of submitAllowance and describes its call, for every method that sends or builds it. */
+    private DescribedCall submitAllowanceDescribed(Allowance allowance, @Nullable SubmitAllowanceOptions options) {
+        if (allowance == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'allowance' when calling StoreApi.submitAllowance");
+        }
+        String path = "/store/allowance";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "submitAllowance",
+                "POST",
+                path,
+                queryParams,
+                headerParams,
+                allowance,
+                List.of(),
+                "application/json",
+                resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
+                callTimeout,
+                callMaxRetries,
+                null,
+                SUBMIT_ALLOWANCE_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Submits a support ticket
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param submitTicket  (required)
+     * @return {@code SubmitTicket}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.AccessRefusalException on HTTP 403 with a {@code AccessRefusal} body
+     * @throws com.example.petstore.errors.NotImplementedModelException on HTTP 501 with a {@code NotImplemented} body
+     * @throws com.example.petstore.errors.ResponseTooLargeModelException on HTTP 503 with a {@code ResponseTooLarge} body
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "submitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets",
+            tags = { "store" },
+            summary = "Submits a support ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public SubmitTicket submitTicket(SubmitTicket submitTicket) {
+        return submitTicket(submitTicket, null);
+    }
+
+    /**
+     * Submits a support ticket
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param submitTicket  (required)
+     * @return the API result wrapping {@code SubmitTicket}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.AccessRefusalException on HTTP 403 with a {@code AccessRefusal} body
+     * @throws com.example.petstore.errors.NotImplementedModelException on HTTP 501 with a {@code NotImplemented} body
+     * @throws com.example.petstore.errors.ResponseTooLargeModelException on HTTP 503 with a {@code ResponseTooLarge} body
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "submitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets",
+            tags = { "store" },
+            summary = "Submits a support ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<SubmitTicket> submitTicketWithHttpInfo(SubmitTicket submitTicket) {
+        return submitTicketWithHttpInfo(submitTicket, null);
+    }
+    /**
+     * Submits a support ticket
+     * <p>Tags: store
+     *
+     * <p>Request body example: A ticket that refers to an external schema URL.
+     * The first line of the description and its second line.
+     * {@code {}}
+     * @param submitTicket  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code SubmitTicket}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.AccessRefusalException on HTTP 403 with a {@code AccessRefusal} body
+     * @throws com.example.petstore.errors.NotImplementedModelException on HTTP 501 with a {@code NotImplemented} body
+     * @throws com.example.petstore.errors.ResponseTooLargeModelException on HTTP 503 with a {@code ResponseTooLarge} body
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "submitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets",
+            tags = { "store" },
+            summary = "Submits a support ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public SubmitTicket submitTicket(SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
+        return requireBody(submitTicketWithHttpInfo(submitTicket, options), "submitTicket");
+    }
+
+    /**
+     * Submits a support ticket, with its status code, headers and body.
+     * <p>Tags: store
+     *
+     * <p>Request body example: A ticket that refers to an external schema URL.
+     * The first line of the description and its second line.
+     * {@code {}}
+     * @param submitTicket  (required)
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code SubmitTicket}
+     * @throws ApiException if fails to make API call
+     * @throws com.example.petstore.errors.AccessRefusalException on HTTP 403 with a {@code AccessRefusal} body
+     * @throws com.example.petstore.errors.NotImplementedModelException on HTTP 501 with a {@code NotImplemented} body
+     * @throws com.example.petstore.errors.ResponseTooLargeModelException on HTTP 503 with a {@code ResponseTooLarge} body
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "submitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets",
+            tags = { "store" },
+            summary = "Submits a support ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<SubmitTicket> submitTicketWithHttpInfo(SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
+        DescribedCall call = submitTicketDescribed(submitTicket, options);
+        return invokeForResult(
+                call,
+                submitTicketTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "submitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets",
+            tags = { "store" },
+            summary = "Submits a support ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest submitTicketAsRequest(SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
+        return buildRequest(submitTicketDescribed(submitTicket, options), null);
+    }
+
+    /* Checks the arguments of submitTicket and describes its call, for every method that sends or builds it. */
+    private DescribedCall submitTicketDescribed(SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
+        if (submitTicket == null) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'submitTicket' when calling StoreApi.submitTicket");
+        }
+        String path = "/store/tickets";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        if (options != null && options.xTicketChannel() != null) {
+            headerParams.put(
+                    "X-Ticket-Channel", (String) ValueSerializer.serializeStyled("X-Ticket-Channel", options.xTicketChannel(), "header", "string", null, "simple", false));
+        }
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "submitTicket",
+                "POST",
+                path,
+                queryParams,
+                headerParams,
+                submitTicket,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                java.util.Map.ofEntries(
+                        java.util.Map.entry("403", com.example.petstore.errors.AccessRefusalException.schemaFactory("The caller may not submit tickets")),
+                        java.util.Map.entry("501", com.example.petstore.errors.NotImplementedModelException.schemaFactory("Tickets are not supported here")),
+                        java.util.Map.entry("503", com.example.petstore.errors.ResponseTooLargeModelException.schemaFactory("The answer of the ticket system is too large"))
+                ),
+                SUBMIT_TICKET_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "submitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets",
+            tags = { "store" },
+            summary = "Submits a support ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream submitTicketWithStreamingResponse(SubmitTicket submitTicket, @Nullable SubmitTicketOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(submitTicketDescribed(submitTicket, options)).data());
+    }
+
+    /**
+     * Submits the last ticket again
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "SubmitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets/resubmissions",
+            tags = { "store" },
+            summary = "Submits the last ticket again",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void submitTicket_0() {
+        submitTicket_0(null);
+    }
+
+    /**
+     * Submits the last ticket again
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "SubmitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets/resubmissions",
+            tags = { "store" },
+            summary = "Submits the last ticket again",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> submitTicket_0WithHttpInfo() {
+        return submitTicket_0WithHttpInfo(null);
+    }
+    /**
+     * Submits the last ticket again
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "SubmitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets/resubmissions",
+            tags = { "store" },
+            summary = "Submits the last ticket again",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void submitTicket_0(@Nullable SubmitTicket0Options options) {
+        submitTicket_0WithHttpInfo(options);
+    }
+
+    /**
+     * Submits the last ticket again, with its status code, headers and body.
+     * <p>Tags: store
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "SubmitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets/resubmissions",
+            tags = { "store" },
+            summary = "Submits the last ticket again",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> submitTicket_0WithHttpInfo(@Nullable SubmitTicket0Options options) {
+        DescribedCall call = submitTicket_0Described(options);
+        return invokeForResult(
+                call,
+                null,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "SubmitTicket",
+            method = "POST",
+            urlTemplate = "/store/tickets/resubmissions",
+            tags = { "store" },
+            summary = "Submits the last ticket again",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest submitTicket_0AsRequest(@Nullable SubmitTicket0Options options) {
+        return buildRequest(submitTicket_0Described(options), null);
+    }
+
+    /* Checks the arguments of submitTicket_0 and describes its call, for every method that sends or builds it. */
+    private DescribedCall submitTicket_0Described(@Nullable SubmitTicket0Options options) {
+        String path = "/store/tickets/resubmissions";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "submitTicket_0",
+                "POST",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of(),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                SUBMIT_TICKET_0_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Reads the settings of a ticket
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param ticketCode  (required)
+     * @return {@code TicketSettings}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "tickets/settings",
+            method = "GET",
+            urlTemplate = "/store/tickets/settings/{ticketCode}",
+            tags = { "store" },
+            summary = "Reads the settings of a ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public TicketSettings ticketsSettings(String ticketCode) {
+        return ticketsSettings(ticketCode, null);
+    }
+
+    /**
+     * Reads the settings of a ticket
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param ticketCode  (required)
+     * @return the API result wrapping {@code TicketSettings}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "tickets/settings",
+            method = "GET",
+            urlTemplate = "/store/tickets/settings/{ticketCode}",
+            tags = { "store" },
+            summary = "Reads the settings of a ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<TicketSettings> ticketsSettingsWithHttpInfo(String ticketCode) {
+        return ticketsSettingsWithHttpInfo(ticketCode, null);
+    }
+    /**
+     * Reads the settings of a ticket
+     * <p>Tags: store
+     * @param ticketCode  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code TicketSettings}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "tickets/settings",
+            method = "GET",
+            urlTemplate = "/store/tickets/settings/{ticketCode}",
+            tags = { "store" },
+            summary = "Reads the settings of a ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public TicketSettings ticketsSettings(String ticketCode, @Nullable TicketsSettingsOptions options) {
+        return requireBody(ticketsSettingsWithHttpInfo(ticketCode, options), "ticketsSettings");
+    }
+
+    /**
+     * Reads the settings of a ticket, with its status code, headers and body.
+     * <p>Tags: store
+     * @param ticketCode  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code TicketSettings}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "tickets/settings",
+            method = "GET",
+            urlTemplate = "/store/tickets/settings/{ticketCode}",
+            tags = { "store" },
+            summary = "Reads the settings of a ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<TicketSettings> ticketsSettingsWithHttpInfo(String ticketCode, @Nullable TicketsSettingsOptions options) {
+        DescribedCall call = ticketsSettingsDescribed(ticketCode, options);
+        return invokeForResult(
+                call,
+                ticketsSettingsTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "tickets/settings",
+            method = "GET",
+            urlTemplate = "/store/tickets/settings/{ticketCode}",
+            tags = { "store" },
+            summary = "Reads the settings of a ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest ticketsSettingsAsRequest(String ticketCode, @Nullable TicketsSettingsOptions options) {
+        return buildRequest(ticketsSettingsDescribed(ticketCode, options), null);
+    }
+
+    /* Checks the arguments of ticketsSettings and describes its call, for every method that sends or builds it. */
+    private DescribedCall ticketsSettingsDescribed(String ticketCode, @Nullable TicketsSettingsOptions options) {
+        if (ticketCode == null || ticketCode.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'ticketCode' when calling StoreApi.ticketsSettings");
+        }
+        String path =
+                "/store/tickets/settings/{ticketCode}"
+                        .replace(
+                                "{" + "ticketCode" + "}",
+                                (String) ValueSerializer.serializeStyled("ticketCode", ticketCode, "path", "string", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "ticketsSettings",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                TICKETS_SETTINGS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "tickets/settings",
+            method = "GET",
+            urlTemplate = "/store/tickets/settings/{ticketCode}",
+            tags = { "store" },
+            summary = "Reads the settings of a ticket",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream ticketsSettingsWithStreamingResponse(String ticketCode, @Nullable TicketsSettingsOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(ticketsSettingsDescribed(ticketCode, options)).data());
+    }
+
+    /**
+     * Echoes a memo request with a TRACE request
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "traceMemo",
+            method = "TRACE",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Echoes a memo request with a TRACE request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void traceMemo(String memoId) {
+        traceMemo(memoId, null);
+    }
+
+    /**
+     * Echoes a memo request with a TRACE request
+     * <p>Tags: store
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "traceMemo",
+            method = "TRACE",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Echoes a memo request with a TRACE request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> traceMemoWithHttpInfo(String memoId) {
+        return traceMemoWithHttpInfo(memoId, null);
+    }
+    /**
+     * Echoes a memo request with a TRACE request
+     * <p>Tags: store
+     * Revisions of one memo, read and changed with the less common HTTP methods.
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "traceMemo",
+            method = "TRACE",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Echoes a memo request with a TRACE request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public void traceMemo(String memoId, @Nullable TraceMemoOptions options) {
+        traceMemoWithHttpInfo(memoId, options);
+    }
+
+    /**
+     * Echoes a memo request with a TRACE request, with its status code, headers and body.
+     * <p>Tags: store
+     * Revisions of one memo, read and changed with the less common HTTP methods.
+     * @param memoId The memo whose revisions are read or changed (required)
+     *     Example — Example: {@code m1}
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "traceMemo",
+            method = "TRACE",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Echoes a memo request with a TRACE request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Void> traceMemoWithHttpInfo(String memoId, @Nullable TraceMemoOptions options) {
+        DescribedCall call = traceMemoDescribed(memoId, options);
+        return invokeForResult(
+                call,
+                null,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "traceMemo",
+            method = "TRACE",
+            urlTemplate = "/store/memos/{memoId}/revisions",
+            tags = { "store" },
+            summary = "Echoes a memo request with a TRACE request",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest traceMemoAsRequest(String memoId, @Nullable TraceMemoOptions options) {
+        return buildRequest(traceMemoDescribed(memoId, options), null);
+    }
+
+    /* Checks the arguments of traceMemo and describes its call, for every method that sends or builds it. */
+    private DescribedCall traceMemoDescribed(String memoId, @Nullable TraceMemoOptions options) {
+        if (memoId == null || memoId.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Missing the required parameter 'memoId' when calling StoreApi.traceMemo");
+        }
+        String path =
+                "/store/memos/{memoId}/revisions"
+                        .replace(
+                                "{" + "memoId" + "}",
+                                (String) ValueSerializer.serializeStyled("memoId", memoId, "path", "string", null, "simple", false));
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "traceMemo",
+                "TRACE",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of(),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                TRACE_MEMO_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Streams plain text notices as server-sent events
+     * <p>Tags: store
+     *
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param streamOptions the stream settings, or {@code null} for the defaults
+     * @return the open stream; close it when you stop early
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "watchNotices",
+            method = "GET",
+            urlTemplate = "/store/notices",
+            tags = { "store" },
+            summary = "Streams plain text notices as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public SseStream<String> watchNoticesStream(@Nullable WatchNoticesOptions options, @Nullable StreamOptions streamOptions) {
+        return invokeForSse(
+                watchNoticesDescribed(options),
+                null,
+                null,
+                streamOptions);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "watchNotices",
+            method = "GET",
+            urlTemplate = "/store/notices",
+            tags = { "store" },
+            summary = "Streams plain text notices as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest watchNoticesStreamAsRequest(@Nullable WatchNoticesOptions options, @Nullable StreamOptions streamOptions) {
+        return buildRequest(watchNoticesDescribed(options), streamOptions);
+    }
+
+    /* Checks the arguments of watchNotices and describes its call, for every method that sends or builds it. */
+    private DescribedCall watchNoticesDescribed(@Nullable WatchNoticesOptions options) {
+        String path = "/store/notices";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "watchNotices",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("text/event-stream"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                WATCH_NOTICES_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Streams order changes as server-sent events whose data is JSON
+     * <p>Tags: store
+     *
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param streamOptions the stream settings, or {@code null} for the defaults
+     * @return the open stream; close it when you stop early
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "watchOrderEnvelopes",
+            method = "GET",
+            urlTemplate = "/store/orders/envelopes",
+            tags = { "store" },
+            summary = "Streams order changes as server-sent events whose data is JSON",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public SseStream<Order> watchOrderEnvelopesStream(@Nullable WatchOrderEnvelopesOptions options, @Nullable StreamOptions streamOptions) {
+        return invokeForSse(
+                watchOrderEnvelopesDescribed(options),
+                watchOrderEnvelopesItemType,
+                null,
+                streamOptions);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "watchOrderEnvelopes",
+            method = "GET",
+            urlTemplate = "/store/orders/envelopes",
+            tags = { "store" },
+            summary = "Streams order changes as server-sent events whose data is JSON",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest watchOrderEnvelopesStreamAsRequest(@Nullable WatchOrderEnvelopesOptions options, @Nullable StreamOptions streamOptions) {
+        return buildRequest(watchOrderEnvelopesDescribed(options), streamOptions);
+    }
+
+    /* Checks the arguments of watchOrderEnvelopes and describes its call, for every method that sends or builds it. */
+    private DescribedCall watchOrderEnvelopesDescribed(@Nullable WatchOrderEnvelopesOptions options) {
+        String path = "/store/orders/envelopes";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "watchOrderEnvelopes",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("text/event-stream"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                WATCH_ORDER_ENVELOPES_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /**
+     * Streams order changes as server-sent events
+     * <p>Tags: store
+     *
+
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param streamOptions the stream settings, or {@code null} for the defaults
+     * @return the open stream; close it when you stop early
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "watchOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/events",
+            tags = { "store" },
+            summary = "Streams order changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public SseStream<Order> watchOrdersStream(@Nullable WatchOrdersOptions options, @Nullable StreamOptions streamOptions) {
+        return invokeForSse(
+                watchOrdersDescribed(options),
+                watchOrdersItemType,
+                null,
+                streamOptions);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "watchOrders",
+            method = "GET",
+            urlTemplate = "/store/orders/events",
+            tags = { "store" },
+            summary = "Streams order changes as server-sent events",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest watchOrdersStreamAsRequest(@Nullable WatchOrdersOptions options, @Nullable StreamOptions streamOptions) {
+        return buildRequest(watchOrdersDescribed(options), streamOptions);
+    }
+
+    /* Checks the arguments of watchOrders and describes its call, for every method that sends or builds it. */
+    private DescribedCall watchOrdersDescribed(@Nullable WatchOrdersOptions options) {
+        String path = "/store/orders/events";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        if (options != null && options.status() != null) {
+            ValueSerializer.putQuery(queryParams, "status", ValueSerializer.serializeStyled("status", options.status(), "query", "string", null, "form", true), false);
+        }
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "watchOrders",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("text/event-stream"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                WATCH_ORDERS_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    /* The extensions in document order, which Map.of does not keep. */
+    @SafeVarargs
+    private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
+        Map<String, String> ordered = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : entries) {
+            ordered.put(entry.getKey(), entry.getValue());
+        }
+        return ordered;
+    }
+
+    /**
+     * Unwrap the body of a body-returning operation, throwing a typed
+     * {@link ApiException} when the server returned no decodable body
+     * (for example an empty or 204 response). The plain convenience
+     * accessor must never hand back a silent {@code null} for a declared
+     * non-void return type — callers get a catchable, typed error instead.
+     *
+     * @param result    the API result whose data should be present
+     * @param operation the operation id, for the error message
+     * @param <T>       the response body type
+     * @return the non-null response body
+     * @throws ApiException if the result carries no body
+     */
+    private static <T> T requireBody(ApiResult<T> result, String operation) {
+        T data = result.data();
+        if (data == null) {
+            throw new ApiException(
+                    result.statusCode(),
+                    "Expected a response body for " + operation + " but received none",
+                    result.headers(),
+                    result.rawBody());
+        }
+        return data;
+    }
 }

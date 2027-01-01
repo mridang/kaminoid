@@ -9,69 +9,61 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import Any, Callable, Dict, List, Optional, Union
-
-from pydantic import (
-    ConfigDict,
-    Field,
-    SerializationInfo,
-    StrictBool,
-    StrictStr,
-    model_serializer,
-)
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
 from petstore_client._duration import ProtobufDuration
-from petstore_client._types import (
-    ApiModel,
-    Base64Bytes,
-    CalendarDate,
-    CanonicalUuid,
-    DecimalStr,
-    LaxFloat,
-    OffsetDateTime,
-    hash_model,
-)
+from petstore_client._types import Base64Bytes
+from petstore_client._types import CalendarDate
+from petstore_client._types import CanonicalUuid
+from petstore_client._types import DecimalStr
+from petstore_client._types import LaxFloat
+from petstore_client._types import OffsetDateTime
 from petstore_client.secret_string import SecretString
-
+from pydantic import StrictBool
+from pydantic import StrictStr
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class PetProfileUpdateTemperamentEnum(str, Enum):
     """PetProfileUpdate - temperament"""
 
-    CALM = "calm"
-    PLAYFUL = "playful"
+    CALM = 'calm'
+    PLAYFUL = 'playful'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class PetProfileUpdate(ApiModel):
     """
     PetProfileUpdate
     """
 
-    nickname: Optional[StrictStr] = Field(default=None, alias="nickname")
-    weight: Optional[LaxFloat] = Field(default=None, alias="weight")
-    birthday: Optional[CalendarDate] = Field(default=None, alias="birthday")
-    checked_at: Optional[OffsetDateTime] = Field(default=None, alias="checkedAt")
-    temperament: Optional[PetProfileUpdateTemperamentEnum] = Field(
-        default=None, alias="temperament"
-    )
-    aliases: Optional[List[StrictStr]] = Field(default=None, alias="aliases")
-    access_code: Optional[SecretString] = Field(default=None, alias="accessCode")
-    tracker_id: Optional[CanonicalUuid] = Field(default=None, alias="trackerId")
-    insured_for: Optional[DecimalStr] = Field(default=None, alias="insuredFor")
-    walk_time: Optional[ProtobufDuration] = Field(default=None, alias="walkTime")
-    paw_print: Optional[Base64Bytes] = Field(default=None, alias="pawPrint")
-    motto: Optional[StrictStr] = Field(default=None, alias="motto")
-    keeper: Optional[PetKeeperUpdate] = Field(default=None, alias="keeper")
-    listed: Optional[StrictBool] = Field(default=None, alias="listed")
-    treat: Optional[PetTreatUpdate] = Field(default=None, alias="treat")
-    notes: Optional[object] = Field(default=None, alias="notes")
-    kennel: Optional[PetKennelUpdate] = Field(default=None, alias="kennel")
+    nickname: Optional[StrictStr] = Field(default=None, alias='nickname')
+    weight: Optional[LaxFloat] = Field(default=None, alias='weight')
+    birthday: Optional[CalendarDate] = Field(default=None, alias='birthday')
+    checked_at: Optional[OffsetDateTime] = Field(default=None, alias='checkedAt')
+    temperament: Optional[PetProfileUpdateTemperamentEnum] = Field(default=None, alias='temperament')
+    aliases: Optional[List[StrictStr]] = Field(default=None, alias='aliases')
+    access_code: Optional[SecretString] = Field(default=None, alias='accessCode')
+    tracker_id: Optional[CanonicalUuid] = Field(default=None, alias='trackerId')
+    insured_for: Optional[DecimalStr] = Field(default=None, alias='insuredFor')
+    walk_time: Optional[ProtobufDuration] = Field(default=None, alias='walkTime')
+    paw_print: Optional[Base64Bytes] = Field(default=None, alias='pawPrint')
+    motto: Optional[StrictStr] = Field(default=None, alias='motto')
+    keeper: Optional[PetKeeperUpdate] = Field(default=None, alias='keeper')
+    listed: Optional[StrictBool] = Field(default=None, alias='listed')
+    treat: Optional[PetTreatUpdate] = Field(default=None, alias='treat')
+    notes: Optional[object] = Field(default=None, alias='notes')
+    kennel: Optional[PetKennelUpdate] = Field(default=None, alias='kennel')
 
-    @model_serializer(mode="wrap")
+    @model_serializer(mode='wrap')
     def _write_required_nullable(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -82,36 +74,21 @@ class PetProfileUpdate(ApiModel):
         (D222), must stay on the wire as an explicit null.
         """
         data = handler(self)
-        if "nickname" in self.model_fields_set:
-            data.setdefault("nickname" if info.by_alias else "nickname", None)
-        if "weight" in self.model_fields_set:
-            data.setdefault("weight" if info.by_alias else "weight", None)
-        if "birthday" in self.model_fields_set:
-            data.setdefault("birthday" if info.by_alias else "birthday", None)
-        if "checked_at" in self.model_fields_set:
-            data.setdefault("checkedAt" if info.by_alias else "checked_at", None)
-        if "temperament" in self.model_fields_set:
-            data.setdefault("temperament" if info.by_alias else "temperament", None)
-        if "aliases" in self.model_fields_set:
-            data.setdefault("aliases" if info.by_alias else "aliases", None)
-        if "access_code" in self.model_fields_set:
-            data.setdefault("accessCode" if info.by_alias else "access_code", None)
-        if "tracker_id" in self.model_fields_set:
-            data.setdefault("trackerId" if info.by_alias else "tracker_id", None)
-        if "insured_for" in self.model_fields_set:
-            data.setdefault("insuredFor" if info.by_alias else "insured_for", None)
-        if "walk_time" in self.model_fields_set:
-            data.setdefault("walkTime" if info.by_alias else "walk_time", None)
-        if "paw_print" in self.model_fields_set:
-            data.setdefault("pawPrint" if info.by_alias else "paw_print", None)
-        if "motto" in self.model_fields_set:
-            data.setdefault("motto" if info.by_alias else "motto", None)
-        if "keeper" in self.model_fields_set:
-            data.setdefault("keeper" if info.by_alias else "keeper", None)
-        if "treat" in self.model_fields_set:
-            data.setdefault("treat" if info.by_alias else "treat", None)
-        if "notes" in self.model_fields_set:
-            data.setdefault("notes" if info.by_alias else "notes", None)
+        if 'nickname' in self.model_fields_set: data.setdefault('nickname' if info.by_alias else 'nickname', None)
+        if 'weight' in self.model_fields_set: data.setdefault('weight' if info.by_alias else 'weight', None)
+        if 'birthday' in self.model_fields_set: data.setdefault('birthday' if info.by_alias else 'birthday', None)
+        if 'checked_at' in self.model_fields_set: data.setdefault('checkedAt' if info.by_alias else 'checked_at', None)
+        if 'temperament' in self.model_fields_set: data.setdefault('temperament' if info.by_alias else 'temperament', None)
+        if 'aliases' in self.model_fields_set: data.setdefault('aliases' if info.by_alias else 'aliases', None)
+        if 'access_code' in self.model_fields_set: data.setdefault('accessCode' if info.by_alias else 'access_code', None)
+        if 'tracker_id' in self.model_fields_set: data.setdefault('trackerId' if info.by_alias else 'tracker_id', None)
+        if 'insured_for' in self.model_fields_set: data.setdefault('insuredFor' if info.by_alias else 'insured_for', None)
+        if 'walk_time' in self.model_fields_set: data.setdefault('walkTime' if info.by_alias else 'walk_time', None)
+        if 'paw_print' in self.model_fields_set: data.setdefault('pawPrint' if info.by_alias else 'paw_print', None)
+        if 'motto' in self.model_fields_set: data.setdefault('motto' if info.by_alias else 'motto', None)
+        if 'keeper' in self.model_fields_set: data.setdefault('keeper' if info.by_alias else 'keeper', None)
+        if 'treat' in self.model_fields_set: data.setdefault('treat' if info.by_alias else 'treat', None)
+        if 'notes' in self.model_fields_set: data.setdefault('notes' if info.by_alias else 'notes', None)
         return data
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
@@ -134,26 +111,9 @@ class PetProfileUpdate(ApiModel):
             and super().__eq__(other)
             and all(
                 (name in self.model_fields_set) == (name in other.model_fields_set)
-                for name in (
-                    "nickname",
-                    "weight",
-                    "birthday",
-                    "checked_at",
-                    "temperament",
-                    "aliases",
-                    "access_code",
-                    "tracker_id",
-                    "insured_for",
-                    "walk_time",
-                    "paw_print",
-                    "motto",
-                    "keeper",
-                    "treat",
-                    "notes",
-                )
+                for name in ('nickname', 'weight', 'birthday', 'checked_at', 'temperament', 'aliases', 'access_code', 'tracker_id', 'insured_for', 'walk_time', 'paw_print', 'motto', 'keeper', 'treat', 'notes', )
             )
         )
-
 
 import typing
 
@@ -162,25 +122,25 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.pet_kennel_update import PetKennelUpdateDict
 
 PetProfileUpdateDict = typing.TypedDict(
-    "PetProfileUpdateDict",
+    'PetProfileUpdateDict',
     {
-        "nickname": "Optional[StrictStr]",
-        "weight": "Optional[LaxFloat]",
-        "birthday": "Optional[CalendarDate]",
-        "checkedAt": "Optional[OffsetDateTime]",
-        "temperament": "Optional[PetProfileUpdateTemperamentEnum]",
-        "aliases": "Optional[List[StrictStr]]",
-        "accessCode": "Optional[SecretString]",
-        "trackerId": "Optional[CanonicalUuid]",
-        "insuredFor": "Optional[DecimalStr]",
-        "walkTime": "Optional[ProtobufDuration]",
-        "pawPrint": "Optional[Base64Bytes]",
-        "motto": "Optional[StrictStr]",
-        "keeper": "Optional[Union[PetKeeperUpdate, PetKeeperUpdateDict]]",
-        "listed": "Optional[StrictBool]",
-        "treat": "Optional[PetTreatUpdate]",
-        "notes": "Optional[object]",
-        "kennel": "Optional[Union[PetKennelUpdate, PetKennelUpdateDict]]",
+        'nickname': 'Optional[StrictStr]',
+        'weight': 'Optional[LaxFloat]',
+        'birthday': 'Optional[CalendarDate]',
+        'checkedAt': 'Optional[OffsetDateTime]',
+        'temperament': 'Optional[PetProfileUpdateTemperamentEnum]',
+        'aliases': 'Optional[List[StrictStr]]',
+        'accessCode': 'Optional[SecretString]',
+        'trackerId': 'Optional[CanonicalUuid]',
+        'insuredFor': 'Optional[DecimalStr]',
+        'walkTime': 'Optional[ProtobufDuration]',
+        'pawPrint': 'Optional[Base64Bytes]',
+        'motto': 'Optional[StrictStr]',
+        'keeper': 'Optional[Union[PetKeeperUpdate, PetKeeperUpdateDict]]',
+        'listed': 'Optional[StrictBool]',
+        'treat': 'Optional[PetTreatUpdate]',
+        'notes': 'Optional[object]',
+        'kennel': 'Optional[Union[PetKennelUpdate, PetKennelUpdateDict]]',
     },
     total=False,
 )

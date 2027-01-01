@@ -16,7 +16,7 @@ defmodule PetstoreClient.Models.DossierLifetime do
 
   @type t :: %__MODULE__{
           seconds: PetstoreClient.Models.DossierSeconds.t() | nil,
-          channels: [:portal | :event | :courier] | nil
+          channels: [:"portal" | :"event" | :"courier"] | nil
         }
 
   defstruct [
@@ -97,4 +97,5 @@ defmodule PetstoreClient.Models.DossierLifetime do
       channels: "[Enum<portal=portal,event=event,courier=courier>]"
     }
   end
+
 end

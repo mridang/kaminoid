@@ -18,32 +18,28 @@ defmodule PetstoreClient.Models.UploadPetDocumentRequest do
     @moduledoc "Allowed values of UploadPetDocumentRequest.documentType"
 
     @typedoc "One of the allowed enum atoms for UploadPetDocumentRequest.documentType."
-    @type t :: :health_certificate | :vaccination_record | :microchip_record
+    @type t :: :"health_certificate" | :"vaccination_record" | :"microchip_record"
 
     @doc "Represents the value \"health_certificate\"."
-    def health_certificate, do: :health_certificate
+    def health_certificate, do: :"health_certificate"
 
     @doc "Represents the value \"vaccination_record\"."
-    def vaccination_record, do: :vaccination_record
+    def vaccination_record, do: :"vaccination_record"
 
     @doc "Represents the value \"microchip_record\"."
-    def microchip_record, do: :microchip_record
+    def microchip_record, do: :"microchip_record"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
     def all_values do
-      [
-        __MODULE__.health_certificate(),
-        __MODULE__.vaccination_record(),
-        __MODULE__.microchip_record()
-      ]
+      [__MODULE__.health_certificate(), __MODULE__.vaccination_record(), __MODULE__.microchip_record()]
     end
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:health_certificate), do: "health_certificate"
-    def value(:vaccination_record), do: "vaccination_record"
-    def value(:microchip_record), do: "microchip_record"
+    def value(:"health_certificate"), do: "health_certificate"
+    def value(:"vaccination_record"), do: "vaccination_record"
+    def value(:"microchip_record"), do: "microchip_record"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -51,9 +47,9 @@ defmodule PetstoreClient.Models.UploadPetDocumentRequest do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("health_certificate"), do: :health_certificate
-    def from_value("vaccination_record"), do: :vaccination_record
-    def from_value("microchip_record"), do: :microchip_record
+    def from_value("health_certificate"), do: :"health_certificate"
+    def from_value("vaccination_record"), do: :"vaccination_record"
+    def from_value("microchip_record"), do: :"microchip_record"
     def from_value(value), do: {:error, value}
   end
 
@@ -161,8 +157,7 @@ defmodule PetstoreClient.Models.UploadPetDocumentRequest do
   def openapi_types do
     %{
       file: "binary()",
-      document_type:
-        "Enum<health_certificate=health_certificate,vaccination_record=vaccination_record,microchip_record=microchip_record>",
+      document_type: "Enum<health_certificate=health_certificate,vaccination_record=vaccination_record,microchip_record=microchip_record>",
       notes: "String.t()",
       is_primary: "boolean()",
       page_count: "integer()",
@@ -170,4 +165,5 @@ defmodule PetstoreClient.Models.UploadPetDocumentRequest do
       swatch: "Swatch"
     }
   end
+
 end

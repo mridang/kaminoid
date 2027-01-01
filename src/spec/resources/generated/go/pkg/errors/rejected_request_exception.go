@@ -61,7 +61,7 @@ func buildRejectedRequestException(method, path string, statusCode int, headers 
 	}
 	base := newApiErrorBase(statusCode, headers, body, messageField, description)
 	base.errorBody = &decoded
-	typed := &RejectedRequestException{ClientException: newClientExceptionFromBase(base), body: &decoded}
+	typed := &RejectedRequestException{ ClientException: newClientExceptionFromBase(base), body: &decoded}
 	typed.AttachRequest(method, path)
 	return typed
 }

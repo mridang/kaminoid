@@ -42,9 +42,7 @@ class GetMemoResponseHeaders(
             GetMemoResponseHeaders(
                 xRevision = header(headers, "X-Revision")?.let { parseInteger("X-Revision", it) },
                 xLabels =
-                    headers
-                        .getAll("X-Labels")
-                        .takeIf { it.isNotEmpty() }
+                    headers.getAll("X-Labels").takeIf { it.isNotEmpty() }
                         ?.flatMap { it.split(',') }
                         ?.map { it.trim() },
                 xArchived = header(headers, "X-Archived")?.let { parseBoolean("X-Archived", it) },
@@ -72,8 +70,7 @@ class GetMemoResponseHeaders(
             value: String,
         ): OffsetDateTime =
             try {
-                com.example.petstore.ObjectSerializer
-                    .parseDateTime(value)
+                com.example.petstore.ObjectSerializer.parseDateTime(value)
             } catch (e: DateTimeParseException) {
                 throw SerializationException("Response header '$name' is not a valid date-time: '$value'", e)
             }

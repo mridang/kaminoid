@@ -19,7 +19,9 @@ pub struct ModelResult {
 impl ModelResult {
     /// Creates a new ModelResult instance with required parameters.
     pub fn new() -> Self {
-        Self { ok: None }
+        Self {
+            ok: None,
+        }
     }
 
     /// Returns this value with `ok` replaced, every other field kept.

@@ -9,26 +9,23 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Optional, Protocol
+from typing import Any, Dict, List, Mapping, Optional, Protocol
+from pydantic import AwareDatetime, StrictBool, StrictFloat, StrictStr
 
 from petstore_client.models.document_shapes import DocumentShapes
 from petstore_client.byte_stream import ByteStream
 
 from ..api_client import ApiClient
 from ..api_result import ApiResult
-from ..operation_metadata import (
-    OperationMetadata,
-    operation_details as _operation_details,
-)
+from ..operation_metadata import OperationMetadata, SecurityRequirement, operation_details as _operation_details
 from ..configuration import Configuration
 from ..built_request import BuiltRequest
-from .base_api import BaseApi, _ApiCall
+from .base_api import BaseApi, _ApiCall, _is_valid_cookie_value
 from .base_api import NO_AUTH
 from ..value_serializer import ValueSerializer
 from ..auth.authenticator import Authenticator
 from ..errors import ApiException
 from .options.search_documents_options import SearchDocumentsOptions
-
 
 class DocumentsApiProtocol(Protocol):
     """The contract of :class:`DocumentsApi`: every operation of the Documents API group and its
@@ -48,7 +45,7 @@ class DocumentsApiProtocol(Protocol):
     async def search_documents_with_http_info(
         self,
         options: Optional[SearchDocumentsOptions] = None,
-    ) -> "ApiResult[DocumentShapes]":
+    ) -> 'ApiResult[DocumentShapes]':
         """The ``search_documents`` operation with its status code, headers and body.
         Tags: documents
         """
@@ -72,9 +69,9 @@ class DocumentsApiProtocol(Protocol):
         """
         ...
 
-
 class DocumentsApi(BaseApi):
-    r"""DocumentsApi provides methods for the Documents API group."""
+    r"""DocumentsApi provides methods for the Documents API group.
+    """
 
     def __init__(
         self,
@@ -93,7 +90,7 @@ class DocumentsApi(BaseApi):
         summary="",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_search_documents_operation)
@@ -118,7 +115,7 @@ class DocumentsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for search_documents but received none",
+                message='Expected a response body for search_documents but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -128,7 +125,7 @@ class DocumentsApi(BaseApi):
     async def search_documents_with_http_info(
         self,
         options: Optional[SearchDocumentsOptions] = None,
-    ) -> "ApiResult[DocumentShapes]":
+    ) -> 'ApiResult[DocumentShapes]':
         """The search_documents operation, with its status code, headers and body.
         Tags: documents
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -145,39 +142,23 @@ class DocumentsApi(BaseApi):
         options: Optional[SearchDocumentsOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``search_documents`` and describe its call."""
-        path = "/search/documents"
+        path = '/search/documents'
         query_params: Dict[str, Any] = {}
         if options is not None and options.content_types is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "contentTypes",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "contentTypes",
-                            options.content_types,
-                            "query",
-                            "array",
-                            "csv",
-                            "form",
-                            False,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('contentTypes', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('contentTypes', options.content_types, 'query', 'array', 'csv', 'form', False), False)))
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "DocumentShapes",
+            ['application/json'],
+            'application/json',
+            'DocumentShapes',
             auth=NO_AUTH,
-            operation_name="search_documents",
+            operation_name='search_documents',
             metadata=self._search_documents_operation,
             request_options=options,
         )

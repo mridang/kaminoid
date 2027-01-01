@@ -13,9 +13,9 @@ use crate::api_http_response::ResponseHeaders;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::errors::api_exception::{ApiErrorInfo, ApiException};
-use crate::errors::ClientException;
+use crate::errors::api_exception::{ApiException, ApiErrorInfo};
 use crate::errors::NotFoundException;
+use crate::errors::ClientException;
 use crate::models::MemberNotFound;
 
 /// Error for a response whose body is a [`MemberNotFound`], declared under HTTP
@@ -55,14 +55,7 @@ impl MemberNotFoundException {
         request_method: Option<&str>,
         request_path: Option<&str>,
     ) -> Box<dyn std::error::Error + Send + Sync> {
-        Self::from_described_response(
-            status_code,
-            headers,
-            body,
-            request_method,
-            request_path,
-            None,
-        )
+        Self::from_described_response(status_code, headers, body, request_method, request_path, None)
     }
 
     /// As [`from_error_response`](Self::from_error_response), with the description the
@@ -89,15 +82,12 @@ impl MemberNotFoundException {
         if body.is_empty() {
             return ApiException::status_error(base);
         }
-        let error_body =
-            match crate::object_serializer::deserialize::<MemberNotFound>(body.as_bytes()) {
-                Ok(Some(decoded)) => decoded,
-                Ok(None) => return ApiException::status_error(base),
-                Err(cause) => return ApiException::status_error(base.with_cause(Arc::new(cause))),
-            };
-        let status_error: Option<NotFoundException> = ClientException::try_from(base.clone())
-            .ok()
-            .and_then(|client_error| NotFoundException::try_from(client_error).ok());
+        let error_body = match crate::object_serializer::deserialize::<MemberNotFound>(body.as_bytes()) {
+            Ok(Some(decoded)) => decoded,
+            Ok(None) => return ApiException::status_error(base),
+            Err(cause) => return ApiException::status_error(base.with_cause(Arc::new(cause))),
+        };
+        let status_error: Option<NotFoundException> = ClientException::try_from(base.clone()).ok().and_then(|client_error| NotFoundException::try_from(client_error).ok());
         match status_error {
             Some(status_error) => Box::new(Self {
                 status_error,

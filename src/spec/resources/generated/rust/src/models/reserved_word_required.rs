@@ -20,8 +20,11 @@ pub struct ReservedWordRequired {
 
 impl ReservedWordRequired {
     /// Creates a new ReservedWordRequired instance with required parameters.
-    pub fn new(r#type: String, event: String) -> Self {
-        Self { r#type, event }
+    pub fn new(r#type: String, event: String, ) -> Self {
+        Self {
+            r#type,
+            event,
+        }
     }
 
     /// Returns this value with `r#type` replaced, every other field kept.

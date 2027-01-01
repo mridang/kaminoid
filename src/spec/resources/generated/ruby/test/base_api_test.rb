@@ -730,7 +730,7 @@ describe Petstore::Client::Api::BaseApi do
   it 'an application json response is parsed to an object' do
     client = FixedResponseApiClient.new(
       Petstore::Client::ApiHttpResponse.new(status_code: 200, body: '{"id":1,"name":"Dogs"}',
-                                            headers: { 'Content-Type' => 'application/json' })
+                                          headers: { 'Content-Type' => 'application/json' })
     )
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
     test_api = TestableApi.new(client, config)
@@ -854,7 +854,7 @@ describe Petstore::Client::Api::BaseApi do
   # bhv: misc265
   it 'a redirect to a non HTTP scheme surfaces as an API error carrying the redirect status' do
     response = Petstore::Client::ApiHttpResponse.new(status_code: 302, body: '',
-                                                     headers: { 'location' => 'ftp://example.com/x' })
+                                                   headers: { 'location' => 'ftp://example.com/x' })
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
     test_api = TestableApi.new(FixedResponseApiClient.new(response), config)
     err = assert_raises(Petstore::Client::Errors::ApiException) do
@@ -1198,7 +1198,7 @@ describe Petstore::Client::Api::BaseApi do
     refute client.captured_headers.key?('Cookie'),
            'security:[] op must not carry an auth cookie from the client authenticator'
     _(client.captured_url).wont_include 'api_key',
-                                        "security:[] op must not carry an api-key query param, got: #{client.captured_url}"
+      "security:[] op must not carry an api-key query param, got: #{client.captured_url}"
   end
 
   # INHERITED GLOBAL SECURITY — get_pet_by_id declares no security of its own, so
@@ -1377,7 +1377,7 @@ describe Petstore::Client::Api::BaseApi do
       # Response deserialization may fail; we only care about the captured URL
     end
     _(client.captured_url).wont_include 'status=',
-                                        "Expected no status param when options is nil, got: #{client.captured_url}"
+      "Expected no status param when options is nil, got: #{client.captured_url}"
   end
 
   # bhv: options002
@@ -1391,7 +1391,7 @@ describe Petstore::Client::Api::BaseApi do
       # Response deserialization may fail; we only care about the captured URL
     end
     _(client.captured_url).wont_include 'status=',
-                                        "Expected no status param when options is nil, got: #{client.captured_url}"
+      "Expected no status param when options is nil, got: #{client.captured_url}"
   end
 
   # bhv: serializationwire001
@@ -2049,7 +2049,7 @@ describe Petstore::Client::Api::BaseApi do
   it 'a call returning the full response keeps the status code and decodes the bodys union type' do
     client = FixedResponseApiClient.new(
       Petstore::Client::ApiHttpResponse.new(status_code: 201, body: '{"foodType":"dry","weightKg":2.5}',
-                                            headers: { 'content-type' => 'application/json' })
+                                          headers: { 'content-type' => 'application/json' })
     )
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
     test_api = TestableApi.new(client, config)
@@ -2279,7 +2279,7 @@ describe Petstore::Client::Api::BaseApi do
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
     test_api = TestableApi.new(client, config)
 
-    _(lambda do
+    _(-> do
       filter = Petstore::Client::ObjectSerializer.serialize({ 'nested' => { 'deep' => Float::NAN } })
       test_api.call('GET', '/test/echo', { 'filter' => filter }, {}, nil,
                     ['application/json'], 'application/json', nil)
@@ -2958,7 +2958,7 @@ describe Petstore::Client::Api::BaseApi do
     end
 
     _(keys_of.call(:post, Petstore::Client::TransportOptions.builder)).must_be_empty
-    %w[GET HEAD OPTIONS TRACE].each_case do |method|
+    %w[GET HEAD OPTIONS TRACE ].each_case do |method|
       _(keys_of.call(method.downcase.to_sym, keyed_options)).must_be_empty
     end
     %i[post put patch delete].each_case do |method|
@@ -3787,29 +3787,29 @@ data: b
     # bhv: challenge001
     it 'a challenge header is read the same way by every SDK and a malformed one never fails' do
       cases = {} # : Hash[String, String]
-      cases['Bearer error="insufficient_user_authentication", error_description="Sign in again", acr_values="urn:mfa urn:hardware", max_age="300"'] = 'Bearer|-|insufficient_user_authentication|Sign in again|-|urn:mfa urn:hardware|300'
-      cases['Bearer realm="orders", error="insufficient_scope", scope="orders:read orders:write"'] = 'Bearer|orders|insufficient_scope|-|orders:read orders:write|-|-'
-      cases['Bearer realm=orders, error=invalid_token, max_age=60'] = 'Bearer|orders|invalid_token|-|-|-|60'
-      cases['bEaReR ERROR="insufficient_scope", Scope="a"'] = 'bEaReR|-|insufficient_scope|-|a|-|-'
-      cases['Basic realm="files", Bearer error="insufficient_scope", scope="a"'] = 'Basic|files|-|-|-|-|-;Bearer|-|insufficient_scope|-|a|-|-'
-      cases['Negotiate, Basic realm="files"'] = 'Negotiate|-|-|-|-|-|-;Basic|files|-|-|-|-|-'
-      cases['Negotiate YIIB/a+b==, Bearer error="invalid_token"'] = 'Negotiate|-|-|-|-|-|-;Bearer|-|invalid_token|-|-|-|-'
-      cases['Bearer realm="a \"quoted\" name, with a comma", error="invalid_token"'] = 'Bearer|a "quoted" name, with a comma|invalid_token|-|-|-|-'
-      cases['Bearer realm = "spaced" ,, error = invalid_token'] = 'Bearer|spaced|invalid_token|-|-|-|-'
-      cases['Bearer realm="no commas" error="invalid_token" scope="a b"'] = 'Bearer|no commas|invalid_token|-|a b|-|-'
-      cases['Bearer error="first", error="second"'] = 'Bearer|-|first|-|-|-|-'
-      cases['Bearer error="", scope="a"'] = 'Bearer|-||-|a|-|-'
-      cases['Bearer max_age="soon"'] = 'Bearer|-|-|-|-|-|-'
-      cases['Bearer max_age="-1"'] = 'Bearer|-|-|-|-|-|-'
-      cases['Bearer max_age="4000000000"'] = 'Bearer|-|-|-|-|-|-'
-      cases['Bearer error="never closed, scope=a'] = 'Bearer|-|never closed, scope=a|-|-|-|-'
-      cases['Bearer error="ends with a backslash\\'] = 'Bearer|-|ends with a backslash\\|-|-|-|-'
-      cases['Bearer @ error="invalid_token"'] = 'Bearer|-|invalid_token|-|-|-|-'
-      cases['error="no scheme", Bearer scope="a"'] = 'Bearer|-|-|-|a|-|-'
-      cases['="stray", Bearer scope="a"'] = 'Bearer|-|-|-|a|-|-'
-      cases['Bearer'] = 'Bearer|-|-|-|-|-|-'
-      cases[' , ,'] = ''
-      cases[''] = ''
+      cases["Bearer error=\"insufficient_user_authentication\", error_description=\"Sign in again\", acr_values=\"urn:mfa urn:hardware\", max_age=\"300\""] = "Bearer|-|insufficient_user_authentication|Sign in again|-|urn:mfa urn:hardware|300"
+      cases["Bearer realm=\"orders\", error=\"insufficient_scope\", scope=\"orders:read orders:write\""] = "Bearer|orders|insufficient_scope|-|orders:read orders:write|-|-"
+      cases["Bearer realm=orders, error=invalid_token, max_age=60"] = "Bearer|orders|invalid_token|-|-|-|60"
+      cases["bEaReR ERROR=\"insufficient_scope\", Scope=\"a\""] = "bEaReR|-|insufficient_scope|-|a|-|-"
+      cases["Basic realm=\"files\", Bearer error=\"insufficient_scope\", scope=\"a\""] = "Basic|files|-|-|-|-|-;Bearer|-|insufficient_scope|-|a|-|-"
+      cases["Negotiate, Basic realm=\"files\""] = "Negotiate|-|-|-|-|-|-;Basic|files|-|-|-|-|-"
+      cases["Negotiate YIIB/a+b==, Bearer error=\"invalid_token\""] = "Negotiate|-|-|-|-|-|-;Bearer|-|invalid_token|-|-|-|-"
+      cases["Bearer realm=\"a \\\"quoted\\\" name, with a comma\", error=\"invalid_token\""] = "Bearer|a \"quoted\" name, with a comma|invalid_token|-|-|-|-"
+      cases["Bearer realm = \"spaced\" ,, error = invalid_token"] = "Bearer|spaced|invalid_token|-|-|-|-"
+      cases["Bearer realm=\"no commas\" error=\"invalid_token\" scope=\"a b\""] = "Bearer|no commas|invalid_token|-|a b|-|-"
+      cases["Bearer error=\"first\", error=\"second\""] = "Bearer|-|first|-|-|-|-"
+      cases["Bearer error=\"\", scope=\"a\""] = "Bearer|-||-|a|-|-"
+      cases["Bearer max_age=\"soon\""] = "Bearer|-|-|-|-|-|-"
+      cases["Bearer max_age=\"-1\""] = "Bearer|-|-|-|-|-|-"
+      cases["Bearer max_age=\"4000000000\""] = "Bearer|-|-|-|-|-|-"
+      cases["Bearer error=\"never closed, scope=a"] = "Bearer|-|never closed, scope=a|-|-|-|-"
+      cases["Bearer error=\"ends with a backslash\\"] = "Bearer|-|ends with a backslash\\|-|-|-|-"
+      cases["Bearer @ error=\"invalid_token\""] = "Bearer|-|invalid_token|-|-|-|-"
+      cases["error=\"no scheme\", Bearer scope=\"a\""] = "Bearer|-|-|-|a|-|-"
+      cases["=\"stray\", Bearer scope=\"a\""] = "Bearer|-|-|-|a|-|-"
+      cases["Bearer"] = "Bearer|-|-|-|-|-|-"
+      cases[" , ,"] = ""
+      cases[""] = ""
       cases.each_case do |header, expected|
         read = Petstore::Client::Auth::AuthenticationChallenge.parse(header).map do |challenge|
           _(challenge.raw_header).must_equal header

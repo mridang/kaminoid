@@ -49,7 +49,8 @@ func (o Network) WithoutName() Network {
 
 // NewNetwork creates a new Network instance.
 func NewNetwork() *Network {
-	return &Network{}
+	return &Network{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

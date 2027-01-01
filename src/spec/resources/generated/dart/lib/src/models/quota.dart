@@ -21,37 +21,22 @@ class Quota {
 
   final Map<String, QuotaRolesValue>? roles;
 
-  const Quota({this.rate, this.history = const <Quota>[], this.roles});
+  const Quota({
+    this.rate,
+    this.history = const <Quota>[],
+    this.roles,
+  });
 
   /// Creates a [Quota] from a JSON map.
   factory Quota.fromJson(Map<String, dynamic> json) {
     try {
-      return Quota(
-        rate: decodeAt('rate', () => readDoubleOrNull(json['rate'])),
-        /* A schema `default` fills in only when the key is OMITTED; an explicit
+    return Quota(
+      rate: decodeAt('rate', () => readDoubleOrNull(json['rate'])),
+      /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-        history: json.containsKey('history')
-            ? decodeAt(
-                'history',
-                () => json['history'] != null
-                    ? deserializeArray(
-                        json['history'] as List,
-                        (Object? e) =>
-                            Quota.fromJson(e as Map<String, dynamic>),
-                      )
-                    : null,
-              )
-            : const <Quota>[],
-        roles: decodeAt(
-          'roles',
-          () => json['roles'] != null
-              ? deserializeMap(
-                  json['roles'] as Map<String, dynamic>,
-                  (Object? e) => QuotaRolesValue.fromJson(e as String),
-                )
-              : null,
-        ),
-      );
+      history: json.containsKey('history') ? decodeAt('history', () => json['history'] != null ? deserializeArray(json['history'] as List, (Object? e) => Quota.fromJson(e as Map<String, dynamic>)) : null) : const <Quota>[],
+      roles: decodeAt('roles', () => json['roles'] != null ? deserializeMap(json['roles'] as Map<String, dynamic>, (Object? e) => QuotaRolesValue.fromJson(e as String)) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Quota', e);
     }
@@ -64,10 +49,7 @@ class Quota {
       json['rate'] = rate;
     }
     if (history != null) {
-      json['history'] = wireListOrNull(
-        history,
-        history?.map((e) => e.toJson()),
-      );
+      json['history'] = wireListOrNull(history, history?.map((e) => e.toJson()));
     }
     if (roles != null) {
       json['roles'] = wireValue(roles);
@@ -111,11 +93,7 @@ class Quota {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    rate,
-    const DeepCollectionEquality().hash(history),
-    const DeepCollectionEquality().hash(roles),
-  ]);
+  int get hashCode => Object.hashAll([rate, const DeepCollectionEquality().hash(history), const DeepCollectionEquality().hash(roles)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

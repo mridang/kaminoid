@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -18,6 +17,7 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 /** Order. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Order.Builder.class)
 public class Order {
 
@@ -101,12 +101,16 @@ public class Order {
   @Nullable
   public final Integer quantity;
 
-  /** The {@code trackingId} property. */
+  /**
+   * The {@code trackingId} property.
+   */
   @JsonProperty("trackingId")
   @Nullable
   public final UUID trackingId;
 
-  /** The {@code shipDate} property. */
+  /**
+   * The {@code shipDate} property.
+   */
   @JsonProperty("shipDate")
   @Nullable
   public final OffsetDateTime shipDate;
@@ -120,7 +124,9 @@ public class Order {
   @Nullable
   public final StatusEnum status;
 
-  /** The {@code complete} property. */
+  /**
+   * The {@code complete} property.
+   */
   @JsonProperty("complete")
   @Nullable
   public final Boolean complete;
@@ -135,13 +141,20 @@ public class Order {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Order(Builder builder) {
     builder.requireNullableProperties();
-    this.id = builder.id;
-    this.petId = builder.petId;
-    this.quantity = builder.quantity;
-    this.trackingId = builder.trackingId;
-    this.shipDate = builder.shipDate;
-    this.status = builder.status;
-    this.complete = builder.complete;
+    this.id =
+        builder.id;
+    this.petId =
+        builder.petId;
+    this.quantity =
+        builder.quantity;
+    this.trackingId =
+        builder.trackingId;
+    this.shipDate =
+        builder.shipDate;
+    this.status =
+        builder.status;
+    this.complete =
+        builder.complete;
   }
 
   /**
@@ -154,8 +167,8 @@ public class Order {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -275,7 +288,8 @@ public class Order {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -302,13 +316,7 @@ public class Order {
     if (!(o instanceof Order other)) {
       return false;
     }
-    return java.util.Objects.equals(this.id, other.id)
-        && java.util.Objects.equals(this.petId, other.petId)
-        && java.util.Objects.equals(this.quantity, other.quantity)
-        && java.util.Objects.equals(this.trackingId, other.trackingId)
-        && java.util.Objects.equals(this.shipDate, other.shipDate)
-        && java.util.Objects.equals(this.status, other.status)
-        && java.util.Objects.equals(this.complete, other.complete);
+    return java.util.Objects.equals(this.id, other.id) && java.util.Objects.equals(this.petId, other.petId) && java.util.Objects.equals(this.quantity, other.quantity) && java.util.Objects.equals(this.trackingId, other.trackingId) && java.util.Objects.equals(this.shipDate, other.shipDate) && java.util.Objects.equals(this.status, other.status) && java.util.Objects.equals(this.complete, other.complete);
   }
 
   @Override

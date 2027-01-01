@@ -12,9 +12,8 @@ from typing import Any, Generic, List, Optional, TypeVar
 
 from petstore_client.api_result import ApiResult
 
-T = TypeVar("T")
-C = TypeVar("C")
-
+T = TypeVar('T')
+C = TypeVar('C')
 
 @dataclass(frozen=True)
 class Page(Generic[T, C]):
@@ -29,12 +28,12 @@ class Page(Generic[T, C]):
 
     items: List[T]
     next_cursor: Optional[C]
-    result: "ApiResult[Any]"
+    result: 'ApiResult[Any]'
 
     def __post_init__(self) -> None:
         # Take a copy so the page cannot be changed after it was built.
-        object.__setattr__(self, "items", list(self.items))
+        object.__setattr__(self, 'items', list(self.items))
 
     def __repr__(self) -> str:
         """Shows how many items the page holds and its status, never the items or the body."""
-        return f"Page(items={len(self.items)}, status_code={self.result.status_code})"
+        return f'Page(items={len(self.items)}, status_code={self.result.status_code})'

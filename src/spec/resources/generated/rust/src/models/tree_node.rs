@@ -20,8 +20,11 @@ pub struct TreeNode {
 
 impl TreeNode {
     /// Creates a new TreeNode instance with required parameters.
-    pub fn new(value: String) -> Self {
-        Self { value, child: None }
+    pub fn new(value: String, ) -> Self {
+        Self {
+            value,
+            child: None,
+        }
     }
 
     /// Returns this value with `value` replaced, every other field kept.

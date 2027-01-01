@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -19,82 +18,83 @@ import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 
 /**
- * Selects {@code Accept} and {@code Content-Type} headers for API requests based on the MIME types
- * declared in the OpenAPI specification.
+ * Selects {@code Accept} and {@code Content-Type} headers for API requests based on the MIME
+ * types declared in the OpenAPI specification.
  */
 final class HeaderSelector {
 
-  /** Creates a new header selector. */
-  public HeaderSelector() {}
+    /** Creates a new header selector. */
+    public HeaderSelector() {}
 
-  private static final Pattern JSON_MIME_PATTERN =
-      Pattern.compile(
-          "^application/(json|[\\w!#$&.+\\-^_]+\\+json)\\s*(;|$)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern JSON_MIME_PATTERN =
+            Pattern.compile(
+                    "^application/(json|[\\w!#$&.+\\-^_]+\\+json)\\s*(;|$)",
+                    Pattern.CASE_INSENSITIVE);
 
-  /**
-   * Select headers for an API request.
-   *
-   * @param accept array of acceptable MIME types for the response
-   * @param contentType the Content-Type for the request body
-   * @param isMultipart whether this is a multipart request
-   * @return map of header names to values
-   */
-  public Map<String, String> selectHeaders(
-      @Nullable String[] accept, @Nullable String contentType, boolean isMultipart) {
-    Map<String, String> headers = new HashMap<>();
+    /**
+     * Select headers for an API request.
+     *
+     * @param accept       array of acceptable MIME types for the response
+     * @param contentType  the Content-Type for the request body
+     * @param isMultipart  whether this is a multipart request
+     * @return map of header names to values
+     */
+    public Map<String, String> selectHeaders(
+            @Nullable String[] accept, @Nullable String contentType, boolean isMultipart) {
+        Map<String, String> headers = new HashMap<>();
 
-    String acceptHeader = selectAcceptHeader(accept);
-    if (!acceptHeader.isEmpty()) {
-      headers.put("Accept", acceptHeader);
+        String acceptHeader = selectAcceptHeader(accept);
+        if (!acceptHeader.isEmpty()) {
+            headers.put("Accept", acceptHeader);
+        }
+
+        if (!isMultipart) {
+            if (contentType == null || contentType.isEmpty()) {
+                contentType = "application/json";
+            }
+            headers.put("Content-Type", contentType);
+        }
+
+        return headers;
     }
 
-    if (!isMultipart) {
-      if (contentType == null || contentType.isEmpty()) {
-        contentType = "application/json";
-      }
-      headers.put("Content-Type", contentType);
+    /**
+     * Return the header 'Accept' based on an array of Accept provided.
+     *
+     * <p>Null and blank entries are removed and the remaining media types are joined, in their
+     * original declaration order, with ", " (comma followed by a single space). No quality weights
+     * are added and no reordering is performed.
+     *
+     * @param accept Array of acceptable media types
+     * @return the Accept header value, or an empty string if there is nothing to send
+     */
+    String selectAcceptHeader(@Nullable String[] accept) {
+        if (accept == null) {
+            return "";
+        }
+
+        List<String> filteredAccept =
+                Arrays.stream(accept)
+                        .filter(s -> s != null && !s.trim().isEmpty())
+                        .collect(Collectors.toList());
+
+        if (filteredAccept.isEmpty()) {
+            return "";
+        }
+
+        return String.join(", ", filteredAccept);
     }
 
-    return headers;
-  }
-
-  /**
-   * Return the header 'Accept' based on an array of Accept provided.
-   *
-   * <p>Null and blank entries are removed and the remaining media types are joined, in their
-   * original declaration order, with ", " (comma followed by a single space). No quality weights
-   * are added and no reordering is performed.
-   *
-   * @param accept Array of acceptable media types
-   * @return the Accept header value, or an empty string if there is nothing to send
-   */
-  String selectAcceptHeader(@Nullable String[] accept) {
-    if (accept == null) {
-      return "";
+    /**
+     * Detects whether a string contains a valid JSON mime type.
+     *
+     * @param searchString the MIME type string to check
+     * @return true if the string represents a JSON MIME type
+     */
+    public boolean isJsonMime(@Nullable String searchString) {
+        if (searchString == null) {
+            return false;
+        }
+        return JSON_MIME_PATTERN.matcher(searchString).find();
     }
-
-    List<String> filteredAccept =
-        Arrays.stream(accept)
-            .filter(s -> s != null && !s.trim().isEmpty())
-            .collect(Collectors.toList());
-
-    if (filteredAccept.isEmpty()) {
-      return "";
-    }
-
-    return String.join(", ", filteredAccept);
-  }
-
-  /**
-   * Detects whether a string contains a valid JSON mime type.
-   *
-   * @param searchString the MIME type string to check
-   * @return true if the string represents a JSON MIME type
-   */
-  public boolean isJsonMime(@Nullable String searchString) {
-    if (searchString == null) {
-      return false;
-    }
-    return JSON_MIME_PATTERN.matcher(searchString).find();
-  }
 }

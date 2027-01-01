@@ -19,8 +19,8 @@ defmodule PetstoreClient.Models.TreatmentChoice do
   @spec openapi_one_of() :: [atom(), ...]
   def openapi_one_of do
     [
-      :Medication,
-      :Surgery
+      :"Medication",
+      :"Surgery"
     ]
   end
 
@@ -28,8 +28,7 @@ defmodule PetstoreClient.Models.TreatmentChoice do
   Wraps a `Medication` as a `TreatmentChoice`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_medication(PetstoreClient.Models.Medication.t()) ::
-          PetstoreClient.Models.Medication.t()
+  @spec from_medication(PetstoreClient.Models.Medication.t()) :: PetstoreClient.Models.Medication.t()
   def from_medication(%{__struct__: PetstoreClient.Models.Medication} = value), do: value
 
   def from_medication(value) do
@@ -93,16 +92,12 @@ defmodule PetstoreClient.Models.TreatmentChoice do
       end)
 
     cond do
-      not is_nil(result) ->
-        result
-
-      :AnyType in openapi_one_of() ->
-        data
-
+      not is_nil(result) -> result
+      :AnyType in openapi_one_of() -> data
       true ->
         # Raise on union no-match (see comment above).
         raise PetstoreClient.Errors.SerializationException,
-          message: "JSON did not match any schema in the TreatmentChoice oneOf union"
+              message: "JSON did not match any schema in the TreatmentChoice oneOf union"
     end
   end
 
@@ -145,4 +140,5 @@ defmodule PetstoreClient.Models.TreatmentChoice do
 
   defp encode_byte_variant(value),
     do: PetstoreClient.ObjectSerializer.sanitize_for_serialization(value)
+
 end

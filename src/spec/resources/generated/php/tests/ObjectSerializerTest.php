@@ -66,6 +66,7 @@ test('a tuple property with a missing or an extra or a mistyped item is refused'
 test('a tuple declared inline in a property keeps its order and round trips', function (): void {
     /** @var Letter $letter */
     $letter = ObjectSerializer::deserialize('{"kind":"letter","route":["depot",3]}', Letter::class);
+    \assert($letter instanceof Letter);
 
     expect($letter->route?->toArray())->toBe(['depot', 3]);
     expect(ObjectSerializer::serialize($letter))->toContain('"route":["depot",3]');
@@ -177,6 +178,7 @@ test('a UUID string decodes to a UUID', function (): void {
     $result = ObjectSerializer::deserialize($json, \Symfony\Component\Uid\Uuid::class);
     \assert($result instanceof \Symfony\Component\Uid\Uuid);
     expect($result)->toBeInstanceOf(\Symfony\Component\Uid\Uuid::class);
+    assert($result instanceof \Symfony\Component\Uid\Uuid);
     expect($result->toRfc4122())->toBe('550e8400-e29b-41d4-a716-446655440000');
 })->group('serializationobject065');
 
@@ -192,12 +194,14 @@ test('UUID round trip preserves identity', function (): void {
     $back = ObjectSerializer::deserialize(ObjectSerializer::serialize($uuid), \Symfony\Component\Uid\Uuid::class);
     \assert($back instanceof \Symfony\Component\Uid\Uuid);
     expect($back)->toBeInstanceOf(\Symfony\Component\Uid\Uuid::class);
+    assert($back instanceof \Symfony\Component\Uid\Uuid);
     expect($back->equals($uuid))->toBeTrue();
 })->group('serializationobject176');
 
 test('a uuid property is written lowercase and decoded from uppercase', function (): void {
     /** @var Order $order */
     $order = ObjectSerializer::deserialize('{"trackingId":"123E4567-E89B-12D3-A456-426614174000"}', Order::class);
+    \assert($order instanceof Order);
 
     expect($order->trackingId)->toBeInstanceOf(\Symfony\Component\Uid\Uuid::class);
     expect(ObjectSerializer::serialize($order))->toContain('"trackingId":"123e4567-e89b-12d3-a456-426614174000"');
@@ -219,6 +223,7 @@ test('models named Error and Result nest and round trip', function (): void {
     expect($json)->toContain('"outcome":{"ok":true}');
     /** @var EdgeCases $back */
     $back = ObjectSerializer::deserialize($json, EdgeCases::class);
+    \assert($back instanceof EdgeCases);
     expect($back->lastError)->toBeInstanceOf(\PetstoreClient\Models\Error::class);
     expect($back->lastError?->code)->toBe(500);
     expect($back->lastError?->message)->toBe('boom');
@@ -239,6 +244,7 @@ test('an unknown inline enum value is rejected', function (): void {
         expect($json)->toContain('"phase":"' . $wire . '"');
         /** @var EdgeCases $back */
         $back = ObjectSerializer::deserialize($json, EdgeCases::class);
+        \assert($back instanceof EdgeCases);
         expect($back->phase)->toBe($case);
     }
 
@@ -252,6 +258,7 @@ test('an inline enum round trips its non identifier wire values', function (): v
 
         /** @var EdgeCases $back */
         $back = ObjectSerializer::deserialize($json, EdgeCases::class);
+        \assert($back instanceof EdgeCases);
         expect($back->phase)->toBe($case);
     }
 })->group('serializationobject022');
@@ -259,6 +266,7 @@ test('an inline enum round trips its non identifier wire values', function (): v
 test('deserializes an inline model enum with a known value', function (): void {
     /** @var EdgeCases $model */
     $model = ObjectSerializer::deserialize('{"phase":"on-hold"}', EdgeCases::class);
+    \assert($model instanceof EdgeCases);
 
     expect($model->phase)->toBe(\PetstoreClient\Models\EdgeCasesPhaseEnum::ON_HOLD);
 })->group('serializationobject069');
@@ -272,6 +280,7 @@ test('every Availability member hostile ones included round trips its wire value
     expect($json)->toContain('"availability":' . $wireJson);
     /** @var StockItem $back */
     $back = ObjectSerializer::deserialize($json, StockItem::class);
+    \assert($back instanceof StockItem);
     expect($back->availability)->toBe($case);
 })->group('serializationobject076')->with([
     'apostrophe' => [Availability::OCLOCK, '"o\'clock"'],
@@ -376,7 +385,6 @@ test('float returns string representation', function (): void {
     expect(ObjectSerializer::stringify(3.14))->toBe('3.14');
 })->group('serializationobject078');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a whole number floating point value is written with a decimal point so one is written 1 0', function (float $value, string $expected): void {
     expect(ObjectSerializer::stringify($value))->toBe($expected);
 })->group('serialization036')->with([
@@ -554,7 +562,6 @@ test('a malformed date-time string raises a serialization error', function (): v
         });
 })->group('serializationobject102');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a payload that is not well formed JSON including trailing content fails with a serialization error', function (): void {
     // The native \JsonException must never escape the public entry point.
     try {
@@ -669,6 +676,7 @@ test('a BigDecimal number field serializes as an unquoted JSON number', function
     // And it must survive a round-trip back to a numeric float.
     /** @var Pet $back */
     $back = ObjectSerializer::deserialize($json, Pet::class);
+    \assert($back instanceof Pet);
     expect($back->weightKg)->toBe(1.5);
 })->group('serializationobject171');
 
@@ -677,6 +685,7 @@ test('a kilogram weight survives a serialize and deserialize round trip as a num
 
     /** @var Pet $back */
     $back = ObjectSerializer::deserialize(ObjectSerializer::serialize($pet), Pet::class);
+    \assert($back instanceof Pet);
     expect($back->weightKg)->toBe(2.25);
 })->group('serializationobject177');
 
@@ -710,7 +719,7 @@ test('an empty object serializes without its null fields', function (): void {
      * its null fields. */
     expect(ObjectSerializer::serialize(new \stdClass()))->toBe('{}');
     expect(ObjectSerializer::serialize([]))->toBe('{}');
-    $data = json_decode(ObjectSerializer::serialize(new Category()), true);
+    $data = json_decode(ObjectSerializer::serialize(new Category(id: null, name: null)), true);
     expect($data)->not->toHaveKey('id');
     expect($data)->not->toHaveKey('name');
 })->group('serializationobject188');
@@ -734,6 +743,7 @@ test('deserializes JSON to typed model', function (): void {
     $category = ObjectSerializer::deserialize($json, Category::class);
     \assert($category instanceof Category);
     expect($category)->toBeInstanceOf(Category::class);
+    assert($category instanceof Category);
     expect($category->id)->toBe(1);
     expect($category->name)->toBe('Dogs');
 })->group('serializationobject070');
@@ -749,6 +759,7 @@ test('deserializes a self referential model preserving nesting', function (): vo
     $json = '{"value":"root","child":{"value":"leaf"}}';
     /** @var TreeNode $top */
     $top = ObjectSerializer::deserialize($json, TreeNode::class);
+    \assert($top instanceof TreeNode);
     expect($top)->toBeInstanceOf(TreeNode::class);
     expect($top->value)->toBe('root');
     expect($top->child)->toBeInstanceOf(TreeNode::class);
@@ -771,6 +782,7 @@ test('deserialize strips a leading UTF-8 BOM before parsing into a model', funct
     $category = ObjectSerializer::deserialize($json, Category::class);
     \assert($category instanceof Category);
     expect($category)->toBeInstanceOf(Category::class);
+    assert($category instanceof Category);
     expect($category->id)->toBe(1);
     expect($category->name)->toBe('Dogs');
 })->group('serializationobject060');
@@ -792,6 +804,7 @@ test('deserialize applies schema default for absent field', function (): void {
     $json = '{"id":10,"petId":198772}'; // "status" is absent
     /** @var Order $order */
     $order = ObjectSerializer::deserialize($json, Order::class);
+    \assert($order instanceof Order);
     expect($order)->toBeInstanceOf(Order::class);
     expect($order->status)->toBe(OrderStatusEnum::PLACED);
 })->group('serializationobject053');
@@ -810,13 +823,13 @@ test('applies defaults only for absent fields preserving explicit null', functio
     $json = '{}';
     /** @var Defaults $defaults */
     $defaults = ObjectSerializer::deserialize($json, Defaults::class);
+    \assert($defaults instanceof Defaults);
     expect($defaults)->toBeInstanceOf(Defaults::class);
     expect($defaults->retries)->toBe(3);
     expect($defaults->mode)->toBe(DefaultsModeEnum::MEDIUM);
     expect($defaults->label)->toBe('untitled');
 
     // A default of a format the language types apart from its string is the typed value.
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $formats = ObjectSerializer::serialize(ObjectSerializer::deserialize('{}', \PetstoreClient\Models\FormatDefaults::class));
     expect($formats)->toContain('"identifier":"3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f"');
     expect($formats)->toContain('"alarm":"08:30:15"');
@@ -845,12 +858,10 @@ test('a boolean array or object default applies to an absent property', function
     expect((new Defaults())->swatches->toArray())->toBe([Swatch::RED, Swatch::BLUE]);
     expect(array_map(static fn (\DateTimeInterface $day): string => $day->format('Y-m-d'), $filled->dates->toArray()))
         ->toBe(['2024-01-02', '2024-03-04']);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(array_map(static fn (\DateTimeInterface $stamp): string => $stamp->format('Y-m-d\TH:i:sP'), $filled->stamps->toArray()))
         ->toBe(['2024-01-02T03:04:05+00:00']);
     expect($filled->categories->toArray())->toEqual([new Category(id: 1, name: 'first')]);
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $given = ObjectSerializer::deserialize('{"enabled":false,"tags":["x"],"limits":{"mid":5},"swatches":["green"],"categories":[]}', Defaults::class);
     \assert($given instanceof Defaults);
     expect($given->enabled)->toBeFalse();
@@ -859,14 +870,13 @@ test('a boolean array or object default applies to an absent property', function
     expect($given->swatches->toArray())->toBe([Swatch::GREEN]);
     expect($given->categories->toArray())->toBe([]);
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $dated = ObjectSerializer::deserialize('{"dates":["2024-05-06"],"stamps":["2024-05-06T07:08:09Z"]}', Defaults::class);
     \assert($dated instanceof Defaults);
     expect($dated->dates->first())->toBeInstanceOf(\DateTimeInterface::class);
     expect($dated->stamps->first())->toBeInstanceOf(\DateTimeInterface::class);
 
-    $holder = new readonly class (null) {
-        public function __construct(public ?NativeValues $inner)
+    $holder = new class (null) {
+        public function __construct(public readonly ?NativeValues $inner)
         {
         }
     };
@@ -878,6 +888,7 @@ test('a boolean array or object default applies to an absent property', function
 test('a schema string default is applied as the exact literal quotes and template text included', function (): void {
     /** @var Defaults $defaults */
     $defaults = ObjectSerializer::deserialize('{}', Defaults::class);
+    \assert($defaults instanceof Defaults);
     expect($defaults)->toBeInstanceOf(Defaults::class);
     expect($defaults->greeting)->toBe("it's \"quoted\" \\ back\tslash\nnext \$USD #{x} a*/b");
 })->group('misc122');
@@ -885,7 +896,6 @@ test('a schema string default is applied as the exact literal quotes and templat
 test('an unserializable query content value raises a serialization error before any request', function (): void {
     $cyclic = [];
     $cyclic['self'] = &$cyclic;
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => ObjectSerializer::serialize($cyclic))->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('misc214');
 
@@ -898,6 +908,7 @@ test('an input object with no fields is filled with every declared default value
 test('numeric schema defaults are exact typed values', function (): void {
     /** @var Defaults $defaults */
     $defaults = ObjectSerializer::deserialize('{}', Defaults::class);
+    \assert($defaults instanceof Defaults);
 
     expect($defaults->ratio)->toBe(1.5);
     expect($defaults->scale)->toBe(0.25);
@@ -908,6 +919,7 @@ test('numeric schema defaults are exact typed values', function (): void {
 test('an explicit value on the wire replaces the declared default', function (): void {
     /** @var Defaults $defaults */
     $defaults = ObjectSerializer::deserialize('{"ratio":2.5,"scale":0.5,"weight":3,"ceiling":7}', Defaults::class);
+    \assert($defaults instanceof Defaults);
 
     expect($defaults->ratio)->toBe(2.5);
     expect($defaults->scale)->toBe(0.5);
@@ -919,6 +931,7 @@ test('deserialize preserves an explicit null over the default', function (): voi
     $json = '{"label":null,"retries":7}';
     /** @var Defaults $defaults */
     $defaults = ObjectSerializer::deserialize($json, Defaults::class);
+    \assert($defaults instanceof Defaults);
     expect($defaults)->toBeInstanceOf(Defaults::class);
     // Explicit null is PRESERVED, not replaced by the "untitled" default.
     expect($defaults->label)->toBeNull();
@@ -926,7 +939,6 @@ test('deserialize preserves an explicit null over the default', function (): voi
     expect($defaults->retries)->toBe(7);
 })->group('serializationobject056');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a whole number within an integer range including the largest 32 and 64 bit values decodes exactly', function (): void {
     /* PHP_INT_MAX on 64-bit (9223372036854775807) survives via
      * JSON_BIGINT_AS_STRING; the str→int→str round-trip equality
@@ -1017,7 +1029,6 @@ test('a byte array is written as padded standard base64', function (): void {
     expect(ObjectSerializer::deserialize('["aGVsbG8="]', 'byte[]'))->toBe(['hello']);
 })->group('serializationobject156');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a null element of a map of int32 or of a nested int32 array is rejected', function (string $json, string $class, string $leaf, string $actual): void {
     $expected = $actual === 'null'
         ? "Null is not a valid '" . $leaf . "' element"
@@ -1049,6 +1060,7 @@ test('a required nullable property that has a value is written as given', functi
 test('required nullable property keeps an explicit null and writes the key', function (): void {
     /** @var RequiredNullable $decoded */
     $decoded = ObjectSerializer::deserialize('{"note":null}', RequiredNullable::class);
+    \assert($decoded instanceof RequiredNullable);
 
     expect($decoded->note)->toBeNull();
     expect(ObjectSerializer::serialize($decoded))->toBe('{"note":null}');
@@ -1071,7 +1083,6 @@ test('deserialize raises on a double literal that overflows to Infinity', functi
     'model field' => ['{"name":"n","photoUrls":[],"weightKg":1e400}', Pet::class],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a JSON value of the wrong kind for a model, list or map is refused with a serialization error', function (string $json, string $class, string $actual): void {
     expect(fn (): mixed => ObjectSerializer::deserialize($json, $class))
         ->toThrow(
@@ -1199,7 +1210,6 @@ test('a duration fraction is never trimmed below three digits so 1 5 seconds is 
     expect(ObjectSerializer::formatProtobufDuration($interval))->toBe('1.500s');
 })->group('misc256');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a sub 0 0001 second or negative duration is written without scientific notation', function (float $fraction, int $invert, string $wire): void {
     $interval = new \PetstoreClient\PreciseDuration();
     $interval->f = $fraction;
@@ -1256,6 +1266,7 @@ test('a durations fractional seconds use the shortest group of three six or nine
 test('a protobuf duration string decodes into a duration value as a property or standalone', function (): void {
     /** @var EdgeCases $model */
     $model = ObjectSerializer::deserialize('{"retryAfter":"3600s"}', EdgeCases::class);
+    \assert($model instanceof EdgeCases);
 
     expect($model)->toBeInstanceOf(EdgeCases::class);
     expect($model->retryAfter)->toBeInstanceOf(\DateInterval::class);
@@ -1289,7 +1300,6 @@ test('round trip duration yields equivalent value', function (): void {
     expect(ObjectSerializer::stringify($deserialized))->toBe('0.000000001s');
 })->group('serializationobject145');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a malformed time or duration string is refused with a serialization error not decoded wrongly', function (): void {
     // ISO-8601 "PT1H" is no longer accepted — protobuf-JSON only.
     expect(fn () => ObjectSerializer::deserialize('"PT1H"', 'DateInterval'))
@@ -1328,6 +1338,7 @@ test('a malformed duration or one that overflows raises the SDK serialization ex
 test('a protobuf duration at the plus or minus bound is accepted and one past it is rejected', function (): void {
     /** @var EdgeCases $edge */
     $edge = ObjectSerializer::deserialize('{"retryAfter":"315576000000s"}', EdgeCases::class);
+    \assert($edge instanceof EdgeCases);
     expect($edge->retryAfter?->s)->toBe(315576000000);
 
     foreach (['315576000001s', '-315576000001s', '315576000000.000000001s'] as $wire) {
@@ -1392,6 +1403,7 @@ test('deserialize succeeds when all required fields are present', function (): v
     $json = '{"name":"doggie","photoUrls":["http://x/a.png"]}';
     /** @var Pet $pet */
     $pet = ObjectSerializer::deserialize($json, Pet::class);
+    \assert($pet instanceof Pet);
     expect($pet)->toBeInstanceOf(Pet::class);
     expect($pet->name)->toBe('doggie');
 })->group('serializationobject061');
@@ -1403,6 +1415,7 @@ test('a null is kept only where a property is declared nullable and a value deco
     $json = '{"name":"doggie","photoUrls":["http://x/a.png"],"id":null}';
     /** @var Pet $pet */
     $pet = ObjectSerializer::deserialize($json, Pet::class);
+    \assert($pet instanceof Pet);
     expect($pet)->toBeInstanceOf(Pet::class);
     expect($pet->id)->toBeNull();
 })->group('serialization066');
@@ -1462,7 +1475,7 @@ test('a model decoded from JSON without its discriminator property raises a seri
 test('an optional nullable field still drops its null', function (): void {
     /* Category's id/name are nullable. A field left null must be dropped
      * from the JSON payload (SKIP_NULL_VALUES), not emitted as "id":null. */
-    $category = new Category(name: 'Dogs');
+    $category = new Category(id: null, name: 'Dogs');
     $json = ObjectSerializer::serialize($category);
     $data = json_decode($json, true);
     \assert(is_array($data));
@@ -1471,7 +1484,7 @@ test('an optional nullable field still drops its null', function (): void {
 })->group('serializationobject023');
 
 test('a null field is omitted on serialize while non null fields are kept', function (): void {
-    $json = ObjectSerializer::serialize(new Category(name: 'Dogs'));
+    $json = ObjectSerializer::serialize(new Category(id: null, name: 'Dogs'));
 
     expect($json)->not->toContain('"id"');
     expect($json)->toContain('"name":"Dogs"');
@@ -1560,6 +1573,7 @@ test('integer backed enum deserializes from a JSON number to the member', functi
     $json = '{"priority":2}';
     /** @var StockItem $item */
     $item = ObjectSerializer::deserialize($json, StockItem::class);
+    \assert($item instanceof StockItem);
     expect($item)->toBeInstanceOf(StockItem::class);
     expect($item->priority)->toBe(Priority::NUMBER_2);
 })->group('serializationobject092');
@@ -1580,6 +1594,7 @@ test('a reference property with a sibling default starts at that default', funct
 test('decoding a payload without the property gives the default', function (): void {
     /** @var StockItem $item */
     $item = ObjectSerializer::deserialize('{"priority":2}', StockItem::class);
+    \assert($item instanceof StockItem);
 
     expect($item->availability)->toBe(Availability::ON_HOLD);
 })->group('serializationobject050');
@@ -1587,6 +1602,7 @@ test('decoding a payload without the property gives the default', function (): v
 test('a decoded property keeps the value received on the wire rather than the schema default', function (): void {
     /** @var StockItem $item */
     $item = ObjectSerializer::deserialize('{"priority":2,"availability":"Sold"}', StockItem::class);
+    \assert($item instanceof StockItem);
 
     expect($item->availability)->toBe(Availability::SOLD);
 })->group('langphp005');
@@ -1612,18 +1628,17 @@ test('an unknown integer enum value is rejected on decode', function (): void {
 // a non-lowercase string enum).
 
 test('a non lowercase string enum round trips with its wire casing preserved', function (): void {
-    foreach (
-        [
+    foreach ([
         [Availability::AVAILABLE, 'Available'],
         [Availability::SOLD, 'Sold'],
         [Availability::ON_HOLD, 'on-hold'],
-        ] as [$case, $wire]
-    ) {
+    ] as [$case, $wire]) {
         $item = new StockItem(Priority::NUMBER_1, $case);
         $json = ObjectSerializer::serialize($item);
         expect($json)->toContain('"availability":"' . $wire . '"');
         /** @var StockItem $back */
         $back = ObjectSerializer::deserialize($json, StockItem::class);
+        \assert($back instanceof StockItem);
         expect($back->availability)->toBe($case);
     }
 })->group('serializationobject109');
@@ -1632,6 +1647,7 @@ test('a wire value an enum declares decodes to the member carrying exactly that 
     $json = '{"priority":1,"availability":"Available"}';
     /** @var StockItem $item */
     $item = ObjectSerializer::deserialize($json, StockItem::class);
+    \assert($item instanceof StockItem);
     expect($item->availability)->toBe(Availability::AVAILABLE);
 })->group('serialization003');
 
@@ -1648,11 +1664,11 @@ test('deserialize rejects an unknown availability wire value', function (): void
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('serializationobject059');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('hostile enum member wire strings are kept exactly through serialize and decode', function (string $wire, Availability $member): void {
     $quoted = (string) json_encode($wire);
     /** @var StockItem $item */
     $item = ObjectSerializer::deserialize('{"priority":1,"availability":' . $quoted . '}', StockItem::class);
+    \assert($item instanceof StockItem);
 
     expect($item->availability)->toBe($member);
     expect(ObjectSerializer::serialize($item))->toContain('"availability":' . $quoted);
@@ -1665,9 +1681,7 @@ test('hostile enum member wire strings are kept exactly through serialize and de
 
 test('a time stringifies as HH mm ss with milliseconds only when they are non zero', function (): void {
     expect(ObjectSerializer::formatTime(new \DateTimeImmutable('2024-01-01T10:30:00+00:00')))->toBe('10:30:00');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ObjectSerializer::formatTime(new \DateTimeImmutable('2024-01-01T10:30:00.123456789+00:00')))->toBe('10:30:00.123');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ObjectSerializer::formatTime(new \DateTimeImmutable('2024-01-01T10:30:00.9996+00:00')))->toBe('10:30:00.999');
 })->group('serializationobject164');
 
@@ -1717,6 +1731,7 @@ test('byte scalar and array fields round trip through base64', function (): void
 
     /** @var PetPassport $back */
     $back = ObjectSerializer::deserialize($json, PetPassport::class);
+    \assert($back instanceof PetPassport);
     expect($back)->toBeInstanceOf(PetPassport::class);
     expect($back->thumbnail)->toBe('thumb-bytes');
     /** @var \Ds\Vector<string> $backScans */
@@ -1748,7 +1763,6 @@ test('a byte model field holding malformed base64 fails decoding with a serializ
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('langphp077');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a byte list element of a model holding malformed base64 fails decoding with a serialization error', function (): void {
     expect(fn () => ObjectSerializer::deserialize('{"shards":["aGVsbG8","****"]}', BinaryVault::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
@@ -1768,14 +1782,15 @@ test('a content Encoding base64 field round trips as bytes', function (): void {
     expect($data['biometricChip'])->toBe(base64_encode("chip\x00\xff"));
 
     /** @var PetPassport $back */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $back = ObjectSerializer::deserialize('{"biometricChip":"' . base64_encode("chip\x00\xff") . '"}', PetPassport::class);
+    \assert($back instanceof PetPassport);
     expect($back->biometricChip)->toBe("chip\x00\xff");
 })->group('serializationobject115');
 
 test('a unique items array of strings is written in sorted order as sets are', function (): void {
     /** @var Pet $pet */
     $pet = ObjectSerializer::deserialize('{"name":"n","photoUrls":["b","a","c"]}', Pet::class);
+    \assert($pet instanceof Pet);
 
     expect($pet->photoUrls->toArray())->toBe(['b', 'a', 'c']);
     expect(ObjectSerializer::serialize($pet))->toContain('"photoUrls":["a","b","c"]');
@@ -1834,7 +1849,6 @@ test('a discriminated union decodes a missing or unmapped discriminator as the d
     expect($box->getActualInstance())->toBeInstanceOf(\PetstoreClient\Models\Packet::class);
 })->group('unions700');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a discriminated union decodes a value mapped to a variant with no properties as that plain object', function (): void {
     /** @var \PetstoreClient\Models\ParcelSeal $bare */
     $bare = ObjectSerializer::deserialize('{"kind":"bare"}', \PetstoreClient\Models\ParcelSeal::class);
@@ -1845,10 +1859,8 @@ test('a discriminated union decodes a value mapped to a variant with no properti
     expect($keyed->getActualInstance())->toBeInstanceOf(\PetstoreClient\Models\ParcelSealKeyed::class);
 })->group('unions701');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the then and else properties are optional and write back and the if condition is not enforced', function (): void {
     /** @var \PetstoreClient\Models\Shipment $shipment */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $shipment = ObjectSerializer::deserialize('{"kind":"domestic","customsCode":"C2","postcode":"2000"}', \PetstoreClient\Models\Shipment::class);
     expect($shipment->customsCode)->toBe('C2');
     expect($shipment->postcode)->toBe('2000');
@@ -1857,7 +1869,6 @@ test('the then and else properties are optional and write back and the if condit
 
 test('validation only JSON Schema 2020 12 keywords are not enforced so the value decodes as given', function (): void {
     /** @var \PetstoreClient\Models\Audit $audit */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $audit = ObjectSerializer::deserialize('{"tags":["a","b"],"score":-5,"payload":"not json"}', \PetstoreClient\Models\Audit::class);
     expect($audit->tags?->toArray())->toBe(['a', 'b']);
     expect($audit->score)->toBe(-5);
@@ -1887,14 +1898,17 @@ test('the four Separator wire values decode to distinct constants and re encode'
 test('constraint keywords are not enforced so the constrained fields decode as given', function (): void {
     /** @var Pet $pet */
     $pet = ObjectSerializer::deserialize('{"name":"n","photoUrls":[],"nickname":"x"}', Pet::class);
+    \assert($pet instanceof Pet);
     expect($pet->nickname)->toBe('x');
 
     /** @var Order $order */
     $order = ObjectSerializer::deserialize('{"quantity":500}', Order::class);
+    \assert($order instanceof Order);
     expect($order->quantity)->toBe(500);
 
     /** @var EdgeCases $model */
     $model = ObjectSerializer::deserialize('{"slug":"abc"}', EdgeCases::class);
+    \assert($model instanceof EdgeCases);
     expect($model->slug)->toBe('abc');
 })->group('serializationobject032');
 
@@ -1909,17 +1923,20 @@ test('builds a model with an out of range integer and rejects it when decoded', 
 test('a nickname longer than its declared maximum still decodes and round trips', function (): void {
     /** @var Pet $pet */
     $pet = ObjectSerializer::deserialize('{"name":"n","photoUrls":[],"nickname":"ZZZZZZZZZZ"}', Pet::class);
+    \assert($pet instanceof Pet);
     expect($pet->nickname)->toBe('ZZZZZZZZZZ');
     expect(ObjectSerializer::serialize($pet))->toContain('"nickname":"ZZZZZZZZZZ"');
 
     /** @var Order $order */
     $order = ObjectSerializer::deserialize('{"quantity":500}', Order::class);
+    \assert($order instanceof Order);
     expect($order->quantity)->toBe(500);
 })->group('serializationobject010');
 
 test('edge Cases slug accepts a value matching its pattern', function (): void {
     /** @var EdgeCases $model */
     $model = ObjectSerializer::deserialize('{"slug":"12/ab"}', EdgeCases::class);
+    \assert($model instanceof EdgeCases);
 
     expect($model->slug)->toBe('12/ab');
     expect(ObjectSerializer::serialize($model))->toContain('"slug":"12/ab"');
@@ -1928,6 +1945,7 @@ test('edge Cases slug accepts a value matching its pattern', function (): void {
 test('a duplicate object key resolves to the last value', function (): void {
     /** @var Category $category */
     $category = ObjectSerializer::deserialize('{"id":1,"id":2,"name":"Dogs"}', Category::class);
+    \assert($category instanceof Category);
 
     expect($category->id)->toBe(2);
     expect($category->name)->toBe('Dogs');
@@ -1939,6 +1957,7 @@ test('a property whose name begins with a digit reads and writes under its exact
     expect($json)->toContain('"2fa":true');
     /** @var EdgeCases $back */
     $back = ObjectSerializer::deserialize('{"2fa":true}', EdgeCases::class);
+    \assert($back instanceof EdgeCases);
     expect($back->n2fa)->toBeTrue();
 })->group('serialization050');
 
@@ -1962,6 +1981,7 @@ test('array of byte field round trips through base64', function (): void {
 
     /** @var BinaryVault $back */
     $back = ObjectSerializer::deserialize($json, BinaryVault::class);
+    \assert($back instanceof BinaryVault);
     expect($back->seal)->toBe("\x01");
     expect($back->shards?->toArray())->toBe(["\x02", "\x03"]);
     expect($back->labels?->toArray())->toBe(['a' => "\x04"]);
@@ -1975,7 +1995,7 @@ test('a models string form shows the contents of its list map and byte fields', 
     expect($text)->toContain("shards=['de', 'f']");
     expect($text)->toContain("labels={'first': 'gh'}");
 
-    $text = (string) new Account(username: 'ada', password: new \PetstoreClient\SecretString('hunter2'));
+    $text = (string) new Account(password: new \PetstoreClient\SecretString('hunter2'), username: 'ada');
 
     expect($text)->toContain('password=***');
     expect($text)->not->toContain('hunter2');
@@ -2110,6 +2130,7 @@ test('raw bytes are written as padded standard base64 text as a property or a to
 
     /** @var SetPetAvatarRequest $back */
     $back = ObjectSerializer::deserialize($json, SetPetAvatarRequest::class);
+    \assert($back instanceof SetPetAvatarRequest);
     expect($back->data)->toBe("\x01\x02");
     expect($back->mimeType)->toBe('image/png');
 })->group('serialization063');
@@ -2124,6 +2145,7 @@ test('base64 byte values decode only as strict RFC 4648 text including inside ar
 test('the declared keys of a strict model decode into their fields', function (): void {
     /** @var StrictTag $tag */
     $tag = ObjectSerializer::deserialize('{"id":1,"name":"x"}', StrictTag::class);
+    \assert($tag instanceof StrictTag);
 
     expect($tag->id)->toBe(1);
     expect($tag->name)->toBe('x');
@@ -2134,6 +2156,7 @@ test('deserialize accepts a strict model when every key is declared', function (
 
     /** @var StrictTag $back */
     $back = ObjectSerializer::deserialize($json, StrictTag::class);
+    \assert($back instanceof StrictTag);
     expect($back->id)->toBe(7);
     expect($back->name)->toBe('x');
 })->group('serializationobject052');
@@ -2192,6 +2215,7 @@ test('double field deserializes from an integral JSON value', function (): void 
     $json = '{"lat":5,"lng":-8}';
     /** @var PhotoMetadataLocation $loc */
     $loc = ObjectSerializer::deserialize($json, PhotoMetadataLocation::class);
+    \assert($loc instanceof PhotoMetadataLocation);
     expect($loc)->toBeInstanceOf(PhotoMetadataLocation::class);
     expect($loc->lat)->toBe(5.0);
     expect($loc->lng)->toBe(-8.0);
@@ -2209,6 +2233,7 @@ test('additional property re serializes at the top level not nested', function (
     $json = '{"createdAt":"2024-01-01T00:00:00+00:00","customField":"hello"}';
     /** @var Metadata $meta */
     $meta = ObjectSerializer::deserialize($json, Metadata::class);
+    \assert($meta instanceof Metadata);
     expect($meta->additionalProperties)->toBeInstanceOf(\Ds\Map::class);
     expect($meta->additionalProperties->get('customField'))->toBe('hello');
 
@@ -2226,8 +2251,10 @@ test('additional property re serializes at the top level not nested', function (
 test('an extra key survives a full deserialize then serialize round trip', function (): void {
     /** @var Metadata $meta */
     $meta = ObjectSerializer::deserialize('{"region":"emea"}', Metadata::class);
+    \assert($meta instanceof Metadata);
     /** @var Metadata $back */
     $back = ObjectSerializer::deserialize(ObjectSerializer::serialize($meta), Metadata::class);
+    \assert($back instanceof Metadata);
 
     expect($back->additionalProperties->get('region'))->toBe('emea');
 })->group('serializationobject205');
@@ -2258,7 +2285,7 @@ test('undeclared keys held by a nested model are written back under that model w
 
     $decoded = ObjectSerializer::deserialize($json, $holder::class);
     assert($decoded instanceof $holder);
-    assert($decoded->meta instanceof \PetstoreClient\Models\Metadata);
+    assert($decoded->meta !== null);
     expect($decoded->meta->additionalProperties->toArray())->toBe(['extra' => 'a']);
 
     expect(ObjectSerializer::serialize($decoded))->toBe($json);
@@ -2275,6 +2302,7 @@ test('nested array of array deep round trips to typed int leaves', function (): 
     $json = '{"priority":1,"matrix":[[1,2,3],[4,5]]}';
     /** @var StockItem $item */
     $item = ObjectSerializer::deserialize($json, StockItem::class);
+    \assert($item instanceof StockItem);
     expect($item)->toBeInstanceOf(StockItem::class);
     /** @var \Ds\Vector<\Ds\Vector<int>> $matrix */
     $matrix = $item->matrix;
@@ -2299,44 +2327,45 @@ test('nested array of array deep round trips to typed int leaves', function (): 
 
 test('a map of maps of models decodes its innermost values to the model', function (): void {
     /** @var \Ds\Map<string, \Ds\Map<string, Tag>> $scopes */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $scopes = ObjectSerializer::deserialize('{"outer":{"inner":{"id":7,"name":"deep"}}}', 'Ds\Map<string, Ds\Map<string, ' . Tag::class . '>>');
+    \assert($scopes instanceof \Ds\Map);
     expect($scopes->get('outer'))->toBeInstanceOf(\Ds\Map::class);
     expect($scopes->get('outer')->get('inner'))->toEqual(new Tag(id: 7, name: 'deep'));
 })->group('serializationobject108');
 
 test('a vector of maps of models decodes its innermost values to the model', function (): void {
     /** @var \Ds\Vector<\Ds\Map<string, Tag>> $rows */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $rows = ObjectSerializer::deserialize('[{"a":{"id":1}},{"b":{"id":2}}]', 'Ds\Vector<Ds\Map<string, ' . Tag::class . '>>');
+    \assert($rows instanceof \Ds\Vector);
     expect($rows->get(1)->get('b'))->toEqual(new Tag(id: 2));
 })->group('serializationobject108');
 
 test('a map of vectors of models decodes its innermost values to the model', function (): void {
     /** @var \Ds\Map<string, \Ds\Vector<Tag>> $groups */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $groups = ObjectSerializer::deserialize('{"x":[{"id":3,"name":"c"}]}', 'Ds\Map<string, Ds\Vector<' . Tag::class . '>>');
+    \assert($groups instanceof \Ds\Map);
     expect($groups->get('x')->get(0))->toEqual(new Tag(id: 3, name: 'c'));
 })->group('serializationobject108');
 
 test('a map of sets decodes each set as a set', function (): void {
     /** @var \Ds\Map<string, \Ds\Set<string>> $sets */
     $sets = ObjectSerializer::deserialize('{"x":["a","b"]}', 'Ds\Map<string, Ds\Set<string>>');
+    \assert($sets instanceof \Ds\Map);
     expect($sets->get('x'))->toBeInstanceOf(\Ds\Set::class);
     expect($sets->get('x')->toArray())->toBe(['a', 'b']);
 })->group('serializationobject108');
 
 test('three levels of vector, vector and map decode to the innermost model', function (): void {
     /** @var \Ds\Vector<\Ds\Vector<\Ds\Map<string, Tag>>> $deep */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $deep = ObjectSerializer::deserialize('[[{"a":{"id":5}}]]', 'Ds\Vector<Ds\Vector<Ds\Map<string, ' . Tag::class . '>>>');
+    \assert($deep instanceof \Ds\Vector);
     expect($deep->get(0)->get(0)->get('a'))->toEqual(new Tag(id: 5));
 })->group('serializationobject108');
 
 test('a model with a nested map property decodes its innermost values to the model', function (): void {
     /** @var NestedMapHolder $holder */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $holder = ObjectSerializer::deserialize('{"scopes":{"outer":{"inner":{"id":7,"name":"deep"}}}}', NestedMapHolder::class);
+    \assert($holder instanceof NestedMapHolder);
     \assert($holder->scopes instanceof \Ds\Map);
     expect($holder->scopes->get('outer')->get('inner'))->toEqual(new Tag(id: 7, name: 'deep'));
 })->group('serializationobject108');
@@ -2357,7 +2386,6 @@ test('a serialize failure carries the canonical prefix and names the detail', fu
 })->group('serializationobject200');
 
 test('query parameters and model keys are written in the order given by the caller or schema', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $json = ObjectSerializer::serialize(new Pet(name: 'Rex', photoUrls: new \Ds\Set(), id: 7, category: new Category(id: 1, name: 'Dogs')));
 
     expect($json)->toStartWith('{"id":7,"name":"Rex","category":{"id":1,"name":"Dogs"');
@@ -2428,7 +2456,6 @@ function decodeFailureText(string $json, string $type): string
     throw new \LogicException('Expected the body to be refused');
 }
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a decode failure inside a nested value ends with the path of that value', function (string $json, string $type, string $path, string $value = ''): void {
     $text = decodeFailureText($json, $type);
 
@@ -2436,7 +2463,6 @@ test('a decode failure inside a nested value ends with the path of that value', 
     expect(substr_count($text, ' (at '))->toBe(1);
 
     /* The same body as the response of a call fails with the same text. */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client = new ScriptedApiClient([new ApiHttpResponse(200, $json, new ResponseHeaders(['Content-Type' => 'application/json']))]);
     $api = new TestableApi($client, new Configuration('http://localhost'));
     try {
@@ -2450,11 +2476,8 @@ test('a decode failure inside a nested value ends with the path of that value', 
 })->group('errors206')->with([
     'a property' => ['{"id":"x"}', Category::class, 'id'],
     'a property of a nested model' => ['{"name":"a","photoUrls":[],"category":{"id":"x"}}', Pet::class, 'category.id'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a property of a nested model that holds three states' => ['{"keeper":{"phone":5}}', \PetstoreClient\Models\PetProfileUpdate::class, 'keeper.phone'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a bad date-time that holds three states' => ['{"checkedAt":"tomorrow"}', \PetstoreClient\Models\PetProfileUpdate::class, 'checkedAt'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a nested model twice down' => ['{"value":"a","child":{"value":"b","child":{"value":3}}}', TreeNode::class, 'child.child.value'],
     'a list of models' => ['[{"id":1},{"id":"x"}]', '\Ds\Vector<Tag>', '[1].id'],
     'an array of models' => ['[{"id":1},{"id":"x"}]', Tag::class . '[]', '[1].id'],
@@ -2463,14 +2486,11 @@ test('a decode failure inside a nested value ends with the path of that value', 
     'a map of models' => ['{"a":{"id":1},"b":{"id":"x"}}', '\Ds\Map<Tag>', 'b.id'],
     'a map of maps' => ['{"scopes":{"one":{"two":{"id":"x"}}}}', NestedMapHolder::class, 'scopes.one.two.id'],
     'an unknown enum value' => ['{"name":"a","photoUrls":[],"status":"gone"}', Pet::class, 'status'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'an unknown enum value in a list' => ['[{"name":"a","photoUrls":[],"status":"gone"}]', '\Ds\Vector<Pet>', '[0].status', ' (got "gone")'],
     'a null in a list of models' => ['[{},null]', '\Ds\Vector<Tag>', '[1]'],
     'a null for a required property' => ['[{"name":null,"photoUrls":[]}]', '\Ds\Vector<Pet>', '[0].name'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a missing property is reported at its model' => ['[{"name":"a","photoUrls":[]},{"photoUrls":[]}]', '\Ds\Vector<Pet>', '[1]'],
     'a missing discriminator is reported at its model' => ['[{"size":1}]', '\Ds\Vector<PetFood>', '[0]'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'inside a discriminated variant' => ['[{"kind":"letter","route":["depot","x"]}]', '\Ds\Vector<Parcel>', '[0].route[1]'],
     'a union that matches no variant' => ['{"readings":[1,true]}', Defaults::class, 'readings[1]'],
     'an int32 out of range' => ['[{"quantity":2147483648}]', '\Ds\Vector<Order>', '[0].quantity'],
@@ -2481,35 +2501,28 @@ test('a decode failure inside a nested value ends with the path of that value', 
     'bad base64 in a list' => ['{"scans":["AA==","A"]}', PetPassport::class, 'scans[1]'],
     'a tuple element' => ['{"name":"x","photoUrls":[],"location":[1.5,"a","x"]}', Pet::class, 'location[1]'],
     'an additional property' => ['{"a":1,"b":"x"}', \PetstoreClient\Models\Counters::class, 'b'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a value that is not an absolute URI' => ['{"items":[{"name":"a","photoUrls":[],"homepageUrl":"/x"}]}', \PetstoreClient\Models\PetOffsetPage::class, 'items[0].homepageUrl'],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a name outside letters digits underscore and hyphen is a quoted key in the path', function (string $json, string $type, string $path): void {
     expect(decodeFailureText($json, $type))->toEndWith(" (at $path)");
 })->group('errors207')->with([
     'a dot' => ['{"a.b":{"id":"x"}}', '\Ds\Map<Tag>', '["a.b"].id'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a dot in an inner map' => ['{"scopes":{"a.b":{"c d":{"id":"x"}}}}', NestedMapHolder::class, 'scopes["a.b"]["c d"].id'],
     'a quote and a backslash' => ['{"q\"\\\\":{"id":"x"}}', '\Ds\Map<Tag>', '["q\"\\\\"].id'],
     'an empty key' => ['{"":{"id":"x"}}', '\Ds\Map<Tag>', '[""].id'],
     'a letter outside ASCII' => ['{"é":{"id":"x"}}', '\Ds\Map<Tag>', '["é"].id'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a key of digits is a name and not an index' => ['{"scopes":{"0":{"7":{"id":"x"}}}}', NestedMapHolder::class, 'scopes.0.7.id'],
     'plain characters' => ['{"pet-name_1":{"id":"x"}}', '\Ds\Map<Tag>', 'pet-name_1.id'],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a decode failure of the whole body carries no path and keeps its text', function (string $json, string $type, string $text): void {
     expect(decodeFailureText($json, $type))->toBe($text);
 
     /* The text of a failure is the same once its body is an element, with the path after it. */
     expect(decodeFailureText('[5]', '\Ds\Vector<Tag>'))->toBe(decodeFailureText('5', Tag::class) . ' (at [0])');
 })->group('errors208')->with([
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a list where a number is expected' => ['[1]', 'int', "Failed to deserialize JSON: Expected a JSON value of type 'int' but got array"],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     'a scalar where a model is expected' => ['5', Tag::class, 'Failed to deserialize JSON: Expected a JSON object, got int'],
     'text that is not JSON' => ['[1, 2', Tag::class, 'Failed to deserialize JSON: Syntax error'],
     'a missing property of the body itself' => [
@@ -2519,7 +2532,6 @@ test('a decode failure of the whole body carries no path and keeps its text', fu
     ],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a container element holding JSON text is taken as its own value and never decoded twice', function (string $leafType, string $literal): void {
     // A decoded string element holding a quoted JSON literal is the value, not
     // JSON text to unwrap: only a raw body is parsed, never a container leaf.
@@ -2530,7 +2542,7 @@ test('a container element holding JSON text is taken as its own value and never 
     'DateTime' => ['DateTime', '2024-01-15T10:00:00Z'],
     'DateTimeImmutable' => ['DateTimeImmutable', '2024-01-15T10:00:00Z'],
     'DateInterval' => ['DateInterval', '3600s'],
-    'Uuid' => [\Symfony\Component\Uid\Uuid::class, '123e4567-e89b-12d3-a456-426614174000'],
+    'Uuid' => ['Symfony\Component\Uid\Uuid', '123e4567-e89b-12d3-a456-426614174000'],
 ]);
 
 test('a date time body sent as a JSON string literal is unwrapped to its value', function (): void {
@@ -2567,7 +2579,6 @@ test('a model container leaf given as an object deserializes into the model', fu
 // the finding. No runtime attribute assertion is possible here.
 
 test('a union whose discriminator maps no value matches its variants by shape', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $members = ObjectSerializer::deserialize('{"foodType":"dry","weightKg":2.5}', \PetstoreClient\Models\TitledDiscriminatedMembers::class);
     expect($members?->isDryFood())->toBeTrue();
 })->group('unions048');
@@ -2593,12 +2604,10 @@ test('a discriminator value not listed in the mapping fails to deserialize', fun
 ]);
 
 test('a discriminator mapping entry that names a schema outside the union is ignored', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): mixed => ObjectSerializer::deserialize('{"foodType":"medication","drugName":"Amoxicillin"}', \PetstoreClient\Models\PetFood::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('unions702');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an unknown missing or empty discriminator fails with the SDKs serialization error', function (string $json): void {
     expect(fn (): mixed => ObjectSerializer::deserialize($json, \PetstoreClient\Models\PetFood::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
@@ -2610,7 +2619,6 @@ test('an unknown missing or empty discriminator fails with the SDKs serializatio
 
 // -- format: byte parameters are standard base64 on the wire --
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('byte values are written as base64 strings including each element of a list of bytes', function (mixed $value, mixed $expected): void {
     expect(ObjectSerializer::encodeBase64Param($value))->toBe($expected);
 })->group('serialization088')->with([
@@ -2653,10 +2661,8 @@ test('a date time that is not RFC 3339 is rejected', function (string $json): vo
 ]);
 
 test('a date value that is not an exact YYYY MM DD calendar day is rejected', function (string $text): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => ObjectSerializer::deserialize('{"since":"' . $text . '"}', \PetstoreClient\Models\NativeValues::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => ObjectSerializer::deserialize('{"dates":["' . $text . '"]}', \PetstoreClient\Models\Defaults::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('serializationobject401')->with([
@@ -2671,7 +2677,6 @@ test('a date value that is not an exact YYYY MM DD calendar day is rejected', fu
 ]);
 
 test('a time value that is not an exact HH MM SS time of day is rejected', function (string $text): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => ObjectSerializer::deserialize('{"cutoff":"' . $text . '"}', \PetstoreClient\Models\EdgeCases::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('serialization132')->with([
@@ -2685,7 +2690,6 @@ test('a time value that is not an exact HH MM SS time of day is rejected', funct
     '10:30:00\n',
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a trailing line feed is not accepted after a byte uuid duration or uri value', function (string $model, string $json): void {
     expect(fn () => ObjectSerializer::deserialize($json, '\PetstoreClient\Models\\' . $model))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
@@ -2696,9 +2700,7 @@ test('a trailing line feed is not accepted after a byte uuid duration or uri val
     ['NativeValues', '{"homepage":"https://example.com/a\n"}'],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a duration with a tenth fraction digit or with a fraction at the protobuf bound is rejected', function (string $text): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => ObjectSerializer::deserialize('{"wait":"' . $text . '"}', \PetstoreClient\Models\NativeValues::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('serialization134')->with([
@@ -2712,6 +2714,7 @@ test('a read Only property is decoded', function (): void {
     \assert($account instanceof Account);
 
     expect($account)->toBeInstanceOf(Account::class);
+    assert($account instanceof Account);
     expect($account->id)->toBe(7);
     expect($account->username)->toBe('ada');
 })->group('serializationobject014');
@@ -2721,6 +2724,7 @@ test('deserializing a payload that omits optional fields leaves them unset', fun
     \assert($account instanceof Account);
 
     expect($account)->toBeInstanceOf(Account::class);
+    assert($account instanceof Account);
     expect($account->id)->toBeNull();
     expect($account->password)->toBeNull();
 })->group('serializationobject231');
@@ -2730,6 +2734,7 @@ test('a time value survives a stringify and parse round trip', function (): void
     $wire = json_encode(ObjectSerializer::formatTime($original));
     /** @var \DateTimeImmutable $restored */
     $restored = ObjectSerializer::deserialize($wire, \DateTimeImmutable::class);
+    \assert($restored instanceof \DateTimeImmutable);
 
     expect($restored->format('H:i:s'))->toBe('07:30:15');
 })->group('serializationobject230');
@@ -2765,13 +2770,14 @@ test('a write Only property is decoded', function (): void {
     \assert($account instanceof Account);
 
     expect($account)->toBeInstanceOf(Account::class);
+    assert($account instanceof Account);
     expect($account->password?->expose())->toBe('hunter2');
 })->group('serializationobject017');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a date time is read from any RFC 3339 spelling to the same instant whatever its offset', function (string $text, string $expected): void {
     /** @var Order $order */
     $order = ObjectSerializer::deserialize('{"shipDate":"' . $text . '"}', Order::class);
+    \assert($order instanceof Order);
     expect($order->shipDate?->format('Y-m-d\TH:i:s.uP'))->toBe($expected);
     $value = ObjectSerializer::deserialize('"' . $text . '"', 'DateTime');
     expect($value)->toBeInstanceOf(\DateTime::class);
@@ -2833,6 +2839,7 @@ test('a non standard base64 value is rejected on decode', function (string $valu
 test('canonical padded base64 is accepted on deserialize', function (): void {
     /** @var PetPassport $passport */
     $passport = ObjectSerializer::deserialize('{"thumbnail":"dGVzdA=="}', PetPassport::class);
+    \assert($passport instanceof PetPassport);
     expect($passport->thumbnail)->toBe('test');
     expect(ObjectSerializer::deserialize('"dGVzdA=="', 'byte'))->toBe('test');
 })->group('serializationobject185');
@@ -2843,6 +2850,7 @@ test('an absolute URI is accepted verbatim', function (string $uri): void {
     $json = (string) json_encode(['name' => 'n', 'photoUrls' => [], 'homepageUrl' => $uri], JSON_UNESCAPED_SLASHES);
     /** @var Pet $item */
     $item = ObjectSerializer::deserialize($json, Pet::class);
+    \assert($item instanceof Pet);
     expect($item->homepageUrl)->toBe($uri);
     expect(ObjectSerializer::serialize($item))->toContain('"homepageUrl":"' . $uri . '"');
 })->group('serializationobject021')->with([
@@ -2855,6 +2863,7 @@ test('an absolute URI is accepted verbatim', function (string $uri): void {
 test('a string field declared with the email format decodes to a plain string without validation', function (): void {
     /** @var NativeValues $item */
     $item = ObjectSerializer::deserialize('{"contact":"not-an-email"}', NativeValues::class);
+    \assert($item instanceof NativeValues);
     expect($item->contact)->toBe('not-an-email');
 })->group('misc104');
 
@@ -2863,7 +2872,6 @@ test('a URI format model field rejects a relative reference', function (): void 
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('serializationobject008');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a URI-format value must be absolute, and a relative, empty or non-URI string is refused', function (string $value, bool $accepted): void {
     $json = '{"name":"n","photoUrls":[],"homepageUrl":' . json_encode($value) . '}';
     if ($accepted) {
@@ -2882,7 +2890,6 @@ test('a URI-format value must be absolute, and a relative, empty or non-URI stri
     'not a uri' => ['not a uri', false],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an ipv4 or ipv6 value with a leading zero prefix zone brackets or spaces fails decoding', function (string $field, string $value, bool $accepted): void {
     $json = '{"' . $field . '":' . json_encode($value) . '}';
     if ($accepted) {
@@ -2911,6 +2918,7 @@ test('uri reference field still accepts a relative reference', function (): void
     $json = '{"name":"n","photoUrls":[],"thumbnailRef":"/assets/thumb.png"}';
     /** @var Pet $item */
     $item = ObjectSerializer::deserialize($json, Pet::class);
+    \assert($item instanceof Pet);
     expect($item->thumbnailRef)->toBe('/assets/thumb.png');
 })->group('serializationobject173');
 
@@ -2931,6 +2939,7 @@ test('properties named after keywords and literals keep their wire keys', functi
 
     /** @var EdgeCases $back */
     $back = ObjectSerializer::deserialize('{"and":false,"class":"k","return":"v"}', EdgeCases::class);
+    \assert($back instanceof EdgeCases);
     expect($back->and)->toBeFalse();
     expect($back->class)->toBe('k');
     expect($back->return)->toBe('v');
@@ -2945,6 +2954,7 @@ test('a model decoded from JSON silently ignores unknown extra fields', function
     $category = ObjectSerializer::deserialize('{"id":1,"name":"Dogs","unexpected":"extra"}', Category::class);
     \assert($category instanceof Category);
     expect($category)->toBeInstanceOf(Category::class);
+    assert($category instanceof Category);
     expect($category->id)->toBe(1);
     expect($category->name)->toBe('Dogs');
 })->group('serializationobject082');
@@ -2976,7 +2986,6 @@ test('malformed UUID string raises serialization error on decode', function (): 
 })->group('serializationobject103');
 
 test('referenced enum field rejects an unknown wire value', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => ObjectSerializer::deserialize('{"id":1,"petId":1,"quantity":1,"complete":false,"status":"bogus"}', Order::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('serializationobject119');
@@ -3068,7 +3077,6 @@ test('a field the caller leaves unset is written with its schema default value',
     expect($data['label'])->toBe('untitled');
 })->group('serialization020');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('values with equal content compare and hash equal and values with different content are distinct', function (): void {
     $left = new Category(id: 1, name: 'Dogs');
     $right = new Category(id: 1, name: 'Dogs');
@@ -3134,7 +3142,6 @@ test('a date only or time string is passed through exactly as given without refo
     expect(ObjectSerializer::stringify('10:30:00'))->toBe('10:30:00');
 })->group('serialization042');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a duration too large for a 64 bit nanosecond count round trips and an out of range one is refused', function (): void {
     $edge = ObjectSerializer::deserialize('{"retryAfter":"315576000000s"}', EdgeCases::class);
     \assert($edge instanceof EdgeCases);
@@ -3303,7 +3310,7 @@ test('a decimal field is the languages exact decimal type and never a binary flo
 
 function enumModelSource(string $name): string
 {
-    return (string) file_get_contents(__DIR__ . '/../lib/Models/' . $name . '.php');
+    return (string) file_get_contents(dirname(__DIR__) . '/lib/Models/' . $name . '.php');
 }
 
 test('a string enum member named by an array of names exposes that name and keeps its wire value', function (): void {
@@ -3352,7 +3359,6 @@ test('an inline property enum takes its member names from its own keys', functio
 })->group('enums006');
 
 test('a default on a referenced enum property starts at the member with the supplied name', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((new \PetstoreClient\Models\Subscription(\PetstoreClient\Models\Rank::LOW))->tier)->toBe(\PetstoreClient\Models\Tier::MEDIUM);
     $item = ObjectSerializer::deserialize('{"rank":1}', \PetstoreClient\Models\Subscription::class);
     \assert($item instanceof \PetstoreClient\Models\Subscription);
@@ -3368,7 +3374,6 @@ test('a referenced enum property with a default starts at that member when it is
 
 test('encoding writes the wire value and decoding rejects a name with a serialization error', function (): void {
     expect(ObjectSerializer::serialize(\PetstoreClient\Models\Tier::MEDIUM))->toBe('"m"');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => ObjectSerializer::deserialize('{"rank":1,"tier":"Medium"}', \PetstoreClient\Models\Subscription::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class, 'Medium');
 })->group('enums008');
@@ -3393,7 +3398,6 @@ test('a member without a description keeps the comment it has today', function (
 })->group('enums010');
 
 test('a description with comment terminators or interpolation sigils still compiles', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(enumModelSource('Tier'))->toContain('    /** The largest tier. Ends with *_/ and #{x} and $x. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds ""\' triple quotes. */');
 })->group('enums011');
 
@@ -3444,11 +3448,9 @@ test('a snake case input key inside a list element is captured as an undeclared 
     expect($items[0]?->additionalProperties->toArray())->toBe(['created_at' => 'x']);
 })->group('misc289');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an undeclared key whose value is a dictionary survives a serialize and deserialize round trip', function (): void {
     $json = '{"extra":{"k":{"n":1}}}';
     $freeform = ObjectSerializer::deserialize($json, \PetstoreClient\Models\Freeform::class);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $again = ObjectSerializer::deserialize(ObjectSerializer::serialize($freeform), \PetstoreClient\Models\Freeform::class);
 
     expect($again?->additionalProperties->toArray())->toBe(['extra' => ['k' => ['n' => 1]]]);
@@ -3582,7 +3584,6 @@ test('two object keys that differ only by an escape sequence are one key and the
 })->group('misc119');
 
 test('an object with no declared schema is written as a JSON object of its properties', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(json_decode(ObjectSerializer::serialize(['name' => 'x', 'n' => 2]), true))->toEqual(['name' => 'x', 'n' => 2]);
     expect(ObjectSerializer::serialize(['name' => 'x', 'n' => 2]))->toStartWith('{');
 })->group('misc121');
@@ -3625,7 +3626,6 @@ test('JSON nested deeper than the allowed depth is refused before parsing begins
 
 test('keys the model does not declare are skipped without error at any depth and in any number', function (): void {
     /** @var Category $category */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $category = ObjectSerializer::deserialize('{"id":1,"name":"Dogs","a":1,"b":"x","c":{"d":[1,2]},"e":null}', Category::class);
 
     expect($category->id)->toBe(1);
@@ -3667,9 +3667,7 @@ test('copying a model with named changes returns a new instance with only those 
     expect($copy->id)->toBe(1);
 })->group('serialization079');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('protobuf duration strings are accepted across the full range and one past the bound is refused', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ObjectSerializer::formatProtobufDuration(ObjectSerializer::parseProtobufDuration('315576000000s')))->toBe('315576000000s');
     expect(fn (): mixed => ObjectSerializer::parseProtobufDuration('315576000001s'))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
@@ -3696,7 +3694,6 @@ test('a serialization error can be caught as the librarys error type with a non 
 test('the fractional seconds of a protobuf duration string parse to their exact nanosecond value', function (): void {
     /* The fraction is written in the shortest group of 3, 6 or 9 digits that holds it (serialization046). */
     foreach (['1.5s' => '1.500s', '0.1s' => '0.100s', '1.000001s' => '1.000001s'] as $wire => $expected) {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         expect(ObjectSerializer::formatProtobufDuration(ObjectSerializer::parseProtobufDuration($wire)))->toBe($expected);
     }
 })->group('serialization084');
@@ -3734,7 +3731,6 @@ test('byte values including bytes with the high bit set survive an encode and de
 test('a time of day round trips through its string form back to the same time', function (): void {
     $original = '23:59:59';
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ObjectSerializer::formatTime(ObjectSerializer::parseTime(ObjectSerializer::formatTime(ObjectSerializer::parseTime($original)))))->toBe($original);
 })->group('serialization092');
 
@@ -3776,6 +3772,7 @@ test('a strict model rejects an undeclared key with an error where a plain model
 test('a UUID is written in lowercase canonical form and an uppercase one is read as lowercase', function (): void {
     /** @var Order $order */
     $order = ObjectSerializer::deserialize('{"trackingId":"123E4567-E89B-12D3-A456-426614174000"}', Order::class);
+    \assert($order instanceof Order);
 
     expect($order->trackingId)->toBeInstanceOf(\Symfony\Component\Uid\Uuid::class);
     expect(ObjectSerializer::serialize($order))->toContain('"trackingId":"123e4567-e89b-12d3-a456-426614174000"');
@@ -3795,18 +3792,21 @@ test('an absent field decodes to its declared schema default', function (): void
 test('a nullable property that is explicitly null holds null and is not replaced by its default', function (): void {
     /** @var Defaults $decoded */
     $decoded = ObjectSerializer::deserialize('{"label":null}', Defaults::class);
+    \assert($decoded instanceof Defaults);
     expect($decoded->label)->toBeNull();
 })->group('models711');
 
 test('a nullable property decoded with a value holds that value', function (): void {
     /** @var Defaults $decoded */
     $decoded = ObjectSerializer::deserialize('{"label":"kept"}', Defaults::class);
+    \assert($decoded instanceof Defaults);
     expect($decoded->label)->toBe('kept');
 })->group('models712');
 
 test('a nullable property that holds null is written as null', function (): void {
     /** @var Defaults $decoded */
     $decoded = ObjectSerializer::deserialize('{"label":null}', Defaults::class);
+    \assert($decoded instanceof Defaults);
     /** @var array<string, mixed> $wire */
     $wire = json_decode(ObjectSerializer::serialize($decoded), true);
     expect(array_key_exists('label', $wire))->toBeTrue();
@@ -3816,6 +3816,7 @@ test('a nullable property that holds null is written as null', function (): void
 test('a nullable property that holds a value is written as the JSON of that value', function (): void {
     /** @var Defaults $decoded */
     $decoded = ObjectSerializer::deserialize('{"label":"kept"}', Defaults::class);
+    \assert($decoded instanceof Defaults);
     /** @var array<string, mixed> $wire */
     $wire = json_decode(ObjectSerializer::serialize($decoded), true);
     expect($wire['label'])->toBe('kept');
@@ -3826,12 +3827,14 @@ test('a JSON null read and written again stays null and does not become the defa
     $once = ObjectSerializer::deserialize('{"label":null}', Defaults::class);
     /** @var Defaults $again */
     $again = ObjectSerializer::deserialize(ObjectSerializer::serialize($once), Defaults::class);
+    \assert($again instanceof Defaults);
     expect($again->label)->toBeNull();
 })->group('models716');
 
 test('a JSON value decodes to a nullable property that holds that value and encodes back unchanged', function (): void {
     /** @var Defaults $decoded */
     $decoded = ObjectSerializer::deserialize('{"label":"kept"}', Defaults::class);
+    \assert($decoded instanceof Defaults);
     expect($decoded->label)->toBe('kept');
     /** @var array<string, mixed> $wire */
     $wire = json_decode(ObjectSerializer::serialize($decoded), true);
@@ -3857,7 +3860,6 @@ test('an unset optional field is left out of the serialized output at any depth'
 
 test('a valid payload with several declared fields decodes every field through the typed decoder', function (): void {
     /** @var Order $order */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $order = ObjectSerializer::deserialize('{"id":1,"petId":2,"quantity":3,"status":"placed","complete":true}', Order::class);
 
     expect($order->id)->toBe(1);
@@ -3949,7 +3951,6 @@ test('a property named after a language keyword keeps its exact wire key', funct
 
 test('a model sent as a multipart part uses its wire property names and the SDK date format', function (): void {
     /** @var array<string, string> $out */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $out = json_decode(ObjectSerializer::serialize(new Metadata(createdAt: new \DateTime('2024-01-02T03:04:05+00:00'))), true);
 
     expect($out)->toHaveKey('createdAt');
@@ -3957,7 +3958,6 @@ test('a model sent as a multipart part uses its wire property names and the SDK 
 })->group('serialization121');
 
 test('a nanosecond precision duration is written with a nine digit fraction', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ObjectSerializer::formatProtobufDuration(ObjectSerializer::parseProtobufDuration('0.000000001s')))->toBe('0.000000001s');
 })->group('serialization129');
 
@@ -3978,7 +3978,6 @@ test('a negative whole second protobuf duration string parses to a negative dura
 })->group('misc246');
 
 test('a UUID string with the wrong segment lengths is rejected', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): mixed => ObjectSerializer::deserialize('{"trackingId":"1234567-1234-1234-1234-12345678901"}', Order::class))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 })->group('misc247');
@@ -3988,7 +3987,6 @@ test('a duration with days is formatted as a duration string', function (): void
 })->group('misc248');
 
 test('a free form object field keeps its object and integer entries through a JSON round trip', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $model = ObjectSerializer::deserialize('{"extra":{"count":1,"nested":{"ok":true}}}', \PetstoreClient\Models\Freeform::class);
     $back = ObjectSerializer::deserialize(ObjectSerializer::serialize($model), \PetstoreClient\Models\Freeform::class);
     expect(json_decode((string) json_encode($back?->additionalProperties['extra']), true))
@@ -4037,7 +4035,6 @@ test('a PATCH body property set to a value is written as that value', function (
         accessCode: new \PetstoreClient\SecretString('1234'),
         keeper: new \PetstoreClient\Models\PetKeeperUpdate(phone: null),
     );
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $expected = '{"nickname":"Rex","birthday":"2024-02-29","aliases":["Rexy"],"accessCode":"1234","keeper":{"phone":null}}';
     expect(json_decode(ObjectSerializer::serialize($update), true, 512, JSON_THROW_ON_ERROR))
         ->toEqual(json_decode($expected, true, 512, JSON_THROW_ON_ERROR));
@@ -4069,12 +4066,10 @@ test('a copy of a PATCH body can clear one property and keeps the absent ones ab
 })->group('threestate006');
 
 test('a PATCH body reads a union, a free-form object and a subtype and writes each back', function (): void {
-    foreach (
-        [
+    foreach ([
         '{"treat":5,"notes":{"a":1},"kennel":{"kind":"kennel","address":null,"doors":2}}',
         '{"treat":"bone","notes":null,"kennel":{"kind":"kennel","doors":null}}',
-        ] as $json
-    ) {
+    ] as $json) {
         $update = ObjectSerializer::deserialize($json, PetProfileUpdate::class);
         expect(json_decode(ObjectSerializer::serialize($update), true, 512, JSON_THROW_ON_ERROR))
             ->toEqual(json_decode($json, true, 512, JSON_THROW_ON_ERROR));
@@ -6831,9 +6826,7 @@ test('every model round-trips random schema-valid values through JSON', function
         'PetPageNumberPage' => \PetstoreClient\Models\PetPageNumberPage::class,
         'PetPassport' => \PetstoreClient\Models\PetPassport::class,
         'PetProfileUpdate' => \PetstoreClient\Models\PetProfileUpdate::class,
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         'PetStoreCatalogEntryBatchOfRevisionHistoryEntries' => \PetstoreClient\Models\PetStoreCatalogEntryBatchOfRevisionHistoryEntries::class,
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         'PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields' => \PetstoreClient\Models\PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields::class,
         'PetTreatUpdate' => \PetstoreClient\Models\PetTreatUpdate::class,
         'PetTreatment' => \PetstoreClient\Models\PetTreatment::class,
@@ -6947,7 +6940,6 @@ test('every model round-trips random schema-valid values through JSON', function
             assert(is_string($json));
             $first = ObjectSerializer::deserialize($json, $class);
             $second = ObjectSerializer::deserialize(ObjectSerializer::serialize($first), $class);
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             expect(roundTripEquals($first, $second))->toBeTrue($name . ' ' . $json . ' ' . roundTripDescribe($first, $second));
         }
     }

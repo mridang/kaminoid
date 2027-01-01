@@ -9,35 +9,34 @@
 
 import Foundation
 import Testing
-
 @testable import PetstoreClient
 
 @Suite final class SecretStringTests {
 
-  // bhv: secretstring001
-  @Test("every default text form prints the placeholder and never the value")
-  func testEveryPrintFormShowsThePlaceholder() {
-    let value = SecretString("hunter2")
-    #expect(String(describing: value) == "***")
-    #expect(!String(reflecting: value).contains("hunter2"))
-    var dumped = ""
-    dump(value, to: &dumped)
-    #expect(!dumped.contains("hunter2"))
-  }
+    // bhv: secretstring001
+    @Test("every default text form prints the placeholder and never the value")
+    func testEveryPrintFormShowsThePlaceholder() {
+        let value = SecretString("hunter2")
+        #expect(String(describing: value) == "***")
+        #expect(!String(reflecting: value).contains("hunter2"))
+        var dumped = ""
+        dump(value, to: &dumped)
+        #expect(!dumped.contains("hunter2"))
+    }
 
-  // bhv: secretstring002
-  @Test("only the accessor reveals the value")
-  func testOnlyTheAccessorRevealsTheValue() {
-    #expect(SecretString("hunter2").expose() == "hunter2")
-  }
+    // bhv: secretstring002
+    @Test("only the accessor reveals the value")
+    func testOnlyTheAccessorRevealsTheValue() {
+        #expect(SecretString("hunter2").expose() == "hunter2")
+    }
 
-  // bhv: secretstring003
-  @Test("codable reads and writes the plain string")
-  func testCodableReadsAndWritesThePlainString() throws {
-    let decoded = try JSONDecoder().decode([SecretString].self, from: Data("[\"abc\"]".utf8))
-    #expect(decoded == [SecretString("abc")])
-    #expect(decoded != [SecretString("abd")])
-    let encoded = try JSONEncoder().encode(decoded)
-    #expect(String(data: encoded, encoding: .utf8) == "[\"abc\"]")
-  }
+    // bhv: secretstring003
+    @Test("codable reads and writes the plain string")
+    func testCodableReadsAndWritesThePlainString() throws {
+        let decoded = try JSONDecoder().decode([SecretString].self, from: Data("[\"abc\"]".utf8))
+        #expect(decoded == [SecretString("abc")])
+        #expect(decoded != [SecretString("abd")])
+        let encoded = try JSONEncoder().encode(decoded)
+        #expect(String(data: encoded, encoding: .utf8) == "[\"abc\"]")
+    }
 }

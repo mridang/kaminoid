@@ -155,10 +155,7 @@ impl Credentials {
     }
 
     /// Sets the credential of the `adoptionClientAuth` security scheme.
-    pub fn with_adoption_client_auth(
-        mut self,
-        authenticator: impl Authenticator + 'static,
-    ) -> Self {
+    pub fn with_adoption_client_auth(mut self, authenticator: impl Authenticator + 'static) -> Self {
         self.scheme_adoption_client_auth = Some(Arc::new(authenticator));
         self
     }

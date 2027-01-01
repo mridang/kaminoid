@@ -13,24 +13,24 @@ package petstore_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
+	"strings"
+	"sync/atomic"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
-	"strings"
-	"sync/atomic"
 	"testing"
+	"errors"
 	"time"
 
-	petstore "petstore/pkg"
-	pkgerrors "petstore/pkg/errors"
+	"petstore/pkg"
 	"petstore/pkg/models"
-	"petstore/pkg/options"
 	"petstore/pkg/secret"
+	pkgerrors "petstore/pkg/errors"
+	"petstore/pkg/options"
 
 	"github.com/google/uuid"
 )
@@ -794,7 +794,7 @@ func TestStoreApi_ReserveStockDecodesA201BodyAsTheNewReceipt(t *testing.T) {
 	for _, tc := range []struct {
 		status   int
 		existing bool
-	}{{200, true}, {201, false}} {
+	}{ {200, true}, {201, false} } {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(tc.status)

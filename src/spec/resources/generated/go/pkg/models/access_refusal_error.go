@@ -50,7 +50,8 @@ func (o AccessRefusalError) WithoutCode() AccessRefusalError {
 
 // NewAccessRefusalError creates a new AccessRefusalError instance.
 func NewAccessRefusalError() *AccessRefusalError {
-	return &AccessRefusalError{}
+	return &AccessRefusalError{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

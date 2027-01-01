@@ -20,7 +20,9 @@ pub struct StampBase {
 impl StampBase {
     /// Creates a new StampBase instance with required parameters.
     pub fn new() -> Self {
-        Self { id: None }
+        Self {
+            id: None,
+        }
     }
 
     /// Returns this value with `id` replaced, every other field kept.

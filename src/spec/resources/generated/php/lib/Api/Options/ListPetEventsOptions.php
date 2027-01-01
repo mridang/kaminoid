@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -32,9 +30,7 @@ class ListPetEventsOptions
      *                                           of a JSON object body after the documented properties; a key named
      *                                           like a documented property replaces its value. A body of any other
      *                                           kind is refused.
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \PetstoreClient\CancellationToken|null $cancellationToken Cancels this call; the transport's token cancels it too
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param list<string>|null $omitHeaders Names of default headers left out of this call: it is sent as if neither the
      *                                       configuration nor the transport options held a header of these names, in
      *                                       any case. A header the call sets itself, and the credential of the client,
@@ -42,7 +38,6 @@ class ListPetEventsOptions
      * @param string|null $requestUrl An absolute http or https URL that the server returned, such as a saved link or a
      *                                delta link. It takes the place of the base URL, the path and the documented query,
      *                                so the path and query arguments of the call are not sent. The credential of the
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      *                                client is sent only when the URL has the origin (scheme, host and port) of the base
      *                                URL. On a Pages method the URL is the first page.
      * @param (\Closure(\PetstoreClient\RetryInfo, bool): bool)|null $shouldRetry Decides for this call only whether a
@@ -75,7 +70,6 @@ class ListPetEventsOptions
                 "Invalid maxRetries: must be a non-negative integer (got $maxRetries)"
             );
         }
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         if ($rawQuery !== null && preg_match('/\A(?:[A-Za-z0-9\-._~!$&\'()*+,;=:@\/?]|%[0-9A-Fa-f]{2})*\z/', $rawQuery) !== 1) {
             throw new \InvalidArgumentException(
                 'Invalid raw query: must hold only URL query characters and complete percent-encodings'
@@ -88,9 +82,7 @@ class ListPetEventsOptions
 
     /**
      * Returns a copy of these options with another value for the cursor parameter: the same value for
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * every other parameter, the same timeout, retry count, headers, raw query, raw body, cancellation, omitted headers and
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * retry decision. A paged list uses it to send each page after the first with its own cursor, so the request URL, which
      * names the first page only, is not copied.
      *

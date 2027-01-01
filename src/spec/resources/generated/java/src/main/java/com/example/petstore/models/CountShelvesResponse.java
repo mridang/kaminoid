@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,6 +13,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Map;
 
 /** One of the success responses of countShelves. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
     using = CountShelvesResponse.CountShelvesResponseDeserializer.class)
 public class CountShelvesResponse {
@@ -23,10 +23,9 @@ public class CountShelvesResponse {
    * used so that primitive/array/generic variants — e.g. String, byte[],
    * List<String> — are representable; List<String>.class is not legal Java. */
   private static final java.util.List<com.fasterxml.jackson.core.type.TypeReference<?>>
-      ONE_OF_SCHEMAS =
-          java.util.List.of(
-              new com.fasterxml.jackson.core.type.TypeReference<ShelfCounts>() {},
-              new com.fasterxml.jackson.core.type.TypeReference<Map<String, ShelfSlot>>() {});
+      ONE_OF_SCHEMAS = java.util.List.of(
+    new com.fasterxml.jackson.core.type.TypeReference<ShelfCounts>() {}, new com.fasterxml.jackson.core.type.TypeReference<Map<String, ShelfSlot>>() {}
+  );
 
   private Object actualInstance;
 
@@ -135,7 +134,7 @@ public class CountShelvesResponse {
           return new CountShelvesResponse(value);
         } catch (Exception ignored) {
           /* This union variant did not match; try the next. A total
-          no-match throws after the loop. */
+             no-match throws after the loop. */
         }
       }
       /* No schema in the union matched — throw rather than silently store

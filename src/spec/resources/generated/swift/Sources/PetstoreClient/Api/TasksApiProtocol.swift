@@ -15,52 +15,51 @@ import Foundation
 /// to substitute a hand-written fake in your own tests. A fake implements the full form of each
 /// operation; the forms that leave out the optional parameters are provided by the extension below.
 public protocol TasksApiProtocol: Sendable {
-  /// The `getCurrentTask` operation.
-  ///
-  /// - Tags: tasks
-  func getCurrentTask(options: GetCurrentTaskOptions?) async throws -> Task
-  /// The `getCurrentTask` operation with its status code, headers and body.
-  ///
-  /// - Tags: tasks
-  func getCurrentTaskWithHTTPInfo(options: GetCurrentTaskOptions?) async throws -> ApiResult<Task>
-  /// The request of the `getCurrentTask` operation, built and not sent.
-  ///
-  /// - Tags: tasks
-  func getCurrentTaskAsRequest(options: GetCurrentTaskOptions?) async throws -> BuiltRequest
-  /// The `getCurrentTask` operation with its body unread and undecoded.
-  ///
-  /// - Tags: tasks
-  func getCurrentTaskWithStreamingResponse(options: GetCurrentTaskOptions?) async throws
-    -> ByteStream
+    /// The `getCurrentTask` operation.
+    ///
+    /// - Tags: tasks
+    func getCurrentTask(options: GetCurrentTaskOptions?) async throws -> Task
+    /// The `getCurrentTask` operation with its status code, headers and body.
+    ///
+    /// - Tags: tasks
+    func getCurrentTaskWithHTTPInfo(options: GetCurrentTaskOptions?) async throws -> ApiResult<Task>
+    /// The request of the `getCurrentTask` operation, built and not sent.
+    ///
+    /// - Tags: tasks
+    func getCurrentTaskAsRequest(options: GetCurrentTaskOptions?) async throws -> BuiltRequest
+    /// The `getCurrentTask` operation with its body unread and undecoded.
+    ///
+    /// - Tags: tasks
+    func getCurrentTaskWithStreamingResponse(options: GetCurrentTaskOptions?) async throws -> ByteStream
 }
 
 extension TasksApiProtocol {
 
-  /// The `getCurrentTask` operation with every optional parameter left out.
-  ///
-  /// - Tags: tasks
-  public func getCurrentTask() async throws -> Task {
-    try await self.getCurrentTask(options: nil)
-  }
+    /// The `getCurrentTask` operation with every optional parameter left out.
+    ///
+    /// - Tags: tasks
+    public func getCurrentTask() async throws -> Task {
+        try await self.getCurrentTask(options: nil)
+    }
 
-  /// The `getCurrentTaskWithHTTPInfo` operation with every optional parameter left out.
-  ///
-  /// - Tags: tasks
-  public func getCurrentTaskWithHTTPInfo() async throws -> ApiResult<Task> {
-    try await self.getCurrentTaskWithHTTPInfo(options: nil)
-  }
+    /// The `getCurrentTaskWithHTTPInfo` operation with every optional parameter left out.
+    ///
+    /// - Tags: tasks
+    public func getCurrentTaskWithHTTPInfo() async throws -> ApiResult<Task> {
+        try await self.getCurrentTaskWithHTTPInfo(options: nil)
+    }
 
-  /// The `getCurrentTaskAsRequest` operation with every optional parameter left out.
-  ///
-  /// - Tags: tasks
-  public func getCurrentTaskAsRequest() async throws -> BuiltRequest {
-    try await self.getCurrentTaskAsRequest(options: nil)
-  }
+    /// The `getCurrentTaskAsRequest` operation with every optional parameter left out.
+    ///
+    /// - Tags: tasks
+    public func getCurrentTaskAsRequest() async throws -> BuiltRequest {
+        try await self.getCurrentTaskAsRequest(options: nil)
+    }
 
-  /// The `getCurrentTaskWithStreamingResponse` operation with every optional parameter left out.
-  ///
-  /// - Tags: tasks
-  public func getCurrentTaskWithStreamingResponse() async throws -> ByteStream {
-    try await self.getCurrentTaskWithStreamingResponse(options: nil)
-  }
+    /// The `getCurrentTaskWithStreamingResponse` operation with every optional parameter left out.
+    ///
+    /// - Tags: tasks
+    public func getCurrentTaskWithStreamingResponse() async throws -> ByteStream {
+        try await self.getCurrentTaskWithStreamingResponse(options: nil)
+    }
 }

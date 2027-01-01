@@ -11,12 +11,12 @@ import Foundation
 
 /// TicketMood is an enumeration of allowed values.
 public enum TicketMood: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
-  case calm = "calm"
-  case urgent = "urgent"
+    case calm = "calm"
+    case urgent = "urgent"
 
-  /// The wire value (`"active"`, `2`), not the case name, so interpolating
-  /// the enum prints what the server sees.
-  public var description: String {
-    return "\(rawValue)"
-  }
+    /// The wire value (`"active"`, `2`), not the case name, so interpolating
+    /// the enum prints what the server sees.
+    public var description: String {
+        return "\(rawValue)"
+    }
 }

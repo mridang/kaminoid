@@ -19,7 +19,9 @@ pub struct SubmitTicketOptionsModel {
 impl SubmitTicketOptionsModel {
     /// Creates a new SubmitTicketOptionsModel instance with required parameters.
     pub fn new() -> Self {
-        Self { urgent: None }
+        Self {
+            urgent: None,
+        }
     }
 
     /// Returns this value with `urgent` replaced, every other field kept.

@@ -9,44 +9,46 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import Optional, Union
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class WorkspaceOutcomeEnum(str, Enum):
     """Workspace - outcome"""
 
-    RESERVED_NAME = "reserved_name"
-    INVALID_PROFILE = "invalid_profile"
+    RESERVED_NAME = 'reserved_name'
+    INVALID_PROFILE = 'invalid_profile'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class Workspace(ApiModel):
     """
     Workspace
     """
 
-    accept: Optional[StrictStr] = Field(default=None, alias="accept")
-    attachment: Optional[File] = Field(default=None, alias="attachment")
-    worker: Optional[Thread] = Field(default=None, alias="worker")
-    stage: Optional[Environment] = Field(default=None, alias="stage")
-    fallback: Optional[Default] = Field(default=None, alias="fallback")
-    channels: Optional[WorkspaceChannels] = Field(default=None, alias="channels")
-    span: Optional[Range] = Field(default=None, alias="span")
-    route: Optional[Network] = Field(default=None, alias="route")
-    parcels: Optional[ParcelList] = Field(default=None, alias="parcels")
-    seal: Optional[ParcelSeal] = Field(default=None, alias="seal")
-    engine: Optional[Runtime] = Field(default=None, alias="engine")
-    host: Optional[Platform] = Field(default=None, alias="host")
-    ipam: Optional[IPAM] = Field(default=None, alias="IPAM")
-    outcome: Optional[WorkspaceOutcomeEnum] = Field(default=None, alias="outcome")
+    accept: Optional[StrictStr] = Field(default=None, alias='accept')
+    attachment: Optional[File] = Field(default=None, alias='attachment')
+    worker: Optional[Thread] = Field(default=None, alias='worker')
+    stage: Optional[Environment] = Field(default=None, alias='stage')
+    fallback: Optional[Default] = Field(default=None, alias='fallback')
+    channels: Optional[WorkspaceChannels] = Field(default=None, alias='channels')
+    span: Optional[Range] = Field(default=None, alias='span')
+    route: Optional[Network] = Field(default=None, alias='route')
+    parcels: Optional[ParcelList] = Field(default=None, alias='parcels')
+    seal: Optional[ParcelSeal] = Field(default=None, alias='seal')
+    engine: Optional[Runtime] = Field(default=None, alias='engine')
+    host: Optional[Platform] = Field(default=None, alias='host')
+    ipam: Optional[IPAM] = Field(default=None, alias='IPAM')
+    outcome: Optional[WorkspaceOutcomeEnum] = Field(default=None, alias='outcome')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -60,7 +62,6 @@ class Workspace(ApiModel):
 
     def __hash__(self) -> int:
         return hash_model(self)
-
 
 import typing
 
@@ -78,22 +79,22 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.thread import ThreadDict
 
 WorkspaceDict = typing.TypedDict(
-    "WorkspaceDict",
+    'WorkspaceDict',
     {
-        "accept": "Optional[StrictStr]",
-        "attachment": "Optional[Union[File, FileDict]]",
-        "worker": "Optional[Union[Thread, ThreadDict]]",
-        "stage": "Optional[Union[Environment, EnvironmentDict]]",
-        "fallback": "Optional[Union[Default, DefaultDict]]",
-        "channels": "Optional[WorkspaceChannels]",
-        "span": "Optional[Union[Range, RangeDict]]",
-        "route": "Optional[Union[Network, NetworkDict]]",
-        "parcels": "Optional[Union[ParcelList, ParcelListDict]]",
-        "seal": "Optional[Union[ParcelSeal, ParcelSealDict]]",
-        "engine": "Optional[Union[Runtime, RuntimeDict]]",
-        "host": "Optional[Union[Platform, PlatformDict]]",
-        "IPAM": "Optional[Union[IPAM, IPAMDict]]",
-        "outcome": "Optional[WorkspaceOutcomeEnum]",
+        'accept': 'Optional[StrictStr]',
+        'attachment': 'Optional[Union[File, FileDict]]',
+        'worker': 'Optional[Union[Thread, ThreadDict]]',
+        'stage': 'Optional[Union[Environment, EnvironmentDict]]',
+        'fallback': 'Optional[Union[Default, DefaultDict]]',
+        'channels': 'Optional[WorkspaceChannels]',
+        'span': 'Optional[Union[Range, RangeDict]]',
+        'route': 'Optional[Union[Network, NetworkDict]]',
+        'parcels': 'Optional[Union[ParcelList, ParcelListDict]]',
+        'seal': 'Optional[Union[ParcelSeal, ParcelSealDict]]',
+        'engine': 'Optional[Union[Runtime, RuntimeDict]]',
+        'host': 'Optional[Union[Platform, PlatformDict]]',
+        'IPAM': 'Optional[Union[IPAM, IPAMDict]]',
+        'outcome': 'Optional[WorkspaceOutcomeEnum]',
     },
     total=False,
 )

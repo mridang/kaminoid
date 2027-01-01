@@ -49,7 +49,8 @@ func (o WarehouseStockEntryCafe) WithoutLabel() WarehouseStockEntryCafe {
 
 // NewWarehouseStockEntryCafe creates a new WarehouseStockEntryCafe instance.
 func NewWarehouseStockEntryCafe() *WarehouseStockEntryCafe {
-	return &WarehouseStockEntryCafe{}
+	return &WarehouseStockEntryCafe{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -2,6 +2,9 @@
 
 package options
 
+import (
+)
+
 // ListPetNextUrlOptions carries the parameters for the ListPetNextUrl operation.
 type ListPetNextUrlOptions struct {
 	/* Limit The number of pets on a page */

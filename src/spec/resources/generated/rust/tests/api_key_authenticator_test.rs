@@ -11,11 +11,11 @@
 
 use petstore::auth::api_key_authenticator::ApiKeyAuthenticator;
 use petstore::auth::api_key_location::ApiKeyLocation;
-use petstore::auth::Authenticator;
 use petstore::auth::{
     ApiKeyHeaderAuthenticator, ApiKeyQueryAuthenticator, InternalApiKeyAuthenticator,
     SessionCookieAuthenticator,
 };
+use petstore::auth::Authenticator;
 use petstore::ConfigurationException;
 
 #[tokio::test(flavor = "multi_thread")]
@@ -146,8 +146,7 @@ key_param_name: \"k-name\", api_key: \"***\", location: "
 #[test]
 /* bhv: authapikey020 */
 fn every_api_key_wrapper_validates_eagerly_and_redacts_the_key() {
-    let auth =
-        ApiKeyHeaderAuthenticator::new("https://api.example.com", Some("wrapper-key")).unwrap();
+    let auth = ApiKeyHeaderAuthenticator::new("https://api.example.com", Some("wrapper-key")).unwrap();
     let debug = format!("{:?}", auth);
     assert!(debug.starts_with("ApiKeyHeaderAuthenticator("), "{}", debug);
     assert!(!debug.contains("wrapper-key"), "{}", debug);
@@ -162,34 +161,22 @@ async fn generated_scheme_wrappers_emit_their_key_at_their_spec_location() {
     let host = "https://api.example.com";
 
     let header = ApiKeyHeaderAuthenticator::new(host, Some("key-1")).unwrap();
-    assert_eq!(
-        header.auth_headers().await.get("X-API-Key"),
-        Some(&"key-1".to_string())
-    );
+    assert_eq!(header.auth_headers().await.get("X-API-Key"), Some(&"key-1".to_string()));
     assert!(header.query_params().is_empty());
     assert!(header.cookie_params().is_empty());
 
     let internal = InternalApiKeyAuthenticator::new(host, Some("key-2")).unwrap();
-    assert_eq!(
-        internal.auth_headers().await.get("X-Internal-Key"),
-        Some(&"key-2".to_string())
-    );
+    assert_eq!(internal.auth_headers().await.get("X-Internal-Key"), Some(&"key-2".to_string()));
     assert!(internal.query_params().is_empty());
     assert!(internal.cookie_params().is_empty());
 
     let query = ApiKeyQueryAuthenticator::new(host, Some("key-3")).unwrap();
-    assert_eq!(
-        query.query_params().get("api_key"),
-        Some(&"key-3".to_string())
-    );
+    assert_eq!(query.query_params().get("api_key"), Some(&"key-3".to_string()));
     assert!(query.auth_headers().await.is_empty());
     assert!(query.cookie_params().is_empty());
 
     let cookie = SessionCookieAuthenticator::new(host, Some("key-4")).unwrap();
-    assert_eq!(
-        cookie.cookie_params().get("SESSION_ID"),
-        Some(&"key-4".to_string())
-    );
+    assert_eq!(cookie.cookie_params().get("SESSION_ID"), Some(&"key-4".to_string()));
     assert!(cookie.auth_headers().await.is_empty());
     assert!(cookie.query_params().is_empty());
 }
@@ -209,10 +196,7 @@ fn wrappers_reject_an_empty_key_at_construction() {
             Err(ConfigurationException::InvalidArgument(reason)) => {
                 assert!(reason.contains("must not be empty"), "{}", reason)
             }
-            other => panic!(
-                "expected ConfigurationException::InvalidArgument, got {:?}",
-                other
-            ),
+            other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other),
         }
     }
 }
@@ -246,29 +230,18 @@ fn generated_api_key_scheme_wrappers_mask_the_key_in_their_debug_output() {
 async fn an_api_key_is_sent_only_at_its_own_location_and_not_at_the_other_two() {
     let host = "https://api.example.com";
 
-    let header =
-        ApiKeyAuthenticator::new(host, "X-API-Key", "abc123", ApiKeyLocation::Header).unwrap();
-    assert_eq!(
-        header.auth_headers().await.get("X-API-Key"),
-        Some(&"abc123".to_string())
-    );
+    let header = ApiKeyAuthenticator::new(host, "X-API-Key", "abc123", ApiKeyLocation::Header).unwrap();
+    assert_eq!(header.auth_headers().await.get("X-API-Key"), Some(&"abc123".to_string()));
     assert!(header.query_params().is_empty());
     assert!(header.cookie_params().is_empty());
 
     let query = ApiKeyAuthenticator::new(host, "api_key", "abc123", ApiKeyLocation::Query).unwrap();
-    assert_eq!(
-        query.query_params().get("api_key"),
-        Some(&"abc123".to_string())
-    );
+    assert_eq!(query.query_params().get("api_key"), Some(&"abc123".to_string()));
     assert!(query.auth_headers().await.is_empty());
     assert!(query.cookie_params().is_empty());
 
-    let cookie =
-        ApiKeyAuthenticator::new(host, "SESSION_ID", "abc123", ApiKeyLocation::Cookie).unwrap();
-    assert_eq!(
-        cookie.cookie_params().get("SESSION_ID"),
-        Some(&"abc123".to_string())
-    );
+    let cookie = ApiKeyAuthenticator::new(host, "SESSION_ID", "abc123", ApiKeyLocation::Cookie).unwrap();
+    assert_eq!(cookie.cookie_params().get("SESSION_ID"), Some(&"abc123".to_string()));
     assert!(cookie.auth_headers().await.is_empty());
     assert!(cookie.query_params().is_empty());
 }
@@ -284,10 +257,7 @@ fn a_cookie_key_accepts_a_non_ascii_value() {
         ApiKeyLocation::Cookie,
     )
     .unwrap();
-    assert_eq!(
-        auth.cookie_params().get("SESSION_ID"),
-        Some(&"clé-ünïcødé".to_string())
-    );
+    assert_eq!(auth.cookie_params().get("SESSION_ID"), Some(&"clé-ünïcødé".to_string()));
 }
 
 /// The key does not appear in the default debug output, neither compact nor pretty.
@@ -325,10 +295,7 @@ fn a_unicode_space_is_not_blank_and_is_a_valid_query_key() {
 fn refusal_reason(key: &str, location: ApiKeyLocation) -> String {
     match ApiKeyAuthenticator::new("https://api.example.com", "X-API-Key", key, location) {
         Err(ConfigurationException::InvalidArgument(reason)) => reason,
-        other => panic!(
-            "expected ConfigurationException::InvalidArgument for {:?}, got {:?}",
-            key, other
-        ),
+        other => panic!("expected ConfigurationException::InvalidArgument for {:?}, got {:?}", key, other),
     }
 }
 
@@ -371,10 +338,7 @@ fn header_location_rejects_a_non_ascii_key() {
 #[test]
 /* bhv: authapikey018 */
 fn rejects_a_cr_in_a_header_api_key_value_at_construction() {
-    assert!(
-        refusal_reason("abc\r\nInjected: yes", ApiKeyLocation::Header)
-            .contains("control characters")
-    );
+    assert!(refusal_reason("abc\r\nInjected: yes", ApiKeyLocation::Header).contains("control characters"));
 }
 
 #[test]
@@ -386,17 +350,9 @@ fn rejects_a_key_made_only_of_ascii_whitespace_such_as_a_vertical_tab() {
 #[test]
 /* bhv: authapikey015 */
 fn a_valid_query_api_key_is_exposed_in_the_query_parameters_and_not_in_the_headers() {
-    let auth = ApiKeyAuthenticator::new(
-        "https://api.example.com",
-        "api_key",
-        "abc123",
-        ApiKeyLocation::Query,
-    )
-    .unwrap();
-    assert_eq!(
-        auth.query_params().get("api_key").map(|s| s.as_str()),
-        Some("abc123")
-    );
+    let auth = ApiKeyAuthenticator::new("https://api.example.com", "api_key", "abc123", ApiKeyLocation::Query)
+        .unwrap();
+    assert_eq!(auth.query_params().get("api_key").map(|s| s.as_str()), Some("abc123"));
     assert!(auth.cookie_params().is_empty());
 }
 
@@ -418,10 +374,7 @@ async fn an_api_key_in_a_header_is_sent_under_the_header_name_the_spec_declares(
     )
     .unwrap();
     let headers = auth.auth_headers().await;
-    assert_eq!(
-        headers.get("X-Declared-Key").map(|s| s.as_str()),
-        Some("abc123")
-    );
+    assert_eq!(headers.get("X-Declared-Key").map(|s| s.as_str()), Some("abc123"));
     assert!(!headers.contains_key("X-API-Key"));
 }
 
@@ -467,11 +420,7 @@ fn the_session_cookie_authenticator_sends_the_session_id_cookie_with_exact_name_
 #[test]
 /* bhv: auth034 */
 fn an_api_key_authenticator_rejects_an_empty_or_blank_key_at_construction() {
-    for location in [
-        ApiKeyLocation::Header,
-        ApiKeyLocation::Query,
-        ApiKeyLocation::Cookie,
-    ] {
+    for location in [ApiKeyLocation::Header, ApiKeyLocation::Query, ApiKeyLocation::Cookie] {
         for key in ["", " ", "\t", "   "] {
             assert!(refusal_reason(key, location).contains("must not be empty"));
         }
@@ -492,13 +441,11 @@ fn a_header_value_with_a_control_or_non_ascii_character_is_rejected_with_an_erro
 async fn an_api_key_configured_for_one_location_is_never_sent_at_another_location() {
     let host = "https://api.example.com";
 
-    let header =
-        ApiKeyAuthenticator::new(host, "X-API-Key", "abc123", ApiKeyLocation::Header).unwrap();
+    let header = ApiKeyAuthenticator::new(host, "X-API-Key", "abc123", ApiKeyLocation::Header).unwrap();
     assert_eq!(None, header.query_params().get("X-API-Key"));
     assert_eq!(None, header.cookie_params().get("X-API-Key"));
 
-    let cookie =
-        ApiKeyAuthenticator::new(host, "SESSION_ID", "abc123", ApiKeyLocation::Cookie).unwrap();
+    let cookie = ApiKeyAuthenticator::new(host, "SESSION_ID", "abc123", ApiKeyLocation::Cookie).unwrap();
     assert_eq!(None, cookie.auth_headers().await.get("SESSION_ID"));
     assert_eq!(None, cookie.query_params().get("SESSION_ID"));
 }
@@ -546,12 +493,7 @@ async fn a_key_from_a_provider_function_is_obtained_again_for_each_request_in_ev
         let auth = ApiKeyAuthenticator::with_key_provider(
             "https://api.example.com",
             "k",
-            Arc::new(move || {
-                Ok(format!(
-                    "key-{}",
-                    counter.fetch_add(1, Ordering::SeqCst) + 1
-                ))
-            }),
+            Arc::new(move || Ok(format!("key-{}", counter.fetch_add(1, Ordering::SeqCst) + 1))),
             location,
         );
         for expected in ["key-1", "key-2", "key-3"] {
@@ -567,18 +509,14 @@ async fn a_key_from_a_provider_function_is_obtained_again_for_each_request_in_ev
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: langrust109 */
-async fn a_provider_that_fails_or_returns_an_unusable_key_fails_a_header_request_and_never_sends_the_key(
-) {
+async fn a_provider_that_fails_or_returns_an_unusable_key_fails_a_header_request_and_never_sends_the_key() {
     let failing = ApiKeyAuthenticator::with_key_provider(
         "https://api.example.com",
         "X-API-Key",
         std::sync::Arc::new(|| Err("vault unreachable".into())),
         ApiKeyLocation::Header,
     );
-    let err = failing
-        .try_auth_headers()
-        .await
-        .expect_err("the provider error");
+    let err = failing.try_auth_headers().await.expect_err("the provider error");
     assert_eq!("vault unreachable", err.to_string());
     assert!(failing.auth_headers().await.is_empty());
 
@@ -588,13 +526,7 @@ async fn a_provider_that_fails_or_returns_an_unusable_key_fails_a_header_request
         std::sync::Arc::new(|| Ok("a\r\nb".to_string())),
         ApiKeyLocation::Header,
     );
-    let err = unusable
-        .try_auth_headers()
-        .await
-        .expect_err("an unusable key");
-    assert!(
-        err.downcast_ref::<ConfigurationException>().is_some(),
-        "got: {err}"
-    );
+    let err = unusable.try_auth_headers().await.expect_err("an unusable key");
+    assert!(err.downcast_ref::<ConfigurationException>().is_some(), "got: {err}");
     assert!(unusable.auth_headers().await.is_empty());
 }

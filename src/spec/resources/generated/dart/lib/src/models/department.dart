@@ -17,7 +17,10 @@ class Department {
 
   final Employee? lead;
 
-  const Department({required this.name, this.lead});
+  const Department({
+    required this.name,
+    this.lead,
+  });
 
   /// Creates a [Department] from a JSON map.
   factory Department.fromJson(Map<String, dynamic> json) {
@@ -30,15 +33,10 @@ class Department {
       throw missingField(json, 'name', 'Department');
     }
     try {
-      return Department(
-        name: decodeAt('name', () => json['name'] as String),
-        lead: decodeAt(
-          'lead',
-          () => json['lead'] != null
-              ? Employee.fromJson(json['lead'] as Map<String, dynamic>)
-              : null,
-        ),
-      );
+    return Department(
+      name: decodeAt('name', () => json['name'] as String),
+      lead: decodeAt('lead', () => json['lead'] != null ? Employee.fromJson(json['lead'] as Map<String, dynamic>) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Department', e);
     }
@@ -59,7 +57,10 @@ class Department {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Department copyWith({String? name, Object? lead = copyUnset}) {
+  Department copyWith({
+    String? name,
+    Object? lead = copyUnset,
+  }) {
     return Department(
       name: name ?? this.name,
       lead: copyField<Employee>(lead, this.lead),
@@ -73,7 +74,9 @@ class Department {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Department && name == other.name && lead == other.lead;
+    return other is Department &&
+        name == other.name &&
+        lead == other.lead;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

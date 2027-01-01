@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,6 +16,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** DocumentShapes. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DocumentShapes.Builder.class)
 public class DocumentShapes {
 
@@ -184,7 +184,9 @@ public class DocumentShapes {
   @Nullable
   public final List<List<SignersEnum>> signers;
 
-  /** The {@code mode} property. */
+  /**
+   * The {@code mode} property.
+   */
   @JsonProperty("mode")
   @Nullable
   public final ModeEnum mode;
@@ -198,7 +200,9 @@ public class DocumentShapes {
   @Nullable
   public final String validation;
 
-  /** The sort direction of the matching documents. */
+  /**
+   * The sort direction of the matching documents.
+   */
   @JsonProperty("direction")
   @Nullable
   public final DirectionEnum direction;
@@ -214,12 +218,13 @@ public class DocumentShapes {
   private DocumentShapes(Builder builder) {
     builder.requireNullableProperties();
     this.signers =
-        builder.signers == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.signers));
-    this.mode = builder.mode;
-    this.validation = builder.validation;
-    this.direction = builder.direction;
+        builder.signers == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.signers));
+    this.mode =
+        builder.mode;
+    this.validation =
+        builder.validation;
+    this.direction =
+        builder.direction;
   }
 
   /**
@@ -232,8 +237,8 @@ public class DocumentShapes {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -270,10 +275,7 @@ public class DocumentShapes {
      */
     @JsonProperty("signers")
     public Builder signers(@Nullable List<List<SignersEnum>> signers) {
-      this.signers =
-          signers == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(signers));
+      this.signers = signers == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(signers));
       return this;
     }
 
@@ -314,7 +316,8 @@ public class DocumentShapes {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -341,19 +344,12 @@ public class DocumentShapes {
     if (!(o instanceof DocumentShapes other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.signers, other.signers)
-        && java.util.Objects.equals(this.mode, other.mode)
-        && java.util.Objects.equals(this.validation, other.validation)
-        && java.util.Objects.equals(this.direction, other.direction);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.signers, other.signers) && java.util.Objects.equals(this.mode, other.mode) && java.util.Objects.equals(this.validation, other.validation) && java.util.Objects.equals(this.direction, other.direction);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        com.example.petstore.ObjectSerializer.structuralHashCode(signers),
-        mode,
-        validation,
-        direction);
+    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(signers), mode, validation, direction);
   }
 
   @Override

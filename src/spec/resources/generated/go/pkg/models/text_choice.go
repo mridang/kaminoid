@@ -49,7 +49,8 @@ func (o TextChoice) WithoutText() TextChoice {
 
 // NewTextChoice creates a new TextChoice instance.
 func NewTextChoice() *TextChoice {
-	return &TextChoice{}
+	return &TextChoice{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

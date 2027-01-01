@@ -32,7 +32,7 @@ open class AccessRefusalException(
     errorBody: AccessRefusal? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null,
+    requestPath: String? = null
 ) : ForbiddenException(message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath) {
     /** The response body decoded as [AccessRefusal], or null if it is not available. */
     override val errorBody: AccessRefusal?
@@ -64,7 +64,8 @@ open class AccessRefusalException(
          * The factory of a response declared with this schema. The message of its exception is the
          * [description] when the server sent no words.
          */
-        internal fun describedFactory(description: String?): ErrorFactory = ErrorFactory { method, path, status, headers, body -> build(method, path, status, headers, body, description) }
+        internal fun describedFactory(description: String?): ErrorFactory =
+            ErrorFactory { method, path, status, headers, body -> build(method, path, status, headers, body, description) }
 
         private fun build(
             requestMethod: String?,
@@ -79,14 +80,7 @@ open class AccessRefusalException(
 
             fun status(cause: Throwable?): ApiException =
                 ApiException.build(
-                    statusCode,
-                    responseHeaders,
-                    responseBody,
-                    requestMethod,
-                    requestPath,
-                    cause,
-                    messageField,
-                    description,
+                    statusCode, responseHeaders, responseBody, requestMethod, requestPath, cause, messageField, description,
                 )
             if (responseBody.isNullOrEmpty()) {
                 return status(null)

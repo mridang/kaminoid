@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class File2 {
   final String? checksum;
 
-  const File2({this.checksum});
+  const File2({
+    this.checksum,
+  });
 
   /// Creates a [File2] from a JSON map.
   factory File2.fromJson(Map<String, dynamic> json) {
     try {
-      return File2(
-        checksum: decodeAt('checksum', () => json['checksum'] as String?),
-      );
+    return File2(
+      checksum: decodeAt('checksum', () => json['checksum'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('File2', e);
     }
@@ -40,8 +42,12 @@ class File2 {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  File2 copyWith({Object? checksum = copyUnset}) {
-    return File2(checksum: copyField<String>(checksum, this.checksum));
+  File2 copyWith({
+    Object? checksum = copyUnset,
+  }) {
+    return File2(
+      checksum: copyField<String>(checksum, this.checksum),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -51,7 +57,8 @@ class File2 {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is File2 && checksum == other.checksum;
+    return other is File2 &&
+        checksum == other.checksum;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

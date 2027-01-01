@@ -2,6 +2,9 @@
 
 package options
 
+import (
+)
+
 // ListPetFeedOptions carries the parameters for the ListPetFeed operation.
 type ListPetFeedOptions struct {
 	/* Limit The number of pets on a page */

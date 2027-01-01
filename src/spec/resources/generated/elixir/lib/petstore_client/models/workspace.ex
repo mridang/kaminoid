@@ -18,13 +18,13 @@ defmodule PetstoreClient.Models.Workspace do
     @moduledoc "Allowed values of Workspace.outcome"
 
     @typedoc "One of the allowed enum atoms for Workspace.outcome."
-    @type t :: :reserved_name | :invalid_profile
+    @type t :: :"reserved_name" | :"invalid_profile"
 
     @doc "Represents the value \"reserved_name\"."
-    def reserved_name, do: :reserved_name
+    def reserved_name, do: :"reserved_name"
 
     @doc "Represents the value \"invalid_profile\"."
-    def invalid_profile, do: :invalid_profile
+    def invalid_profile, do: :"invalid_profile"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -34,8 +34,8 @@ defmodule PetstoreClient.Models.Workspace do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:reserved_name), do: "reserved_name"
-    def value(:invalid_profile), do: "invalid_profile"
+    def value(:"reserved_name"), do: "reserved_name"
+    def value(:"invalid_profile"), do: "invalid_profile"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -43,8 +43,8 @@ defmodule PetstoreClient.Models.Workspace do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("reserved_name"), do: :reserved_name
-    def from_value("invalid_profile"), do: :invalid_profile
+    def from_value("reserved_name"), do: :"reserved_name"
+    def from_value("invalid_profile"), do: :"invalid_profile"
     def from_value(value), do: {:error, value}
   end
 
@@ -191,4 +191,5 @@ defmodule PetstoreClient.Models.Workspace do
       outcome: "Enum<reserved_name=reserved_name,invalid_profile=invalid_profile>"
     }
   end
+
 end

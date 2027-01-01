@@ -36,9 +36,9 @@ open class OAuth2ImplicitAuthenticator(
     private val host: String,
     private val clientId: String,
     private val authorizationUrl: String,
-    private val scopes: List<String>,
-) : BaseAuthenticator(),
-    HttpAwareAuthenticator {
+    private val scopes: List<String>
+) : BaseAuthenticator(), HttpAwareAuthenticator {
+
     init {
         require(clientId.none { it == '\r' || it == '\n' || it == '\u0000' }) {
             "OAuth2 client id must not contain CR, LF, or NUL characters"
@@ -55,7 +55,7 @@ open class OAuth2ImplicitAuthenticator(
      * @param apiClient the shared API client instance
      */
     override fun setApiClient(apiClient: ApiClient) {
-        // Implicit flow does not make token exchange requests.
+        /* Implicit flow does not make token exchange requests. */
     }
 
     /**
@@ -95,7 +95,7 @@ open class OAuth2ImplicitAuthenticator(
         for (c in token) {
             if (c != '\t' && (c.code < 0x20 || c.code >= 0x7F)) {
                 throw IllegalArgumentException(
-                    "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+                    "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
                 )
             }
         }
@@ -105,9 +105,8 @@ open class OAuth2ImplicitAuthenticator(
     override fun getHost(): String = host
 
     override suspend fun getAuthHeaders(): Map<String, String> {
-        val token =
-            accessToken?.takeIf { it.isNotEmpty() }
-                ?: throw IllegalStateException("Must set the access token before making API requests")
+        val token = accessToken?.takeIf { it.isNotEmpty() }
+            ?: throw IllegalStateException("Must set the access token before making API requests")
         return mapOf("Authorization" to "Bearer $token")
     }
 
@@ -116,8 +115,7 @@ open class OAuth2ImplicitAuthenticator(
     // the RFC 3986 unreserved set (A-Za-z0-9-._~) — so normalise both so every
     // SDK emits byte-identical output.
     private fun encode(value: String): String =
-        URLEncoder
-            .encode(value, "UTF-8")
+        URLEncoder.encode(value, "UTF-8")
             .replace("+", "%20")
             .replace("*", "%2A")
             .replace("%7E", "~")

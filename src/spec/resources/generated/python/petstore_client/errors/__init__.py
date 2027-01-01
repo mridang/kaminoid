@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Type, TypeVar, 
 from petstore_client.api_http_response import ResponseHeaders
 from petstore_client.transport_options import _is_sensitive_header
 
-T = TypeVar("T")
+T = TypeVar('T')
 
 # Builds the exception for one error schema an operation declares: it takes
 # the status code, the response headers, the raw body, the request method and
@@ -23,58 +23,48 @@ T = TypeVar("T")
 # status that arrived.
 ErrorFactory = Callable[
     [int, Optional[ResponseHeaders], Optional[str], Optional[str], Optional[str]],
-    "ApiException",
+    'ApiException',
 ]
 
 # The members of a JSON error body that hold a message, in the order they are read.
-_MESSAGE_FIELDS = ("message", "error_description", "error", "detail", "title")
+_MESSAGE_FIELDS = ('message', 'error_description', 'error', 'detail', 'title')
 # Most bytes of a message taken from a response.
 _MAX_MESSAGE_BYTES = 512
-_BLANKS = re.compile(r"[\x00-\x20\x7f]+")
+_BLANKS = re.compile(r'[\x00-\x20\x7f]+')
 # One printable line that is not markup and not broken JSON, with the white space
 # around it left out.
 _PLAIN_LINE = re.compile(
-    "[ \t\r\n]*([^\x00-\x20\x7f\ufffd<{\\[][^\x00-\x1f\x7f\ufffd]*?)[ \t\r\n]*"
+    '[ \t\r\n]*([^\x00-\x20\x7f\ufffd<{\\[][^\x00-\x1f\x7f\ufffd]*?)[ \t\r\n]*'
 )
 # Most bytes of the response body that ``str(error)`` renders; the full body
 # stays on ``response_body``.
 _MAX_RENDERED_BODY_BYTES = 1024
-_CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
-_NAMED_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
+_CONTROL_CHARACTERS = re.compile(r'[\x00-\x1f\x7f]')
+_NAMED_ESCAPES = {'\n': '\\n', '\r': '\\r', '\t': '\\t'}
 _MASKED_RESPONSE_HEADERS = frozenset(
-    (
-        "authorization",
-        "cookie",
-        "proxy-authenticate",
-        "proxy-authorization",
-        "set-cookie",
-        "www-authenticate",
-    )
+    ('authorization', 'cookie', 'proxy-authenticate', 'proxy-authorization', 'set-cookie', 'www-authenticate')
 )
-
 
 def _words(value: Any) -> Optional[str]:
     """A text, or the ``message`` of an object, on one line and cut at a fixed
     number of bytes, never inside a character; ``None`` for any other value and
     for a blank text."""
-    text = value.get("message") if isinstance(value, dict) else value
+    text = value.get('message') if isinstance(value, dict) else value
     if not isinstance(text, str):
         return None
-    line = _BLANKS.sub(" ", text).strip(" ")
-    encoded = line.encode("utf-8", "replace")
+    line = _BLANKS.sub(' ', text).strip(' ')
+    encoded = line.encode('utf-8', 'replace')
     if len(encoded) > _MAX_MESSAGE_BYTES:
-        return encoded[:_MAX_MESSAGE_BYTES].decode("utf-8", "ignore") + "..."
+        return encoded[:_MAX_MESSAGE_BYTES].decode('utf-8', 'ignore') + '...'
     return line or None
-
 
 def _plain_text(body: Optional[str]) -> Optional[str]:
     """The body itself when it is one short line of plain text; a page of
     markup or broken JSON is not."""
-    if body is None or len(body.encode("utf-8", "replace")) > _MAX_MESSAGE_BYTES:
+    if body is None or len(body.encode('utf-8', 'replace')) > _MAX_MESSAGE_BYTES:
         return None
-    line = _PLAIN_LINE.fullmatch(body.removeprefix("\ufeff"))
-    return line.group(1) if line and line.group(1) != "null" else None
-
+    line = _PLAIN_LINE.fullmatch(body.removeprefix('\ufeff'))
+    return line.group(1) if line and line.group(1) != 'null' else None
 
 def _decode_json(body: Optional[str]) -> Any:
     """The JSON value of an error body, or ``None`` for an empty body and one
@@ -95,7 +85,6 @@ def _decode_json(body: Optional[str]) -> Any:
     except SerializationException:
         return None
 
-
 def _server_message(body: Optional[str], marked_field: Optional[str]) -> Optional[str]:
     """The words the server sent: a member of a JSON object, a JSON string or a
     short plain text body."""
@@ -104,11 +93,8 @@ def _server_message(body: Optional[str], marked_field: Optional[str]) -> Optiona
         return _plain_text(body)
     if not isinstance(decoded, dict):
         return _words(decoded)
-    names = (
-        _MESSAGE_FIELDS if marked_field is None else (marked_field, *_MESSAGE_FIELDS)
-    )
+    names = _MESSAGE_FIELDS if marked_field is None else (marked_field, *_MESSAGE_FIELDS)
     return next(filter(None, (_words(decoded.get(name)) for name in names)), None)
-
 
 def _message_of(
     status_code: int,
@@ -121,14 +107,12 @@ def _message_of(
     return (
         _server_message(body, marked_field)
         or description
-        or f"API returned status code {status_code}"
+        or f'API returned status code {status_code}'
     )
 
-
-def _escape_control_character(match: "re.Match[str]") -> str:
+def _escape_control_character(match: 're.Match[str]') -> str:
     char = match.group(0)
-    return _NAMED_ESCAPES.get(char) or f"\\x{ord(char):02X}"
-
+    return _NAMED_ESCAPES.get(char) or f'\\x{ord(char):02X}'
 
 def _rendered_headers(headers: ResponseHeaders) -> Dict[str, Union[str, List[str]]]:
     """The response headers with every credential value replaced by ``***``.
@@ -140,24 +124,22 @@ def _rendered_headers(headers: ResponseHeaders) -> Dict[str, Union[str, List[str
     rendered: Dict[str, Union[str, List[str]]] = {}
     for name in headers:
         masked = name in _MASKED_RESPONSE_HEADERS or _is_sensitive_header(name)
-        lines = ["***" if masked else line for line in headers.get_all(name)]
+        lines = ['***' if masked else line for line in headers.get_all(name)]
         # A header sent once is a string; a repeated header is a list of every value.
         rendered[name] = lines[0] if len(lines) == 1 else lines
     return rendered
 
-
 def _rendered_body(body: str) -> str:
     """The body cut at 1 KiB, control characters escaped, and the bytes left out counted."""
-    data = body.encode("utf-8", errors="replace")
+    data = body.encode('utf-8', errors='replace')
     text = body
     excess = 0
     if len(data) > _MAX_RENDERED_BODY_BYTES:
         # A character that the cut would split is left out whole and counted whole.
-        text = data[:_MAX_RENDERED_BODY_BYTES].decode("utf-8", errors="ignore")
-        excess = len(data) - len(text.encode("utf-8"))
+        text = data[:_MAX_RENDERED_BODY_BYTES].decode('utf-8', errors='ignore')
+        excess = len(data) - len(text.encode('utf-8'))
     text = _CONTROL_CHARACTERS.sub(_escape_control_character, text)
-    return f"{text}... ({excess} more bytes)" if excess > 0 else text
-
+    return f'{text}... ({excess} more bytes)' if excess > 0 else text
 
 class OpenAPIException(Exception):
     """The branded root exception for every error raised by this SDK.
@@ -168,7 +150,6 @@ class OpenAPIException(Exception):
     :class:`OAuth2TokenException`) -- inherit from this single root, so callers can catch everything with
     one ``except OpenAPIException``.
     """
-
 
 class ApiException(OpenAPIException):
     """Exception thrown when an API call fails."""
@@ -197,9 +178,7 @@ class ApiException(OpenAPIException):
         self._response_body = response_body
         self._error_body = error_body
         self._request_method = request_method
-        self._request_path = (
-            request_path.split("?", 1)[0] if request_path is not None else None
-        )
+        self._request_path = request_path.split('?', 1)[0] if request_path is not None else None
         # Same chaining a `raise ... from cause` produces, so the cause is
         # reachable as `__cause__` however the error was constructed.
         if cause is not None:
@@ -236,7 +215,7 @@ class ApiException(OpenAPIException):
         """The path of the request that failed, without its query string."""
         return self._request_path
 
-    def _with_request(self, method: str, path: str) -> "ApiException":
+    def _with_request(self, method: str, path: str) -> 'ApiException':
         """Record the request this error answers; the SDK calls it where it builds the error.
 
         The first complete attachment wins: a later one, or one missing its method or path, is ignored.
@@ -246,7 +225,7 @@ class ApiException(OpenAPIException):
         if not method or not path:
             return self
         self._request_method = method
-        self._request_path = path.split("?", 1)[0]
+        self._request_path = path.split('?', 1)[0]
         return self
 
     @staticmethod
@@ -257,7 +236,7 @@ class ApiException(OpenAPIException):
         request_method: Optional[str] = None,
         request_path: Optional[str] = None,
         error_schemas: Optional[Mapping[str, ErrorFactory]] = None,
-    ) -> "ApiException":
+    ) -> 'ApiException':
         """Build the exception that a non-2xx response with this status raises.
 
         This is the one status-to-exception mapping in the SDK: the API
@@ -290,16 +269,14 @@ class ApiException(OpenAPIException):
         if error_schemas is not None:
             factory = error_schemas.get(str(status_code))
             if factory is None and 400 <= status_code < 500:
-                factory = error_schemas.get("4XX")
+                factory = error_schemas.get('4XX')
             if factory is None and 500 <= status_code < 600:
-                factory = error_schemas.get("5XX")
+                factory = error_schemas.get('5XX')
             if factory is None:
-                factory = error_schemas.get("default")
+                factory = error_schemas.get('default')
             if factory is not None:
                 return factory(status_code, headers, body, request_method, request_path)
-        return ApiException._status_error(
-            status_code, headers, body, request_method, request_path
-        )
+        return ApiException._status_error(status_code, headers, body, request_method, request_path)
 
     @staticmethod
     def _described_factory(description: Optional[str]) -> ErrorFactory:
@@ -313,15 +290,9 @@ class ApiException(OpenAPIException):
             body: Optional[str],
             request_method: Optional[str],
             request_path: Optional[str],
-        ) -> "ApiException":
+        ) -> 'ApiException':
             return ApiException._status_error(
-                status_code,
-                headers,
-                body,
-                request_method,
-                request_path,
-                None,
-                description,
+                status_code, headers, body, request_method, request_path, None, description
             )
 
         return build
@@ -335,7 +306,7 @@ class ApiException(OpenAPIException):
         request_path: Optional[str],
         marked_field: Optional[str] = None,
         description: Optional[str] = None,
-    ) -> "ApiException":
+    ) -> 'ApiException':
         """The exception of a status, with the message of ``_message_of``."""
         message = _message_of(status_code, body, marked_field, description)
         # An empty header map is a real (if unusual) error response and is
@@ -417,7 +388,7 @@ class ApiException(OpenAPIException):
 
         decoded = ObjectSerializer().deserialize(body, clazz)
         if decoded is None:
-            raise SerializationException("Error body is empty")
+            raise SerializationException('Error body is empty')
         return decoded
 
     @staticmethod
@@ -430,18 +401,12 @@ class ApiException(OpenAPIException):
         marked_field: Optional[str],
         description: Optional[str],
         cause: BaseException,
-    ) -> "ApiException":
+    ) -> 'ApiException':
         """The status exception for a response whose body did not match its
         declared schema: the one :meth:`from_response` gives, with the raw body
         and the decoding failure as its cause."""
         fallback = ApiException._status_error(
-            status_code,
-            headers,
-            body,
-            request_method,
-            request_path,
-            marked_field,
-            description,
+            status_code, headers, body, request_method, request_path, marked_field, description
         )
         if fallback.__cause__ is None:
             fallback.__cause__ = cause
@@ -460,7 +425,7 @@ class ApiException(OpenAPIException):
         header, or ``None`` when the header is absent."""
         if self._response_headers is None:
             return None
-        return self._response_headers.get("x-request-id")
+        return self._response_headers.get('x-request-id')
 
     def get_typed_error_body(self, clazz: Type[T]) -> Optional[T]:
         """Deserialize the response body into a typed object.
@@ -491,28 +456,27 @@ class ApiException(OpenAPIException):
         forges a log line. The full values stay on ``response_headers`` and
         ``response_body``.
         """
-        msg = self.message or "Error message: the server returns an error"
+        msg = self.message or 'Error message: the server returns an error'
 
         if self.status_code:
-            msg += f"\nHTTP status code: {self.status_code}"
+            msg += f'\nHTTP status code: {self.status_code}'
         if self.request_method and self.request_path:
-            msg += f"\nRequest: {self.request_method} {self.request_path}"
+            msg += f'\nRequest: {self.request_method} {self.request_path}'
         if self.response_headers:
             # Compact JSON with sorted keys and literal non-ASCII (D17), so the
             # line reads the same in all twelve SDKs.
             rendered = json.dumps(
                 _rendered_headers(self.response_headers),
                 sort_keys=True,
-                separators=(",", ":"),
+                separators=(',', ':'),
                 ensure_ascii=False,
                 default=str,
             )
-            msg += f"\nResponse headers: {rendered}"
+            msg += f'\nResponse headers: {rendered}'
         if self.response_body:
-            msg += f"\nResponse body: {_rendered_body(self.response_body)}"
+            msg += f'\nResponse body: {_rendered_body(self.response_body)}'
 
         return msg
-
 
 # Re-export exception subclasses for convenience
 from petstore_client.errors.client_exception import ClientException
@@ -522,96 +486,78 @@ from petstore_client.errors.unauthorized_exception import UnauthorizedException
 from petstore_client.errors.forbidden_exception import ForbiddenException
 from petstore_client.errors.not_found_exception import NotFoundException
 from petstore_client.errors.conflict_exception import ConflictException
-from petstore_client.errors.unprocessable_entity_exception import (
-    UnprocessableEntityException,
-)
+from petstore_client.errors.unprocessable_entity_exception import UnprocessableEntityException
 from petstore_client.errors.too_many_requests_exception import TooManyRequestsException
 from petstore_client.errors.payment_required_exception import PaymentRequiredException
-from petstore_client.errors.method_not_allowed_exception import (
-    MethodNotAllowedException,
-)
+from petstore_client.errors.method_not_allowed_exception import MethodNotAllowedException
 from petstore_client.errors.request_timeout_exception import RequestTimeoutException
 from petstore_client.errors.gone_exception import GoneException
 from petstore_client.errors.payload_too_large_exception import PayloadTooLargeException
-from petstore_client.errors.unsupported_media_type_exception import (
-    UnsupportedMediaTypeException,
-)
+from petstore_client.errors.unsupported_media_type_exception import UnsupportedMediaTypeException
 from petstore_client.errors.locked_exception import LockedException
 from petstore_client.errors.not_implemented_exception import NotImplementedException
 from petstore_client.errors.bad_gateway_exception import BadGatewayException
-from petstore_client.errors.service_unavailable_exception import (
-    ServiceUnavailableException,
-)
+from petstore_client.errors.service_unavailable_exception import ServiceUnavailableException
 from petstore_client.errors.gateway_timeout_exception import GatewayTimeoutException
-from petstore_client.errors.internal_server_error_exception import (
-    InternalServerErrorException,
-)
+from petstore_client.errors.internal_server_error_exception import InternalServerErrorException
 from petstore_client.errors.network_exception import NetworkException
 from petstore_client.errors.network_timeout_exception import NetworkTimeoutException
 from petstore_client.errors.stream_exception import StreamException
-from petstore_client.errors.response_too_large_exception import (
-    ResponseTooLargeException,
-)
+from petstore_client.errors.response_too_large_exception import ResponseTooLargeException
 from petstore_client.errors.pagination_exception import PaginationException
 from petstore_client.errors.serialization_exception import SerializationException
 from petstore_client.errors.oauth2_server_exception import OAuth2ServerException
 from petstore_client.errors.oauth2_token_exception import OAuth2TokenException
-from petstore_client.errors.unexpected_failure_exception import (
-    UnexpectedFailureException,
-)
+from petstore_client.errors.unexpected_failure_exception import UnexpectedFailureException
 from petstore_client.errors.member_not_found_exception import MemberNotFoundException
 from petstore_client.errors.project_not_found_exception import ProjectNotFoundException
 from petstore_client.errors.rejected_request_exception import RejectedRequestException
 from petstore_client.errors.upstream_failure_exception import UpstreamFailureException
 from petstore_client.errors.state_conflict_exception import StateConflictException
 from petstore_client.errors.access_refusal_exception import AccessRefusalException
-from petstore_client.errors.not_implemented_model_exception import (
-    NotImplementedModelException,
-)
-from petstore_client.errors.response_too_large_model_exception import (
-    ResponseTooLargeModelException,
-)
+from petstore_client.errors.not_implemented_model_exception import NotImplementedModelException
+from petstore_client.errors.response_too_large_model_exception import ResponseTooLargeModelException
 
 __all__ = [
-    "OpenAPIException",
-    "ApiException",
-    "ClientException",
-    "ServerException",
-    "BadRequestException",
-    "UnauthorizedException",
-    "ForbiddenException",
-    "NotFoundException",
-    "ConflictException",
-    "UnprocessableEntityException",
-    "TooManyRequestsException",
-    "PaymentRequiredException",
-    "MethodNotAllowedException",
-    "RequestTimeoutException",
-    "GoneException",
-    "PayloadTooLargeException",
-    "UnsupportedMediaTypeException",
-    "LockedException",
-    "NotImplementedException",
-    "BadGatewayException",
-    "ServiceUnavailableException",
-    "GatewayTimeoutException",
-    "InternalServerErrorException",
-    "NetworkException",
-    "NetworkTimeoutException",
-    "StreamException",
-    "ResponseTooLargeException",
-    "PaginationException",
-    "SerializationException",
-    "OAuth2ServerException",
-    "OAuth2TokenException",
-    "ErrorFactory",
-    "UnexpectedFailureException",
-    "MemberNotFoundException",
-    "ProjectNotFoundException",
-    "RejectedRequestException",
-    "UpstreamFailureException",
-    "StateConflictException",
-    "AccessRefusalException",
-    "NotImplementedModelException",
-    "ResponseTooLargeModelException",
+    'OpenAPIException',
+    'ApiException',
+    'ClientException',
+    'ServerException',
+    'BadRequestException',
+    'UnauthorizedException',
+    'ForbiddenException',
+    'NotFoundException',
+    'ConflictException',
+    'UnprocessableEntityException',
+    'TooManyRequestsException',
+    'PaymentRequiredException',
+    'MethodNotAllowedException',
+    'RequestTimeoutException',
+    'GoneException',
+    'PayloadTooLargeException',
+    'UnsupportedMediaTypeException',
+    'LockedException',
+    'NotImplementedException',
+    'BadGatewayException',
+    'ServiceUnavailableException',
+    'GatewayTimeoutException',
+    'InternalServerErrorException',
+    'NetworkException',
+    'NetworkTimeoutException',
+    'StreamException',
+    'ResponseTooLargeException',
+    'PaginationException',
+    'SerializationException',
+    'OAuth2ServerException',
+    'OAuth2TokenException',
+    'ErrorFactory',
+    'UnexpectedFailureException',
+    'MemberNotFoundException',
+    'ProjectNotFoundException',
+    'RejectedRequestException',
+    'UpstreamFailureException',
+    'StateConflictException',
+    'AccessRefusalException',
+    'NotImplementedModelException',
+    'ResponseTooLargeModelException',
 ]

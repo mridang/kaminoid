@@ -21,16 +21,16 @@ defmodule PetstoreClient.Models.Pet do
     @moduledoc "Allowed values of Pet.status"
 
     @typedoc "One of the allowed enum atoms for Pet.status."
-    @type t :: :available | :pending | :sold
+    @type t :: :"available" | :"pending" | :"sold"
 
     @doc "Represents the value \"available\"."
-    def available, do: :available
+    def available, do: :"available"
 
     @doc "Represents the value \"pending\"."
-    def pending, do: :pending
+    def pending, do: :"pending"
 
     @doc "Represents the value \"sold\"."
-    def sold, do: :sold
+    def sold, do: :"sold"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -40,9 +40,9 @@ defmodule PetstoreClient.Models.Pet do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:available), do: "available"
-    def value(:pending), do: "pending"
-    def value(:sold), do: "sold"
+    def value(:"available"), do: "available"
+    def value(:"pending"), do: "pending"
+    def value(:"sold"), do: "sold"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -50,9 +50,9 @@ defmodule PetstoreClient.Models.Pet do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("available"), do: :available
-    def from_value("pending"), do: :pending
-    def from_value("sold"), do: :sold
+    def from_value("available"), do: :"available"
+    def from_value("pending"), do: :"pending"
+    def from_value("sold"), do: :"sold"
     def from_value(value), do: {:error, value}
   end
 
@@ -205,4 +205,5 @@ defmodule PetstoreClient.Models.Pet do
       nickname: "String.t()"
     }
   end
+
 end

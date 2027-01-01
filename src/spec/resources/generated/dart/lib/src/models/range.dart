@@ -15,15 +15,18 @@ class Range {
 
   final String? max;
 
-  const Range({this.min, this.max});
+  const Range({
+    this.min,
+    this.max,
+  });
 
   /// Creates a [Range] from a JSON map.
   factory Range.fromJson(Map<String, dynamic> json) {
     try {
-      return Range(
-        min: decodeAt('min', () => json['min'] as String?),
-        max: decodeAt('max', () => json['max'] as String?),
-      );
+    return Range(
+      min: decodeAt('min', () => json['min'] as String?),
+      max: decodeAt('max', () => json['max'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Range', e);
     }
@@ -46,7 +49,10 @@ class Range {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Range copyWith({Object? min = copyUnset, Object? max = copyUnset}) {
+  Range copyWith({
+    Object? min = copyUnset,
+    Object? max = copyUnset,
+  }) {
     return Range(
       min: copyField<String>(min, this.min),
       max: copyField<String>(max, this.max),
@@ -60,7 +66,9 @@ class Range {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Range && min == other.min && max == other.max;
+    return other is Range &&
+        min == other.min &&
+        max == other.max;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

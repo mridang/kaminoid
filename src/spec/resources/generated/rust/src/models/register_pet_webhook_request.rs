@@ -12,17 +12,16 @@
 /// RegisterPetWebhookRequest is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub struct RegisterPetWebhookRequest {
-    #[serde(
-        rename = "Url",
-        deserialize_with = "crate::object_serializer::absolute_uri::deserialize"
-    )]
+    #[serde(rename = "Url", deserialize_with = "crate::object_serializer::absolute_uri::deserialize")]
     pub url: String,
 }
 
 impl RegisterPetWebhookRequest {
     /// Creates a new RegisterPetWebhookRequest instance with required parameters.
-    pub fn new(url: String) -> Self {
-        Self { url }
+    pub fn new(url: String, ) -> Self {
+        Self {
+            url,
+        }
     }
 
     /// Returns this value with `url` replaced, every other field kept.

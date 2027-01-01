@@ -97,4 +97,5 @@ defmodule PetstoreClient.Models.PetEventPage do
       upto: "String.t()"
     }
   end
+
 end

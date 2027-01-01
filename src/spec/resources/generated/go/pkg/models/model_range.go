@@ -62,7 +62,8 @@ func (o ModelRange) WithoutMax() ModelRange {
 
 // NewModelRange creates a new ModelRange instance.
 func NewModelRange() *ModelRange {
-	return &ModelRange{}
+	return &ModelRange{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

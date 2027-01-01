@@ -11,9 +11,9 @@
  * Insurance cover, including values that are keywords in some languages
  */
 export const Coverage = {
-  Basic: "basic",
-  Try: "try",
-  Class: "class",
-  Gold: "gold﻿",
+  Basic: 'basic',
+  Try: 'try',
+  Class: 'class',
+  Gold: 'gold﻿',
 } as const;
 export type Coverage = (typeof Coverage)[keyof typeof Coverage];

@@ -34,9 +34,7 @@ impl<'de> serde::Deserialize<'de> for TrackEntryTypeEnum {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         match value.as_str() {
             "track" => Ok(TrackEntryTypeEnum::Track),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum TrackEntryTypeEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum TrackEntryTypeEnum"))),
         }
     }
 }
@@ -66,9 +64,7 @@ impl<'de> serde::Deserialize<'de> for TrackEntryMediumEnum {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         match value.as_str() {
             "audio" => Ok(TrackEntryMediumEnum::Audio),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum TrackEntryMediumEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum TrackEntryMediumEnum"))),
         }
     }
 }
@@ -101,17 +97,13 @@ pub struct TrackEntry {
      * can read it without unwrapping. */
     #[serde(rename = "type", default = "default_type")]
     pub r#type: String,
-    #[serde(
-        rename = "medium",
-        default = "default_medium",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "medium", default = "default_medium", skip_serializing_if = "Option::is_none")]
     pub medium: Option<TrackEntryMediumEnum>,
 }
 
 impl TrackEntry {
     /// Creates a new TrackEntry instance with required parameters.
-    pub fn new(legacy_code: String) -> Self {
+    pub fn new(legacy_code: String, ) -> Self {
         Self {
             legacy_code,
             /* Auto-set discriminator from oneOf mapping. */

@@ -9,20 +9,24 @@
 
 from __future__ import annotations
 
-from typing import Optional, Union
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class Department(ApiModel):
     """
     Department
     """
 
-    name: StrictStr = Field(alias="name")
-    lead: Optional[Employee] = Field(default=None, alias="lead")
+    name: StrictStr = Field(alias='name')
+    lead: Optional[Employee] = Field(default=None, alias='lead')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -37,31 +41,28 @@ class Department(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.employee import EmployeeDict
 
 _DepartmentDictRequired = typing.TypedDict(
-    "_DepartmentDictRequired",
+    '_DepartmentDictRequired',
     {
-        "name": "StrictStr",
+        'name': 'StrictStr',
     },
 )
 
 _DepartmentDictOptional = typing.TypedDict(
-    "_DepartmentDictOptional",
+    '_DepartmentDictOptional',
     {
-        "lead": "Optional[Union[Employee, EmployeeDict]]",
+        'lead': 'Optional[Union[Employee, EmployeeDict]]',
     },
     total=False,
 )
 
-
 class DepartmentDict(_DepartmentDictRequired, _DepartmentDictOptional):
     """The dict form of :class:`Department`."""
-
 
 from petstore_client.models.employee import Employee
 

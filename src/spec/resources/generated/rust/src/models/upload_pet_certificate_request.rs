@@ -18,8 +18,10 @@ pub struct UploadPetCertificateRequest {
 
 impl UploadPetCertificateRequest {
     /// Creates a new UploadPetCertificateRequest instance with required parameters.
-    pub fn new(file: Vec<u8>) -> Self {
-        Self { file }
+    pub fn new(file: Vec<u8>, ) -> Self {
+        Self {
+            file,
+        }
     }
 
     /// Returns this value with `file` replaced, every other field kept.

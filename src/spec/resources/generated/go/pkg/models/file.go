@@ -49,7 +49,8 @@ func (o File) WithoutSize() File {
 
 // NewFile creates a new File instance.
 func NewFile() *File {
-	return &File{}
+	return &File{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

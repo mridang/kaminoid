@@ -12,13 +12,16 @@
 
 package com.example.petstore.models
 
+import java.math.BigDecimal
+import java.net.URI
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import java.math.BigDecimal
-import java.net.URI
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 /**
  * A pet in the store. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
@@ -27,125 +30,121 @@ import java.net.URI
  */
 @Serializable
 data class Pet(
-    /**
-     * The `id` property.
-     *
-     * Example: `10`
-     */
-    @SerialName("id")
-    @Serializable(with = com.example.petstore.StrictLongSerializer::class)
-    val id: Long? = null,
-    /**
-     * Factory serial number, beyond the exact range of a JavaScript number
-     *
-     * Example: `9007199254740993`
-     */
-    @SerialName("microchipId")
-    @Serializable(with = com.example.petstore.StrictLongSerializer::class)
-    val microchipId: Long? = null,
-    /**
-     * The pet's name. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
-     *
-     * Example: `doggie`
-     */
-    @SerialName("name")
-    val name: String,
-    /**
-     * The `category` property.
-     */
-    @SerialName("category")
-    val category: Category? = null,
-    /**
-     * The `photoUrls` property.
-     */
-    @SerialName("photoUrls")
-    val photoUrls: Set<String>,
-    /**
-     * The `tags` property.
-     */
-    @SerialName("tags")
-    val tags: List<Tag>? = null,
-    /**
-     * pet status in the store
-     *
-     * @deprecated This property is deprecated.
-     */
-    @Deprecated("This property is deprecated.")
-    @SerialName("status")
-    val status: StatusEnum? = null,
-    /**
-     * The `location` property.
-     */
-    @SerialName("location")
-    val location: GeoPoint? = null,
-    /**
-     * Absolute URL to the pet's public profile page
-     *
-     * Example: `https://example.com/pets/fido`
-     */
-    @SerialName("homepageUrl")
-    @Contextual
-    val homepageUrl: URI? = null,
-    /**
-     * Optionally-relative thumbnail location
-     *
-     * Example: `/assets/thumb-fido.png`
-     */
-    @SerialName("thumbnailRef")
-    val thumbnailRef: String? = null,
-    /**
-     * RFC 6570 template for related-resource links
-     *
-     * Example: `https://example.com/pets/{id}/photos{?size}`
-     */
-    @SerialName("linkTemplate")
-    val linkTemplate: String? = null,
-    /**
-     * Contact email for the pet's owner
-     *
-     * Example: `owner@example.com`
-     */
-    @SerialName("ownerEmail")
-    val ownerEmail: String? = null,
-    /**
-     * Pet weight in kilograms (decimal precision)
-     *
-     * Example: `12.345`
-     */
-    @SerialName("weightKg")
-    @Contextual
-    val weightKg: BigDecimal? = null,
-    /**
-     * The `nickname` property.
-     *
-     * Example: `rex`
-     */
-    @SerialName("nickname")
-    val nickname: String? = null,
+  /**
+   * The `id` property.
+   *
+   * Example: `10`
+   */
+  @SerialName("id")
+  @Serializable(with = com.example.petstore.StrictLongSerializer::class)
+  val id: Long? = null,
+  /**
+   * Factory serial number, beyond the exact range of a JavaScript number
+   *
+   * Example: `9007199254740993`
+   */
+  @SerialName("microchipId")
+  @Serializable(with = com.example.petstore.StrictLongSerializer::class)
+  val microchipId: Long? = null,
+  /**
+   * The pet's name. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.
+   *
+   * Example: `doggie`
+   */
+  @SerialName("name")
+  val name: String,
+  /**
+   * The `category` property.
+   */
+  @SerialName("category")
+  val category: Category? = null,
+  /**
+   * The `photoUrls` property.
+   */
+  @SerialName("photoUrls")
+  val photoUrls: Set<String>,
+  /**
+   * The `tags` property.
+   */
+  @SerialName("tags")
+  val tags: List<Tag>? = null,
+  /**
+   * pet status in the store
+   *
+   * @deprecated This property is deprecated.
+   */
+  @Deprecated("This property is deprecated.")
+  @SerialName("status")
+  val status: StatusEnum? = null,
+  /**
+   * The `location` property.
+   */
+  @SerialName("location")
+  val location: GeoPoint? = null,
+  /**
+   * Absolute URL to the pet's public profile page
+   *
+   * Example: `https://example.com/pets/fido`
+   */
+  @SerialName("homepageUrl")
+  @Contextual
+  val homepageUrl: URI? = null,
+  /**
+   * Optionally-relative thumbnail location
+   *
+   * Example: `/assets/thumb-fido.png`
+   */
+  @SerialName("thumbnailRef")
+  val thumbnailRef: String? = null,
+  /**
+   * RFC 6570 template for related-resource links
+   *
+   * Example: `https://example.com/pets/{id}/photos{?size}`
+   */
+  @SerialName("linkTemplate")
+  val linkTemplate: String? = null,
+  /**
+   * Contact email for the pet's owner
+   *
+   * Example: `owner@example.com`
+   */
+  @SerialName("ownerEmail")
+  val ownerEmail: String? = null,
+  /**
+   * Pet weight in kilograms (decimal precision)
+   *
+   * Example: `12.345`
+   */
+  @SerialName("weightKg")
+  @Contextual
+  val weightKg: BigDecimal? = null,
+  /**
+   * The `nickname` property.
+   *
+   * Example: `rex`
+   */
+  @SerialName("nickname")
+  val nickname: String? = null,
 ) {
-    @Serializable
-    enum class StatusEnum(
-        val value: String,
-    ) {
-        @SerialName("available")
-        AVAILABLE("available"),
 
-        @SerialName("pending")
-        PENDING("pending"),
+  @Serializable
+  enum class StatusEnum(val value: String) {
+    @SerialName("available")
+    AVAILABLE("available"),
+    @SerialName("pending")
+    PENDING("pending"),
+    @SerialName("sold")
+    SOLD("sold");
 
-        @SerialName("sold")
-        SOLD("sold"),
-        ;
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
 
-        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-        override fun toString(): String = value.toString()
-
-        companion object {
-            fun fromValue(value: String): StatusEnum =
-                entries.firstOrNull { it.value == value }
-                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum StatusEnum")
-        }
+    companion object {
+      fun fromValue(value: String): StatusEnum =
+        entries.firstOrNull { it.value == value }
+          ?: throw IllegalArgumentException("Unexpected value '$value' for enum StatusEnum")
     }
+  }
 
   /* Kotlin's synthesized data-class equals/hashCode compare Array and
    * ByteArray by reference identity (and List<ByteArray> bottoms out in
@@ -155,50 +154,50 @@ data class Pet(
    * List<ByteArray>) and compare BigDecimal fields by numeric value (the data
    * class would treat 1.5 and 1.50 as different) while every other field keeps
    * ordinary == semantics. */
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other == null || this::class != other::class) return false
-        other as Pet
-        if (id != other.id) return false
-        if (microchipId != other.microchipId) return false
-        if (name != other.name) return false
-        if (category != other.category) return false
-        if (photoUrls != other.photoUrls) return false
-        if (tags != other.tags) return false
-        if (status != other.status) return false
-        if (location != other.location) return false
-        if (homepageUrl != other.homepageUrl) return false
-        if (thumbnailRef != other.thumbnailRef) return false
-        if (linkTemplate != other.linkTemplate) return false
-        if (ownerEmail != other.ownerEmail) return false
-        if (weightKg != null) {
-            if (other.weightKg == null) return false
-            if (weightKg.compareTo(other.weightKg) != 0) return false
-        } else if (other.weightKg != null) {
-            return false
-        }
-        if (nickname != other.nickname) return false
-        return true
+  override fun equals(other: Any?): Boolean {
+    if (this === other) return true
+    if (other == null || this::class != other::class) return false
+    other as Pet
+    if (id != other.id) return false
+    if (microchipId != other.microchipId) return false
+    if (name != other.name) return false
+    if (category != other.category) return false
+    if (photoUrls != other.photoUrls) return false
+    if (tags != other.tags) return false
+    if (status != other.status) return false
+    if (location != other.location) return false
+    if (homepageUrl != other.homepageUrl) return false
+    if (thumbnailRef != other.thumbnailRef) return false
+    if (linkTemplate != other.linkTemplate) return false
+    if (ownerEmail != other.ownerEmail) return false
+    if (weightKg != null) {
+      if (other.weightKg == null) return false
+      if (weightKg.compareTo(other.weightKg) != 0) return false
+    } else if (other.weightKg != null) {
+      return false
     }
+    if (nickname != other.nickname) return false
+    return true
+  }
 
-    override fun hashCode(): Int {
-        var result = 0
-        result = 31 * result + (id?.hashCode() ?: 0)
-        result = 31 * result + (microchipId?.hashCode() ?: 0)
-        result = 31 * result + name.hashCode()
-        result = 31 * result + (category?.hashCode() ?: 0)
-        result = 31 * result + photoUrls.hashCode()
-        result = 31 * result + (tags?.hashCode() ?: 0)
-        result = 31 * result + (status?.hashCode() ?: 0)
-        result = 31 * result + (location?.hashCode() ?: 0)
-        result = 31 * result + (homepageUrl?.hashCode() ?: 0)
-        result = 31 * result + (thumbnailRef?.hashCode() ?: 0)
-        result = 31 * result + (linkTemplate?.hashCode() ?: 0)
-        result = 31 * result + (ownerEmail?.hashCode() ?: 0)
-        result = 31 * result + (weightKg?.stripTrailingZeros()?.hashCode() ?: 0)
-        result = 31 * result + (nickname?.hashCode() ?: 0)
-        return result
-    }
+  override fun hashCode(): Int {
+    var result = 0
+    result = 31 * result + (id?.hashCode() ?: 0)
+    result = 31 * result + (microchipId?.hashCode() ?: 0)
+    result = 31 * result + name.hashCode()
+    result = 31 * result + (category?.hashCode() ?: 0)
+    result = 31 * result + photoUrls.hashCode()
+    result = 31 * result + (tags?.hashCode() ?: 0)
+    result = 31 * result + (status?.hashCode() ?: 0)
+    result = 31 * result + (location?.hashCode() ?: 0)
+    result = 31 * result + (homepageUrl?.hashCode() ?: 0)
+    result = 31 * result + (thumbnailRef?.hashCode() ?: 0)
+    result = 31 * result + (linkTemplate?.hashCode() ?: 0)
+    result = 31 * result + (ownerEmail?.hashCode() ?: 0)
+    result = 31 * result + (weightKg?.stripTrailingZeros()?.hashCode() ?: 0)
+    result = 31 * result + (nickname?.hashCode() ?: 0)
+    return result
+  }
 
   /* The synthesized data-class toString prints ByteArray fields as an
    * identity hash (`[B@1b6d3586`), omits the @Transient additionalProperties
@@ -206,29 +205,29 @@ data class Pet(
    * data-class shape but renders byte data by content, containers
    * element-wise and appends additionalProperties. A `format: password`
    * property prints as `***`. */
-    override fun toString(): String =
-        listOf(
-            "id=" + renderForToString(id),
-            "microchipId=" + renderForToString(microchipId),
-            "name=" + renderForToString(name),
-            "category=" + renderForToString(category),
-            "photoUrls=" + renderForToString(photoUrls),
-            "tags=" + renderForToString(tags),
-            "status=" + renderForToString(status),
-            "location=" + renderForToString(location),
-            "homepageUrl=" + renderForToString(homepageUrl),
-            "thumbnailRef=" + renderForToString(thumbnailRef),
-            "linkTemplate=" + renderForToString(linkTemplate),
-            "ownerEmail=" + renderForToString(ownerEmail),
-            "weightKg=" + renderForToString(weightKg),
-            "nickname=" + renderForToString(nickname),
-        ).joinToString(", ", "Pet(", ")")
+  override fun toString(): String =
+    listOf(
+      "id=" + renderForToString(id),
+      "microchipId=" + renderForToString(microchipId),
+      "name=" + renderForToString(name),
+      "category=" + renderForToString(category),
+      "photoUrls=" + renderForToString(photoUrls),
+      "tags=" + renderForToString(tags),
+      "status=" + renderForToString(status),
+      "location=" + renderForToString(location),
+      "homepageUrl=" + renderForToString(homepageUrl),
+      "thumbnailRef=" + renderForToString(thumbnailRef),
+      "linkTemplate=" + renderForToString(linkTemplate),
+      "ownerEmail=" + renderForToString(ownerEmail),
+      "weightKg=" + renderForToString(weightKg),
+      "nickname=" + renderForToString(nickname),
+    ).joinToString(", ", "Pet(", ")")
 
-    private fun renderForToString(value: Any?): String =
-        when (value) {
-            is ByteArray -> value.contentToString()
-            is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
-            is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
-            else -> value.toString()
-        }
+  private fun renderForToString(value: Any?): String =
+    when (value) {
+      is ByteArray -> value.contentToString()
+      is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
+      is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
+      else -> value.toString()
+    }
 }

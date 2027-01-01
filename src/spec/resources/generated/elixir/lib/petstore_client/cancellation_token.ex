@@ -61,8 +61,7 @@ defmodule PetstoreClient.CancellationToken do
   @doc false
   # Whether any of the handles (nil entries are ignored) was cancelled.
   @spec any_cancelled?([t() | nil]) :: boolean()
-  def any_cancelled?(tokens),
-    do: Enum.any?(tokens, fn token -> token != nil and cancelled?(token) end)
+  def any_cancelled?(tokens), do: Enum.any?(tokens, fn token -> token != nil and cancelled?(token) end)
 
   @doc false
   # Raises the cancellation error when any of the handles was cancelled.

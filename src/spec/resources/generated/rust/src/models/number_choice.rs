@@ -19,7 +19,9 @@ pub struct NumberChoice {
 impl NumberChoice {
     /// Creates a new NumberChoice instance with required parameters.
     pub fn new() -> Self {
-        Self { number: None }
+        Self {
+            number: None,
+        }
     }
 
     /// Returns this value with `number` replaced, every other field kept.

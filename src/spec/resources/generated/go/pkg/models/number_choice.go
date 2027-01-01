@@ -49,7 +49,8 @@ func (o NumberChoice) WithoutNumber() NumberChoice {
 
 // NewNumberChoice creates a new NumberChoice instance.
 func NewNumberChoice() *NumberChoice {
-	return &NumberChoice{}
+	return &NumberChoice{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -20,8 +20,8 @@ import (
 
 	"petstore/internal/digestseam"
 	"petstore/pkg/auth"
-	apierrors "petstore/pkg/errors"
 	"petstore/pkg/secret"
+	apierrors "petstore/pkg/errors"
 )
 
 // mustBasic builds a BasicAuthenticator from credentials the test knows are

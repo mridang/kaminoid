@@ -1007,7 +1007,7 @@ func TestComposedSchema_ComposedSchemaSetAvatarThumbnailRequestTypedConstructors
 	if !scalar.IsByteSlice() || scalar.IsByteSliceSlice() {
 		t.Fatal("expected the scalar variant")
 	}
-	rows := models.NewSetPetAvatarThumbnailRequestFromByteSliceSlice([][]byte{{0x01}})
+	rows := models.NewSetPetAvatarThumbnailRequestFromByteSliceSlice([][]byte{ {0x01} })
 	if got, ok := rows.AsByteSliceSlice(); !ok || len(got) != 1 {
 		t.Errorf("expected the array variant back, got %v (ok=%v)", got, ok)
 	}

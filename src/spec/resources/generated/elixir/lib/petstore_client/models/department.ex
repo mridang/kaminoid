@@ -101,4 +101,5 @@ defmodule PetstoreClient.Models.Department do
       lead: "Employee"
     }
   end
+
 end

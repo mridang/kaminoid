@@ -18,7 +18,9 @@ defmodule PetstoreClient.Models.PetKeeperUpdate do
           phone: String.t() | nil | PetstoreClient.PatchValue.absent()
         }
 
-  defstruct phone: PetstoreClient.PatchValue.absent()
+  defstruct [
+    phone: PetstoreClient.PatchValue.absent()
+  ]
 
   @doc "Attribute mapping from Elixir field name to JSON key."
   @spec attribute_map() :: %{atom() => String.t()}
@@ -93,4 +95,5 @@ defmodule PetstoreClient.Models.PetKeeperUpdate do
       phone: "String.t()"
     }
   end
+
 end

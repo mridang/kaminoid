@@ -24,11 +24,8 @@ enum ClientAuthMethod {
 /// The client authentication of a request to the authorization server: form
 /// fields, or the header of the Basic method. Internal to the SDK.
 ({Map<String, String> params, Map<String, String> extraHeaders})
-clientCredentials(
-  String clientId,
-  String clientSecret,
-  ClientAuthMethod method,
-) {
+    clientCredentials(
+        String clientId, String clientSecret, ClientAuthMethod method) {
   if (method != ClientAuthMethod.basic) {
     return (
       params: {'client_id': clientId, 'client_secret': clientSecret},
@@ -41,10 +38,11 @@ clientCredentials(
    * form-encoding the spec calls for; Uri.encodeComponent would emit
    * '%20' and diverge from the other SDKs for a space-bearing credential. */
   final encodedId = encodeRfc3986QueryComponent(clientId, spaceToPlus: true);
-  final encodedSecret = encodeRfc3986QueryComponent(
-    clientSecret,
-    spaceToPlus: true,
-  );
+  final encodedSecret =
+      encodeRfc3986QueryComponent(clientSecret, spaceToPlus: true);
   final credentials = base64.encode(utf8.encode('$encodedId:$encodedSecret'));
-  return (params: {}, extraHeaders: {'Authorization': 'Basic $credentials'});
+  return (
+    params: {},
+    extraHeaders: {'Authorization': 'Basic $credentials'},
+  );
 }

@@ -17,9 +17,9 @@ import (
 
 // Shipment is a model class generated from the OpenAPI schema.
 type Shipment struct {
-	Kind        string  `json:"kind"`
+	Kind string `json:"kind"`
 	CustomsCode *string `json:"customsCode,omitempty"`
-	Postcode    *string `json:"postcode,omitempty"`
+	Postcode *string `json:"postcode,omitempty"`
 }
 
 // Equal reports whether this Shipment is value-equal to other.

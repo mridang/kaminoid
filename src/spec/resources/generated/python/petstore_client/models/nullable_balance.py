@@ -9,21 +9,25 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Optional
-
-from pydantic import ConfigDict, Field, SerializationInfo, model_serializer
-
-from petstore_client._types import ApiModel, DecimalStr, hash_model
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import DecimalStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class NullableBalance(ApiModel):
     """
     NullableBalance
     """
 
-    balance: Optional[DecimalStr] = Field(alias="balance")
+    balance: Optional[DecimalStr] = Field(alias='balance')
 
-    @model_serializer(mode="wrap")
+    @model_serializer(mode='wrap')
     def _write_required_nullable(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -34,7 +38,7 @@ class NullableBalance(ApiModel):
         (D222), must stay on the wire as an explicit null.
         """
         data = handler(self)
-        data.setdefault("balance" if info.by_alias else "balance", None)
+        data.setdefault('balance' if info.by_alias else 'balance', None)
         return data
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
@@ -50,13 +54,12 @@ class NullableBalance(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 NullableBalanceDict = typing.TypedDict(
-    "NullableBalanceDict",
+    'NullableBalanceDict',
     {
-        "balance": "Optional[DecimalStr]",
+        'balance': 'Optional[DecimalStr]',
     },
 )
 

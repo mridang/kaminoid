@@ -63,17 +63,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   ]
 
   defimpl Inspect do
-    def inspect(auth, opts),
-      do:
-        Inspect.Any.inspect(
-          %{
-            auth
-            | client_secret: mask(auth.client_secret),
-              delegate: mask(auth.delegate),
-              token_manager: mask(auth.token_manager)
-          },
-          opts
-        )
+    def inspect(auth, opts), do: Inspect.Any.inspect(%{auth | client_secret: mask(auth.client_secret), delegate: mask(auth.delegate), token_manager: mask(auth.token_manager)}, opts)
 
     defp mask(nil), do: nil
     defp mask(_secret), do: "***"
@@ -104,9 +94,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   @spec new(String.t(), String.t(), String.t(), String.t(), String.t(), [String.t()]) :: t()
   def new(host, openid_connect_url, client_id, client_secret, redirect_uri, scopes) do
     client_id = PetstoreClient.Auth.BaseAuthenticator.required_argument(client_id, "client_id")
-
-    client_secret =
-      PetstoreClient.Auth.BaseAuthenticator.required_argument(client_secret, "client_secret")
+    client_secret = PetstoreClient.Auth.BaseAuthenticator.required_argument(client_secret, "client_secret")
 
     for {credential, value} <- [{"client id", client_id}, {"client secret", client_secret}],
         String.contains?(value, ["\r", "\n", <<0>>]) do
@@ -156,13 +144,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   @spec build_authorization_url(t(), String.t() | nil) :: String.t()
   def build_authorization_url(%__MODULE__{} = self, state \\ nil) do
     self = resolve_delegate(self)
-
-    url =
-      PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(
-        self.delegate,
-        state
-      )
-
+    url = PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(self.delegate, state)
     # OpenID Connect Core 3.1.2.1: a fresh nonce binds the id_token to this
     # request; the exchange checks it once.
     nonce = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
@@ -189,20 +171,10 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
       PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.exchange_code_checked(
         self.delegate,
         code,
-        &validate_id_token(
-          &1,
-          nonce,
-          issuer,
-          client_id,
-          PetstoreClient.Clock.for_client(self.api_client)
-        )
+        &validate_id_token(&1, nonce, issuer, client_id, PetstoreClient.Clock.for_client(self.api_client))
       )
 
-    Agent.update(
-      self.discovery_cache,
-      &Map.put(&1, :discovery, {delegate, self.discovery_expiry})
-    )
-
+    Agent.update(self.discovery_cache, &Map.put(&1, :discovery, {delegate, self.discovery_expiry}))
     %{self | delegate: delegate}
   end
 
@@ -225,9 +197,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   """
   @spec set_token_params(t(), %{optional(String.t()) => String.t()}) :: t()
   def set_token_params(%__MODULE__{} = self, params) do
-    :ok =
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_token_params(self.token_manager, params)
-
+    :ok = PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_token_params(self.token_manager, params)
     self
   end
 
@@ -238,12 +208,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   """
   @spec set_token_listener(t(), PetstoreClient.Auth.OAuth.OAuth2Token.listener() | nil) :: t()
   def set_token_listener(%__MODULE__{} = self, listener) do
-    :ok =
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_token_listener(
-        self.token_manager,
-        listener
-      )
-
+    :ok = PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_token_listener(self.token_manager, listener)
     self
   end
 
@@ -264,12 +229,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   """
   @spec set_revocation_url(t(), String.t() | nil) :: t()
   def set_revocation_url(%__MODULE__{} = self, revocation_url) do
-    :ok =
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_revocation_url(
-        self.token_manager,
-        revocation_url
-      )
-
+    :ok = PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_revocation_url(self.token_manager, revocation_url)
     self
   end
 
@@ -289,14 +249,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   @spec revoke_token(t(), String.t() | nil, keyword()) :: :ok
   def revoke_token(%__MODULE__{} = self, revocation_url \\ nil, opts \\ []) do
     params = %{"client_id" => self.client_id, "client_secret" => self.client_secret}
-
-    PetstoreClient.Auth.OAuth.OAuth2TokenManager.revoke_token(
-      self.token_manager,
-      revocation_url,
-      params,
-      %{},
-      opts
-    )
+    PetstoreClient.Auth.OAuth.OAuth2TokenManager.revoke_token(self.token_manager, revocation_url, params, %{}, opts)
   end
 
   @doc """
@@ -317,10 +270,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   """
   @spec invalidate_refused_token(t(), String.t()) :: :ok
   def invalidate_refused_token(%__MODULE__{} = self, refused_token) do
-    PetstoreClient.Auth.OAuth.OAuth2TokenManager.invalidate_refused_token(
-      self.token_manager,
-      refused_token
-    )
+    PetstoreClient.Auth.OAuth.OAuth2TokenManager.invalidate_refused_token(self.token_manager, refused_token)
   end
 
   @impl PetstoreClient.Auth.Authenticator
@@ -334,11 +284,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   @impl PetstoreClient.Auth.Authenticator
   def auth_headers(%__MODULE__{} = self, context) do
     self = resolve_delegate(self)
-
-    PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(
-      self.delegate,
-      context
-    )
+    PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(self.delegate, context)
   end
 
   # A copy of the authenticator that was never handed the ApiClient (the caller's,
@@ -403,11 +349,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   end
 
   defp cache_discovery(%__MODULE__{} = self) do
-    Agent.update(
-      self.discovery_cache,
-      &Map.put(&1, :discovery, {self.delegate, self.discovery_expiry})
-    )
-
+    Agent.update(self.discovery_cache, &Map.put(&1, :discovery, {self.delegate, self.discovery_expiry}))
     self
   end
 
@@ -489,17 +431,8 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
       )
 
     delegate = with_token_manager(delegate, self.token_manager)
-
-    delegate =
-      PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.set_api_client(
-        delegate,
-        self.api_client
-      )
-
-    expiry =
-      PetstoreClient.Clock.for_client(self.api_client).monotonic_ms() +
-        min(parse_max_age(Map.get(response, :headers)), @max_discovery_max_age_seconds) * 1000
-
+    delegate = PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.set_api_client(delegate, self.api_client)
+    expiry = PetstoreClient.Clock.for_client(self.api_client).monotonic_ms() + min(parse_max_age(Map.get(response, :headers)), @max_discovery_max_age_seconds) * 1000
     Agent.update(self.discovery_cache, &Map.put(&1, :issuer, discovery["issuer"]))
     %{self | delegate: delegate, discovery_expiry: expiry}
   end
@@ -514,10 +447,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
       try do
         {:ok, request_discovery(api_client, url, headers)}
       rescue
-        error in [
-          PetstoreClient.Errors.NetworkException,
-          PetstoreClient.Errors.NetworkTimeoutException
-        ] ->
+        error in [PetstoreClient.Errors.NetworkException, PetstoreClient.Errors.NetworkTimeoutException] ->
           {:error, error, __STACKTRACE__}
       end
 
@@ -557,20 +487,13 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
     end
   end
 
-  defp discovery_delay(
-         {:error, %{cause: %{reason: {:tls_alert, _}}}, _stacktrace},
-         _retries,
-         _max,
-         _clock
-       ), do: nil
+  defp discovery_delay({:error, %{cause: %{reason: {:tls_alert, _}}}, _stacktrace}, _retries, _max, _clock), do: nil
 
   defp discovery_delay({:error, _error, _stacktrace}, retries, _max, _clock) do
     PetstoreClient.Api.BaseApi.backoff_delay(retries + 1, :rand.uniform())
   end
 
-  defp max_retries(%{transport_options: %{max_retries: retries}}) when is_integer(retries),
-    do: retries
-
+  defp max_retries(%{transport_options: %{max_retries: retries}}) when is_integer(retries), do: retries
   defp max_retries(_api_client), do: 0
 
   # Validate the claims of the id_token of a code exchange (OpenID Connect Core
@@ -579,13 +502,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   # without an id_token is not checked. The payload is decoded without
   # verifying the signature.
   @doc false
-  @spec validate_id_token(
-          String.t() | nil,
-          String.t() | nil,
-          String.t() | nil,
-          String.t(),
-          module()
-        ) :: :ok
+  @spec validate_id_token(String.t() | nil, String.t() | nil, String.t() | nil, String.t(), module()) :: :ok
   def validate_id_token(id_token, nonce, issuer, client_id, clock \\ PetstoreClient.Clock.System)
 
   def validate_id_token(nil, _nonce, _issuer, _client_id, _clock), do: :ok
@@ -651,8 +568,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
     comparable = String.ends_with?(url, @well_known_suffix)
 
     unless is_binary(issuer) and
-             (not comparable or
-                String.trim_trailing(issuer, "/") == String.trim_trailing(expected, "/")) do
+             (not comparable or String.trim_trailing(issuer, "/") == String.trim_trailing(expected, "/")) do
       raise PetstoreClient.Errors.SerializationException,
         message: "OIDC discovery document issuer does not match the discovery URL"
     end
@@ -682,9 +598,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
   end
 
   defp loopback?(host) when host in ["localhost", "[::1]", "::1"], do: true
-
-  defp loopback?(host),
-    do: match?({:ok, {127, _, _, _}}, :inet.parse_ipv4strict_address(String.to_charlist(host)))
+  defp loopback?(host), do: match?({:ok, {127, _, _, _}}, :inet.parse_ipv4strict_address(String.to_charlist(host)))
 
   # The delegate works on the token manager of this authenticator, so a rediscovery
   # refreshes the endpoints only: the tokens, the exchanged flag and a pending PKCE

@@ -17,16 +17,20 @@ class ApiResponse {
 
   final String? message;
 
-  const ApiResponse({this.code, this.type, this.message});
+  const ApiResponse({
+    this.code,
+    this.type,
+    this.message,
+  });
 
   /// Creates a [ApiResponse] from a JSON map.
   factory ApiResponse.fromJson(Map<String, dynamic> json) {
     try {
-      return ApiResponse(
-        code: decodeAt('code', () => readInt32OrNull(json['code'])),
-        type: decodeAt('type', () => json['type'] as String?),
-        message: decodeAt('message', () => json['message'] as String?),
-      );
+    return ApiResponse(
+      code: decodeAt('code', () => readInt32OrNull(json['code'])),
+      type: decodeAt('type', () => json['type'] as String?),
+      message: decodeAt('message', () => json['message'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ApiResponse', e);
     }
@@ -90,6 +94,5 @@ class ApiResponse {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'ApiResponse(code: $code, type: $type, message: $message)';
+  String toString() => 'ApiResponse(code: $code, type: $type, message: $message)';
 }

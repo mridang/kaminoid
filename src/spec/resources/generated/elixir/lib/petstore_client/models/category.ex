@@ -119,4 +119,5 @@ defmodule PetstoreClient.Models.Category do
       type: "String.t()"
     }
   end
+
 end

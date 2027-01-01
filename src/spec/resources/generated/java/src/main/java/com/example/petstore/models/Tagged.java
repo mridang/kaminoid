@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,6 +16,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** Tagged. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Tagged.Builder.class)
 public class Tagged {
 
@@ -71,7 +71,9 @@ public class Tagged {
     }
   }
 
-  /** The {@code modes} property. */
+  /**
+   * The {@code modes} property.
+   */
   @JsonProperty("modes")
   @Nullable
   public final List<ModesEnum> modes;
@@ -87,9 +89,7 @@ public class Tagged {
   private Tagged(Builder builder) {
     builder.requireNullableProperties();
     this.modes =
-        builder.modes == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.modes));
+        builder.modes == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.modes));
   }
 
   /**
@@ -102,8 +102,8 @@ public class Tagged {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -134,15 +134,13 @@ public class Tagged {
      */
     @JsonProperty("modes")
     public Builder modes(@Nullable List<ModesEnum> modes) {
-      this.modes =
-          modes == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(modes));
+      this.modes = modes == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(modes));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.

@@ -20,7 +20,7 @@ defmodule PetstoreClient.Models.TracingConfiguration do
   def openapi_one_of do
     [
       :"String.t()",
-      :TracingConfiguration2
+      :"TracingConfiguration2"
     ]
   end
 
@@ -28,11 +28,8 @@ defmodule PetstoreClient.Models.TracingConfiguration do
   Wraps a `TracingConfiguration2` as a `TracingConfiguration`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_tracing_configuration2(PetstoreClient.Models.TracingConfiguration2.t()) ::
-          PetstoreClient.Models.TracingConfiguration2.t()
-  def from_tracing_configuration2(
-        %{__struct__: PetstoreClient.Models.TracingConfiguration2} = value
-      ), do: value
+  @spec from_tracing_configuration2(PetstoreClient.Models.TracingConfiguration2.t()) :: PetstoreClient.Models.TracingConfiguration2.t()
+  def from_tracing_configuration2(%{__struct__: PetstoreClient.Models.TracingConfiguration2} = value), do: value
 
   def from_tracing_configuration2(value) do
     raise ArgumentError,
@@ -70,16 +67,12 @@ defmodule PetstoreClient.Models.TracingConfiguration do
       end)
 
     cond do
-      not is_nil(result) ->
-        result
-
-      :AnyType in openapi_one_of() ->
-        data
-
+      not is_nil(result) -> result
+      :AnyType in openapi_one_of() -> data
       true ->
         # Raise on union no-match (see comment above).
         raise PetstoreClient.Errors.SerializationException,
-          message: "JSON did not match any schema in the TracingConfiguration oneOf union"
+              message: "JSON did not match any schema in the TracingConfiguration oneOf union"
     end
   end
 
@@ -122,4 +115,5 @@ defmodule PetstoreClient.Models.TracingConfiguration do
 
   defp encode_byte_variant(value),
     do: PetstoreClient.ObjectSerializer.sanitize_for_serialization(value)
+
 end

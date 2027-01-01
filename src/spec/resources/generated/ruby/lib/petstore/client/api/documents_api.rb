@@ -12,6 +12,7 @@
 # :nodoc:
 module Petstore::Client
   module Api
+
     # DocumentsApi provides methods for the Documents API group.
     class DocumentsApi < BaseApi
       def initialize(api_client = nil, config = ::Petstore::Client::Configuration.default_configuration, authenticator = nil,
@@ -28,11 +29,11 @@ module Petstore::Client
         summary: '',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :SEARCH_DOCUMENTS_METADATA
 
-      #
+      # 
       #
       # - Tags: documents
       # @param options [SearchDocumentsOptions] The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.

@@ -13,8 +13,8 @@ package models
 
 // ParcelListParcelsItem is a model class generated from the OpenAPI schema.
 type ParcelListParcelsItem struct {
-	Id     *string `json:"id,omitempty"`
-	Weight *int64  `json:"weight,omitempty"`
+	Id *string `json:"id,omitempty"`
+	Weight *int64 `json:"weight,omitempty"`
 }
 
 // Equal reports whether this ParcelListParcelsItem is value-equal to other.
@@ -62,7 +62,8 @@ func (o ParcelListParcelsItem) WithoutWeight() ParcelListParcelsItem {
 
 // NewParcelListParcelsItem creates a new ParcelListParcelsItem instance.
 func NewParcelListParcelsItem() *ParcelListParcelsItem {
-	return &ParcelListParcelsItem{}
+	return &ParcelListParcelsItem{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -15,15 +15,18 @@ class MemberNotFound {
 
   final String? detail;
 
-  const MemberNotFound({this.code, this.detail});
+  const MemberNotFound({
+    this.code,
+    this.detail,
+  });
 
   /// Creates a [MemberNotFound] from a JSON map.
   factory MemberNotFound.fromJson(Map<String, dynamic> json) {
     try {
-      return MemberNotFound(
-        code: decodeAt('code', () => readInt32OrNull(json['code'])),
-        detail: decodeAt('detail', () => json['detail'] as String?),
-      );
+    return MemberNotFound(
+      code: decodeAt('code', () => readInt32OrNull(json['code'])),
+      detail: decodeAt('detail', () => json['detail'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('MemberNotFound', e);
     }

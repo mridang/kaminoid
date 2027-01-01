@@ -20,12 +20,11 @@ import 'tag.dart';
 enum PetWithOwnerStatusEnum {
   /// Represents the value 'available'.
   available('available'),
-
   /// Represents the value 'pending'.
   pending('pending'),
-
   /// Represents the value 'sold'.
-  sold('sold');
+  sold('sold'),
+  ;
 
   final String value;
   const PetWithOwnerStatusEnum(this.value);
@@ -34,9 +33,7 @@ enum PetWithOwnerStatusEnum {
   static PetWithOwnerStatusEnum fromJson(String value) {
     return PetWithOwnerStatusEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum PetWithOwnerStatusEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum PetWithOwnerStatusEnum"),
     );
   }
 
@@ -138,69 +135,23 @@ class PetWithOwner {
       throw missingField(json, 'ownerName', 'PetWithOwner');
     }
     try {
-      return PetWithOwner(
-        id: decodeAt('id', () => readInt64OrNull(json['id'])),
-        microchipId: decodeAt(
-          'microchipId',
-          () => readInt64OrNull(json['microchipId']),
-        ),
-        name: decodeAt('name', () => json['name'] as String),
-        category: decodeAt(
-          'category',
-          () => json['category'] != null
-              ? Category.fromJson(json['category'] as Map<String, dynamic>)
-              : null,
-        ),
-        photoUrls: decodeAt(
-          'photoUrls',
-          () => deserializeArray(
-            json['photoUrls'] as List,
-            (Object? e) => e as String,
-          ).toSet(),
-        ),
-        tags: decodeAt(
-          'tags',
-          () => json['tags'] != null
-              ? deserializeArray(
-                  json['tags'] as List,
-                  (Object? e) => Tag.fromJson(e as Map<String, dynamic>),
-                )
-              : null,
-        ),
-        status: decodeAt(
-          'status',
-          () => json['status'] != null
-              ? PetWithOwnerStatusEnum.fromJson(json['status'] as String)
-              : null,
-        ),
-        location: decodeAt(
-          'location',
-          () => json['location'] != null
-              ? geoPointFromJson(json['location'])
-              : null,
-        ),
-        homepageUrl: decodeAt(
-          'homepageUrl',
-          () => json['homepageUrl'] != null
-              ? parseUri(json['homepageUrl'] as String)
-              : null,
-        ),
-        thumbnailRef: decodeAt(
-          'thumbnailRef',
-          () => json['thumbnailRef'] as String?,
-        ),
-        linkTemplate: decodeAt(
-          'linkTemplate',
-          () => json['linkTemplate'] as String?,
-        ),
-        ownerEmail: decodeAt('ownerEmail', () => json['ownerEmail'] as String?),
-        weightKg: decodeAt(
-          'weightKg',
-          () => readDoubleOrNull(json['weightKg']),
-        ),
-        nickname: decodeAt('nickname', () => json['nickname'] as String?),
-        ownerName: decodeAt('ownerName', () => json['ownerName'] as String),
-      );
+    return PetWithOwner(
+      id: decodeAt('id', () => readInt64OrNull(json['id'])),
+      microchipId: decodeAt('microchipId', () => readInt64OrNull(json['microchipId'])),
+      name: decodeAt('name', () => json['name'] as String),
+      category: decodeAt('category', () => json['category'] != null ? Category.fromJson(json['category'] as Map<String, dynamic>) : null),
+      photoUrls: decodeAt('photoUrls', () => deserializeArray(json['photoUrls'] as List, (Object? e) => e as String).toSet()),
+      tags: decodeAt('tags', () => json['tags'] != null ? deserializeArray(json['tags'] as List, (Object? e) => Tag.fromJson(e as Map<String, dynamic>)) : null),
+      status: decodeAt('status', () => json['status'] != null ? PetWithOwnerStatusEnum.fromJson(json['status'] as String) : null),
+      location: decodeAt('location', () => json['location'] != null ? geoPointFromJson(json['location']) : null),
+      homepageUrl: decodeAt('homepageUrl', () => json['homepageUrl'] != null ? parseUri(json['homepageUrl'] as String) : null),
+      thumbnailRef: decodeAt('thumbnailRef', () => json['thumbnailRef'] as String?),
+      linkTemplate: decodeAt('linkTemplate', () => json['linkTemplate'] as String?),
+      ownerEmail: decodeAt('ownerEmail', () => json['ownerEmail'] as String?),
+      weightKg: decodeAt('weightKg', () => readDoubleOrNull(json['weightKg'])),
+      nickname: decodeAt('nickname', () => json['nickname'] as String?),
+      ownerName: decodeAt('ownerName', () => json['ownerName'] as String),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PetWithOwner', e);
     }
@@ -323,29 +274,12 @@ class PetWithOwner {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    id,
-    microchipId,
-    name,
-    category,
-    const DeepCollectionEquality().hash(photoUrls),
-    const DeepCollectionEquality().hash(tags),
-    status,
-    location,
-    homepageUrl,
-    thumbnailRef,
-    linkTemplate,
-    ownerEmail,
-    weightKg,
-    nickname,
-    ownerName,
-  ]);
+  int get hashCode => Object.hashAll([id, microchipId, name, category, const DeepCollectionEquality().hash(photoUrls), const DeepCollectionEquality().hash(tags), status, location, homepageUrl, thumbnailRef, linkTemplate, ownerEmail, weightKg, nickname, ownerName]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'PetWithOwner(id: $id, microchipId: $microchipId, name: $name, category: $category, photoUrls: $photoUrls, tags: $tags, status: $status, location: $location, homepageUrl: $homepageUrl, thumbnailRef: $thumbnailRef, linkTemplate: $linkTemplate, ownerEmail: $ownerEmail, weightKg: $weightKg, nickname: $nickname, ownerName: $ownerName)';
+  String toString() => 'PetWithOwner(id: $id, microchipId: $microchipId, name: $name, category: $category, photoUrls: $photoUrls, tags: $tags, status: $status, location: $location, homepageUrl: $homepageUrl, thumbnailRef: $thumbnailRef, linkTemplate: $linkTemplate, ownerEmail: $ownerEmail, weightKg: $weightKg, nickname: $nickname, ownerName: $ownerName)';
 }

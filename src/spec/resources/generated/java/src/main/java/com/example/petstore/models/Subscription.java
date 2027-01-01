@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,6 +15,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import javax.annotation.Nullable;
 
 /** Subscription. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Subscription.Builder.class)
 public class Subscription {
 
@@ -70,26 +70,36 @@ public class Subscription {
     }
   }
 
-  /** The {@code tier} property. */
+  /**
+   * The {@code tier} property.
+   */
   @JsonProperty("tier")
   @Nullable
   public final Tier tier;
 
-  /** The {@code rank} property. */
+  /**
+   * The {@code rank} property.
+   */
   @JsonProperty("rank")
   public final Rank rank;
 
-  /** The {@code stage} property. */
+  /**
+   * The {@code stage} property.
+   */
   @JsonProperty("stage")
   @Nullable
   public final Stage stage;
 
-  /** The {@code bucket} property. */
+  /**
+   * The {@code bucket} property.
+   */
   @JsonProperty("bucket")
   @Nullable
   public final Bucket bucket;
 
-  /** The {@code interval} property. */
+  /**
+   * The {@code interval} property.
+   */
   @JsonProperty("interval")
   @Nullable
   public final IntervalEnum interval;
@@ -108,11 +118,16 @@ public class Subscription {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Subscription(Builder builder) {
     builder.requireNullableProperties();
-    this.tier = builder.tier;
-    this.rank = java.util.Objects.requireNonNull(builder.rank, "rank is required");
-    this.stage = builder.stage;
-    this.bucket = builder.bucket;
-    this.interval = builder.interval;
+    this.tier =
+        builder.tier;
+    this.rank =
+        java.util.Objects.requireNonNull(builder.rank, "rank is required");
+    this.stage =
+        builder.stage;
+    this.bucket =
+        builder.bucket;
+    this.interval =
+        builder.interval;
   }
 
   /**
@@ -125,8 +140,8 @@ public class Subscription {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -176,8 +191,7 @@ public class Subscription {
      * @return this builder
      */
     @JsonProperty("rank")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder rank(Rank rank) {
       this.rank = rank;
       return this;
@@ -220,7 +234,8 @@ public class Subscription {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -247,11 +262,7 @@ public class Subscription {
     if (!(o instanceof Subscription other)) {
       return false;
     }
-    return java.util.Objects.equals(this.tier, other.tier)
-        && java.util.Objects.equals(this.rank, other.rank)
-        && java.util.Objects.equals(this.stage, other.stage)
-        && java.util.Objects.equals(this.bucket, other.bucket)
-        && java.util.Objects.equals(this.interval, other.interval);
+    return java.util.Objects.equals(this.tier, other.tier) && java.util.Objects.equals(this.rank, other.rank) && java.util.Objects.equals(this.stage, other.stage) && java.util.Objects.equals(this.bucket, other.bucket) && java.util.Objects.equals(this.interval, other.interval);
   }
 
   @Override

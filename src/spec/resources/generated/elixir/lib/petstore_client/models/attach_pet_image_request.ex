@@ -101,4 +101,5 @@ defmodule PetstoreClient.Models.AttachPetImageRequest do
       note: "String.t()"
     }
   end
+
 end

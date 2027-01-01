@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.LooseListing do
       members: "[any()]"
     }
   end
+
 end

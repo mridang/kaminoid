@@ -24,9 +24,7 @@ pub struct SecretString {
 impl SecretString {
     /// Wraps a sensitive value.
     pub fn new(value: impl Into<String>) -> Self {
-        Self {
-            value: value.into(),
-        }
+        Self { value: value.into() }
     }
 
     /// Returns the raw value. This is the only call that reveals it.

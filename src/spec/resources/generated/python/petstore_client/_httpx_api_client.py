@@ -68,9 +68,9 @@ from petstore_client.errors import (
 )
 from petstore_client.transport_options import TransportOptions
 
-_T = TypeVar("_T")
+_T = TypeVar('_T')
 
-_CANCELLED_MESSAGE = "The call was cancelled"
+_CANCELLED_MESSAGE = 'The call was cancelled'
 
 _DECODED_CHUNK = 65536
 """The most decoded bytes a streamed body holds back at a time."""
@@ -81,12 +81,11 @@ _INLINE_BODY = 65536
 _KEEP_ALIVE_CONNECTIONS = 100
 """How many idle connections one event loop keeps. The number in use has no limit."""
 
-_HTTP2 = importlib.util.find_spec("h2") is not None
+_HTTP2 = importlib.util.find_spec('h2') is not None
 """Whether the optional h2 package is installed; without it every call is HTTP/1.1."""
 
-_background: Set["asyncio.Task[None]"] = set()
+_background: Set['asyncio.Task[None]'] = set()
 """The closings under way; the event loop itself holds a task only weakly."""
-
 
 def _in_background(closing: Callable[[], Coroutine[Any, Any, None]]) -> None:
     """Run a closing on the current loop without waiting for it."""
@@ -99,10 +98,7 @@ def _in_background(closing: Callable[[], Coroutine[Any, Any, None]]) -> None:
     _background.add(task)
     task.add_done_callback(_background.discard)
 
-
-def _on_loop(
-    loop: asyncio.AbstractEventLoop, action: Callable[..., object], *arguments: Any
-) -> None:
+def _on_loop(loop: asyncio.AbstractEventLoop, action: Callable[..., object], *arguments: Any) -> None:
     """Run ``action`` on ``loop``: at once from the loop itself, else as soon as it turns."""
     try:
         running: Optional[asyncio.AbstractEventLoop] = asyncio.get_running_loop()
@@ -115,18 +111,16 @@ def _on_loop(
     with contextlib.suppress(RuntimeError):
         loop.call_soon_threadsafe(action, *arguments)
 
-
 def _failure(error: Exception) -> NetworkException:
     """A transport failure as the SDK error, with the TLS error as its cause when there is one."""
     if isinstance(error, httpx2.TimeoutException):
-        return NetworkTimeoutException(message=str(error) or "Request timed out")
+        return NetworkTimeoutException(message=str(error) or 'Request timed out')
     cause: Optional[BaseException] = error
     while cause is not None and not isinstance(cause, ssl.SSLError):
         cause = cause.__cause__ or cause.__context__
     failure = NetworkException(message=str(error) or type(error).__name__)
     failure.__cause__ = cause or error
     return failure
-
 
 class _Decoder:
     """Decodes a streamed body piece by piece, so what it holds stays small whatever the ratio."""
@@ -138,25 +132,25 @@ class _Decoder:
 
     def decode(self, data: bytes) -> Iterator[bytes]:
         """The decoded bytes of the next piece of the body."""
-        if self._encoding in ("", "identity"):
+        if self._encoding in ('', 'identity'):
             yield data
-        elif self._encoding == "br" and _brotli is not None:
+        elif self._encoding == 'br' and _brotli is not None:
             self._codec = self._codec or _brotli.Decompressor()
             yield self._codec.process(data)
-        elif self._encoding == "zstd" and _zstandard is not None:
+        elif self._encoding == 'zstd' and _zstandard is not None:
             while data:
                 if self._codec is None or self._codec.eof:
                     self._codec = _zstandard.ZstdDecompressor().decompressobj()
                 yield self._codec.decompress(data)
-                data = self._codec.unused_data if self._codec.eof else b""
+                data = self._codec.unused_data if self._codec.eof else b''
         else:
             yield from self._inflate(data)
 
     def _inflate(self, data: bytes) -> Iterator[bytes]:
-        deflate = self._encoding == "deflate"
+        deflate = self._encoding == 'deflate'
         while data:
             if self._codec is None or self._codec.eof:
-                if self._codec is not None and (deflate or not data.strip(b"\x00")):
+                if self._codec is not None and (deflate or not data.strip(b'\x00')):
                     return
                 # wbits 31 reads a gzip member, 15 a zlib stream and -15 a bare deflate stream.
                 self._codec = zlib.decompressobj(15 if deflate else 31)
@@ -169,12 +163,7 @@ class _Decoder:
                 decoded = self._codec.decompress(data, _DECODED_CHUNK)
             self._started = True
             yield decoded
-            data = (
-                self._codec.unused_data
-                if self._codec.eof
-                else self._codec.unconsumed_tail
-            )
-
+            data = self._codec.unused_data if self._codec.eof else self._codec.unconsumed_tail
 
 class _Pool:
     """The connections of one event loop, and how many calls hold them.
@@ -192,22 +181,19 @@ class _Pool:
         self.calls = 0
         self.retired = False
 
-
 class _Response:
     """A response of httpx2 in the shape the shared rules of a call read."""
 
-    def __init__(
-        self, response: httpx2.Response, release: Callable[[bool], None]
-    ) -> None:
+    def __init__(self, response: httpx2.Response, release: Callable[[bool], None]) -> None:
         self._stream = response.stream
         self._release: Optional[Callable[[bool], None]] = release
-        self._multiplexed = response.extensions.get("http_version") == b"HTTP/2"
+        self._multiplexed = response.extensions.get('http_version') == b'HTTP/2'
         self._ended = False
         self._loop = asyncio.get_running_loop()
         self.status = response.status_code
         self.headers = urllib3.HTTPHeaderDict()
         for name, value in response.headers.raw:
-            self.headers.add(name.decode("latin-1"), value.decode("latin-1"))
+            self.headers.add(name.decode('latin-1'), value.decode('latin-1'))
 
     async def chunks(self) -> AsyncIterator[bytes]:
         """The body as it arrives, not decoded."""
@@ -233,7 +219,6 @@ class _Response:
     def release_conn(self) -> None:
         """Nothing to do: closing the body gives the connection back."""
 
-
 class _HttpxStreamBody:
     """An open streamed body that is read on the event loop.
 
@@ -244,23 +229,19 @@ class _HttpxStreamBody:
     """
 
     def __init__(
-        self,
-        client: "HttpxApiClient",
-        response: _Response,
-        idle_seconds: Optional[float],
-        clock: Clock,
+        self, client: 'HttpxApiClient', response: _Response, idle_seconds: Optional[float], clock: Clock
     ) -> None:
         self._client = client
         self._response = response
         self._idle_seconds = idle_seconds
         self._clock = clock
         self._loop = asyncio.get_running_loop()
-        self._encoding = (response.headers.get("content-encoding") or "").lower()
+        self._encoding = (response.headers.get('content-encoding') or '').lower()
         self._decoded = self._decode()
-        self._held = b""
+        self._held = b''
         # Two readers take turns, as they do on the socket of the default transport.
         self._turn = asyncio.Lock()
-        self._reading: Optional["asyncio.Task[Optional[bytes]]"] = None
+        self._reading: Optional['asyncio.Task[Optional[bytes]]'] = None
         self._stopped: Optional[Exception] = None
         self._ended = False
         self._unbind: Callable[[], None] = lambda: None
@@ -284,12 +265,8 @@ class _HttpxStreamBody:
         except RuntimeError:
             on_loop = False
         if on_loop or not self._loop.is_running():
-            raise RuntimeError(
-                "A body of the async transport is read with await on its event loop"
-            )
-        return asyncio.run_coroutine_threadsafe(
-            self._read_async(size), self._loop
-        ).result()
+            raise RuntimeError('A body of the async transport is read with await on its event loop')
+        return asyncio.run_coroutine_threadsafe(self._read_async(size), self._loop).result()
 
     async def _read_async(self, size: int = -1) -> bytes:
         """At most ``size`` bytes (the rest of the body when negative); ``b''`` at the end."""
@@ -297,12 +274,12 @@ class _HttpxStreamBody:
             chunks: List[bytes] = []
             while chunk := await self._read_async(_DECODED_CHUNK):
                 chunks.append(chunk)
-            return b"".join(chunks)
+            return b''.join(chunks)
         async with self._turn:
             if self._stopped is not None:
                 raise self._stopped
             if not self._held and not self._ended:
-                self._held = await self._next() or b""
+                self._held = await self._next() or b''
             data, self._held = self._held[:size], self._held[size:]
             return data
 
@@ -321,7 +298,7 @@ class _HttpxStreamBody:
                 milliseconds = int(round((self._idle_seconds or 0.0) * 1000))
                 self._stop(
                     NetworkTimeoutException(
-                        message=f"The response body was silent for {milliseconds} ms"
+                        message=f'The response body was silent for {milliseconds} ms'
                     )
                 )
         except asyncio.CancelledError:
@@ -342,7 +319,7 @@ class _HttpxStreamBody:
             await self._response.aclose()
         return chunk
 
-    async def _arrives(self, reading: "asyncio.Task[Optional[bytes]]") -> bool:
+    async def _arrives(self, reading: 'asyncio.Task[Optional[bytes]]') -> bool:
         """Wait for a read; ``False`` once it has been silent for the idle timeout.
 
         With the system clock the event loop is the idle timer. An injected clock is looked at
@@ -354,10 +331,7 @@ class _HttpxStreamBody:
         armed_at = self._clock.monotonic()
         while not reading.done():
             await asyncio.wait({reading}, timeout=_WATCHDOG_TICK_SECONDS)
-            if (
-                not reading.done()
-                and self._clock.monotonic() - armed_at >= self._idle_seconds
-            ):
+            if not reading.done() and self._clock.monotonic() - armed_at >= self._idle_seconds:
                 return False
         return True
 
@@ -368,19 +342,17 @@ class _HttpxStreamBody:
         # status, as for a buffered call, never a lost connection.
         return ApiException(
             status_code=self._response.status,
-            message=f"Failed to decompress {self._encoding} response body: {error}",
+            message=f'Failed to decompress {self._encoding} response body: {error}',
             response_headers=_response_headers(self._response.headers),
         )
 
-    def bind_cancellation(
-        self, bind: Callable[[Callable[[], None]], Callable[[], None]]
-    ) -> None:
+    def bind_cancellation(self, bind: Callable[[Callable[[], None]], Callable[[], None]]) -> None:
         """Let the client-level cancellation end the body for as long as it is open."""
         self._unbind = bind(lambda: self._stop(RuntimeError(_CANCELLED_MESSAGE)))
 
     def close(self) -> None:
         """Abort the connection; calling it again does nothing."""
-        self._stop(ValueError("I/O operation on a closed stream"))
+        self._stop(ValueError('I/O operation on a closed stream'))
 
     def cancel(self) -> None:
         """Called by the client's ``close()``: the next read raises the closed-client error."""
@@ -390,7 +362,7 @@ class _HttpxStreamBody:
         if self._stopped is not None:
             return
         self._stopped = reason
-        self._held = b""
+        self._held = b''
         self._forget()
         if not self._ended:
             _on_loop(self._loop, self._abort)
@@ -411,7 +383,6 @@ class _HttpxStreamBody:
         self._unbind()
         self._client._forget(self)
 
-
 class HttpxApiClient(DefaultApiClient):
     """Sends the calls of the API on the event loop with httpx2.
 
@@ -422,9 +393,7 @@ class HttpxApiClient(DefaultApiClient):
     through the urllib3 pool of the base class.
     """
 
-    def __init__(
-        self, transport_options: TransportOptions, clock: Optional[Clock] = None
-    ) -> None:
+    def __init__(self, transport_options: TransportOptions, clock: Optional[Clock] = None) -> None:
         """Create the transport.
 
         Args:
@@ -436,9 +405,7 @@ class HttpxApiClient(DefaultApiClient):
         """
         super().__init__(transport_options, None, clock)
         self._ssl_context = self._new_ssl_context()
-        self._pools: MutableMapping[asyncio.AbstractEventLoop, _Pool] = (
-            WeakKeyDictionary()
-        )
+        self._pools: MutableMapping[asyncio.AbstractEventLoop, _Pool] = WeakKeyDictionary()
         self._retired: Set[_Pool] = set()
 
     def _new_ssl_context(self) -> ssl.SSLContext:
@@ -458,17 +425,15 @@ class HttpxApiClient(DefaultApiClient):
         proxy: Optional[httpx2.Proxy] = None
         if self._transport_options.proxy:
             parts = urlsplit(self._transport_options.proxy)
-            host = parts.netloc.rpartition("@")[2]
+            host = parts.netloc.rpartition('@')[2]
             proxy = httpx2.Proxy(
-                f"{parts.scheme}://{host}",
-                auth=(unquote(parts.username), unquote(parts.password or ""))
+                f'{parts.scheme}://{host}',
+                auth=(unquote(parts.username), unquote(parts.password or ''))
                 if parts.username is not None
                 else None,
                 # A context of its own: httpcore2 sets the ALPN protocols on the context of each
                 # handshake, and the proxy is offered HTTP/1.1 only.
-                ssl_context=self._new_ssl_context()
-                if parts.scheme.lower() == "https"
-                else None,
+                ssl_context=self._new_ssl_context() if parts.scheme.lower() == 'https' else None,
             )
         return httpx2.AsyncHTTPTransport(
             verify=self._ssl_context,
@@ -535,9 +500,7 @@ class HttpxApiClient(DefaultApiClient):
             response: _Response = done.value
             return response
 
-    async def _perform_async(
-        self, step: Union[_Exchange, _Drain]
-    ) -> Optional[_Response]:
+    async def _perform_async(self, step: Union[_Exchange, _Drain]) -> Optional[_Response]:
         if isinstance(step, _Drain):
             await self._read_body(step.response, step.deadline)
             return None
@@ -547,9 +510,9 @@ class HttpxApiClient(DefaultApiClient):
         async def trace(event: str, info: Dict[str, Any]) -> None:
             nonlocal multiplexed
             # A call that fails after this has opened an HTTP/2 stream.
-            multiplexed = multiplexed or event == "http2.send_request_headers.started"
+            multiplexed = multiplexed or event == 'http2.send_request_headers.started'
 
-        request.extensions["trace"] = trace
+        request.extensions['trace'] = trace
         pool = self._acquire()
         answered = False
         try:
@@ -559,7 +522,7 @@ class HttpxApiClient(DefaultApiClient):
             answered = True
         except (asyncio.TimeoutError, TimeoutError) as error:
             raise NetworkTimeoutException(
-                message="Request timed out: the timeout budget was used up before the response arrived"
+                message='Request timed out: the timeout budget was used up before the response arrived'
             ) from error
         except httpx2.TransportError as error:
             raise _failure(error)
@@ -572,39 +535,28 @@ class HttpxApiClient(DefaultApiClient):
         # urllib3 parses and escapes the URL for both transports, so the same text is refused and the
         # same bytes are sent: httpx2 leaves an escaped URL as it is.
         target = parse_url(step.url)
-        if target.scheme not in ("http", "https"):
+        if target.scheme not in ('http', 'https'):
             raise urllib3.exceptions.URLSchemeUnknown(str(target.scheme))
         if target.host is None:
-            raise urllib3.exceptions.LocationValueError("No host specified.")
-        origin = f"{target.scheme}://{target.host}" + (
-            f":{target.port}" if target.port else ""
-        )
+            raise urllib3.exceptions.LocationValueError('No host specified.')
+        origin = f'{target.scheme}://{target.host}' + (f':{target.port}' if target.port else '')
         # The marker is how urllib3 is told to send no User-Agent of its own; httpx2 sends none.
-        skipped = str(getattr(urllib3.util, "SKIP_HEADER"))
+        skipped = str(getattr(urllib3.util, 'SKIP_HEADER'))
         headers: Dict[str, str] = {
             name: str(value) for name, value in step.headers.items() if value != skipped
         }
-        if (
-            self._transport_options.proxy
-            and target.scheme == "http"
-            and not _has_header(headers, "Accept")
-        ):
+        if self._transport_options.proxy and target.scheme == 'http' and not _has_header(headers, 'Accept'):
             # urllib3 adds this to a request that a proxy forwards.
-            headers["Accept"] = "*/*"
+            headers['Accept'] = '*/*'
         body = self._wire_body(step.body, step.opened)
-        if isinstance(body, bytes) and not _has_header(headers, "Content-Length"):
-            headers["Content-Length"] = str(len(body))
+        if isinstance(body, bytes) and not _has_header(headers, 'Content-Length'):
+            headers['Content-Length'] = str(len(body))
         return httpx2.Request(
             step.method,
             origin + target.request_uri,
             # h11 refuses surrounding blanks with an error that shows the value, and HTTP drops them anyway.
-            headers=[
-                (name.encode("latin-1"), value.strip(" \t").encode("latin-1"))
-                for name, value in headers.items()
-            ],
-            content=body
-            if body is None or isinstance(body, bytes)
-            else self._body_chunks(body),
+            headers=[(name.encode('latin-1'), value.strip(' \t').encode('latin-1')) for name, value in headers.items()],
+            content=body if body is None or isinstance(body, bytes) else self._body_chunks(body),
         )
 
     @staticmethod
@@ -631,20 +583,17 @@ class HttpxApiClient(DefaultApiClient):
 
         try:
             await asyncio.wait_for(
-                read(),
-                None
-                if deadline is None
-                else max(deadline - self._clock.monotonic(), 0.0),
+                read(), None if deadline is None else max(deadline - self._clock.monotonic(), 0.0)
             )
         except (asyncio.TimeoutError, TimeoutError) as error:
             raise NetworkTimeoutException(
-                message="Request timed out: the timeout budget was used up while the response body was read"
+                message='Request timed out: the timeout budget was used up while the response body was read'
             ) from error
         except httpx2.TransportError as error:
             raise _failure(error)
         finally:
             await response.aclose()
-        return b"".join(chunks)
+        return b''.join(chunks)
 
     def _bind(self, stop: Callable[[], None]) -> Callable[[], None]:
         """Run ``stop`` when the client-level cancellation token is cancelled; returns the unbinding."""
@@ -683,20 +632,12 @@ class HttpxApiClient(DefaultApiClient):
         omit_default_headers: Sequence[str] = (),
     ) -> ApiHttpResponse:
         if deadline is None and self._transport_options.timeout is not None:
-            deadline = (
-                self._clock.monotonic() + self._transport_options.timeout / 1000.0
-            )
+            deadline = self._clock.monotonic() + self._transport_options.timeout / 1000.0
 
         async def send() -> ApiHttpResponse:
             response = await self._run_steps(
                 self._opening(
-                    method,
-                    url,
-                    headers,
-                    body,
-                    False,
-                    deadline,
-                    omit_default_headers=omit_default_headers,
+                    method, url, headers, body, False, deadline, omit_default_headers=omit_default_headers
                 )
             )
             raw = await self._read_body(response, deadline)
@@ -718,11 +659,7 @@ class HttpxApiClient(DefaultApiClient):
         *,
         omit_default_headers: Sequence[str] = (),
     ) -> ApiStreamResponse:
-        idle_ms = (
-            self._transport_options.idle_timeout
-            if idle_timeout is None
-            else idle_timeout
-        )
+        idle_ms = self._transport_options.idle_timeout if idle_timeout is None else idle_timeout
 
         async def open_stream() -> _HttpxStreamBody:
             response = await self._run_steps(
@@ -739,14 +676,12 @@ class HttpxApiClient(DefaultApiClient):
             )
             try:
                 self._require_decoder(
-                    response, (response.headers.get("content-encoding") or "").lower()
+                    response, (response.headers.get('content-encoding') or '').lower()
                 )
             except ApiException:
                 await response.aclose()
                 raise
-            return _HttpxStreamBody(
-                self, response, idle_ms / 1000.0 if idle_ms else None, self._clock
-            )
+            return _HttpxStreamBody(self, response, idle_ms / 1000.0 if idle_ms else None, self._clock)
 
         with self._in_flight():
             opened = await self._cancellable(open_stream())
@@ -759,13 +694,13 @@ class HttpxApiClient(DefaultApiClient):
                 raise RuntimeError(_CLOSED_MESSAGE)
             # The body is part of the call: the cancellation can end it until it is closed (D202).
             opened.bind_cancellation(self._bind)
-            encoded = opened._encoding not in ("", "identity")
+            encoded = opened._encoding not in ('', 'identity')
             return ApiStreamResponse(
                 status_code=opened._response.status,
                 # The body is decoded as it is read, so the headers describe the decoded body (D92).
                 headers=_response_headers(
                     opened._response.headers,
-                    exclude=("content-encoding", "content-length") if encoded else (),
+                    exclude=('content-encoding', 'content-length') if encoded else (),
                 ),
                 body=opened,
             )

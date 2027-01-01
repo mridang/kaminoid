@@ -18,5 +18,5 @@ enum class ApiKeyLocation {
     QUERY,
 
     /** The API key is sent as a cookie. */
-    COOKIE,
+    COOKIE
 }

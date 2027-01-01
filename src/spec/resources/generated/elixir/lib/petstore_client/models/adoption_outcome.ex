@@ -96,4 +96,5 @@ defmodule PetstoreClient.Models.AdoptionOutcome do
       result: "AdoptionResult"
     }
   end
+
 end

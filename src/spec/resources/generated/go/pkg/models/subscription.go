@@ -80,10 +80,10 @@ func (v SubscriptionIntervalEnum) MarshalJSON() ([]byte, error) {
 }
 
 type Subscription struct {
-	Tier     *Tier                     `json:"tier,omitempty"`
-	Rank     Rank                      `json:"rank"`
-	Stage    *Stage                    `json:"stage,omitempty"`
-	Bucket   *Bucket                   `json:"bucket,omitempty"`
+	Tier *Tier `json:"tier,omitempty"`
+	Rank Rank `json:"rank"`
+	Stage *Stage `json:"stage,omitempty"`
+	Bucket *Bucket `json:"bucket,omitempty"`
 	Interval *SubscriptionIntervalEnum `json:"interval,omitempty"`
 }
 

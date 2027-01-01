@@ -16,55 +16,32 @@ use super::Note;
 pub struct AliasContainers {
     #[serde(rename = "ids", skip_serializing_if = "Option::is_none")]
     pub ids: Option<Vec<String>>,
-    #[serde(
-        rename = "uniqueIds",
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::object_serializer::sorted_set::option"
-    )]
+    #[serde(rename = "uniqueIds", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_set::option")]
     pub unique_ids: Option<std::collections::HashSet<String>>,
-    #[serde(
-        rename = "idsByName",
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::object_serializer::sorted_map::option"
-    )]
+    #[serde(rename = "idsByName", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
     pub ids_by_name: Option<std::collections::HashMap<String, String>>,
     #[serde(rename = "sessions", skip_serializing_if = "Option::is_none")]
     pub sessions: Option<Vec<uuid::Uuid>>,
     #[serde(rename = "bags", skip_serializing_if = "Option::is_none")]
     pub bags: Option<Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>>,
-    #[serde(
-        rename = "bagsByName",
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::object_serializer::sorted_map::option"
-    )]
-    pub bags_by_name: Option<
-        std::collections::HashMap<
-            String,
-            std::collections::HashMap<String, crate::json_value::JsonValue>,
-        >,
-    >,
+    #[serde(rename = "bagsByName", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
+    pub bags_by_name: Option<std::collections::HashMap<String, std::collections::HashMap<String, crate::json_value::JsonValue>>>,
     /// A described alias of a free-form object.
     #[serde(rename = "describedBag", skip_serializing_if = "Option::is_none")]
     pub described_bag: Option<crate::json_value::JsonValue>,
     #[serde(rename = "describedBags", skip_serializing_if = "Option::is_none")]
-    pub described_bags:
-        Option<Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>>,
+    pub described_bags: Option<Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>>,
     #[serde(rename = "wrappedNotes", skip_serializing_if = "Option::is_none")]
     pub wrapped_notes: Option<Vec<Note>>,
     /* Required AND nullable: the key must be present on decode (null is a legal
      * value) and is always written on encode, as null when the value is None. */
-    #[serde(
-        rename = "bagsOrNone",
-        deserialize_with = "crate::object_serializer::required_nullable::deserialize"
-    )]
+    #[serde(rename = "bagsOrNone", deserialize_with = "crate::object_serializer::required_nullable::deserialize")]
     pub bags_or_none: Option<Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>>,
 }
 
 impl AliasContainers {
     /// Creates a new AliasContainers instance with required parameters.
-    pub fn new(
-        bags_or_none: Option<Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>>,
-    ) -> Self {
+    pub fn new(bags_or_none: Option<Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>>, ) -> Self {
         Self {
             bags_or_none,
             ids: None,
@@ -98,10 +75,7 @@ impl AliasContainers {
     /// Returns this value with `ids_by_name` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_ids_by_name(
-        mut self,
-        ids_by_name: std::collections::HashMap<String, String>,
-    ) -> Self {
+    pub fn with_ids_by_name(mut self, ids_by_name: std::collections::HashMap<String, String>) -> Self {
         self.ids_by_name = Some(ids_by_name);
         self
     }
@@ -117,10 +91,7 @@ impl AliasContainers {
     /// Returns this value with `bags` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_bags(
-        mut self,
-        bags: Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>,
-    ) -> Self {
+    pub fn with_bags(mut self, bags: Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>) -> Self {
         self.bags = Some(bags);
         self
     }
@@ -128,13 +99,7 @@ impl AliasContainers {
     /// Returns this value with `bags_by_name` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_bags_by_name(
-        mut self,
-        bags_by_name: std::collections::HashMap<
-            String,
-            std::collections::HashMap<String, crate::json_value::JsonValue>,
-        >,
-    ) -> Self {
+    pub fn with_bags_by_name(mut self, bags_by_name: std::collections::HashMap<String, std::collections::HashMap<String, crate::json_value::JsonValue>>) -> Self {
         self.bags_by_name = Some(bags_by_name);
         self
     }
@@ -150,10 +115,7 @@ impl AliasContainers {
     /// Returns this value with `described_bags` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_described_bags(
-        mut self,
-        described_bags: Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>,
-    ) -> Self {
+    pub fn with_described_bags(mut self, described_bags: Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>) -> Self {
         self.described_bags = Some(described_bags);
         self
     }
@@ -169,10 +131,7 @@ impl AliasContainers {
     /// Returns this value with `bags_or_none` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_bags_or_none(
-        mut self,
-        bags_or_none: Option<Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>>,
-    ) -> Self {
+    pub fn with_bags_or_none(mut self, bags_or_none: Option<Vec<std::collections::HashMap<String, crate::json_value::JsonValue>>>) -> Self {
         self.bags_or_none = bags_or_none;
         self
     }

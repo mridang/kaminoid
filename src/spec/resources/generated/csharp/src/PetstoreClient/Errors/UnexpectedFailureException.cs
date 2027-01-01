@@ -78,14 +78,7 @@ public class UnexpectedFailureException : ApiException
         string? responseBody
     )
     {
-        return BuildDescribed(
-            requestMethod,
-            requestPath,
-            statusCode,
-            responseHeaders,
-            responseBody,
-            null
-        );
+        return BuildDescribed(requestMethod, requestPath, statusCode, responseHeaders, responseBody, null);
     }
 
     /// <summary>
@@ -126,9 +119,7 @@ public class UnexpectedFailureException : ApiException
         }
         try
         {
-            UnexpectedFailure decoded = ApiException.DecodeErrorBody<UnexpectedFailure>(
-                responseBody
-            );
+            UnexpectedFailure decoded = ApiException.DecodeErrorBody<UnexpectedFailure>(responseBody);
             return new UnexpectedFailureException(
                 statusCode,
                 status.Message,

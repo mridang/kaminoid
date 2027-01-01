@@ -12,8 +12,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Dict, Mapping, Optional, Sequence
 
-_PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
-
+_PLACEHOLDER = re.compile(r'\{([^{}]*)\}')
 
 @dataclass(frozen=True)
 class ServerVariable:
@@ -42,8 +41,7 @@ class ServerVariable:
         # The generated SERVER_* constants are shared by every caller in the
         # process, so a list here would let one caller change the validation
         # for all of them.
-        object.__setattr__(self, "enum_values", tuple(self.enum_values))
-
+        object.__setattr__(self, 'enum_values', tuple(self.enum_values))
 
 @dataclass(frozen=True)
 class ServerConfiguration:
@@ -73,7 +71,7 @@ class ServerConfiguration:
     """The name the specification gives this server (OpenAPI 3.2 ``name``), or ``None``."""
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "variables", MappingProxyType(dict(self.variables)))
+        object.__setattr__(self, 'variables', MappingProxyType(dict(self.variables)))
 
     def get_url(self, overrides: Optional[Dict[str, str]] = None) -> str:
         """Resolve the URL template, substituting variable values.
@@ -108,7 +106,4 @@ class ServerConfiguration:
             resolved[var_name] = value
         # One pass over the template, so a placeholder that a substituted value
         # happens to contain is never expanded again.
-        return _PLACEHOLDER.sub(
-            lambda match: resolved.get(match.group(1), match.group(0)),
-            self.url_template,
-        )
+        return _PLACEHOLDER.sub(lambda match: resolved.get(match.group(1), match.group(0)), self.url_template)

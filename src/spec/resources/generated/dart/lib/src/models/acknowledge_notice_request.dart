@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class AcknowledgeNoticeRequest {
   final String? reference;
 
-  const AcknowledgeNoticeRequest({this.reference});
+  const AcknowledgeNoticeRequest({
+    this.reference,
+  });
 
   /// Creates a [AcknowledgeNoticeRequest] from a JSON map.
   factory AcknowledgeNoticeRequest.fromJson(Map<String, dynamic> json) {
     try {
-      return AcknowledgeNoticeRequest(
-        reference: decodeAt('reference', () => json['reference'] as String?),
-      );
+    return AcknowledgeNoticeRequest(
+      reference: decodeAt('reference', () => json['reference'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('AcknowledgeNoticeRequest', e);
     }
@@ -40,7 +42,9 @@ class AcknowledgeNoticeRequest {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  AcknowledgeNoticeRequest copyWith({Object? reference = copyUnset}) {
+  AcknowledgeNoticeRequest copyWith({
+    Object? reference = copyUnset,
+  }) {
     return AcknowledgeNoticeRequest(
       reference: copyField<String>(reference, this.reference),
     );
@@ -53,7 +57,8 @@ class AcknowledgeNoticeRequest {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is AcknowledgeNoticeRequest && reference == other.reference;
+    return other is AcknowledgeNoticeRequest &&
+        reference == other.reference;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

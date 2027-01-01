@@ -98,4 +98,5 @@ defmodule PetstoreClient.Models.UnexpectedFailure do
       message: "String.t()"
     }
   end
+
 end

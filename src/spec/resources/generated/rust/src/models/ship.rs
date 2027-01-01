@@ -32,7 +32,7 @@ pub struct Ship {
 
 impl Ship {
     /// Creates a new Ship instance with required parameters.
-    pub fn new(registration: String, tonnage: i32) -> Self {
+    pub fn new(registration: String, tonnage: i32, ) -> Self {
         Self {
             registration,
             tonnage,

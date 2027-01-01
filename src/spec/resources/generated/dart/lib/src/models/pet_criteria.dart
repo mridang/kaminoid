@@ -15,15 +15,18 @@ class PetCriteria {
 
   final int? minAge;
 
-  const PetCriteria({this.breed, this.minAge});
+  const PetCriteria({
+    this.breed,
+    this.minAge,
+  });
 
   /// Creates a [PetCriteria] from a JSON map.
   factory PetCriteria.fromJson(Map<String, dynamic> json) {
     try {
-      return PetCriteria(
-        breed: decodeAt('breed', () => json['breed'] as String?),
-        minAge: decodeAt('min_age', () => readInt32OrNull(json['min_age'])),
-      );
+    return PetCriteria(
+      breed: decodeAt('breed', () => json['breed'] as String?),
+      minAge: decodeAt('min_age', () => readInt32OrNull(json['min_age'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PetCriteria', e);
     }

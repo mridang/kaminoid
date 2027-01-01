@@ -31,20 +31,8 @@ pub struct ServerSentEvent<T> {
 
 impl<T> ServerSentEvent<T> {
     /// Creates an event.
-    pub fn new(
-        id: Option<String>,
-        event: String,
-        data: T,
-        retry: Option<u64>,
-        raw: String,
-    ) -> Self {
-        Self {
-            id,
-            event,
-            data,
-            retry,
-            raw,
-        }
+    pub fn new(id: Option<String>, event: String, data: T, retry: Option<u64>, raw: String) -> Self {
+        Self { id, event, data, retry, raw }
     }
 }
 

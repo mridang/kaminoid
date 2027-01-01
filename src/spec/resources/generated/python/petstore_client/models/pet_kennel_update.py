@@ -9,24 +9,29 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Optional
-
-from pydantic import ConfigDict, Field, SerializationInfo, StrictStr, model_serializer
-
-from petstore_client._types import Int32, hash_model
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Int32
+from pydantic import StrictStr
+from typing import Optional
 from petstore_client.models.pet_housing_update import PetHousingUpdate
-
+from decimal import Decimal
+from enum import Enum
 
 class PetKennelUpdate(PetHousingUpdate):
     """
     PetKennelUpdate
     """
 
-    kind: StrictStr = Field(default="kennel", alias="kind")
-    address: Optional[StrictStr] = Field(default=None, alias="address")
-    doors: Optional[Int32] = Field(default=None, alias="doors")
+    kind: StrictStr = Field(default="kennel", alias='kind')
+    address: Optional[StrictStr] = Field(default=None, alias='address')
+    doors: Optional[Int32] = Field(default=None, alias='doors')
 
-    @model_serializer(mode="wrap")
+    @model_serializer(mode='wrap')
     def _write_required_nullable(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -37,10 +42,8 @@ class PetKennelUpdate(PetHousingUpdate):
         (D222), must stay on the wire as an explicit null.
         """
         data = handler(self)
-        if "address" in self.model_fields_set:
-            data.setdefault("address" if info.by_alias else "address", None)
-        if "doors" in self.model_fields_set:
-            data.setdefault("doors" if info.by_alias else "doors", None)
+        if 'address' in self.model_fields_set: data.setdefault('address' if info.by_alias else 'address', None)
+        if 'doors' in self.model_fields_set: data.setdefault('doors' if info.by_alias else 'doors', None)
         return data
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
@@ -63,36 +66,30 @@ class PetKennelUpdate(PetHousingUpdate):
             and super().__eq__(other)
             and all(
                 (name in self.model_fields_set) == (name in other.model_fields_set)
-                for name in (
-                    "address",
-                    "doors",
-                )
+                for name in ('address', 'doors', )
             )
         )
-
 
 import typing
 
 _PetKennelUpdateDictRequired = typing.TypedDict(
-    "_PetKennelUpdateDictRequired",
+    '_PetKennelUpdateDictRequired',
     {
-        "kind": "StrictStr",
+        'kind': 'StrictStr',
     },
 )
 
 _PetKennelUpdateDictOptional = typing.TypedDict(
-    "_PetKennelUpdateDictOptional",
+    '_PetKennelUpdateDictOptional',
     {
-        "address": "Optional[StrictStr]",
-        "doors": "Optional[Int32]",
+        'address': 'Optional[StrictStr]',
+        'doors': 'Optional[Int32]',
     },
     total=False,
 )
 
-
 class PetKennelUpdateDict(_PetKennelUpdateDictRequired, _PetKennelUpdateDictOptional):
     """The dict form of :class:`PetKennelUpdate`."""
-
 
 from petstore_client.models.pet_housing_update import PetHousingUpdate
 

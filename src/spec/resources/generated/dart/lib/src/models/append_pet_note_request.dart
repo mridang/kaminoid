@@ -15,15 +15,18 @@ class AppendPetNoteRequest {
 
   final bool? pinned;
 
-  const AppendPetNoteRequest({this.note, this.pinned});
+  const AppendPetNoteRequest({
+    this.note,
+    this.pinned,
+  });
 
   /// Creates a [AppendPetNoteRequest] from a JSON map.
   factory AppendPetNoteRequest.fromJson(Map<String, dynamic> json) {
     try {
-      return AppendPetNoteRequest(
-        note: decodeAt('note', () => json['note'] as String?),
-        pinned: decodeAt('pinned', () => json['pinned'] as bool?),
-      );
+    return AppendPetNoteRequest(
+      note: decodeAt('note', () => json['note'] as String?),
+      pinned: decodeAt('pinned', () => json['pinned'] as bool?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('AppendPetNoteRequest', e);
     }

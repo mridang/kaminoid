@@ -9,22 +9,26 @@
 
 from __future__ import annotations
 
-from typing import Optional, Union
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class Memo(ApiModel):
     """
     Memo
     """
 
-    memo_id: StrictStr = Field(alias="memoId")
-    text: Optional[StrictStr] = Field(default=None, alias="text")
-    roots: Optional[PackageRoots] = Field(default=None, alias="roots")
-    quota: Optional[Quota] = Field(default=None, alias="quota")
+    memo_id: StrictStr = Field(alias='memoId')
+    text: Optional[StrictStr] = Field(default=None, alias='text')
+    roots: Optional[PackageRoots] = Field(default=None, alias='roots')
+    quota: Optional[Quota] = Field(default=None, alias='quota')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -39,7 +43,6 @@ class Memo(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
@@ -47,26 +50,24 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.quota import QuotaDict
 
 _MemoDictRequired = typing.TypedDict(
-    "_MemoDictRequired",
+    '_MemoDictRequired',
     {
-        "memoId": "StrictStr",
+        'memoId': 'StrictStr',
     },
 )
 
 _MemoDictOptional = typing.TypedDict(
-    "_MemoDictOptional",
+    '_MemoDictOptional',
     {
-        "text": "Optional[StrictStr]",
-        "roots": "Optional[Union[PackageRoots, PackageRootsDict]]",
-        "quota": "Optional[Union[Quota, QuotaDict]]",
+        'text': 'Optional[StrictStr]',
+        'roots': 'Optional[Union[PackageRoots, PackageRootsDict]]',
+        'quota': 'Optional[Union[Quota, QuotaDict]]',
     },
     total=False,
 )
 
-
 class MemoDict(_MemoDictRequired, _MemoDictOptional):
     """The dict form of :class:`Memo`."""
-
 
 from petstore_client.models.package_roots import PackageRoots
 from petstore_client.models.quota import Quota

@@ -17,7 +17,11 @@ class Medication {
 
   final String? notes;
 
-  const Medication({required this.drugName, this.dosage, this.notes});
+  const Medication({
+    required this.drugName,
+    this.dosage,
+    this.notes,
+  });
 
   /// Creates a [Medication] from a JSON map.
   factory Medication.fromJson(Map<String, dynamic> json) {
@@ -30,11 +34,11 @@ class Medication {
       throw missingField(json, 'drugName', 'Medication');
     }
     try {
-      return Medication(
-        drugName: decodeAt('drugName', () => json['drugName'] as String),
-        dosage: decodeAt('dosage', () => json['dosage'] as String?),
-        notes: decodeAt('notes', () => json['notes'] as String?),
-      );
+    return Medication(
+      drugName: decodeAt('drugName', () => json['drugName'] as String),
+      dosage: decodeAt('dosage', () => json['dosage'] as String?),
+      notes: decodeAt('notes', () => json['notes'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Medication', e);
     }
@@ -96,6 +100,5 @@ class Medication {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Medication(drugName: $drugName, dosage: $dosage, notes: $notes)';
+  String toString() => 'Medication(drugName: $drugName, dosage: $dosage, notes: $notes)';
 }

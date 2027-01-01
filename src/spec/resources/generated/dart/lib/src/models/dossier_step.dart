@@ -22,9 +22,9 @@ import 'dossier_verdict.dart';
 enum DossierStepEffectEnum {
   /// Represents the value 'attach'.
   attach('attach'),
-
   /// Represents the value 'detach'.
-  detach('detach');
+  detach('detach'),
+  ;
 
   final String value;
   const DossierStepEffectEnum(this.value);
@@ -33,9 +33,7 @@ enum DossierStepEffectEnum {
   static DossierStepEffectEnum fromJson(String value) {
     return DossierStepEffectEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum DossierStepEffectEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum DossierStepEffectEnum"),
     );
   }
 
@@ -81,72 +79,19 @@ class DossierStep {
   /// Creates a [DossierStep] from a JSON map.
   factory DossierStep.fromJson(Map<String, dynamic> json) {
     try {
-      return DossierStep(
-        outputs: decodeAt(
-          'outputs',
-          () => json['outputs'] != null
-              ? deserializeArray(
-                  json['outputs'] as List,
-                  (Object? e) => e as String,
-                )
-              : null,
-        ),
-        gate: decodeAt(
-          'gate',
-          () => json['gate'] != null
-              ? DossierStepGate.fromJson(json['gate'] as Map<String, dynamic>)
-              : null,
-        ),
-        effect: decodeAt(
-          'effect',
-          () => json['effect'] != null
-              ? DossierStepEffectEnum.fromJson(json['effect'] as String)
-              : null,
-        ),
-        kind: decodeAt(
-          'kind',
-          () => json['kind'] != null
-              ? DossierStepKind.fromJson(json['kind'] as String)
-              : null,
-        ),
-        verdict: decodeAt(
-          'verdict',
-          () => json['verdict'] != null
-              ? DossierVerdict.fromJson(json['verdict'])
-              : null,
-        ),
-        phase: decodeAt(
-          'phase',
-          () => json['phase'] != null
-              ? DossierStepKind.fromJson(json['phase'] as String)
-              : null,
-        ),
-        labels: decodeAt(
-          'labels',
-          () => json['labels'] != null
-              ? deserializeArray(
-                  json['labels'] as List,
-                  (Object? e) => e as String,
-                )
-              : null,
-        ),
-        /* A schema `default` fills in only when the key is OMITTED; an explicit
+    return DossierStep(
+      outputs: decodeAt('outputs', () => json['outputs'] != null ? deserializeArray(json['outputs'] as List, (Object? e) => e as String) : null),
+      gate: decodeAt('gate', () => json['gate'] != null ? DossierStepGate.fromJson(json['gate'] as Map<String, dynamic>) : null),
+      effect: decodeAt('effect', () => json['effect'] != null ? DossierStepEffectEnum.fromJson(json['effect'] as String) : null),
+      kind: decodeAt('kind', () => json['kind'] != null ? DossierStepKind.fromJson(json['kind'] as String) : null),
+      verdict: decodeAt('verdict', () => json['verdict'] != null ? DossierVerdict.fromJson(json['verdict']) : null),
+      phase: decodeAt('phase', () => json['phase'] != null ? DossierStepKind.fromJson(json['phase'] as String) : null),
+      labels: decodeAt('labels', () => json['labels'] != null ? deserializeArray(json['labels'] as List, (Object? e) => e as String) : null),
+      /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-        mode: json.containsKey('mode')
-            ? decodeAt(
-                'mode',
-                () => json['mode'] != null
-                    ? DossierMode.fromJson(json['mode'] as String)
-                    : null,
-              )
-            : DossierMode.default_,
-        tag: decodeAt(
-          'tag',
-          () => json['tag'] != null
-              ? DossierTag.fromJson(json['tag'] as Map<String, dynamic>)
-              : null,
-        ),
-      );
+      mode: json.containsKey('mode') ? decodeAt('mode', () => json['mode'] != null ? DossierMode.fromJson(json['mode'] as String) : null) : DossierMode.default_,
+      tag: decodeAt('tag', () => json['tag'] != null ? DossierTag.fromJson(json['tag'] as Map<String, dynamic>) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierStep', e);
     }
@@ -239,23 +184,12 @@ class DossierStep {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    const DeepCollectionEquality().hash(outputs),
-    gate,
-    effect,
-    kind,
-    verdict,
-    phase,
-    const DeepCollectionEquality().hash(labels),
-    mode,
-    tag,
-  ]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(outputs), gate, effect, kind, verdict, phase, const DeepCollectionEquality().hash(labels), mode, tag]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'DossierStep(outputs: $outputs, gate: $gate, effect: $effect, kind: $kind, verdict: $verdict, phase: $phase, labels: $labels, mode: $mode, tag: $tag)';
+  String toString() => 'DossierStep(outputs: $outputs, gate: $gate, effect: $effect, kind: $kind, verdict: $verdict, phase: $phase, labels: $labels, mode: $mode, tag: $tag)';
 }

@@ -101,4 +101,5 @@ defmodule PetstoreClient.Models.AttachPetFilesRequest do
       caption: "String.t()"
     }
   end
+
 end

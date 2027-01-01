@@ -40,6 +40,7 @@ import kotlin.coroutines.CoroutineContext
 class FakeEngine(
     private val handler: suspend FakeRequestScope.(HttpRequestData) -> HttpResponseData,
 ) : HttpClientEngineBase("fake") {
+
     override val config: HttpClientEngineConfig = HttpClientEngineConfig()
 
     override val supportedCapabilities: Set<HttpClientEngineCapability<*>> =
@@ -67,9 +68,7 @@ class FakeEngine(
 }
 
 /** The scope a [FakeEngine] handler answers in; responses are bound to its call context. */
-class FakeRequestScope internal constructor(
-    internal val callContext: CoroutineContext,
-)
+class FakeRequestScope internal constructor(internal val callContext: CoroutineContext)
 
 fun FakeRequestScope.respond(
     content: String,
@@ -87,34 +86,33 @@ fun FakeRequestScope.respond(
     content: ByteReadChannel,
     status: HttpStatusCode = HttpStatusCode.OK,
     headers: Headers = Headers.Empty,
-): HttpResponseData =
-    HttpResponseData(
-        status,
-        GMTDate(),
-        headers,
-        HttpProtocolVersion.HTTP_1_1,
-        content,
-        callContext,
-    )
+): HttpResponseData = HttpResponseData(
+    status,
+    GMTDate(),
+    headers,
+    HttpProtocolVersion.HTTP_1_1,
+    content,
+    callContext,
+)
 
-fun FakeRequestScope.respondOk(content: String = ""): HttpResponseData = respond(content, HttpStatusCode.OK)
+fun FakeRequestScope.respondOk(content: String = ""): HttpResponseData =
+    respond(content, HttpStatusCode.OK)
 
 /** Reads a request body to the end, so a test can assert on the bytes the SDK sent. */
-suspend fun OutgoingContent.toByteArray(): ByteArray =
-    when (this) {
-        is OutgoingContent.ByteArrayContent -> bytes()
-        is OutgoingContent.ReadChannelContent -> readFrom().readRemaining().readByteArray()
-        is OutgoingContent.WriteChannelContent -> {
-            val channel = ByteChannel()
-            coroutineScope {
-                launch {
-                    writeTo(channel)
-                    channel.flushAndClose()
-                }
-                channel.readRemaining().readByteArray()
+suspend fun OutgoingContent.toByteArray(): ByteArray = when (this) {
+    is OutgoingContent.ByteArrayContent -> bytes()
+    is OutgoingContent.ReadChannelContent -> readFrom().readRemaining().readByteArray()
+    is OutgoingContent.WriteChannelContent -> {
+        val channel = ByteChannel()
+        coroutineScope {
+            launch {
+                writeTo(channel)
+                channel.flushAndClose()
             }
+            channel.readRemaining().readByteArray()
         }
-        is OutgoingContent.ContentWrapper -> delegate().toByteArray()
-        is OutgoingContent.NoContent -> ByteArray(0)
-        else -> throw UnsupportedOperationException("Unsupported request body: ${this::class.simpleName}")
     }
+    is OutgoingContent.ContentWrapper -> delegate().toByteArray()
+    is OutgoingContent.NoContent -> ByteArray(0)
+    else -> throw UnsupportedOperationException("Unsupported request body: ${this::class.simpleName}")
+}

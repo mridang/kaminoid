@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -11,14 +10,19 @@
 package com.example.petstore.api;
 
 import com.example.petstore.ApiClient;
+import com.example.petstore.errors.ApiException;
 import com.example.petstore.ApiResult;
+import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
+import com.example.petstore.JsonLinesStream;
+import com.example.petstore.Paginator;
+import com.example.petstore.SseStream;
+import com.example.petstore.StreamOptions;
 import com.example.petstore.Configuration;
-import com.example.petstore.api.options.GetCurrentTaskOptions;
 import com.example.petstore.auth.Authenticator;
-import com.example.petstore.errors.ApiException;
 import com.example.petstore.models.Task;
+import com.example.petstore.api.options.GetCurrentTaskOptions;
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -26,265 +30,266 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
 
-/** TasksApi provides methods for the Tasks API group. */
+/**
+ * TasksApi provides methods for the Tasks API group.
+ */
 public class TasksApi extends BaseApi implements TasksApiInterface {
 
-  private static final java.lang.reflect.Type getCurrentTaskTypeRef =
-      new TypeReference<Task>() {}.getType();
+    private static final java.lang.reflect.Type getCurrentTaskTypeRef =
+            new TypeReference<Task>() {}.getType();
 
-  private static final com.example.petstore.OperationMetadata GET_CURRENT_TASK_METADATA =
-      new com.example.petstore.OperationMetadata(
-          "getCurrentTask",
-          "GET",
-          "/tasks/current",
-          List.of("tasks"),
-          "",
-          false,
-          List.of(),
-          orderedEntries());
+    private static final com.example.petstore.OperationMetadata GET_CURRENT_TASK_METADATA =
+            new com.example.petstore.OperationMetadata(
+                    "getCurrentTask",
+                    "GET",
+                    "/tasks/current",
+                    List.of("tasks"),
+                    "",
+                    false,
+                    List.of(),
+                    orderedEntries());
 
-  /** Creates an instance with the default client and configuration. */
-  public TasksApi() {
-    super();
-  }
-
-  /**
-   * Creates an instance with the given client and configuration.
-   *
-   * @param apiClient the API client used to execute requests
-   * @param config the client configuration
-   */
-  public TasksApi(ApiClient apiClient, Configuration config) {
-    super(apiClient, config);
-  }
-
-  /**
-   * Creates an instance with the given client, configuration, and authenticator.
-   *
-   * @param apiClient the API client used to execute requests
-   * @param config the client configuration
-   * @param authenticator the default authenticator, or {@code null} for none
-   */
-  public TasksApi(
-      ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
-    super(apiClient, config, authenticator);
-  }
-
-  /**
-   * Creates an instance with the given client, configuration, default authenticator and one
-   * credential per security scheme. Each operation uses the credential of the first scheme its spec
-   * lists that is held here, and falls back to {@code authenticator} when it holds none.
-   *
-   * @param apiClient the API client used to execute requests
-   * @param config the client configuration
-   * @param authenticator the default authenticator, or {@code null} for none
-   * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
-   */
-  public TasksApi(
-      ApiClient apiClient,
-      Configuration config,
-      @Nullable Authenticator authenticator,
-      Map<String, Authenticator> schemeAuthenticators) {
-    super(apiClient, config, authenticator, schemeAuthenticators);
-  }
-
-  /**
-   * Calls getCurrentTask.
-   *
-   * <p>Tags: tasks
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code Task}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getCurrentTask",
-      method = "GET",
-      urlTemplate = "/tasks/current",
-      tags = {"tasks"},
-      summary = "",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Task getCurrentTask() {
-    return getCurrentTask(null);
-  }
-
-  /**
-   * Calls getCurrentTask.
-   *
-   * <p>Tags: tasks
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code Task}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getCurrentTask",
-      method = "GET",
-      urlTemplate = "/tasks/current",
-      tags = {"tasks"},
-      summary = "",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Task> getCurrentTaskWithHttpInfo() {
-    return getCurrentTaskWithHttpInfo(null);
-  }
-
-  /**
-   * Calls getCurrentTask.
-   *
-   * <p>Tags: tasks
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return {@code Task}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getCurrentTask",
-      method = "GET",
-      urlTemplate = "/tasks/current",
-      tags = {"tasks"},
-      summary = "",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public Task getCurrentTask(@Nullable GetCurrentTaskOptions options) {
-    return requireBody(getCurrentTaskWithHttpInfo(options), "getCurrentTask");
-  }
-
-  /**
-   * Calls getCurrentTask, with its status code, headers and body.
-   *
-   * <p>Tags: tasks
-   *
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping {@code Task}
-   * @throws ApiException if fails to make API call
-   */
-  @com.example.petstore.OperationDetails(
-      operationId = "getCurrentTask",
-      method = "GET",
-      urlTemplate = "/tasks/current",
-      tags = {"tasks"},
-      summary = "",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ApiResult<Task> getCurrentTaskWithHttpInfo(@Nullable GetCurrentTaskOptions options) {
-    DescribedCall call = getCurrentTaskDescribed(options);
-    return invokeForResult(call, getCurrentTaskTypeRef, null);
-  }
-
-  @com.example.petstore.OperationDetails(
-      operationId = "getCurrentTask",
-      method = "GET",
-      urlTemplate = "/tasks/current",
-      tags = {"tasks"},
-      summary = "",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public BuiltRequest getCurrentTaskAsRequest(@Nullable GetCurrentTaskOptions options) {
-    return buildRequest(getCurrentTaskDescribed(options), null);
-  }
-
-  /* Checks the arguments of getCurrentTask and describes its call, for every method that sends or builds it. */
-  private DescribedCall getCurrentTaskDescribed(@Nullable GetCurrentTaskOptions options) {
-    String path = "/tasks/current";
-    Map<String, Object> queryParams = new LinkedHashMap<>();
-    Map<String, String> headerParams = new HashMap<>();
-    Integer callTimeout = options != null ? options.timeout() : null;
-    Integer callMaxRetries = options != null ? options.maxRetries() : null;
-    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-        options != null ? options.shouldRetry() : null;
-    Map<String, String> callHeaders = options != null ? options.headers() : null;
-    String callRawQuery = options != null ? options.rawQuery() : null;
-    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-    String callRequestUrl = options != null ? options.requestUrl() : null;
-    if (callHeaders != null) {
-      headerParams.putAll(callHeaders);
+    /** Creates an instance with the default client and configuration. */
+    public TasksApi() {
+        super();
     }
-    return new DescribedCall(
-        "getCurrentTask",
-        "GET",
-        path,
-        queryParams,
-        headerParams,
-        null,
-        List.of("application/json"),
-        "application/json",
-        NO_AUTH,
-        callTimeout,
-        callMaxRetries,
-        null,
-        GET_CURRENT_TASK_METADATA,
-        callRawQuery,
-        callRawBody,
-        callOmitHeaders,
-        callRequestUrl,
-        callShouldRetry);
-  }
 
-  @com.example.petstore.OperationDetails(
-      operationId = "getCurrentTask",
-      method = "GET",
-      urlTemplate = "/tasks/current",
-      tags = {"tasks"},
-      summary = "",
-      deprecated = false,
-      security = {},
-      extensions = {})
-  @Override
-  public ByteStream getCurrentTaskWithStreamingResponse(@Nullable GetCurrentTaskOptions options) {
-    return java.util.Objects.requireNonNull(
-        invokeForStream(getCurrentTaskDescribed(options)).data());
-  }
-
-  /* The extensions in document order, which Map.of does not keep. */
-  @SafeVarargs
-  private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
-    Map<String, String> ordered = new LinkedHashMap<>();
-    for (Map.Entry<String, String> entry : entries) {
-      ordered.put(entry.getKey(), entry.getValue());
+    /**
+     * Creates an instance with the given client and configuration.
+     *
+     * @param apiClient the API client used to execute requests
+     * @param config the client configuration
+     */
+    public TasksApi(ApiClient apiClient, Configuration config) {
+        super(apiClient, config);
     }
-    return ordered;
-  }
 
-  /**
-   * Unwrap the body of a body-returning operation, throwing a typed {@link ApiException} when the
-   * server returned no decodable body (for example an empty or 204 response). The plain convenience
-   * accessor must never hand back a silent {@code null} for a declared non-void return type —
-   * callers get a catchable, typed error instead.
-   *
-   * @param result the API result whose data should be present
-   * @param operation the operation id, for the error message
-   * @param <T> the response body type
-   * @return the non-null response body
-   * @throws ApiException if the result carries no body
-   */
-  private static <T> T requireBody(ApiResult<T> result, String operation) {
-    T data = result.data();
-    if (data == null) {
-      throw new ApiException(
-          result.statusCode(),
-          "Expected a response body for " + operation + " but received none",
-          result.headers(),
-          result.rawBody());
+    /**
+     * Creates an instance with the given client, configuration, and authenticator.
+     *
+     * @param apiClient the API client used to execute requests
+     * @param config the client configuration
+     * @param authenticator the default authenticator, or {@code null} for none
+     */
+    public TasksApi(ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
+        super(apiClient, config, authenticator);
     }
-    return data;
-  }
+
+    /**
+     * Creates an instance with the given client, configuration, default authenticator and one
+     * credential per security scheme. Each operation uses the credential of the first scheme its
+     * spec lists that is held here, and falls back to {@code authenticator} when it holds none.
+     *
+     * @param apiClient the API client used to execute requests
+     * @param config the client configuration
+     * @param authenticator the default authenticator, or {@code null} for none
+     * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
+     */
+    public TasksApi(
+            ApiClient apiClient,
+            Configuration config,
+            @Nullable Authenticator authenticator,
+            Map<String, Authenticator> schemeAuthenticators) {
+        super(apiClient, config, authenticator, schemeAuthenticators);
+    }
+
+    /**
+     * Calls getCurrentTask.
+     * <p>Tags: tasks
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code Task}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getCurrentTask",
+            method = "GET",
+            urlTemplate = "/tasks/current",
+            tags = { "tasks" },
+            summary = "",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Task getCurrentTask() {
+        return getCurrentTask(null);
+    }
+
+    /**
+     * Calls getCurrentTask.
+     * <p>Tags: tasks
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code Task}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getCurrentTask",
+            method = "GET",
+            urlTemplate = "/tasks/current",
+            tags = { "tasks" },
+            summary = "",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Task> getCurrentTaskWithHttpInfo() {
+        return getCurrentTaskWithHttpInfo(null);
+    }
+    /**
+     * Calls getCurrentTask.
+     * <p>Tags: tasks
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return {@code Task}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getCurrentTask",
+            method = "GET",
+            urlTemplate = "/tasks/current",
+            tags = { "tasks" },
+            summary = "",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public Task getCurrentTask(@Nullable GetCurrentTaskOptions options) {
+        return requireBody(getCurrentTaskWithHttpInfo(options), "getCurrentTask");
+    }
+
+    /**
+     * Calls getCurrentTask, with its status code, headers and body.
+     * <p>Tags: tasks
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping {@code Task}
+     * @throws ApiException if fails to make API call
+     */
+    @com.example.petstore.OperationDetails(
+            operationId = "getCurrentTask",
+            method = "GET",
+            urlTemplate = "/tasks/current",
+            tags = { "tasks" },
+            summary = "",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ApiResult<Task> getCurrentTaskWithHttpInfo(@Nullable GetCurrentTaskOptions options) {
+        DescribedCall call = getCurrentTaskDescribed(options);
+        return invokeForResult(
+                call,
+                getCurrentTaskTypeRef,
+                null);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getCurrentTask",
+            method = "GET",
+            urlTemplate = "/tasks/current",
+            tags = { "tasks" },
+            summary = "",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public BuiltRequest getCurrentTaskAsRequest(@Nullable GetCurrentTaskOptions options) {
+        return buildRequest(getCurrentTaskDescribed(options), null);
+    }
+
+    /* Checks the arguments of getCurrentTask and describes its call, for every method that sends or builds it. */
+    private DescribedCall getCurrentTaskDescribed(@Nullable GetCurrentTaskOptions options) {
+        String path = "/tasks/current";
+        Map<String, Object> queryParams = new LinkedHashMap<>();
+        Map<String, String> headerParams = new HashMap<>();
+        Integer callTimeout = options != null ? options.timeout() : null;
+        Integer callMaxRetries = options != null ? options.maxRetries() : null;
+        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+                options != null ? options.shouldRetry() : null;
+        Map<String, String> callHeaders = options != null ? options.headers() : null;
+        String callRawQuery = options != null ? options.rawQuery() : null;
+        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+        String callRequestUrl = options != null ? options.requestUrl() : null;
+        if (callHeaders != null) {
+            headerParams.putAll(callHeaders);
+        }
+        return new DescribedCall(
+                "getCurrentTask",
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                List.of("application/json"),
+                "application/json",
+                NO_AUTH,
+                callTimeout,
+                callMaxRetries,
+                null,
+                GET_CURRENT_TASK_METADATA,
+                callRawQuery,
+                callRawBody,
+                callOmitHeaders,
+                callRequestUrl,
+                callShouldRetry);
+    }
+
+    @com.example.petstore.OperationDetails(
+            operationId = "getCurrentTask",
+            method = "GET",
+            urlTemplate = "/tasks/current",
+            tags = { "tasks" },
+            summary = "",
+            deprecated = false,
+            security = {  },
+            extensions = {  })
+    @Override
+    public ByteStream getCurrentTaskWithStreamingResponse(@Nullable GetCurrentTaskOptions options) {
+        return java.util.Objects.requireNonNull(invokeForStream(getCurrentTaskDescribed(options)).data());
+    }
+
+    /* The extensions in document order, which Map.of does not keep. */
+    @SafeVarargs
+    private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
+        Map<String, String> ordered = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : entries) {
+            ordered.put(entry.getKey(), entry.getValue());
+        }
+        return ordered;
+    }
+
+    /**
+     * Unwrap the body of a body-returning operation, throwing a typed
+     * {@link ApiException} when the server returned no decodable body
+     * (for example an empty or 204 response). The plain convenience
+     * accessor must never hand back a silent {@code null} for a declared
+     * non-void return type — callers get a catchable, typed error instead.
+     *
+     * @param result    the API result whose data should be present
+     * @param operation the operation id, for the error message
+     * @param <T>       the response body type
+     * @return the non-null response body
+     * @throws ApiException if the result carries no body
+     */
+    private static <T> T requireBody(ApiResult<T> result, String operation) {
+        T data = result.data();
+        if (data == null) {
+            throw new ApiException(
+                    result.statusCode(),
+                    "Expected a response body for " + operation + " but received none",
+                    result.headers(),
+                    result.rawBody());
+        }
+        return data;
+    }
 }

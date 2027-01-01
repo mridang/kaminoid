@@ -9,25 +9,27 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Union
-
-from pydantic import ConfigDict, Field, StrictBool, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictBool
+from pydantic import StrictStr
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class PetAfterPage(ApiModel):
     """
     PetAfterPage
     """
 
-    data: Optional[List[Pet]] = Field(default=None, alias="data")
-    has_more: Optional[StrictBool] = Field(
-        default=None, alias="has_more", description="Whether a further page follows"
-    )
-    last_id: Optional[StrictStr] = Field(
-        default=None, alias="last_id", description="The id of the last pet on this page"
-    )
+    data: Optional[List[Pet]] = Field(default=None, alias='data')
+    has_more: Optional[StrictBool] = Field(default=None, alias='has_more', description="Whether a further page follows")
+    last_id: Optional[StrictStr] = Field(default=None, alias='last_id', description="The id of the last pet on this page")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -42,18 +44,17 @@ class PetAfterPage(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.pet import PetDict
 
 PetAfterPageDict = typing.TypedDict(
-    "PetAfterPageDict",
+    'PetAfterPageDict',
     {
-        "data": "Optional[typing.Sequence[Union[Pet, PetDict]]]",
-        "has_more": "Optional[StrictBool]",
-        "last_id": "Optional[StrictStr]",
+        'data': 'Optional[typing.Sequence[Union[Pet, PetDict]]]',
+        'has_more': 'Optional[StrictBool]',
+        'last_id': 'Optional[StrictStr]',
     },
     total=False,
 )

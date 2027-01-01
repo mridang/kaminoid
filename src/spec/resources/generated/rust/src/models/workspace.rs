@@ -12,6 +12,7 @@
 use super::Default;
 use super::Environment;
 use super::File;
+use super::IPAM;
 use super::Network;
 use super::ParcelList;
 use super::ParcelSeal;
@@ -20,7 +21,6 @@ use super::Range;
 use super::Runtime;
 use super::Thread;
 use super::WorkspaceChannels;
-use super::IPAM;
 
 /// Typed enum for Workspace.outcome.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, serde::Serialize)]
@@ -52,9 +52,7 @@ impl<'de> serde::Deserialize<'de> for WorkspaceOutcomeEnum {
         match value.as_str() {
             "reserved_name" => Ok(WorkspaceOutcomeEnum::ReservedName),
             "invalid_profile" => Ok(WorkspaceOutcomeEnum::InvalidProfile),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum WorkspaceOutcomeEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum WorkspaceOutcomeEnum"))),
         }
     }
 }

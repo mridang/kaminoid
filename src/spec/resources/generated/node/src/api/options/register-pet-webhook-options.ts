@@ -1,4 +1,4 @@
-import type { URI } from "../../brand.js";
+import type { URI } from '../../brand.js';
 
 /**
  * Options for the registerPetWebhook operation.

@@ -17,7 +17,7 @@ import (
 
 // TreeNode is a model class generated from the OpenAPI schema.
 type TreeNode struct {
-	Value string    `json:"value"`
+	Value string `json:"value"`
 	Child *TreeNode `json:"child,omitempty"`
 }
 

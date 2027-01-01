@@ -9,7 +9,6 @@
 
 from enum import Enum
 
-
 class Rank(int, Enum):
     """
     Rank

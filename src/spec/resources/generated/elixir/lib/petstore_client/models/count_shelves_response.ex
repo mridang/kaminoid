@@ -19,7 +19,7 @@ defmodule PetstoreClient.Models.CountShelvesResponse do
   @spec openapi_one_of() :: [atom(), ...]
   def openapi_one_of do
     [
-      :ShelfCounts,
+      :"ShelfCounts",
       :"%{String.t() => ShelfSlot}"
     ]
   end
@@ -28,8 +28,7 @@ defmodule PetstoreClient.Models.CountShelvesResponse do
   Wraps a `ShelfCounts` as a `CountShelvesResponse`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_shelf_counts(PetstoreClient.Models.ShelfCounts.t()) ::
-          PetstoreClient.Models.ShelfCounts.t()
+  @spec from_shelf_counts(PetstoreClient.Models.ShelfCounts.t()) :: PetstoreClient.Models.ShelfCounts.t()
   def from_shelf_counts(%{__struct__: PetstoreClient.Models.ShelfCounts} = value), do: value
 
   def from_shelf_counts(value) do
@@ -68,16 +67,12 @@ defmodule PetstoreClient.Models.CountShelvesResponse do
       end)
 
     cond do
-      not is_nil(result) ->
-        result
-
-      :AnyType in openapi_one_of() ->
-        data
-
+      not is_nil(result) -> result
+      :AnyType in openapi_one_of() -> data
       true ->
         # Raise on union no-match (see comment above).
         raise PetstoreClient.Errors.SerializationException,
-          message: "JSON did not match any schema in the CountShelvesResponse oneOf union"
+              message: "JSON did not match any schema in the CountShelvesResponse oneOf union"
     end
   end
 
@@ -120,4 +115,5 @@ defmodule PetstoreClient.Models.CountShelvesResponse do
 
   defp encode_byte_variant(value),
     do: PetstoreClient.ObjectSerializer.sanitize_for_serialization(value)
+
 end

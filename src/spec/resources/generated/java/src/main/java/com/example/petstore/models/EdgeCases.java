@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -19,6 +18,7 @@ import java.time.OffsetDateTime;
 import javax.annotation.Nullable;
 
 /** Edge-case property shapes mirrored from real protobuf-derived specs. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = EdgeCases.Builder.class)
 public class EdgeCases {
 
@@ -75,105 +75,142 @@ public class EdgeCases {
     }
   }
 
-  /** The {@code freeFormAny} property. */
+  /**
+   * The {@code freeFormAny} property.
+   */
   @JsonProperty("freeFormAny")
   @Nullable
   public final Object freeFormAny;
 
-  /** The {@code favoriteColor} property. */
+  /**
+   * The {@code favoriteColor} property.
+   */
   @JsonProperty("favoriteColor")
   @Nullable
   public final Color favoriteColor;
 
   /**
-   * Required permission is "user.grant.write" for {@literal <}admin{@literal >} {@literal &} owner
-   * roles (don't skip it)
+   * Required permission is "user.grant.write" for {@literal <}admin{@literal >} {@literal &} owner roles (don't skip it)
    */
   @JsonProperty("permissionsNote")
   @Nullable
   public final String permissionsNote;
 
-  /** The {@code and} property. */
+  /**
+   * The {@code and} property.
+   */
   @JsonProperty("and")
   @Nullable
   public final Boolean and;
 
-  /** The {@code or} property. */
+  /**
+   * The {@code or} property.
+   */
   @JsonProperty("or")
   @Nullable
   public final Boolean or;
 
-  /** The {@code not} property. */
+  /**
+   * The {@code not} property.
+   */
   @JsonProperty("not")
   @Nullable
   public final Boolean not;
 
-  /** The {@code classValue} property. */
+  /**
+   * The {@code classValue} property.
+   */
   @JsonProperty("class")
   @Nullable
   public final String classValue;
 
-  /** The {@code returnValue} property. */
+  /**
+   * The {@code returnValue} property.
+   */
   @JsonProperty("return")
   @Nullable
   public final String returnValue;
 
-  /** Back-off interval before retrying (protobuf-JSON duration, e.g. "3600s") */
+  /**
+   * Back-off interval before retrying (protobuf-JSON duration, e.g. "3600s")
+   */
   @JsonProperty("retryAfter")
   @Nullable
   public final Duration retryAfter;
 
-  /** Absolute expiry instant */
+  /**
+   * Absolute expiry instant
+   */
   @JsonProperty("expiresAt")
   @Nullable
   public final OffsetDateTime expiresAt;
 
-  /** The {@code n2fa} property. */
+  /**
+   * The {@code n2fa} property.
+   */
   @JsonProperty("2fa")
   @Nullable
   public final Boolean n2fa;
 
-  /** The {@code separator} property. */
+  /**
+   * The {@code separator} property.
+   */
   @JsonProperty("separator")
   @Nullable
   public final Separator separator;
 
-  /** The {@code nullValue} property. */
+  /**
+   * The {@code nullValue} property.
+   */
   @JsonProperty("null")
   @Nullable
   public final String nullValue;
 
-  /** The {@code trueValue} property. */
+  /**
+   * The {@code trueValue} property.
+   */
   @JsonProperty("true")
   @Nullable
   public final Boolean trueValue;
 
-  /** The {@code falseValue} property. */
+  /**
+   * The {@code falseValue} property.
+   */
   @JsonProperty("false")
   @Nullable
   public final Boolean falseValue;
 
-  /** The {@code lastError} property. */
+  /**
+   * The {@code lastError} property.
+   */
   @JsonProperty("lastError")
   @Nullable
   public final ModelError lastError;
 
-  /** The {@code outcome} property. */
+  /**
+   * The {@code outcome} property.
+   */
   @JsonProperty("outcome")
   @Nullable
   public final Result outcome;
 
-  /** The {@code cutoff} property. */
+  /**
+   * The {@code cutoff} property.
+   */
   @JsonProperty("cutoff")
   @Nullable
   public final LocalTime cutoff;
 
-  /** The {@code phase} property. */
+  /**
+   * The {@code phase} property.
+   */
   @JsonProperty("phase")
   @Nullable
   public final PhaseEnum phase;
 
-  /** The {@code slug} property. */
+  /**
+   * The {@code slug} property.
+   */
   @JsonProperty("slug")
   @Nullable
   public final String slug;
@@ -188,26 +225,46 @@ public class EdgeCases {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private EdgeCases(Builder builder) {
     builder.requireNullableProperties();
-    this.freeFormAny = builder.freeFormAny;
-    this.favoriteColor = builder.favoriteColor;
-    this.permissionsNote = builder.permissionsNote;
-    this.and = builder.and;
-    this.or = builder.or;
-    this.not = builder.not;
-    this.classValue = builder.classValue;
-    this.returnValue = builder.returnValue;
-    this.retryAfter = builder.retryAfter;
-    this.expiresAt = builder.expiresAt;
-    this.n2fa = builder.n2fa;
-    this.separator = builder.separator;
-    this.nullValue = builder.nullValue;
-    this.trueValue = builder.trueValue;
-    this.falseValue = builder.falseValue;
-    this.lastError = builder.lastError;
-    this.outcome = builder.outcome;
-    this.cutoff = builder.cutoff;
-    this.phase = builder.phase;
-    this.slug = builder.slug;
+    this.freeFormAny =
+        builder.freeFormAny;
+    this.favoriteColor =
+        builder.favoriteColor;
+    this.permissionsNote =
+        builder.permissionsNote;
+    this.and =
+        builder.and;
+    this.or =
+        builder.or;
+    this.not =
+        builder.not;
+    this.classValue =
+        builder.classValue;
+    this.returnValue =
+        builder.returnValue;
+    this.retryAfter =
+        builder.retryAfter;
+    this.expiresAt =
+        builder.expiresAt;
+    this.n2fa =
+        builder.n2fa;
+    this.separator =
+        builder.separator;
+    this.nullValue =
+        builder.nullValue;
+    this.trueValue =
+        builder.trueValue;
+    this.falseValue =
+        builder.falseValue;
+    this.lastError =
+        builder.lastError;
+    this.outcome =
+        builder.outcome;
+    this.cutoff =
+        builder.cutoff;
+    this.phase =
+        builder.phase;
+    this.slug =
+        builder.slug;
   }
 
   /**
@@ -220,8 +277,8 @@ public class EdgeCases {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -523,7 +580,8 @@ public class EdgeCases {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -550,51 +608,12 @@ public class EdgeCases {
     if (!(o instanceof EdgeCases other)) {
       return false;
     }
-    return java.util.Objects.equals(this.freeFormAny, other.freeFormAny)
-        && java.util.Objects.equals(this.favoriteColor, other.favoriteColor)
-        && java.util.Objects.equals(this.permissionsNote, other.permissionsNote)
-        && java.util.Objects.equals(this.and, other.and)
-        && java.util.Objects.equals(this.or, other.or)
-        && java.util.Objects.equals(this.not, other.not)
-        && java.util.Objects.equals(this.classValue, other.classValue)
-        && java.util.Objects.equals(this.returnValue, other.returnValue)
-        && java.util.Objects.equals(this.retryAfter, other.retryAfter)
-        && java.util.Objects.equals(this.expiresAt, other.expiresAt)
-        && java.util.Objects.equals(this.n2fa, other.n2fa)
-        && java.util.Objects.equals(this.separator, other.separator)
-        && java.util.Objects.equals(this.nullValue, other.nullValue)
-        && java.util.Objects.equals(this.trueValue, other.trueValue)
-        && java.util.Objects.equals(this.falseValue, other.falseValue)
-        && java.util.Objects.equals(this.lastError, other.lastError)
-        && java.util.Objects.equals(this.outcome, other.outcome)
-        && java.util.Objects.equals(this.cutoff, other.cutoff)
-        && java.util.Objects.equals(this.phase, other.phase)
-        && java.util.Objects.equals(this.slug, other.slug);
+    return java.util.Objects.equals(this.freeFormAny, other.freeFormAny) && java.util.Objects.equals(this.favoriteColor, other.favoriteColor) && java.util.Objects.equals(this.permissionsNote, other.permissionsNote) && java.util.Objects.equals(this.and, other.and) && java.util.Objects.equals(this.or, other.or) && java.util.Objects.equals(this.not, other.not) && java.util.Objects.equals(this.classValue, other.classValue) && java.util.Objects.equals(this.returnValue, other.returnValue) && java.util.Objects.equals(this.retryAfter, other.retryAfter) && java.util.Objects.equals(this.expiresAt, other.expiresAt) && java.util.Objects.equals(this.n2fa, other.n2fa) && java.util.Objects.equals(this.separator, other.separator) && java.util.Objects.equals(this.nullValue, other.nullValue) && java.util.Objects.equals(this.trueValue, other.trueValue) && java.util.Objects.equals(this.falseValue, other.falseValue) && java.util.Objects.equals(this.lastError, other.lastError) && java.util.Objects.equals(this.outcome, other.outcome) && java.util.Objects.equals(this.cutoff, other.cutoff) && java.util.Objects.equals(this.phase, other.phase) && java.util.Objects.equals(this.slug, other.slug);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        freeFormAny,
-        favoriteColor,
-        permissionsNote,
-        and,
-        or,
-        not,
-        classValue,
-        returnValue,
-        retryAfter,
-        expiresAt,
-        n2fa,
-        separator,
-        nullValue,
-        trueValue,
-        falseValue,
-        lastError,
-        outcome,
-        cutoff,
-        phase,
-        slug);
+    return java.util.Objects.hash(freeFormAny, favoriteColor, permissionsNote, and, or, not, classValue, returnValue, retryAfter, expiresAt, n2fa, separator, nullValue, trueValue, falseValue, lastError, outcome, cutoff, phase, slug);
   }
 
   @Override

@@ -106,4 +106,5 @@ defmodule PetstoreClient.Models.Letter do
       kind: "String.t()"
     }
   end
+
 end

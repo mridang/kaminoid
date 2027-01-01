@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,129 +14,115 @@ import com.example.petstore.models.UnexpectedFailure;
 import javax.annotation.Nullable;
 
 /**
- * Exception for a response whose body is a {@link UnexpectedFailure}, declared under HTTP default.
+ * Exception for a response whose body is a {@link UnexpectedFailure}, declared under HTTP
+ * default.
  */
 public class UnexpectedFailureException extends ApiException {
-  @java.io.Serial private static final long serialVersionUID = 1L;
+    @java.io.Serial
+    private static final long serialVersionUID = 1L;
 
-  /** The member of the body the document marks as the message, or null when it marks none. */
-  @Nullable private static final String MESSAGE_FIELD = null;
+    /** The member of the body the document marks as the message, or null when it marks none. */
+    @Nullable private static final String MESSAGE_FIELD = null;
 
-  /**
-   * Creates a new exception.
-   *
-   * @param statusCode the HTTP status code of the response
-   * @param message the error message
-   * @param responseHeaders the HTTP response headers, if available
-   * @param responseBody the raw HTTP response body, if available
-   * @param errorBody the response body decoded as {@link UnexpectedFailure}, if available
-   * @param cause the underlying failure, if any
-   * @param requestMethod the HTTP method of the request, if known
-   * @param requestPath the path of the request, if known; a query string is stripped
-   */
-  public UnexpectedFailureException(
-      int statusCode,
-      String message,
-      @Nullable ApiHttpResponse.ResponseHeaders responseHeaders,
-      @Nullable String responseBody,
-      @Nullable UnexpectedFailure errorBody,
-      @Nullable Throwable cause,
-      @Nullable String requestMethod,
-      @Nullable String requestPath) {
-    super(
-        statusCode,
-        message,
-        responseHeaders,
-        responseBody,
-        errorBody,
-        cause,
-        requestMethod,
-        requestPath);
-  }
-
-  /**
-   * Get the response body decoded as {@link UnexpectedFailure}.
-   *
-   * @return the decoded error body, or null if not available
-   */
-  @Override
-  @Nullable
-  public UnexpectedFailure getErrorBody() {
-    return (UnexpectedFailure) super.getErrorBody();
-  }
-
-  /**
-   * Builds the exception for a response, decoding the body as {@link UnexpectedFailure}. A body
-   * that does not match the schema yields the status exception with the raw body and the decoding
-   * failure as its cause.
-   *
-   * @param requestMethod the HTTP method of the request
-   * @param requestPath the path or URL of the request
-   * @param statusCode the HTTP status code of the response
-   * @param responseHeaders the HTTP response headers, if available
-   * @param responseBody the raw HTTP response body, if available
-   * @return the exception to throw
-   */
-  public static ApiException fromErrorResponse(
-      String requestMethod,
-      String requestPath,
-      int statusCode,
-      @Nullable ApiHttpResponse.ResponseHeaders responseHeaders,
-      @Nullable String responseBody) {
-    return build(requestMethod, requestPath, statusCode, responseHeaders, responseBody, null);
-  }
-
-  /**
-   * The factory of a response declared with this schema. The message of its exception is the
-   * description when the server sent no words.
-   *
-   * @param description the description of the response, or null when it has none
-   * @return the factory of the response
-   */
-  public static ErrorFactory schemaFactory(@Nullable String description) {
-    return (method, path, status, headers, body) ->
-        build(method, path, status, headers, body, description);
-  }
-
-  private static ApiException build(
-      String requestMethod,
-      String requestPath,
-      int statusCode,
-      @Nullable ApiHttpResponse.ResponseHeaders responseHeaders,
-      @Nullable String responseBody,
-      @Nullable String description) {
-    if (responseBody == null || responseBody.isEmpty()) {
-      return ApiException.build(
-          requestMethod,
-          requestPath,
-          statusCode,
-          responseHeaders,
-          responseBody,
-          MESSAGE_FIELD,
-          description);
+    /**
+     * Creates a new exception.
+     *
+     * @param statusCode the HTTP status code of the response
+     * @param message the error message
+     * @param responseHeaders the HTTP response headers, if available
+     * @param responseBody the raw HTTP response body, if available
+     * @param errorBody the response body decoded as {@link UnexpectedFailure}, if available
+     * @param cause the underlying failure, if any
+     * @param requestMethod the HTTP method of the request, if known
+     * @param requestPath the path of the request, if known; a query string is stripped
+     */
+    public UnexpectedFailureException(
+            int statusCode,
+            String message,
+            @Nullable ApiHttpResponse.ResponseHeaders responseHeaders,
+            @Nullable String responseBody,
+            @Nullable UnexpectedFailure errorBody,
+            @Nullable Throwable cause,
+            @Nullable String requestMethod,
+            @Nullable String requestPath) {
+        super(statusCode, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath);
     }
-    try {
-      UnexpectedFailure decoded =
-          ApiException.decodeErrorBody(responseBody, UnexpectedFailure.class);
-      return new UnexpectedFailureException(
-          statusCode,
-          ApiException.messageOf(statusCode, responseBody, MESSAGE_FIELD, description),
-          responseHeaders,
-          responseBody,
-          decoded,
-          null,
-          requestMethod,
-          requestPath);
-    } catch (SerializationException e) {
-      return ApiException.statusFallback(
-          requestMethod,
-          requestPath,
-          statusCode,
-          responseHeaders,
-          responseBody,
-          MESSAGE_FIELD,
-          description,
-          e);
+
+    /**
+     * Get the response body decoded as {@link UnexpectedFailure}.
+     *
+     * @return the decoded error body, or null if not available
+     */
+    @Override
+    @Nullable
+    public UnexpectedFailure getErrorBody() {
+        return (UnexpectedFailure) super.getErrorBody();
     }
-  }
+
+    /**
+     * Builds the exception for a response, decoding the body as {@link UnexpectedFailure}. A body
+     * that does not match the schema yields the status exception with the raw body and the
+     * decoding failure as its cause.
+     *
+     * @param requestMethod the HTTP method of the request
+     * @param requestPath the path or URL of the request
+     * @param statusCode the HTTP status code of the response
+     * @param responseHeaders the HTTP response headers, if available
+     * @param responseBody the raw HTTP response body, if available
+     * @return the exception to throw
+     */
+    public static ApiException fromErrorResponse(
+            String requestMethod,
+            String requestPath,
+            int statusCode,
+            @Nullable ApiHttpResponse.ResponseHeaders responseHeaders,
+            @Nullable String responseBody) {
+        return build(requestMethod, requestPath, statusCode, responseHeaders, responseBody, null);
+    }
+
+    /**
+     * The factory of a response declared with this schema. The message of its exception is the
+     * description when the server sent no words.
+     *
+     * @param description the description of the response, or null when it has none
+     * @return the factory of the response
+     */
+    public static ErrorFactory schemaFactory(@Nullable String description) {
+        return (method, path, status, headers, body) -> build(method, path, status, headers, body, description);
+    }
+
+    private static ApiException build(
+            String requestMethod,
+            String requestPath,
+            int statusCode,
+            @Nullable ApiHttpResponse.ResponseHeaders responseHeaders,
+            @Nullable String responseBody,
+            @Nullable String description) {
+        if (responseBody == null || responseBody.isEmpty()) {
+            return ApiException.build(
+                    requestMethod, requestPath, statusCode, responseHeaders, responseBody, MESSAGE_FIELD, description);
+        }
+        try {
+            UnexpectedFailure decoded = ApiException.decodeErrorBody(responseBody, UnexpectedFailure.class);
+            return new UnexpectedFailureException(
+                    statusCode,
+                    ApiException.messageOf(statusCode, responseBody, MESSAGE_FIELD, description),
+                    responseHeaders,
+                    responseBody,
+                    decoded,
+                    null,
+                    requestMethod,
+                    requestPath);
+        } catch (SerializationException e) {
+            return ApiException.statusFallback(
+                    requestMethod,
+                    requestPath,
+                    statusCode,
+                    responseHeaders,
+                    responseBody,
+                    MESSAGE_FIELD,
+                    description,
+                    e);
+        }
+    }
 }

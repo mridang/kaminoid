@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -133,10 +131,10 @@ class DigestAuthenticator extends BaseAuthenticator
             ? $hash($ha1 . ':' . $challenge['nonce'] . ':' . $nc . ':' . $cnonce . ':auth:' . $ha2)
             : $hash($ha1 . ':' . $challenge['nonce'] . ':' . $ha2);
         $parts = [
-            'username=' . $this->quote($this->username),
-            'realm=' . $this->quote($challenge['realm']),
-            'nonce=' . $this->quote($challenge['nonce']),
-            'uri=' . $this->quote($requestTarget),
+            'username=' . self::quote($this->username),
+            'realm=' . self::quote($challenge['realm']),
+            'nonce=' . self::quote($challenge['nonce']),
+            'uri=' . self::quote($requestTarget),
         ];
         if ($challenge['algorithm'] !== null) {
             $parts[] = 'algorithm=' . $challenge['algorithm'];
@@ -145,10 +143,10 @@ class DigestAuthenticator extends BaseAuthenticator
         if ($challenge['qop']) {
             $parts[] = 'qop=auth';
             $parts[] = 'nc=' . $nc;
-            $parts[] = 'cnonce=' . $this->quote($cnonce);
+            $parts[] = 'cnonce=' . self::quote($cnonce);
         }
         if ($challenge['opaque'] !== null) {
-            $parts[] = 'opaque=' . $this->quote($challenge['opaque']);
+            $parts[] = 'opaque=' . self::quote($challenge['opaque']);
         }
 
         return 'Digest ' . implode(', ', $parts);
@@ -169,9 +167,7 @@ class DigestAuthenticator extends BaseAuthenticator
             }
             $params = $parsed->parameters;
             $qop = $params['qop'] ?? null;
-            if (
-                $qop !== null
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            if ($qop !== null
                 && !in_array('auth', array_map(static fn (string $o): string => strtolower(trim($o)), explode(',', $qop)), true)
             ) {
                 continue;
@@ -196,7 +192,7 @@ class DigestAuthenticator extends BaseAuthenticator
     }
 
     /** A quoted string, with the backslash and the double quote escaped. */
-    private function quote(string $value): string
+    private static function quote(string $value): string
     {
         return '"' . addcslashes($value, '\\"') . '"';
     }

@@ -12,7 +12,6 @@ from typing import Optional
 
 from petstore_client.transport_options import _assert_valid_idle_timeout
 
-
 @dataclass(frozen=True)
 class StreamOptions:
     """The settings of one call to a stream method (a JSON Lines or server-sent events operation).
@@ -59,18 +58,11 @@ class StreamOptions:
         """
         _assert_valid_idle_timeout(self.idle_timeout)
         if _is_below(self.max_reconnects, -1):
-            raise ValueError(
-                f"Invalid maxReconnects: must be -1 or more (got {self.max_reconnects})"
-            )
+            raise ValueError(f'Invalid maxReconnects: must be -1 or more (got {self.max_reconnects})')
         if _is_below(self.reconnect_delay, 0):
-            raise ValueError(
-                f"Invalid reconnectDelay: must not be negative (got {self.reconnect_delay})"
-            )
+            raise ValueError(f'Invalid reconnectDelay: must not be negative (got {self.reconnect_delay})')
         if _is_below(self.max_event_bytes, 1):
-            raise ValueError(
-                f"Invalid maxEventBytes: must be positive (got {self.max_event_bytes})"
-            )
-
+            raise ValueError(f'Invalid maxEventBytes: must be positive (got {self.max_event_bytes})')
 
 def _is_below(value: object, lowest: int) -> bool:
     """Whether a setting that was given is not a whole number of at least ``lowest``."""

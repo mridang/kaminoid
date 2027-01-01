@@ -119,13 +119,12 @@ class OAuth2TokenManager {
   OAuth2TokenManager forScopes(Iterable<String> scopes) {
     final unique = scopes.toSet().toList()..sort();
     final manager = _scoped.putIfAbsent(
-      unique.join(' '),
-      () => OAuth2TokenManager()
-        .._scopes = List.unmodifiable(unique)
-        .._tokenParams = _tokenParams
-        .._tokenListener = _tokenListener
-        .._revocationUrl = _revocationUrl,
-    );
+        unique.join(' '),
+        () => OAuth2TokenManager()
+          .._scopes = List.unmodifiable(unique)
+          .._tokenParams = _tokenParams
+          .._tokenListener = _tokenListener
+          .._revocationUrl = _revocationUrl);
     final client = _apiClient;
     if (client != null) {
       manager.setApiClient(client);
@@ -231,18 +230,13 @@ class OAuth2TokenManager {
         : revocationUrl;
     if (url == null) {
       throw ArgumentError(
-        'No revocation URL is configured; pass one when revoking the token',
-      );
+          'No revocation URL is configured; pass one when revoking the token');
     }
     _throwIfStopped();
     throwIfCancelled([cancellationToken]);
     await _whenIdle(cancellationToken, () async {
-      final revocation = _doRevoke(
-        url,
-        params,
-        extraHeaders,
-        cancellationToken,
-      );
+      final revocation =
+          _doRevoke(url, params, extraHeaders, cancellationToken);
       _inflightRevocation = revocation;
       try {
         await revocation;
@@ -278,11 +272,7 @@ class OAuth2TokenManager {
     }
     for (final manager in _scoped.values.toList()) {
       await manager.revokeToken(
-        revocationUrl,
-        params,
-        extraHeaders,
-        cancellationToken,
-      );
+          revocationUrl, params, extraHeaders, cancellationToken);
     }
   }
 
@@ -295,9 +285,7 @@ class OAuth2TokenManager {
   /* Starts [work] once no token request and no revocation is in flight. The
    * failure of the one waited for belongs to its own caller. */
   Future<void> _whenIdle(
-    CancellationToken? cancellationToken,
-    Future<void> Function() work,
-  ) async {
+      CancellationToken? cancellationToken, Future<void> Function() work) async {
     while (true) {
       final refresh = _inflightRefresh;
       final revocation = _inflightRevocation;
@@ -396,15 +384,9 @@ class OAuth2TokenManager {
     }
 
     return _share(
-      _requestToken(
-        tokenUrl,
-        _withHeldRefreshToken(params),
-        extraHeaders,
-        refreshUrl ?? tokenUrl,
-        cancellationToken,
-      ),
-      isExchange: false,
-    );
+        _requestToken(tokenUrl, _withHeldRefreshToken(params), extraHeaders,
+            refreshUrl ?? tokenUrl, cancellationToken),
+        isExchange: false);
   }
 
   /* Runs a token request as the one in flight, which other calls join, then
@@ -412,10 +394,8 @@ class OAuth2TokenManager {
    * ends, so it sees one token at a time, in the order they were obtained. Its
    * error belongs to the caller of this method; the calls that joined use the
    * token. */
-  Future<String> _share(
-    Future<_GrantedToken> request, {
-    required bool isExchange,
-  }) async {
+  Future<String> _share(Future<_GrantedToken> request,
+      {required bool isExchange}) async {
     final shared = request.then(_announce);
     _inflightRefresh = shared;
     _inflightIsExchange = isExchange;
@@ -489,11 +469,7 @@ class OAuth2TokenManager {
       }
       try {
         final response = await _fetchToken(
-          refreshUrl,
-          refreshParams,
-          extraHeaders,
-          cancellationToken,
-        );
+            refreshUrl, refreshParams, extraHeaders, cancellationToken);
         return _keep(response, generation);
       } on CancelledException {
         /* A cancelled refresh is the caller's cancellation: it is rethrown and
@@ -508,15 +484,10 @@ class OAuth2TokenManager {
     if (params['grant_type'] == 'refresh_token' &&
         (params['refresh_token'] ?? '').isEmpty) {
       throw OAuth2TokenException(
-        'The access token has expired and no refresh token is held',
-      );
+          'The access token has expired and no refresh token is held');
     }
     final response = await _fetchToken(
-      tokenUrl,
-      params,
-      extraHeaders,
-      cancellationToken,
-    );
+        tokenUrl, params, extraHeaders, cancellationToken);
     return _keep(response, generation);
   }
 
@@ -555,15 +526,9 @@ class OAuth2TokenManager {
     throwIfCancelled([cancellationToken]);
     await _whenIdle(cancellationToken, () async {
       await _share(
-        _replaceSession(
-          tokenUrl,
-          params,
-          extraHeaders,
-          idTokenCheck,
-          cancellationToken,
-        ),
-        isExchange: true,
-      );
+          _replaceSession(
+              tokenUrl, params, extraHeaders, idTokenCheck, cancellationToken),
+          isExchange: true);
     });
   }
 
@@ -585,11 +550,7 @@ class OAuth2TokenManager {
     _tokenExpiry = null;
     try {
       final response = await _fetchToken(
-        tokenUrl,
-        params,
-        extraHeaders,
-        cancellationToken,
-      );
+          tokenUrl, params, extraHeaders, cancellationToken);
       idTokenCheck?.call(response.idToken);
       _exchanged = true;
       return _keep(response, generation);
@@ -658,12 +619,8 @@ class OAuth2TokenManager {
     Map<String, String> extraHeaders = const {},
     CancellationToken? cancellationToken,
   ]) async {
-    final body = await _postForm(
-      tokenUrl,
-      {..._tokenParams, ...params},
-      extraHeaders,
-      cancellationToken,
-    );
+    final body =
+        await _postForm(tokenUrl, {..._tokenParams, ...params}, extraHeaders, cancellationToken);
     return _parseTokenResponse(body);
   }
 
@@ -684,13 +641,8 @@ class OAuth2TokenManager {
       );
     }
 
-    return postAuthServerForm(
-      client,
-      tokenUrl,
-      params,
-      extraHeaders: extraHeaders,
-      cancellationToken: cancellationToken,
-    );
+    return postAuthServerForm(client, tokenUrl, params,
+        extraHeaders: extraHeaders, cancellationToken: cancellationToken);
   }
 
   /* Makes a response the session, unless a token was restored after its request
@@ -708,9 +660,7 @@ class OAuth2TokenManager {
       accessToken: response.accessToken,
       session: OAuth2Token(
         accessToken: SecretString(response.accessToken),
-        refreshToken: _refreshToken.isEmpty
-            ? null
-            : SecretString(_refreshToken),
+        refreshToken: _refreshToken.isEmpty ? null : SecretString(_refreshToken),
         expiresAt: _wallInstantOf(_tokenExpiry),
         scopes: _scopes,
       ),
@@ -748,9 +698,8 @@ class OAuth2TokenManager {
     final refreshToken = parsed['refresh_token'];
     return (
       accessToken: accessTokenValue,
-      refreshToken: refreshToken is String && refreshToken.isNotEmpty
-          ? refreshToken
-          : null,
+      refreshToken:
+          refreshToken is String && refreshToken.isNotEmpty ? refreshToken : null,
       expiry: _expiryOf(parsed['expires_in']),
       idToken: idToken == null ? null : (idToken is String ? idToken : ''),
     );
@@ -773,19 +722,16 @@ class OAuth2TokenManager {
     if (expiresIn <= 0) {
       return _clock.elapsed();
     }
-    return _clock.elapsed() +
-        (Duration(seconds: expiresIn) - _marginFor(expiresIn));
+    return _clock.elapsed() + (Duration(seconds: expiresIn) - _marginFor(expiresIn));
   }
 
   /* The monotonic reading of a wall-clock expiry, for a token that was saved and is restored. */
-  Duration? _deadlineOf(DateTime? wallExpiry) => wallExpiry == null
-      ? null
-      : _clock.elapsed() + wallExpiry.difference(_clock.now());
+  Duration? _deadlineOf(DateTime? wallExpiry) =>
+      wallExpiry == null ? null : _clock.elapsed() + wallExpiry.difference(_clock.now());
 
   /* The wall-clock expiry a monotonic reading stands for, for a token that is saved or shown. */
-  DateTime? _wallInstantOf(Duration? deadline) => deadline == null
-      ? null
-      : _clock.now().add(deadline - _clock.elapsed()).toUtc();
+  DateTime? _wallInstantOf(Duration? deadline) =>
+      deadline == null ? null : _clock.now().add(deadline - _clock.elapsed()).toUtc();
 
   /// Defensive parse of the `expires_in` field per RFC 6749 §5.1.
   /// Returns null when unparseable or non-finite. Accepts integers, floors floats, parses digit strings

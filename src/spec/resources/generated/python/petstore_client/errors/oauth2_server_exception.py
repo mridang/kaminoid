@@ -11,7 +11,6 @@ from typing import Optional
 
 from petstore_client.errors import OpenAPIException, _message_of
 
-
 class OAuth2ServerException(OpenAPIException):
     """Raised when the OAuth2 token endpoint answers with a non-2xx status,
     including a 3xx redirect, which the token POST never follows. Typed

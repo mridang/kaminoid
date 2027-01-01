@@ -7,45 +7,45 @@ import javax.annotation.Nullable;
 /**
  * The response headers the getMemo operation declares, read in their declared types.
  *
- * <p>Build it from the headers of a raw response with {@link
- * #from(ApiHttpResponse.ResponseHeaders)}. A header the response does not carry is {@code null}.
+ * <p>Build it from the headers of a raw response with {@link #from(ApiHttpResponse.ResponseHeaders)}.
+ * A header the response does not carry is {@code null}.
  */
 public final class GetMemoServerResponseHeaders {
 
-  /** The {@code X-Trace-Id} header. */
-  @Nullable private final String xTraceId;
+    /** The {@code X-Trace-Id} header. */
+    @Nullable private final String xTraceId;
 
-  private GetMemoServerResponseHeaders(ApiHttpResponse.ResponseHeaders headers) {
-    this.xTraceId = read(headers, "X-Trace-Id", (name, value) -> value);
-  }
+    private GetMemoServerResponseHeaders(ApiHttpResponse.ResponseHeaders headers) {
+        this.xTraceId = read(headers, "X-Trace-Id", (name, value) -> value);
+    }
 
-  /**
-   * Reads the declared headers from the headers of a raw response, matching the names without
-   * regard to case. A {@code Set-Cookie} row takes every line; every other row takes the value.
-   *
-   * @param headers the response headers, as {@code ApiResult.headers()} returns them
-   * @return the typed headers; a header the response does not carry is {@code null}
-   */
-  public static GetMemoServerResponseHeaders from(ApiHttpResponse.ResponseHeaders headers) {
-    return new GetMemoServerResponseHeaders(headers);
-  }
+    /**
+     * Reads the declared headers from the headers of a raw response, matching the names without
+     * regard to case. A {@code Set-Cookie} row takes every line; every other row takes the value.
+     *
+     * @param headers the response headers, as {@code ApiResult.headers()} returns them
+     * @return the typed headers; a header the response does not carry is {@code null}
+     */
+    public static GetMemoServerResponseHeaders from(ApiHttpResponse.ResponseHeaders headers) {
+        return new GetMemoServerResponseHeaders(headers);
+    }
 
-  /**
-   * Returns the {@code X-Trace-Id} header.
-   *
-   * <p>The trace of the failed request.
-   *
-   * @return the value, or {@code null} when the response does not carry the header
-   */
-  @Nullable
-  public String xTraceId() {
-    return xTraceId;
-  }
+    /**
+     * Returns the {@code X-Trace-Id} header.
+     *
+     * <p>The trace of the failed request.
+     *
+     * @return the value, or {@code null} when the response does not carry the header
+     */
+    @Nullable
+    public String xTraceId() {
+        return xTraceId;
+    }
 
-  @Nullable
-  private static <T> T read(
-      ApiHttpResponse.ResponseHeaders headers, String name, BiFunction<String, String, T> parser) {
-    String value = headers.firstValue(name).orElse(null);
-    return value == null ? null : parser.apply(name, value);
-  }
+    @Nullable
+    private static <T> T read(
+            ApiHttpResponse.ResponseHeaders headers, String name, BiFunction<String, String, T> parser) {
+        String value = headers.firstValue(name).orElse(null);
+        return value == null ? null : parser.apply(name, value);
+    }
 }

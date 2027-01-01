@@ -11,14 +11,14 @@ import Foundation
 
 /// Insurance cover, including values that are keywords in some languages
 public enum Coverage: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
-  case basic = "basic"
-  case _try = "try"
-  case _class = "class"
-  case gold = "gold﻿"
+    case basic = "basic"
+    case _try = "try"
+    case _class = "class"
+    case gold = "gold﻿"
 
-  /// The wire value (`"active"`, `2`), not the case name, so interpolating
-  /// the enum prints what the server sees.
-  public var description: String {
-    return "\(rawValue)"
-  }
+    /// The wire value (`"active"`, `2`), not the case name, so interpolating
+    /// the enum prints what the server sees.
+    public var description: String {
+        return "\(rawValue)"
+    }
 }

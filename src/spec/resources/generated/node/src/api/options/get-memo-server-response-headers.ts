@@ -1,4 +1,4 @@
-import type { ResponseHeaders } from "../../response-headers.js";
+import type { ResponseHeaders } from '../../response-headers.js';
 
 /**
  * The headers the success response of the getMemo operation declares,
@@ -9,7 +9,9 @@ export class GetMemoServerResponseHeaders {
   readonly xTraceId: string | undefined;
 
   private constructor(headers: ResponseHeaders) {
-    this.xTraceId = readHeader(headers, "X-Trace-Id", (value) => value);
+    this.xTraceId = readHeader(headers, 'X-Trace-Id', (value) =>
+      value
+    );
   }
 
   /**
@@ -27,11 +29,7 @@ export class GetMemoServerResponseHeaders {
 }
 
 /** The value of the header with this name in any case, parsed, or undefined when it is absent. */
-function readHeader<T>(
-  headers: ResponseHeaders,
-  wireName: string,
-  parse: (value: string) => T,
-): T | undefined {
+function readHeader<T>(headers: ResponseHeaders, wireName: string, parse: (value: string) => T): T | undefined {
   const value = headers.get(wireName);
   return value === undefined ? undefined : parse(value);
 }

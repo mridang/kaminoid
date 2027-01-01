@@ -27,8 +27,8 @@ from typing import Tuple
 from petstore_client.server_configuration import ServerConfiguration, ServerVariable
 
 SERVER_0: ServerConfiguration = ServerConfiguration(
-    url_template="/api/v3",
-    description="Relative URL (no variables)",
+    url_template='/api/v3',
+    description='Relative URL (no variables)',
     variables={},
     name=None,
 )
@@ -38,25 +38,18 @@ Relative URL (no variables)
 """
 
 SERVER_1: ServerConfiguration = ServerConfiguration(
-    url_template="https://{environment}.example.com/api/{version}",
+    url_template='https://{environment}.example.com/api/{version}',
     description='Main API server with variables\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds """ triple quotes.',
     variables={
-        "environment": ServerVariable(
-            default_value="api",
+        'environment': ServerVariable(
+            default_value='api',
             description='API environment\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds """ triple quotes.',
-            enum_values=(
-                "api",
-                "staging",
-                "sandbox",
-            ),
+            enum_values=('api', 'staging', 'sandbox',),
         ),
-        "version": ServerVariable(
-            default_value="v3",
-            description="API version",
-            enum_values=(
-                "v2",
-                "v3",
-            ),
+        'version': ServerVariable(
+            default_value='v3',
+            description='API version',
+            enum_values=('v2', 'v3',),
         ),
     },
     name=None,
@@ -69,16 +62,13 @@ A line that closes \\*/ early, and one that holds \"\"\" triple quotes.
 """
 
 SERVER_2: ServerConfiguration = ServerConfiguration(
-    url_template="https://{tenant}.example.com/api",
+    url_template='https://{tenant}.example.com/api',
     description='Bob\'s "sandbox" & co: $5 #{x} a*/b',
     variables={
-        "tenant": ServerVariable(
-            default_value="o'neil",
+        'tenant': ServerVariable(
+            default_value='o\'neil',
             description='Tenant\'s "id"',
-            enum_values=(
-                "o'neil",
-                "a&b",
-            ),
+            enum_values=('o\'neil', 'a&b',),
         ),
     },
     name=None,
@@ -94,7 +84,6 @@ ALL: Tuple[ServerConfiguration, ...] = (
     SERVER_2,
 )
 """All server configurations in declaration order, as an immutable tuple."""
-
 
 def by_name(name: str) -> ServerConfiguration:
     """Return the server the specification gives the name ``name`` (OpenAPI 3.2 ``name``).

@@ -3,12 +3,12 @@
 package options
 
 import (
-	. "petstore/pkg/internal/bodysource"
 	. "petstore/pkg/models"
+	. "petstore/pkg/internal/bodysource"
 )
 
 // AddPetPhotosOptions carries the parameters for the AddPetPhotos operation.
 type AddPetPhotosOptions struct {
-	Files    []*BodySource
+	Files []*BodySource
 	Metadata PhotoMetadata
 }

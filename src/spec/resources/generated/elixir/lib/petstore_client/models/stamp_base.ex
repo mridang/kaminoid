@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.StampBase do
       id: "String.t()"
     }
   end
+
 end

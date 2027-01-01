@@ -77,9 +77,7 @@ class IdOrCode {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize IdOrCode: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize IdOrCode: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is String || false)) {
@@ -96,17 +94,19 @@ class IdOrCode {
   /// variant, or a `Map<String, dynamic>` for an object variant.
   factory IdOrCode.fromJson(Object? json) {
     try {
-      return IdOrCode(((Object? e) => e as String)(json));
+      return IdOrCode(
+        ((Object? e) => e as String)(json),
+      );
     } catch (_) {}
     try {
-      return IdOrCode(((Object? e) => e as String)(json));
+      return IdOrCode(
+        ((Object? e) => e as String)(json),
+      );
     } catch (_) {}
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException rather than
        returning a silently-empty union that drops the payload. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for IdOrCode',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for IdOrCode');
   }
 
   /// Re-encodes a decoded value to its JSON wire form. Byte values are

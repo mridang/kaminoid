@@ -302,10 +302,10 @@ func dropRefusedToken(invalidator auth.AccessTokenInvalidator, headers map[strin
 // handles URL construction, header selection, body serialization, and request
 // dispatch.
 type baseApi struct {
-	config         *Configuration           // API-level configuration (base URL and default headers)
-	apiClient      ApiClient                // the HTTP transport client used for sending requests
-	headerSelector *headerSelector          // content negotiation logic for Accept and Content-Type headers
-	authenticator  Authenticator            // the one authenticator of a client built with New<Client>: used when no scheme credential matches
+	config         *Configuration  // API-level configuration (base URL and default headers)
+	apiClient      ApiClient       // the HTTP transport client used for sending requests
+	headerSelector *headerSelector // content negotiation logic for Accept and Content-Type headers
+	authenticator  Authenticator   // the one authenticator of a client built with New<Client>: used when no scheme credential matches
 	credentials    map[string]Authenticator // the client's credential of each security scheme, by scheme id; nil when none were given
 }
 
@@ -334,25 +334,25 @@ func newBaseApi(apiClient ApiClient, config *Configuration, authenticator Authen
 
 // invokeApiParams holds the parameters for an invokeApi call.
 type invokeApiParams struct {
-	method         string                  // HTTP method (GET, POST, PUT, DELETE, etc.)
-	path           string                  // URL path (with path params already substituted)
-	queryParams    map[string]any          // query parameters
-	headerParams   map[string]string       // custom header parameters
-	body           any                     // request body (model object or nil)
-	accepts        []string                // acceptable response content types
-	contentType    string                  // request content type
-	returnType     string                  // return type for deserialization (empty for void)
-	auth           Authenticator           // noAuth for an operation declared with `security: []`, otherwise nil
-	schemes        []string                // ids of the security schemes the operation accepts, in spec order
-	schemeGroups   [][]string              // the security alternatives in spec order; a group of several ids needs all of them at once
-	scopes         map[string][]string     // the OAuth scopes the operation requires, by scheme id; nil when it names none
-	rawBody        bool                    // body is a format:binary value sent verbatim under any contentType
-	ctx            context.Context         // per-call context; cancelling it aborts the request (nil means Background)
-	order          []string                // spec declaration order of the query and form parameter names
-	settings       *callSettings           // per-call options (timeout, headers, retries); nil means the client's own
-	metadata       operationMetadata       // what the specification says about the operation, for the call hook
-	call           *callState              // the progress of the call through the call hook; nil when the caller does not follow it
-	built          *BuiltRequest           // when set, the first attempt is written here and nothing is sent
+	method       string            // HTTP method (GET, POST, PUT, DELETE, etc.)
+	path         string            // URL path (with path params already substituted)
+	queryParams  map[string]any    // query parameters
+	headerParams map[string]string // custom header parameters
+	body         any               // request body (model object or nil)
+	accepts      []string          // acceptable response content types
+	contentType  string            // request content type
+	returnType   string            // return type for deserialization (empty for void)
+	auth         Authenticator     // noAuth for an operation declared with `security: []`, otherwise nil
+	schemes      []string          // ids of the security schemes the operation accepts, in spec order
+	schemeGroups [][]string        // the security alternatives in spec order; a group of several ids needs all of them at once
+	scopes       map[string][]string // the OAuth scopes the operation requires, by scheme id; nil when it names none
+	rawBody      bool              // body is a format:binary value sent verbatim under any contentType
+	ctx          context.Context   // per-call context; cancelling it aborts the request (nil means Background)
+	order        []string          // spec declaration order of the query and form parameter names
+	settings     *callSettings     // per-call options (timeout, headers, retries); nil means the client's own
+	metadata     operationMetadata // what the specification says about the operation, for the call hook
+	call         *callState        // the progress of the call through the call hook; nil when the caller does not follow it
+	built        *BuiltRequest     // when set, the first attempt is written here and nothing is sent
 	errorFactories map[string]errorFactory // the error factory of each error response the operation declares, by status, range or default; nil when it declares none
 }
 
@@ -1491,7 +1491,7 @@ func (b *baseApi) acceptsRawBody(params invokeApiParams) bool {
 }
 
 // requestMethods are the HTTP methods Request sends.
-var requestMethods = []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE"}
+var requestMethods = []string{ "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE" }
 
 // requestMethod returns the method of a Request call in upper case, or the
 // refusal of a method that is not one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE.
@@ -1647,7 +1647,7 @@ func (b *baseApi) request(ctx context.Context, method, path string, query map[st
 		ctx:         ctx,
 		auth:        credential,
 		settings:    settings,
-		metadata:    operationMetadata{OperationID: "request", URLTemplate: path},
+		metadata: operationMetadata{OperationID: "request", URLTemplate: path},
 		call:        call,
 		method:      upper,
 		path:        path,
@@ -2705,7 +2705,7 @@ func validateMultipartFieldName(name string) error {
 // buildFilenameDirective builds the filename=... directive for a multipart part.
 // For ASCII-only filenames it emits filename="..." with quote/backslash escaping.
 // For non-ASCII filenames it additionally emits an RFC 5987
-// filename*=UTF-8”<percent-encoded> parameter alongside an ASCII fallback
+// filename*=UTF-8''<percent-encoded> parameter alongside an ASCII fallback
 // (non-ASCII bytes replaced with '_').
 func buildFilenameDirective(filename string) string {
 	escaped := escapeQuotes(filename)

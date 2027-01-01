@@ -11,29 +11,11 @@ import '../../environment.dart';
 import 'oauth2_client_credentials_authenticator.dart';
 
 /// Authenticator for the `partnerAuth` security scheme.
-class PartnerAuthClientCredentialsAuthenticator
-    extends OAuth2ClientCredentialsAuthenticator {
+class PartnerAuthClientCredentialsAuthenticator extends OAuth2ClientCredentialsAuthenticator {
   /// Creates an authenticator for the `partnerAuth` security scheme.
   PartnerAuthClientCredentialsAuthenticator({
-    required String host,
-    String? clientId,
-    String? clientSecret,
-    Map<String, String>? environment,
+    required String host, String? clientId, String? clientSecret, Map<String, String>? environment,
   }) : super(
-         host,
-         requireCredential(
-           clientId,
-           'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID',
-           'clientId',
-           environment,
-         ),
-         requireCredential(
-           clientSecret,
-           'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET',
-           'clientSecret',
-           environment,
-         ),
-         'https://auth.example.com/o\'neil/token',
-         ['read:o\'neil'],
+         host, requireCredential(clientId, 'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID', 'clientId', environment), requireCredential(clientSecret, 'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET', 'clientSecret', environment), 'https://auth.example.com/o\'neil/token', ['read:o\'neil'],
        );
 }

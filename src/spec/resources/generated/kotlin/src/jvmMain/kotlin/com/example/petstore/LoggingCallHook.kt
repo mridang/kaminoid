@@ -29,13 +29,9 @@ import kotlin.coroutines.cancellation.CancellationException
  * In a [CallHook.chain], put it after [OpenTelemetryCallHook], so that its records carry the trace
  * id of the span of the call.
  */
-class LoggingCallHook private constructor(
-    private val logger: Logger,
-) : CallHook {
-    override fun start(
-        info: CallInfo,
-        headers: MutableMap<String, String>,
-    ): CallObserver = Observer(logger, info, traceIdOf(headers), if (logger.isTraceEnabled) namesOf(headers.keys) else "")
+class LoggingCallHook private constructor(private val logger: Logger) : CallHook {
+    override fun start(info: CallInfo, headers: MutableMap<String, String>): CallObserver =
+        Observer(logger, info, traceIdOf(headers), if (logger.isTraceEnabled) namesOf(headers.keys) else "")
 
     /** Writes the records of one call. */
     private class Observer(
@@ -93,10 +89,8 @@ class LoggingCallHook private constructor(
                 .addKeyValue("server.address", info.serverAddress)
                 .addKeyValue("url.template", info.urlTemplate)
 
-        private fun LoggingEventBuilder.addIfPresent(
-            name: String,
-            value: Any?,
-        ): LoggingEventBuilder = if (value == null) this else addKeyValue(name, value)
+        private fun LoggingEventBuilder.addIfPresent(name: String, value: Any?): LoggingEventBuilder =
+            if (value == null) this else addKeyValue(name, value)
     }
 
     companion object {

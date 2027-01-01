@@ -17,7 +17,7 @@ import (
 
 // StockItem is a model class generated from the OpenAPI schema.
 type StockItem struct {
-	Priority     Priority      `json:"priority"`
+	Priority Priority `json:"priority"`
 	Availability *Availability `json:"availability,omitempty"`
 	/* Matrix Quantity grid as an array of integer arrays */
 	Matrix *[][]int32 `json:"matrix,omitempty"`
@@ -76,7 +76,7 @@ func (o StockItem) WithoutMatrix() StockItem {
 func NewStockItem(priority Priority) *StockItem {
 	var defaultAvailability Availability = AvailabilityOnHold
 	return &StockItem{
-		Priority:     priority,
+		Priority: priority,
 		Availability: &defaultAvailability,
 	}
 }

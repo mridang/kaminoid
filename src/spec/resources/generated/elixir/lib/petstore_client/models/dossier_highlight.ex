@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.DossierHighlight do
       subject: "DossierHighlightSubject"
     }
   end
+
 end

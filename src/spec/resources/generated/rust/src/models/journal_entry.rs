@@ -45,9 +45,7 @@ impl serde::Serialize for JournalEntry {
             }
         }
         if !self.matches_any() {
-            return Err(S::Error::custom(
-                "JournalEntry has no instance to serialize",
-            ));
+            return Err(S::Error::custom("JournalEntry has no instance to serialize"));
         }
         serde_json::Value::Object(merged).serialize(serializer)
     }

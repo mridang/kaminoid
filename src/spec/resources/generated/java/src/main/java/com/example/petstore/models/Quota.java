@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,20 +16,27 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** Quota. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Quota.Builder.class)
 public class Quota {
 
-  /** The {@code rate} property. */
+  /**
+   * The {@code rate} property.
+   */
   @JsonProperty("rate")
   @Nullable
   public final BigDecimal rate;
 
-  /** The {@code history} property. */
+  /**
+   * The {@code history} property.
+   */
   @JsonProperty("history")
   @Nullable
   public final List<Quota> history;
 
-  /** The {@code roles} property. */
+  /**
+   * The {@code roles} property.
+   */
   @JsonProperty("roles")
   @Nullable
   public final Map<String, QuotaRolesValue> roles;
@@ -45,15 +51,12 @@ public class Quota {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Quota(Builder builder) {
     builder.requireNullableProperties();
-    this.rate = builder.rate;
+    this.rate =
+        builder.rate;
     this.history =
-        builder.history == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.history));
+        builder.history == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.history));
     this.roles =
-        builder.roles == null
-            ? null
-            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.roles));
+        builder.roles == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.roles));
   }
 
   /**
@@ -66,8 +69,8 @@ public class Quota {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -114,10 +117,7 @@ public class Quota {
      */
     @JsonProperty("history")
     public Builder history(@Nullable List<Quota> history) {
-      this.history =
-          history == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(history));
+      this.history = history == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(history));
       return this;
     }
 
@@ -129,15 +129,13 @@ public class Quota {
      */
     @JsonProperty("roles")
     public Builder roles(@Nullable Map<String, QuotaRolesValue> roles) {
-      this.roles =
-          roles == null
-              ? null
-              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(roles));
+      this.roles = roles == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(roles));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -164,17 +162,12 @@ public class Quota {
     if (!(o instanceof Quota other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.rate, other.rate)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.history, other.history)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.roles, other.roles);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.rate, other.rate) && com.example.petstore.ObjectSerializer.structuralEquals(this.history, other.history) && com.example.petstore.ObjectSerializer.structuralEquals(this.roles, other.roles);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        com.example.petstore.ObjectSerializer.structuralHashCode(rate),
-        com.example.petstore.ObjectSerializer.structuralHashCode(history),
-        com.example.petstore.ObjectSerializer.structuralHashCode(roles));
+    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(rate), com.example.petstore.ObjectSerializer.structuralHashCode(history), com.example.petstore.ObjectSerializer.structuralHashCode(roles));
   }
 
   @Override
@@ -182,8 +175,7 @@ public class Quota {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("rate=").append(rate);
-    sb.append(", history=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(history));
+    sb.append(", history=").append(com.example.petstore.ObjectSerializer.structuralToString(history));
     sb.append(", roles=").append(com.example.petstore.ObjectSerializer.structuralToString(roles));
     sb.append("}");
     return sb.toString();

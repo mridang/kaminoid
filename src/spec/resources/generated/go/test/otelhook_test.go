@@ -34,10 +34,10 @@ import (
 	"go.opentelemetry.io/otel/trace/embedded"
 	"go.opentelemetry.io/otel/trace/noop"
 
-	petstore "petstore/pkg"
-	apierrors "petstore/pkg/errors"
+	"petstore/pkg"
 	"petstore/pkg/options"
 	"petstore/pkg/otelhook"
+	apierrors "petstore/pkg/errors"
 )
 
 const otelPetBody = `{"id":1,"name":"Test","photoUrls":[]}`
@@ -576,10 +576,8 @@ func TestOtelHook_NoAttributeCarriesAQueryStringAHeaderValueOrACredential(t *tes
 // otelBearer is an authenticator whose credential must never reach an attribute.
 type otelBearer struct{}
 
-func (otelBearer) Host() string { return "" }
-func (otelBearer) AuthHeaders() map[string]string {
-	return map[string]string{"Authorization": "Bearer secret-credential"}
-}
+func (otelBearer) Host() string                    { return "" }
+func (otelBearer) AuthHeaders() map[string]string  { return map[string]string{"Authorization": "Bearer secret-credential"} }
 func (otelBearer) QueryParams() map[string]string  { return nil }
 func (otelBearer) CookieParams() map[string]string { return nil }
 

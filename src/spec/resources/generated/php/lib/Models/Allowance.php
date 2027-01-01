@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -13,13 +11,12 @@
  */
 
 declare(strict_types=1);
-
 namespace PetstoreClient\Models;
 
 use PetstoreClient\SecretString;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-class Allowance implements \Ds\Hashable, \Stringable
+class Allowance implements \Ds\Hashable
 {
     /**
      * The wire names of the `int32` properties: the serializer refuses a decoded
@@ -303,7 +300,6 @@ class Allowance implements \Ds\Hashable, \Stringable
     /**
      * The constructor arguments of this model by name, which every copy spreads.
      *
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @return array{label: ?string, count: ?int, ratio: ?float, grade: ?AllowanceGradeEnum, offset: ?AllowanceOffsetEnum, weight: AllowanceWeightEnum, confirmed: AllowanceConfirmedEnum, step: ?int, fee: ?float, codes: \Ds\Vector<string>|null, limits: \Ds\Map<string, int>|null, tier: ?\PetstoreClient\Models\AllowanceTier, parts: \Ds\Vector<\PetstoreClient\Models\AllowanceTier>|null, rows: \Ds\Vector<\Ds\Vector<\PetstoreClient\Models\AllowanceTier>>|null, byGroup: \Ds\Map<string, \Ds\Vector<\PetstoreClient\Models\AllowanceTier>>|null, reference: ?\PetstoreClient\Models\Reference, referencesByName: \Ds\Map<string, \PetstoreClient\Models\Reference>|null, badges: \Ds\Set<\PetstoreClient\Models\AllowanceBadge>|null}
      */
     private function values(): array
@@ -353,7 +349,7 @@ class Allowance implements \Ds\Hashable, \Stringable
     public function equals(mixed $other): bool
     {
         return is_object($other)
-            && $other::class === static::class
+            && $other::class === $this::class
             && \PetstoreClient\ObjectSerializer::valuesEqual(get_object_vars($this), get_object_vars($other));
     }
 
@@ -363,7 +359,7 @@ class Allowance implements \Ds\Hashable, \Stringable
      */
     public function hash(): mixed
     {
-        $parts = [static::class];
+        $parts = [$this::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -372,4 +368,5 @@ class Allowance implements \Ds\Hashable, \Stringable
 
         return md5(implode("\0", $parts));
     }
+
 }

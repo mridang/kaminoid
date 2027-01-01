@@ -9,19 +9,23 @@
 
 from __future__ import annotations
 
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import JsonNumber
 from typing import Optional
-
-from pydantic import ConfigDict, Field
-
-from petstore_client._types import ApiModel, JsonNumber, hash_model
-
+from decimal import Decimal
+from enum import Enum
 
 class Measurement(ApiModel):
     """
     Measurement
     """
 
-    value: Optional[JsonNumber] = Field(default=None, alias="value")
+    value: Optional[JsonNumber] = Field(default=None, alias='value')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -36,13 +40,12 @@ class Measurement(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 MeasurementDict = typing.TypedDict(
-    "MeasurementDict",
+    'MeasurementDict',
     {
-        "value": "Optional[JsonNumber]",
+        'value': 'Optional[JsonNumber]',
     },
     total=False,
 )

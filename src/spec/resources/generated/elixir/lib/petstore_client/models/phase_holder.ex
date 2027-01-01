@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.PhaseHolder do
       phase: "Phase2"
     }
   end
+
 end

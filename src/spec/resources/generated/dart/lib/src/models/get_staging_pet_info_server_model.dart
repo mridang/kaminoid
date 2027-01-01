@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class GetStagingPetInfoServerModel {
   final String? region;
 
-  const GetStagingPetInfoServerModel({this.region});
+  const GetStagingPetInfoServerModel({
+    this.region,
+  });
 
   /// Creates a [GetStagingPetInfoServerModel] from a JSON map.
   factory GetStagingPetInfoServerModel.fromJson(Map<String, dynamic> json) {
     try {
-      return GetStagingPetInfoServerModel(
-        region: decodeAt('region', () => json['region'] as String?),
-      );
+    return GetStagingPetInfoServerModel(
+      region: decodeAt('region', () => json['region'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('GetStagingPetInfoServerModel', e);
     }
@@ -40,7 +42,9 @@ class GetStagingPetInfoServerModel {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  GetStagingPetInfoServerModel copyWith({Object? region = copyUnset}) {
+  GetStagingPetInfoServerModel copyWith({
+    Object? region = copyUnset,
+  }) {
     return GetStagingPetInfoServerModel(
       region: copyField<String>(region, this.region),
     );
@@ -53,7 +57,8 @@ class GetStagingPetInfoServerModel {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is GetStagingPetInfoServerModel && region == other.region;
+    return other is GetStagingPetInfoServerModel &&
+        region == other.region;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

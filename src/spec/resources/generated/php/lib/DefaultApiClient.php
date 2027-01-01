@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -50,10 +48,10 @@ class DefaultApiClient extends AbstractApiClient
      * How long Symfony waits for a chunk before it yields a tick. Short, so the wait between two
      * looks at the body is the client's sleeper (D232), not the HTTP engine.
      */
-    private const float STREAM_SELECT_SECONDS = 0.001;
+    private const STREAM_SELECT_SECONDS = 0.001;
 
     /** The wait between two looks at a silent body, through the client's sleeper (the watchdog tick). */
-    private const float STREAM_POLL_SECONDS = 0.05;
+    private const STREAM_POLL_SECONDS = 0.05;
 
     /** @var HttpClientInterface The underlying Symfony HTTP client. */
     private readonly HttpClientInterface $client;
@@ -186,7 +184,7 @@ class DefaultApiClient extends AbstractApiClient
      *
      * @return \Closure(int): string|string
      */
-    private function sourceReader(BodySource $source): \Closure|string
+    private static function sourceReader(BodySource $source): \Closure|string
     {
         if ($source->length() === 0) {
             return '';
@@ -226,7 +224,7 @@ class DefaultApiClient extends AbstractApiClient
             /* Sent as it is read, never buffered: the body is read in chunks while the request
              * goes out. A known length is the Content-Length header set by the base class, an
              * unknown one makes the client send it chunked. */
-            $options['body'] = $this->sourceReader($body);
+            $options['body'] = self::sourceReader($body);
         } elseif ($body !== null) {
             $options['body'] = $body;
         } else {
@@ -234,7 +232,7 @@ class DefaultApiClient extends AbstractApiClient
              * empty body so Symfony emits Content-Length: 0 (the base
              * class already injected the header); GET/HEAD send nothing. */
             $upperMethod = strtoupper($method);
-            if (in_array($upperMethod, ['POST', 'PUT', 'PATCH'], true)) {
+            if ($upperMethod === 'POST' || $upperMethod === 'PUT' || $upperMethod === 'PATCH') {
                 $options['body'] = '';
             }
         }
@@ -263,8 +261,8 @@ class DefaultApiClient extends AbstractApiClient
         $cancellation = CancellationScope::current();
         CancellationScope::throwIfCancelled($cancellation);
         $options = $this->buildOptions($method, $headers, $body);
-        if ($cancellation instanceof \PetstoreClient\CancellationToken) {
-            $options['on_progress'] = $this->abortWhenCancelled($cancellation);
+        if ($cancellation !== null) {
+            $options['on_progress'] = self::abortWhenCancelled($cancellation);
         }
 
         /* The timeout is one budget for the whole call: each hop gets only
@@ -291,24 +289,21 @@ class DefaultApiClient extends AbstractApiClient
 
             return new RawHttpResponse($statusCode, $responseBody, $rawHeaders);
         } catch (TimeoutExceptionInterface $e) {
-            $this->throwIfCancelledBy($cancellation, $e);
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            throw new NetworkTimeoutException("API Request timed out: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+            self::throwIfCancelledBy($cancellation, $e);
+            throw new NetworkTimeoutException("API Request timed out: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         } catch (TransportExceptionInterface $e) {
-            $this->throwIfCancelledBy($cancellation, $e);
+            self::throwIfCancelledBy($cancellation, $e);
             /* Only the inactivity timer throws Symfony's timeout type. Blowing
              * the `max_duration` budget set above throws a plain transport
              * exception, so the same expired deadline arrived as
              * NetworkException or NetworkTimeoutException depending on which
              * timer fired first. Classify that message as the timeout it is. */
             if (preg_match('/max duration|timed? ?out/i', $e->getMessage()) === 1) {
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
-                throw new NetworkTimeoutException("API Request timed out: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+                throw new NetworkTimeoutException("API Request timed out: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
             }
 
             /* Connection refused, DNS, TLS handshake, reset: no HTTP response. */
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            throw new NetworkException("API Request failed: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+            throw new NetworkException("API Request failed: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         }
     }
 
@@ -388,8 +383,8 @@ class DefaultApiClient extends AbstractApiClient
         $cancellation = CancellationScope::current();
         CancellationScope::throwIfCancelled($cancellation);
         $options = $this->buildOptions($method, $headers, $body);
-        if ($cancellation instanceof \PetstoreClient\CancellationToken) {
-            $options['on_progress'] = $this->abortWhenCancelled($cancellation);
+        if ($cancellation !== null) {
+            $options['on_progress'] = self::abortWhenCancelled($cancellation);
         }
         $options['buffer'] = false;
         /* The client-wide max_duration is the call budget of a buffered call and would cut a long
@@ -405,32 +400,28 @@ class DefaultApiClient extends AbstractApiClient
             $statusCode = $response->getStatusCode();
             $rawHeaders = $response->getHeaders(false);
         } catch (TimeoutExceptionInterface $e) {
-            $this->throwIfCancelledBy($cancellation, $e);
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            throw new NetworkTimeoutException("API Request timed out: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+            self::throwIfCancelledBy($cancellation, $e);
+            throw new NetworkTimeoutException("API Request timed out: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         } catch (TransportExceptionInterface $e) {
-            $this->throwIfCancelledBy($cancellation, $e);
+            self::throwIfCancelledBy($cancellation, $e);
             if (preg_match('/max duration|timed? ?out/i', $e->getMessage()) === 1) {
-                /* phpcs:ignore Generic.Files.LineLength.TooLong */
-                throw new NetworkTimeoutException("API Request timed out: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+                throw new NetworkTimeoutException("API Request timed out: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
             }
 
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            throw new NetworkException("API Request failed: " . $this->redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
+            throw new NetworkException("API Request failed: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         }
 
         $client = $this->client;
-        $path = $this->redactUrlQuery($url, $url);
+        $path = self::redactUrlQuery($url, $url);
         $chunks = null;
         $started = false;
         $finished = false;
         $clockWatchdog = !($this->clock instanceof SystemClock);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $pull = function () use ($client, $response, $idleSeconds, $clockWatchdog, $method, $url, $path, $cancellation, &$chunks, &$started, &$finished): ?string {
             if ($finished) {
                 return null;
             }
-            if ($cancellation instanceof \PetstoreClient\CancellationToken && $cancellation->isCancelled()) {
+            if ($cancellation !== null && $cancellation->isCancelled()) {
                 $finished = true;
                 $response->cancel();
                 throw new CancelledException();
@@ -440,7 +431,6 @@ class DefaultApiClient extends AbstractApiClient
              * clock and on the real clock, and the real clock is the outer safety net. */
             $silentOnClock = $this->monotonic();
             $silentSince = microtime(true);
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             $chunks ??= $client->stream($response, $idleSeconds === null ? \INF : ($clockWatchdog ? self::STREAM_SELECT_SECONDS : $idleSeconds));
             try {
                 /* The chunk handed out by the previous call is left current until now: moving
@@ -454,8 +444,7 @@ class DefaultApiClient extends AbstractApiClient
                     /* isTimeout() comes first: on a chunk that carries a transport failure (the abort
                      * of a cancellation among them) it raises that failure, handled below. */
                     if ($chunk->isTimeout()) {
-                        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-                        if ($cancellation instanceof \PetstoreClient\CancellationToken && $cancellation->isCancelled()) {
+                        if ($cancellation !== null && $cancellation->isCancelled()) {
                             $finished = true;
                             $response->cancel();
                             throw new CancelledException();
@@ -463,7 +452,6 @@ class DefaultApiClient extends AbstractApiClient
                         if ($clockWatchdog && $idleSeconds !== null) {
                             $silent = max($this->monotonic() - $silentOnClock, microtime(true) - $silentSince);
                             if ($silent < $idleSeconds) {
-                                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                                 /* The watchdog tick: the client's sleeper moves the clock on (a fake sleeper does it at once). */
                                 try {
                                     $this->pause(self::STREAM_POLL_SECONDS);
@@ -472,7 +460,6 @@ class DefaultApiClient extends AbstractApiClient
                                     $response->cancel();
                                     throw $e;
                                 }
-                                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                                 /* A new stream after each tick: a timed-out stream may end, so the next look must not depend on it. */
                                 $chunks = $client->stream($response, self::STREAM_SELECT_SECONDS);
                                 continue;
@@ -487,7 +474,7 @@ class DefaultApiClient extends AbstractApiClient
                             $path
                         );
                     }
-                    if ($cancellation instanceof \PetstoreClient\CancellationToken && $cancellation->isCancelled()) {
+                    if ($cancellation !== null && $cancellation->isCancelled()) {
                         $finished = true;
                         $response->cancel();
                         throw new CancelledException();
@@ -507,9 +494,9 @@ class DefaultApiClient extends AbstractApiClient
             } catch (TransportExceptionInterface $e) {
                 $finished = true;
                 $response->cancel();
-                $this->throwIfCancelledBy($cancellation, $e);
+                self::throwIfCancelledBy($cancellation, $e);
                 throw new StreamException(
-                    'The response body failed after the headers: ' . $this->redactUrlQuery($e->getMessage(), $url),
+                    'The response body failed after the headers: ' . self::redactUrlQuery($e->getMessage(), $url),
                     $e,
                     $method,
                     $path
@@ -536,7 +523,7 @@ class DefaultApiClient extends AbstractApiClient
      * and while it reads the body, at least about once a second), and an exception thrown from it
      * aborts the request and closes its connection.
      */
-    private function abortWhenCancelled(CancellationToken $cancellation): \Closure
+    private static function abortWhenCancelled(CancellationToken $cancellation): \Closure
     {
         return static function () use ($cancellation): void {
             CancellationScope::throwIfCancelled($cancellation);
@@ -550,12 +537,12 @@ class DefaultApiClient extends AbstractApiClient
      *
      * @throws CancelledException when the call is cancelled
      */
-    private function throwIfCancelledBy(?CancellationToken $cancellation, \Throwable $failure): void
+    private static function throwIfCancelledBy(?CancellationToken $cancellation, \Throwable $failure): void
     {
-        if (!$cancellation instanceof \PetstoreClient\CancellationToken || !$cancellation->isCancelled()) {
+        if ($cancellation === null || !$cancellation->isCancelled()) {
             return;
         }
-        for ($cause = $failure; $cause instanceof \Throwable; $cause = $cause->getPrevious()) {
+        for ($cause = $failure; $cause !== null; $cause = $cause->getPrevious()) {
             if ($cause instanceof CancelledException) {
                 throw $cause;
             }
@@ -589,7 +576,7 @@ class DefaultApiClient extends AbstractApiClient
      * with the same URL minus its query string and fragment, so a secret carried
      * in the query never reaches an error message.
      */
-    private function redactUrlQuery(string $message, string $url): string
+    private static function redactUrlQuery(string $message, string $url): string
     {
         $withoutQuery = explode('?', explode('#', $url, 2)[0], 2)[0];
 

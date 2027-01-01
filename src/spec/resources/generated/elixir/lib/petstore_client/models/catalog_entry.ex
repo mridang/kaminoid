@@ -15,11 +15,11 @@ defmodule PetstoreClient.Models.CatalogEntry do
   @type t :: term()
 
   @doc "List of types defined in oneOf (OpenAPI v3)."
-  @spec openapi_one_of() :: [:TrackEntry | :EpisodeEntry, ...]
+  @spec openapi_one_of() :: [:"TrackEntry" | :"EpisodeEntry", ...]
   def openapi_one_of do
     [
-      :TrackEntry,
-      :EpisodeEntry
+      :"TrackEntry",
+      :"EpisodeEntry"
     ]
   end
 
@@ -38,8 +38,7 @@ defmodule PetstoreClient.Models.CatalogEntry do
   Wraps a `TrackEntry` as a `CatalogEntry`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_track_entry(PetstoreClient.Models.TrackEntry.t()) ::
-          PetstoreClient.Models.TrackEntry.t()
+  @spec from_track_entry(PetstoreClient.Models.TrackEntry.t()) :: PetstoreClient.Models.TrackEntry.t()
   def from_track_entry(%{__struct__: PetstoreClient.Models.TrackEntry} = value), do: value
 
   def from_track_entry(value) do
@@ -64,8 +63,7 @@ defmodule PetstoreClient.Models.CatalogEntry do
   Wraps a `EpisodeEntry` as a `CatalogEntry`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_episode_entry(PetstoreClient.Models.EpisodeEntry.t()) ::
-          PetstoreClient.Models.EpisodeEntry.t()
+  @spec from_episode_entry(PetstoreClient.Models.EpisodeEntry.t()) :: PetstoreClient.Models.EpisodeEntry.t()
   def from_episode_entry(%{__struct__: PetstoreClient.Models.EpisodeEntry} = value), do: value
 
   def from_episode_entry(value) do
@@ -92,7 +90,7 @@ defmodule PetstoreClient.Models.CatalogEntry do
   # other non-nil value is a wire-shape failure, not a raw Access error.
   def build(data) when not is_map(data) and not is_nil(data) do
     raise PetstoreClient.Errors.SerializationException,
-      message: "Expected a JSON object for CatalogEntry, got #{inspect(data)}"
+          message: "Expected a JSON object for CatalogEntry, got #{inspect(data)}"
   end
 
   def build(data) do
@@ -121,9 +119,9 @@ defmodule PetstoreClient.Models.CatalogEntry do
     # instead of silently building an off-union type.
     unless klass_name in openapi_one_of() do
       raise PetstoreClient.Errors.SerializationException,
-        message:
-          "Discriminator '#{discriminator_value}' for CatalogEntry resolves to " <>
-            "'#{klass_name}', which is not listed in oneOf"
+            message:
+              "Discriminator '#{discriminator_value}' for CatalogEntry resolves to " <>
+                "'#{klass_name}', which is not listed in oneOf"
     end
 
     PetstoreClient.ObjectSerializer.convert_to_type(data, to_string(klass_name))

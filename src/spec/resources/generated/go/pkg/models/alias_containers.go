@@ -17,17 +17,17 @@ import (
 
 // AliasContainers is a model class generated from the OpenAPI schema.
 type AliasContainers struct {
-	Ids        *[]string                  `json:"ids,omitempty"`
-	UniqueIds  *Set[string]               `json:"uniqueIds,omitempty"`
-	IdsByName  *map[string]string         `json:"idsByName,omitempty"`
-	Sessions   *[]uuid.UUID               `json:"sessions,omitempty"`
-	Bags       *[]map[string]any          `json:"bags,omitempty"`
+	Ids *[]string `json:"ids,omitempty"`
+	UniqueIds *Set[string] `json:"uniqueIds,omitempty"`
+	IdsByName *map[string]string `json:"idsByName,omitempty"`
+	Sessions *[]uuid.UUID `json:"sessions,omitempty"`
+	Bags *[]map[string]any `json:"bags,omitempty"`
 	BagsByName *map[string]map[string]any `json:"bagsByName,omitempty"`
 	/* DescribedBag A described alias of a free-form object. */
-	DescribedBag  *any              `json:"describedBag,omitempty"`
+	DescribedBag *any `json:"describedBag,omitempty"`
 	DescribedBags *[]map[string]any `json:"describedBags,omitempty"`
-	WrappedNotes  *[]Note           `json:"wrappedNotes,omitempty"`
-	BagsOrNone    *[]map[string]any `json:"bagsOrNone"`
+	WrappedNotes *[]Note `json:"wrappedNotes,omitempty"`
+	BagsOrNone *[]map[string]any `json:"bagsOrNone"`
 }
 
 // Equal reports whether this AliasContainers is value-equal to other.

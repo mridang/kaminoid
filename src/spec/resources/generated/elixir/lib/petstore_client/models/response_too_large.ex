@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.ResponseTooLarge do
       reason: "String.t()"
     }
   end
+
 end

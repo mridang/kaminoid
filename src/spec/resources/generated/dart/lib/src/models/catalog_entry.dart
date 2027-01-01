@@ -73,9 +73,7 @@ class CatalogEntry {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize CatalogEntry: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize CatalogEntry: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is TrackEntry || v is EpisodeEntry || false)) {
@@ -93,15 +91,12 @@ class CatalogEntry {
   /// Creates a [CatalogEntry] from a JSON value.
   factory CatalogEntry.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for CatalogEntry',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for CatalogEntry');
     }
     final disc = json['type'];
     if (disc == null) {
       throw SerializationException(
-        "Missing discriminator property 'type' in CatalogEntry",
-      );
+          "Missing discriminator property 'type' in CatalogEntry");
     }
     switch (disc) {
       case 'episode':
@@ -114,8 +109,7 @@ class CatalogEntry {
            callers can distinguish wire-shape failures from generic
            argument errors. */
         throw SerializationException(
-          "Unknown discriminator value '$disc' for CatalogEntry",
-        );
+            "Unknown discriminator value '$disc' for CatalogEntry");
     }
   }
 

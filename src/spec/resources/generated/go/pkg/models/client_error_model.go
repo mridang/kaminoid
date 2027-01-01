@@ -49,7 +49,8 @@ func (o ClientErrorModel) WithoutReason() ClientErrorModel {
 
 // NewClientErrorModel creates a new ClientErrorModel instance.
 func NewClientErrorModel() *ClientErrorModel {
-	return &ClientErrorModel{}
+	return &ClientErrorModel{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

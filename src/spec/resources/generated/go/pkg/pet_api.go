@@ -15,6 +15,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"cloud.google.com/go/civil"
 
@@ -65,7 +66,7 @@ const (
 type GetMultiServerPetInfoServerChannel string
 
 const (
-	GetMultiServerPetInfoServerChannelAB  GetMultiServerPetInfoServerChannel = "a&b"
+	GetMultiServerPetInfoServerChannelAB GetMultiServerPetInfoServerChannel = "a&b"
 	GetMultiServerPetInfoServerChannelITS GetMultiServerPetInfoServerChannel = "it's"
 )
 
@@ -93,14 +94,14 @@ func (s GetMultiServerPetInfoServerRegional) GetUrl() string {
 	if valueRegion == "" {
 		valueRegion = "us"
 	}
-	url = strings.ReplaceAll(url, "{"+"region"+"}", valueRegion)
+	url = strings.ReplaceAll(url, "{" + "region" + "}", valueRegion)
 	return url
 }
 
 // GetMultiServerPetInfoServerMirror is a server variant for GetMultiServerPetInfoServer.
 // Mirror
 type GetMultiServerPetInfoServerMirror struct {
-	Region  GetMultiServerPetInfoServerMirrorRegion
+	Region GetMultiServerPetInfoServerMirrorRegion
 	Channel GetMultiServerPetInfoServerChannel
 }
 
@@ -111,12 +112,12 @@ func (s GetMultiServerPetInfoServerMirror) GetUrl() string {
 	if valueRegion == "" {
 		valueRegion = "us"
 	}
-	url = strings.ReplaceAll(url, "{"+"region"+"}", valueRegion)
+	url = strings.ReplaceAll(url, "{" + "region" + "}", valueRegion)
 	valueChannel := string(s.Channel)
 	if valueChannel == "" {
 		valueChannel = "a&b"
 	}
-	url = strings.ReplaceAll(url, "{"+"channel"+"}", valueChannel)
+	url = strings.ReplaceAll(url, "{" + "channel" + "}", valueChannel)
 	return url
 }
 
@@ -163,7 +164,7 @@ const (
 // Staging server
 type GetStagingPetInfoServerStagingServer struct {
 	Environment GetStagingPetInfoServerEnvironment
-	Version     GetStagingPetInfoServerVersion
+	Version GetStagingPetInfoServerVersion
 }
 
 // GetUrl returns the server URL.
@@ -173,12 +174,12 @@ func (s GetStagingPetInfoServerStagingServer) GetUrl() string {
 	if valueEnvironment == "" {
 		valueEnvironment = "staging"
 	}
-	url = strings.ReplaceAll(url, "{"+"environment"+"}", valueEnvironment)
+	url = strings.ReplaceAll(url, "{" + "environment" + "}", valueEnvironment)
 	valueVersion := string(s.Version)
 	if valueVersion == "" {
 		valueVersion = "v3"
 	}
-	url = strings.ReplaceAll(url, "{"+"version"+"}", valueVersion)
+	url = strings.ReplaceAll(url, "{" + "version" + "}", valueVersion)
 	return url
 }
 
@@ -232,7 +233,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	AddPetLabel(ctx context.Context, petId int64, petLabel PetLabel, callOptions ...RequestOption) error
+	AddPetLabel(ctx context.Context, petId int64, petLabel PetLabel, callOptions ...RequestOption) (error)
 	// The AddPetLabel operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -247,7 +248,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	AddPetLabelForm(ctx context.Context, petId int64, options *opts.AddPetLabelFormOptions, callOptions ...RequestOption) error
+	AddPetLabelForm(ctx context.Context, petId int64, options *opts.AddPetLabelFormOptions, callOptions ...RequestOption) (error)
 	// The AddPetLabelForm operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -302,7 +303,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	AppendPetNote(ctx context.Context, petId int64, options *opts.AppendPetNoteOptions, callOptions ...RequestOption) error
+	AppendPetNote(ctx context.Context, petId int64, options *opts.AppendPetNoteOptions, callOptions ...RequestOption) (error)
 	// The AppendPetNote operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -377,7 +378,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: adminBasic or machineAuth (pets:write)
-	DeletePet(ctx context.Context, petId int64, options *opts.DeletePetOptions, callOptions ...RequestOption) error
+	DeletePet(ctx context.Context, petId int64, options *opts.DeletePetOptions, callOptions ...RequestOption) (error)
 	// The DeletePet operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -983,7 +984,7 @@ type PetApiInterface interface {
 	// The PostNote operation.
 	//
 	//   - Tags: pet
-	PostNote(ctx context.Context, postNoteRequest PostNoteRequest, callOptions ...RequestOption) error
+	PostNote(ctx context.Context, postNoteRequest PostNoteRequest, callOptions ...RequestOption) (error)
 	// The PostNote operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -995,7 +996,7 @@ type PetApiInterface interface {
 	// The PostNoteXml operation.
 	//
 	//   - Tags: pet
-	PostNoteXml(ctx context.Context, postNoteRequest PostNoteRequest, callOptions ...RequestOption) error
+	PostNoteXml(ctx context.Context, postNoteRequest PostNoteRequest, callOptions ...RequestOption) (error)
 	// The PostNoteXml operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -1028,7 +1029,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	RecordPetCatalogEntry(ctx context.Context, petId int64, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, callOptions ...RequestOption) error
+	RecordPetCatalogEntry(ctx context.Context, petId int64, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, callOptions ...RequestOption) (error)
 	// The RecordPetCatalogEntry operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -1043,7 +1044,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	RegisterPetWebhook(ctx context.Context, petId int64, options *opts.RegisterPetWebhookOptions, callOptions ...RequestOption) error
+	RegisterPetWebhook(ctx context.Context, petId int64, options *opts.RegisterPetWebhookOptions, callOptions ...RequestOption) (error)
 	// The RegisterPetWebhook operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -1058,7 +1059,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	SchedulePetReminder(ctx context.Context, petId int64, options *opts.SchedulePetReminderOptions, petLabel *PetLabel, callOptions ...RequestOption) error
+	SchedulePetReminder(ctx context.Context, petId int64, options *opts.SchedulePetReminderOptions, petLabel *PetLabel, callOptions ...RequestOption) (error)
 	// The SchedulePetReminder operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -1103,7 +1104,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	SetPetAvatar(ctx context.Context, petId int64, setPetAvatarRequest SetPetAvatarRequest, callOptions ...RequestOption) error
+	SetPetAvatar(ctx context.Context, petId int64, setPetAvatarRequest SetPetAvatarRequest, callOptions ...RequestOption) (error)
 	// The SetPetAvatar operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -1118,7 +1119,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	SetPetAvatarJpeg(ctx context.Context, petId int64, body *BodySource, callOptions ...RequestOption) error
+	SetPetAvatarJpeg(ctx context.Context, petId int64, body *BodySource, callOptions ...RequestOption) (error)
 	// The SetPetAvatarJpeg operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -1133,7 +1134,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	SetPetAvatarPng(ctx context.Context, petId int64, body *BodySource, callOptions ...RequestOption) error
+	SetPetAvatarPng(ctx context.Context, petId int64, body *BodySource, callOptions ...RequestOption) (error)
 	// The SetPetAvatarPng operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -1148,7 +1149,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	SetPetAvatarThumbnail(ctx context.Context, petId int64, setPetAvatarThumbnailRequest SetPetAvatarThumbnailRequest, callOptions ...RequestOption) error
+	SetPetAvatarThumbnail(ctx context.Context, petId int64, setPetAvatarThumbnailRequest SetPetAvatarThumbnailRequest, callOptions ...RequestOption) (error)
 	// The SetPetAvatarThumbnail operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -1203,7 +1204,7 @@ type PetApiInterface interface {
 	//
 	//   - Tags: pet
 	//   - Security: petStoreBasic or petStoreBearer
-	UpdatePetProfile(ctx context.Context, petId int64, petProfileUpdate PetProfileUpdate, callOptions ...RequestOption) error
+	UpdatePetProfile(ctx context.Context, petId int64, petProfileUpdate PetProfileUpdate, callOptions ...RequestOption) (error)
 	// The UpdatePetProfile operation with its status code, headers and body.
 	//
 	//   - Tags: pet
@@ -1296,13 +1297,13 @@ var _ PetApiInterface = (*PetApi)(nil)
 // metadataPetApiAddPet is what the specification says about AddPet.
 var metadataPetApiAddPet = operationMetadata{
 	OperationID: "addPet",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet",
-	Tags:        []string{"pet"},
-	Summary:     "Add a new pet to the store",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "apiKeyHeader", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Add a new pet to the store",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "apiKeyHeader", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // AddPet Add a new pet to the store
@@ -1313,11 +1314,9 @@ var metadataPetApiAddPet = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 400: *BadRequestException
 //
 //   - Tags: pet
-//
 //   - Security: apiKeyHeader or petStoreBearer
 //
 // POST /pet
@@ -1439,18 +1438,18 @@ func (a *PetApi) addPetParams(ctx context.Context, pet Pet, options *opts.AddPet
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiAddPet,
-		order:        []string{},
+		order:        []string{ },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{"apiKeyHeader", "petStoreBearer"},
-		schemeGroups: [][]string{{"apiKeyHeader"}, {"petStoreBearer"}},
+		schemes:      []string{ "apiKeyHeader", "petStoreBearer" },
+		schemeGroups: [][]string{ { "apiKeyHeader" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid input"),
 		},
@@ -1495,13 +1494,13 @@ func (a *PetApi) AddPetWithStreamingResponse(ctx context.Context, pet Pet, optio
 // metadataPetApiAddPetLabel is what the specification says about AddPetLabel.
 var metadataPetApiAddPetLabel = operationMetadata{
 	OperationID: "addPetLabel",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/label",
-	Tags:        []string{"pet"},
-	Summary:     "Add a label to a pet",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Add a label to a pet",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // AddPetLabel Add a label to a pet
@@ -1511,15 +1510,13 @@ var metadataPetApiAddPetLabel = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/label
-func (a *PetApi) AddPetLabel(ctx context.Context, petId int64, petLabel PetLabel, callOptions ...RequestOption) error {
+func (a *PetApi) AddPetLabel(ctx context.Context, petId int64, petLabel PetLabel, callOptions ...RequestOption) (error) {
 	result, err := a.AddPetLabelWithHTTPInfo(ctx, petId, petLabel, callOptions...)
 	if err != nil {
 		return err
@@ -1588,18 +1585,18 @@ func (a *PetApi) addPetLabelParams(ctx context.Context, petId int64, petLabel Pe
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiAddPetLabel,
-		order:        []string{},
+		order:        []string{ },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -1623,13 +1620,13 @@ func (a *PetApi) AddPetLabelAsRequest(ctx context.Context, petId int64, petLabel
 // metadataPetApiAddPetLabelForm is what the specification says about AddPetLabelForm.
 var metadataPetApiAddPetLabelForm = operationMetadata{
 	OperationID: "addPetLabel_form",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/label",
-	Tags:        []string{"pet"},
-	Summary:     "Add a label to a pet",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Add a label to a pet",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // AddPetLabelForm Add a label to a pet
@@ -1640,15 +1637,13 @@ var metadataPetApiAddPetLabelForm = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/label
-func (a *PetApi) AddPetLabelForm(ctx context.Context, petId int64, options *opts.AddPetLabelFormOptions, callOptions ...RequestOption) error {
+func (a *PetApi) AddPetLabelForm(ctx context.Context, petId int64, options *opts.AddPetLabelFormOptions, callOptions ...RequestOption) (error) {
 	result, err := a.AddPetLabelFormWithHTTPInfo(ctx, petId, options, callOptions...)
 	if err != nil {
 		return err
@@ -1727,18 +1722,18 @@ func (a *PetApi) addPetLabelFormParams(ctx context.Context, petId int64, options
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiAddPetLabelForm,
-		order:        []string{"label"},
+		order:        []string{ "label", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/x-www-form-urlencoded",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -1762,13 +1757,13 @@ func (a *PetApi) AddPetLabelFormAsRequest(ctx context.Context, petId int64, opti
 // metadataPetApiAddPetPhotos is what the specification says about AddPetPhotos.
 var metadataPetApiAddPetPhotos = operationMetadata{
 	OperationID: "addPetPhotos",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/photos",
-	Tags:        []string{"pet"},
-	Summary:     "Add photos to the pet's gallery",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Add photos to the pet's gallery",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // AddPetPhotos Add photos to the pet's gallery
@@ -1779,11 +1774,9 @@ var metadataPetApiAddPetPhotos = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/photos
@@ -1931,18 +1924,18 @@ func (a *PetApi) addPetPhotosParams(ctx context.Context, petId int64, options *o
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiAddPetPhotos,
-		order:        []string{"files", "metadata"},
+		order:        []string{ "files", "metadata", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "multipart/form-data",
 		returnType:   "[]Photo",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -1987,13 +1980,13 @@ func (a *PetApi) AddPetPhotosWithStreamingResponse(ctx context.Context, petId in
 // metadataPetApiAddPetTreatment is what the specification says about AddPetTreatment.
 var metadataPetApiAddPetTreatment = operationMetadata{
 	OperationID: "addPetTreatment",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/treatment",
-	Tags:        []string{"pet"},
-	Summary:     "Record a treatment for a pet",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petstore_auth", Scopes: []string{"write:pets"}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Record a treatment for a pet",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petstore_auth", Scopes: []string{ "write:pets" } } } },
+	Extensions: extensionValues{  },
 }
 
 // AddPetTreatment Record a treatment for a pet
@@ -2138,18 +2131,18 @@ func (a *PetApi) addPetTreatmentParams(ctx context.Context, petId int64, petTrea
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiAddPetTreatment,
-		order:        []string{},
+		order:        []string{ },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetTreatment",
 		auth:         nil,
-		schemes:      []string{"petStoreBasic", "petStoreBearer"},
-		schemeGroups: [][]string{},
+		schemes:      []string{ "petStoreBasic", "petStoreBearer" },
+		schemeGroups: [][]string{  },
 	}), nil
 }
 
@@ -2191,13 +2184,13 @@ func (a *PetApi) AddPetTreatmentWithStreamingResponse(ctx context.Context, petId
 // metadataPetApiAppendPetNote is what the specification says about AppendPetNote.
 var metadataPetApiAppendPetNote = operationMetadata{
 	OperationID: "appendPetNote",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/notes/append",
-	Tags:        []string{"pet"},
-	Summary:     "Appends a note to a pet, where every option is optional and the body is a form",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Appends a note to a pet, where every option is optional and the body is a form",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // AppendPetNote Appends a note to a pet, where every option is optional and the body is a form
@@ -2210,7 +2203,7 @@ var metadataPetApiAppendPetNote = operationMetadata{
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/notes/append
-func (a *PetApi) AppendPetNote(ctx context.Context, petId int64, options *opts.AppendPetNoteOptions, callOptions ...RequestOption) error {
+func (a *PetApi) AppendPetNote(ctx context.Context, petId int64, options *opts.AppendPetNoteOptions, callOptions ...RequestOption) (error) {
 	result, err := a.AppendPetNoteWithHTTPInfo(ctx, petId, options, callOptions...)
 	if err != nil {
 		return err
@@ -2288,18 +2281,18 @@ func (a *PetApi) appendPetNoteParams(ctx context.Context, petId int64, options *
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiAppendPetNote,
-		order:        []string{"note", "pinned"},
+		order:        []string{ "note", "pinned", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/x-www-form-urlencoded",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -2320,13 +2313,13 @@ func (a *PetApi) AppendPetNoteAsRequest(ctx context.Context, petId int64, option
 // metadataPetApiAttachPetFiles is what the specification says about AttachPetFiles.
 var metadataPetApiAttachPetFiles = operationMetadata{
 	OperationID: "attachPetFiles",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/attachments",
-	Tags:        []string{"pet"},
-	Summary:     "Attach files in a multipart/mixed request",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Attach files in a multipart/mixed request",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // AttachPetFiles Attach files in a multipart/mixed request
@@ -2485,18 +2478,18 @@ func (a *PetApi) attachPetFilesParams(ctx context.Context, petId int64, options 
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiAttachPetFiles,
-		order:        []string{"file", "caption"},
+		order:        []string{ "file", "caption", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "multipart/mixed",
 		returnType:   "ApiResponse",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -2538,13 +2531,13 @@ func (a *PetApi) AttachPetFilesWithStreamingResponse(ctx context.Context, petId 
 // metadataPetApiAttachPetImage is what the specification says about AttachPetImage.
 var metadataPetApiAttachPetImage = operationMetadata{
 	OperationID: "attachPetImage",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/images",
-	Tags:        []string{"pet"},
-	Summary:     "Upload an image whose content type the caller chooses",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Upload an image whose content type the caller chooses",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // AttachPetImage Upload an image whose content type the caller chooses
@@ -2715,18 +2708,18 @@ func (a *PetApi) attachPetImageParams(ctx context.Context, petId int64, options 
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiAttachPetImage,
-		order:        []string{"image", "note"},
+		order:        []string{ "image", "note", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "multipart/form-data",
 		returnType:   "ApiResponse",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -2768,13 +2761,13 @@ func (a *PetApi) AttachPetImageWithStreamingResponse(ctx context.Context, petId 
 // metadataPetApiCreateAdoption is what the specification says about CreateAdoption.
 var metadataPetApiCreateAdoption = operationMetadata{
 	OperationID: "createAdoption",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/adoptions",
-	Tags:        []string{"adoptions", "pet"},
-	Summary:     "Create an adoption request",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "adoptionAuth", Scopes: []string{"adoptions:write"}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "adoptions", "pet" },
+	Summary: "Create an adoption request",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "adoptionAuth", Scopes: []string{ "adoptions:write" } } } },
+	Extensions: extensionValues{  },
 }
 
 // CreateAdoption Create an adoption request
@@ -2906,19 +2899,19 @@ func (a *PetApi) createAdoptionParams(ctx context.Context, adoption Adoption, op
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiCreateAdoption,
-		order:        []string{},
+		order:        []string{ },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Adoption",
 		auth:         nil,
-		schemes:      []string{"adoptionAuth"},
-		schemeGroups: [][]string{{"adoptionAuth"}},
-		scopes:       map[string][]string{"adoptionAuth": {"adoptions:write"}},
+		schemes:      []string{ "adoptionAuth" },
+		schemeGroups: [][]string{ { "adoptionAuth" },  },
+		scopes:       map[string][]string{ "adoptionAuth": { "adoptions:write" } },
 	}), nil
 }
 
@@ -2960,13 +2953,13 @@ func (a *PetApi) CreateAdoptionWithStreamingResponse(ctx context.Context, adopti
 // metadataPetApiDeletePet is what the specification says about DeletePet.
 var metadataPetApiDeletePet = operationMetadata{
 	OperationID: "deletePet",
-	Method:      "DELETE",
+	Method: "DELETE",
 	URLTemplate: "/pet/{petId}",
-	Tags:        []string{"pet"},
-	Summary:     "Deletes a pet",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "adminBasic", Scopes: []string{}}}, {{Scheme: "machineAuth", Scopes: []string{"pets:write"}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Deletes a pet",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "adminBasic", Scopes: []string{  } } }, { {Scheme: "machineAuth", Scopes: []string{ "pets:write" } } } },
+	Extensions: extensionValues{  },
 }
 
 // DeletePet Deletes a pet
@@ -2978,15 +2971,13 @@ var metadataPetApiDeletePet = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 400: *BadRequestException
 //
 //   - Tags: pet
-//
 //   - Security: adminBasic or machineAuth (pets:write)
 //
 // DELETE /pet/{petId}
-func (a *PetApi) DeletePet(ctx context.Context, petId int64, options *opts.DeletePetOptions, callOptions ...RequestOption) error {
+func (a *PetApi) DeletePet(ctx context.Context, petId int64, options *opts.DeletePetOptions, callOptions ...RequestOption) (error) {
 	result, err := a.DeletePetWithHTTPInfo(ctx, petId, options, callOptions...)
 	if err != nil {
 		return err
@@ -3076,19 +3067,19 @@ func (a *PetApi) deletePetParams(ctx context.Context, petId int64, options *opts
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiDeletePet,
-		order:        []string{},
+		order:        []string{ },
 		method:       "DELETE",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{"adminBasic", "machineAuth"},
-		schemeGroups: [][]string{{"adminBasic"}, {"machineAuth"}},
-		scopes:       map[string][]string{"machineAuth": {"pets:write"}},
+		schemes:      []string{ "adminBasic", "machineAuth" },
+		schemeGroups: [][]string{ { "adminBasic" }, { "machineAuth" },  },
+		scopes:       map[string][]string{ "machineAuth": { "pets:write" } },
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid pet value"),
 		},
@@ -3112,13 +3103,13 @@ func (a *PetApi) DeletePetAsRequest(ctx context.Context, petId int64, options *o
 // metadataPetApiDownloadPetDocument is what the specification says about DownloadPetDocument.
 var metadataPetApiDownloadPetDocument = operationMetadata{
 	OperationID: "downloadPetDocument",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/documents/{documentId}",
-	Tags:        []string{"pet"},
-	Summary:     "Download a vet document",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Download a vet document",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // DownloadPetDocument Download a vet document
@@ -3228,18 +3219,18 @@ func (a *PetApi) downloadPetDocumentParams(ctx context.Context, petId int64, doc
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiDownloadPetDocument,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/octet-stream"},
+		accepts:      []string{ "application/octet-stream" },
 		contentType:  "application/json",
 		returnType:   "ByteStream",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Document not found"),
 		},
@@ -3263,13 +3254,13 @@ func (a *PetApi) DownloadPetDocumentAsRequest(ctx context.Context, petId int64, 
 // metadataPetApiFindPetsBornOn is what the specification says about FindPetsBornOn.
 var metadataPetApiFindPetsBornOn = operationMetadata{
 	OperationID: "findPetsBornOn",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/born-on/{bornOn}",
-	Tags:        []string{"pet"},
-	Summary:     "List pets born on a given date",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "List pets born on a given date",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // FindPetsBornOn List pets born on a given date
@@ -3413,18 +3404,18 @@ func (a *PetApi) findPetsBornOnParams(ctx context.Context, bornOn civil.Date, ca
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiFindPetsBornOn,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "[]Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -3466,13 +3457,13 @@ func (a *PetApi) FindPetsBornOnWithStreamingResponse(ctx context.Context, bornOn
 // metadataPetApiFindPetsByStatus is what the specification says about FindPetsByStatus.
 var metadataPetApiFindPetsByStatus = operationMetadata{
 	OperationID: "findPetsByStatus",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/findByStatus",
-	Tags:        []string{"pet", "adoptions"},
-	Summary:     "Finds Pets by status",
-	Deprecated:  true,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{"x-speakeasy-deprecation-message": []byte("\"Listing by status moved to the paged catalog\""), "x-speakeasy-deprecation-replacement": []byte("\"listPetCatalog\""), "x-ms-deprecation": []byte("{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")},
+	Tags: []string{ "pet", "adoptions" },
+	Summary: "Finds Pets by status",
+	Deprecated: true,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{ "x-speakeasy-deprecation-message": []byte("\"Listing by status moved to the paged catalog\""), "x-speakeasy-deprecation-replacement": []byte("\"listPetCatalog\""), "x-ms-deprecation": []byte("{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}") },
 }
 
 // FindPetsByStatus Finds Pets by status
@@ -3483,15 +3474,11 @@ var metadataPetApiFindPetsByStatus = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 400: *BadRequestException
 //
 //   - Tags: pet, adoptions
-//
 //   - Deprecated: yes
-//
 //   - Security: petStoreBasic or petStoreBearer
-//
 //   - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
 //
 // GET /pet/findByStatus
@@ -3671,18 +3658,18 @@ func (a *PetApi) findPetsByStatusParams(ctx context.Context, options *opts.FindP
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiFindPetsByStatus,
-		order:        []string{"status", "filter", "bornAfter", "2ndPage"},
+		order:        []string{ "status", "filter", "bornAfter", "2ndPage", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "[]Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid status value"),
 		},
@@ -3735,13 +3722,13 @@ func (a *PetApi) FindPetsByStatusWithStreamingResponse(ctx context.Context, opti
 // metadataPetApiGetExternalPetInfo is what the specification says about GetExternalPetInfo.
 var metadataPetApiGetExternalPetInfo = operationMetadata{
 	OperationID: "getExternalPetInfo",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/external",
-	Tags:        []string{"pet"},
-	Summary:     "Get external pet info",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get external pet info",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetExternalPetInfo Get external pet info
@@ -3892,18 +3879,18 @@ func (a *PetApi) getExternalPetInfoParams(ctx context.Context, petId int64, serv
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetExternalPetInfo,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -3945,13 +3932,13 @@ func (a *PetApi) GetExternalPetInfoWithStreamingResponse(ctx context.Context, pe
 // metadataPetApiGetMultiServerPetInfo is what the specification says about GetMultiServerPetInfo.
 var metadataPetApiGetMultiServerPetInfo = operationMetadata{
 	OperationID: "getMultiServerPetInfo",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/multi",
-	Tags:        []string{"pet"},
-	Summary:     "Get multi-server pet info",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get multi-server pet info",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetMultiServerPetInfo Get multi-server pet info
@@ -4102,18 +4089,18 @@ func (a *PetApi) getMultiServerPetInfoParams(ctx context.Context, petId int64, s
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetMultiServerPetInfo,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -4155,13 +4142,13 @@ func (a *PetApi) GetMultiServerPetInfoWithStreamingResponse(ctx context.Context,
 // metadataPetApiGetPetAvatar is what the specification says about GetPetAvatar.
 var metadataPetApiGetPetAvatar = operationMetadata{
 	OperationID: "getPetAvatar",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/avatar",
-	Tags:        []string{"pet"},
-	Summary:     "Get the pet's profile photo",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get the pet's profile photo",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetAvatar Get the pet's profile photo
@@ -4257,18 +4244,18 @@ func (a *PetApi) getPetAvatarParams(ctx context.Context, petId int64, callOption
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetAvatar,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"image/jpeg", "image/png"},
+		accepts:      []string{ "image/jpeg", "image/png" },
 		contentType:  "application/json",
 		returnType:   "ByteStream",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -4292,13 +4279,13 @@ func (a *PetApi) GetPetAvatarAsRequest(ctx context.Context, petId int64, callOpt
 // metadataPetApiGetPetAvatarThumbnail is what the specification says about GetPetAvatarThumbnail.
 var metadataPetApiGetPetAvatarThumbnail = operationMetadata{
 	OperationID: "getPetAvatarThumbnail",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/avatar/thumbnail",
-	Tags:        []string{"pet"},
-	Summary:     "Get the pet's avatar thumbnail as base64",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get the pet's avatar thumbnail as base64",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetAvatarThumbnail Get the pet's avatar thumbnail as base64
@@ -4308,11 +4295,9 @@ var metadataPetApiGetPetAvatarThumbnail = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // GET /pet/{petId}/avatar/thumbnail
@@ -4449,18 +4434,18 @@ func (a *PetApi) getPetAvatarThumbnailParams(ctx context.Context, petId int64, c
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetAvatarThumbnail,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "[]byte",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -4505,13 +4490,13 @@ func (a *PetApi) GetPetAvatarThumbnailWithStreamingResponse(ctx context.Context,
 // metadataPetApiGetPetById is what the specification says about GetPetById.
 var metadataPetApiGetPetById = operationMetadata{
 	OperationID: "getPetById",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}",
-	Tags:        []string{"pet"},
-	Summary:     "Find pet by ID",
-	Deprecated:  true,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Find pet by ID",
+	Deprecated: true,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetById Find pet by ID
@@ -4526,15 +4511,11 @@ var metadataPetApiGetPetById = operationMetadata{
 // Example for `petId` — Any id of a list kept in C:\users\Nina or under */* (An id read from C:\users\Nina, whatever the type */* is): 7
 //
 // Declared errors:
-//
 //   - HTTP 400: *BadRequestException
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Deprecated: yes
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // GET /pet/{petId}
@@ -4681,18 +4662,18 @@ func (a *PetApi) getPetByIdParams(ctx context.Context, petId int64, server GetPe
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetById,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid ID supplied"),
 			"404": describedApiException("Pet not found"),
@@ -4744,13 +4725,13 @@ func (a *PetApi) GetPetByIdWithStreamingResponse(ctx context.Context, petId int6
 // metadataPetApiGetPetByName is what the specification says about GetPetByName.
 var metadataPetApiGetPetByName = operationMetadata{
 	OperationID: "getPetByName",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/byName/{name}",
-	Tags:        []string{"pet"},
-	Summary:     "Look up a pet by name (simple string path param + required query)",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Look up a pet by name (simple string path param + required query)",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetByName Look up a pet by name (simple string path param + required query)
@@ -4921,18 +4902,18 @@ func (a *PetApi) getPetByNameParams(ctx context.Context, name string, options *o
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetByName,
-		order:        []string{"category"},
+		order:        []string{ "category", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -4974,13 +4955,13 @@ func (a *PetApi) GetPetByNameWithStreamingResponse(ctx context.Context, name str
 // metadataPetApiGetPetByNote is what the specification says about GetPetByNote.
 var metadataPetApiGetPetByNote = operationMetadata{
 	OperationID: "getPetByNote",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/byNote",
-	Tags:        []string{"pet"},
-	Summary:     "Look up a pet by note (required query parameters whose value may be null)",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Look up a pet by note (required query parameters whose value may be null)",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetByNote Look up a pet by note (required query parameters whose value may be null)
@@ -5145,18 +5126,18 @@ func (a *PetApi) getPetByNoteParams(ctx context.Context, options *opts.GetPetByN
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetByNote,
-		order:        []string{"note", "rank"},
+		order:        []string{ "note", "rank", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -5198,13 +5179,13 @@ func (a *PetApi) GetPetByNoteWithStreamingResponse(ctx context.Context, options 
 // metadataPetApiGetPetPassport is what the specification says about GetPetPassport.
 var metadataPetApiGetPetPassport = operationMetadata{
 	OperationID: "getPetPassport",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/passport",
-	Tags:        []string{"pet"},
-	Summary:     "Get the pet's passport",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{"x-fern-availability": []byte("\"beta\"")},
+	Tags: []string{ "pet" },
+	Summary: "Get the pet's passport",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{ "x-fern-availability": []byte("\"beta\"") },
 }
 
 // GetPetPassport Get the pet's passport
@@ -5214,13 +5195,10 @@ var metadataPetApiGetPetPassport = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
-//
 //   - Extensions: x-fern-availability="beta"
 //
 // GET /pet/{petId}/passport
@@ -5357,18 +5335,18 @@ func (a *PetApi) getPetPassportParams(ctx context.Context, petId int64, callOpti
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetPassport,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json", "application/vnd.petstore.passport+json"},
+		accepts:      []string{ "application/json", "application/vnd.petstore.passport+json" },
 		contentType:  "application/json",
 		returnType:   "PetPassport",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -5415,13 +5393,13 @@ func (a *PetApi) GetPetPassportWithStreamingResponse(ctx context.Context, petId 
 // metadataPetApiGetPetPhoto is what the specification says about GetPetPhoto.
 var metadataPetApiGetPetPhoto = operationMetadata{
 	OperationID: "getPetPhoto",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/photos/{photoId}",
-	Tags:        []string{"pet"},
-	Summary:     "Get a photo or its metadata",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get a photo or its metadata",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetPhoto Get a photo or its metadata
@@ -5531,18 +5509,18 @@ func (a *PetApi) getPetPhotoParams(ctx context.Context, petId int64, photoId int
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetPhoto,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"image/jpeg", "image/png", "application/json"},
+		accepts:      []string{ "image/jpeg", "image/png", "application/json" },
 		contentType:  "application/json",
 		returnType:   "ByteStream",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Photo not found"),
 		},
@@ -5566,13 +5544,13 @@ func (a *PetApi) GetPetPhotoAsRequest(ctx context.Context, petId int64, photoId 
 // metadataPetApiGetPetPhotoJpeg is what the specification says about GetPetPhotoJpeg.
 var metadataPetApiGetPetPhotoJpeg = operationMetadata{
 	OperationID: "getPetPhoto_jpeg",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/photos/{photoId}",
-	Tags:        []string{"pet"},
-	Summary:     "Get a photo or its metadata",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get a photo or its metadata",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetPhotoJpeg Get a photo or its metadata
@@ -5682,18 +5660,18 @@ func (a *PetApi) getPetPhotoJpegParams(ctx context.Context, petId int64, photoId
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetPhotoJpeg,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"image/jpeg"},
+		accepts:      []string{ "image/jpeg" },
 		contentType:  "application/json",
 		returnType:   "ByteStream",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Photo not found"),
 		},
@@ -5717,13 +5695,13 @@ func (a *PetApi) GetPetPhotoJpegAsRequest(ctx context.Context, petId int64, phot
 // metadataPetApiGetPetPhotoPng is what the specification says about GetPetPhotoPng.
 var metadataPetApiGetPetPhotoPng = operationMetadata{
 	OperationID: "getPetPhoto_png",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/photos/{photoId}",
-	Tags:        []string{"pet"},
-	Summary:     "Get a photo or its metadata",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get a photo or its metadata",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetPhotoPng Get a photo or its metadata
@@ -5833,18 +5811,18 @@ func (a *PetApi) getPetPhotoPngParams(ctx context.Context, petId int64, photoId 
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetPhotoPng,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"image/png"},
+		accepts:      []string{ "image/png" },
 		contentType:  "application/json",
 		returnType:   "ByteStream",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Photo not found"),
 		},
@@ -5868,17 +5846,17 @@ func (a *PetApi) GetPetPhotoPngAsRequest(ctx context.Context, petId int64, photo
 // metadataPetApiGetPetSummary is what the specification says about GetPetSummary.
 var metadataPetApiGetPetSummary = operationMetadata{
 	OperationID: "getPetSummary",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/summary/{asOf}",
-	Tags:        []string{"pet"},
-	Summary:     "Get a <plain> \"text\" summary & it's short",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get a <plain> \"text\" summary & it's short",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetSummary Get a <plain> \"text\" summary & it's short
-// Returns ”'plain”' text for /pets/#{id} and <b> & "c" it's done
+// Returns '''plain''' text for /pets/#{id} and <b> & "c" it's done
 //
 // param ctx: Context for cancellation and deadlines; cancelling it aborts the request.
 // param asOf: Summary date, sent as a matrix-style path segment (required)
@@ -5889,11 +5867,9 @@ var metadataPetApiGetPetSummary = operationMetadata{
 // hello
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // GET /pet/{petId}/summary/{asOf}
@@ -6082,18 +6058,18 @@ func (a *PetApi) getPetSummaryParams(ctx context.Context, petId int64, asOf civi
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetSummary,
-		order:        []string{"days"},
+		order:        []string{ "days", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"text/plain"},
+		accepts:      []string{ "text/plain" },
 		contentType:  "application/json",
 		returnType:   "string",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -6138,13 +6114,13 @@ func (a *PetApi) GetPetSummaryWithStreamingResponse(ctx context.Context, petId i
 // metadataPetApiGetPetTag is what the specification says about GetPetTag.
 var metadataPetApiGetPetTag = operationMetadata{
 	OperationID: "getPetTag",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/tag/{tagName}",
-	Tags:        []string{"pet"},
-	Summary:     "Get a tag for a pet",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get a tag for a pet",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetPetTag Get a tag for a pet
@@ -6398,18 +6374,18 @@ func (a *PetApi) getPetTagParams(ctx context.Context, petId int64, tagName strin
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetPetTag,
-		order:        []string{"colors", "sizes", "filter", "revision", "criteria", "criteriaCsv", "criteriaDeep", "fingerprint"},
+		order:        []string{ "colors", "sizes", "filter", "revision", "criteria", "criteriaCsv", "criteriaDeep", "fingerprint", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -6451,13 +6427,13 @@ func (a *PetApi) GetPetTagWithStreamingResponse(ctx context.Context, petId int64
 // metadataPetApiGetStagingPetInfo is what the specification says about GetStagingPetInfo.
 var metadataPetApiGetStagingPetInfo = operationMetadata{
 	OperationID: "getStagingPetInfo",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/staging",
-	Tags:        []string{"pet"},
-	Summary:     "Get staging pet info",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Get staging pet info",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // GetStagingPetInfo Get staging pet info
@@ -6608,18 +6584,18 @@ func (a *PetApi) getStagingPetInfoParams(ctx context.Context, petId int64, serve
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiGetStagingPetInfo,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -6661,13 +6637,13 @@ func (a *PetApi) GetStagingPetInfoWithStreamingResponse(ctx context.Context, pet
 // metadataPetApiListPetArchive is what the specification says about ListPetArchive.
 var metadataPetApiListPetArchive = operationMetadata{
 	OperationID: "listPetArchive",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/archive",
-	Tags:        []string{"pet"},
-	Summary:     "Lists archived pets; it looks paged, and the generator option says it is not",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Lists archived pets; it looks paged, and the generator option says it is not",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // ListPetArchive Lists archived pets; it looks paged, and the generator option says it is not
@@ -6807,18 +6783,18 @@ func (a *PetApi) listPetArchiveParams(ctx context.Context, options *opts.ListPet
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetArchive,
-		order:        []string{"cursor"},
+		order:        []string{ "cursor", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetArchivePage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -6860,13 +6836,13 @@ func (a *PetApi) ListPetArchiveWithStreamingResponse(ctx context.Context, option
 // metadataPetApiListPetCatalog is what the specification says about ListPetCatalog.
 var metadataPetApiListPetCatalog = operationMetadata{
 	OperationID: "listPetCatalog",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/catalog",
-	Tags:        []string{"pet"},
-	Summary:     "Lists the pet catalog one page at a time with a next-cursor token",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Lists the pet catalog one page at a time with a next-cursor token",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // ListPetCatalog Lists the pet catalog one page at a time with a next-cursor token
@@ -7024,18 +7000,18 @@ func (a *PetApi) listPetCatalogParams(ctx context.Context, options *opts.ListPet
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetCatalog,
-		order:        []string{"bucket", "limit", "cursor"},
+		order:        []string{ "bucket", "limit", "cursor", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetCatalogPage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -7113,13 +7089,13 @@ func (a *PetApi) ListPetCatalogPages(ctx context.Context, options *opts.ListPetC
 // metadataPetApiListPetEvents is what the specification says about ListPetEvents.
 var metadataPetApiListPetEvents = operationMetadata{
 	OperationID: "listPetEvents",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/events",
-	Tags:        []string{"pet"},
-	Summary:     "Lists pet events; only the generator option says it is paged",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Lists pet events; only the generator option says it is paged",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // ListPetEvents Lists pet events; only the generator option says it is paged
@@ -7259,18 +7235,18 @@ func (a *PetApi) listPetEventsParams(ctx context.Context, options *opts.ListPetE
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetEvents,
-		order:        []string{"since"},
+		order:        []string{ "since", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetEventPage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -7348,13 +7324,13 @@ func (a *PetApi) ListPetEventsPages(ctx context.Context, options *opts.ListPetEv
 // metadataPetApiListPetFeed is what the specification says about ListPetFeed.
 var metadataPetApiListPetFeed = operationMetadata{
 	OperationID: "listPetFeed",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/feed",
-	Tags:        []string{"pet"},
-	Summary:     "Lists the pet feed one page at a time with a Link header",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Lists the pet feed one page at a time with a Link header",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // ListPetFeed Lists the pet feed one page at a time with a Link header
@@ -7502,18 +7478,18 @@ func (a *PetApi) listPetFeedParams(ctx context.Context, options *opts.ListPetFee
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetFeed,
-		order:        []string{"limit"},
+		order:        []string{ "limit", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "[]Pet",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -7580,13 +7556,13 @@ func (a *PetApi) ListPetFeedPages(ctx context.Context, options *opts.ListPetFeed
 // metadataPetApiListPetMatches is what the specification says about ListPetMatches.
 var metadataPetApiListPetMatches = operationMetadata{
 	OperationID: "listPetMatches",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/matches",
-	Tags:        []string{"pet"},
-	Summary:     "Finds pets and their owners; two lists make it ambiguous, so it is not paged",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Finds pets and their owners; two lists make it ambiguous, so it is not paged",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // ListPetMatches Finds pets and their owners; two lists make it ambiguous, so it is not paged
@@ -7726,18 +7702,18 @@ func (a *PetApi) listPetMatchesParams(ctx context.Context, options *opts.ListPet
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetMatches,
-		order:        []string{"cursor"},
+		order:        []string{ "cursor", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetMatchPage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -7779,13 +7755,13 @@ func (a *PetApi) ListPetMatchesWithStreamingResponse(ctx context.Context, option
 // metadataPetApiListPetNextUrl is what the specification says about ListPetNextUrl.
 var metadataPetApiListPetNextUrl = operationMetadata{
 	OperationID: "listPetNextUrl",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/next",
-	Tags:        []string{"pet"},
-	Summary:     "Lists pets with the URL of the next page in the body",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Lists pets with the URL of the next page in the body",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // ListPetNextUrl Lists pets with the URL of the next page in the body
@@ -7932,18 +7908,18 @@ func (a *PetApi) listPetNextUrlParams(ctx context.Context, options *opts.ListPet
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetNextUrl,
-		order:        []string{"limit"},
+		order:        []string{ "limit", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetNextUrlPage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -8018,13 +7994,13 @@ func (a *PetApi) ListPetNextUrlPages(ctx context.Context, options *opts.ListPetN
 // metadataPetApiListPetNotes is what the specification says about ListPetNotes.
 var metadataPetApiListPetNotes = operationMetadata{
 	OperationID: "listPetNotes",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/notes",
-	Tags:        []string{"pet"},
-	Summary:     "Lists pet notes; the names are not a known cursor, a vendor hint says it is paged",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{"x-fern-pagination": []byte("{\"cursor\":\"$request.pos\",\"next_cursor\":\"$response.following\",\"results\":\"$response.rows\"}")},
+	Tags: []string{ "pet" },
+	Summary: "Lists pet notes; the names are not a known cursor, a vendor hint says it is paged",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{ "x-fern-pagination": []byte("{\"cursor\":\"$request.pos\",\"next_cursor\":\"$response.following\",\"results\":\"$response.rows\"}") },
 }
 
 // ListPetNotes Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
@@ -8166,18 +8142,18 @@ func (a *PetApi) listPetNotesParams(ctx context.Context, options *opts.ListPetNo
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetNotes,
-		order:        []string{"pos"},
+		order:        []string{ "pos", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetNotePage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -8258,13 +8234,13 @@ func (a *PetApi) ListPetNotesPages(ctx context.Context, options *opts.ListPetNot
 // metadataPetApiListPetOffsets is what the specification says about ListPetOffsets.
 var metadataPetApiListPetOffsets = operationMetadata{
 	OperationID: "listPetOffsets",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/offsets",
-	Tags:        []string{"pet"},
-	Summary:     "Lists pets by offset and limit; the list ends on an empty page",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Lists pets by offset and limit; the list ends on an empty page",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // ListPetOffsets Lists pets by offset and limit; the list ends on an empty page
@@ -8413,18 +8389,18 @@ func (a *PetApi) listPetOffsetsParams(ctx context.Context, options *opts.ListPet
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetOffsets,
-		order:        []string{"offset", "limit"},
+		order:        []string{ "offset", "limit", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetOffsetPage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -8500,13 +8476,13 @@ func (a *PetApi) ListPetOffsetsPages(ctx context.Context, options *opts.ListPetO
 // metadataPetApiListPetPageNumbers is what the specification says about ListPetPageNumbers.
 var metadataPetApiListPetPageNumbers = operationMetadata{
 	OperationID: "listPetPageNumbers",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/pages",
-	Tags:        []string{"pet"},
-	Summary:     "Lists pets one numbered page at a time; the list ends on an empty page",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Lists pets one numbered page at a time; the list ends on an empty page",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // ListPetPageNumbers Lists pets one numbered page at a time; the list ends on an empty page
@@ -8655,18 +8631,18 @@ func (a *PetApi) listPetPageNumbersParams(ctx context.Context, options *opts.Lis
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetPageNumbers,
-		order:        []string{"page", "per_page"},
+		order:        []string{ "page", "per_page", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetPageNumberPage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -8743,13 +8719,13 @@ func (a *PetApi) ListPetPageNumbersPages(ctx context.Context, options *opts.List
 // metadataPetApiListPetsAfter is what the specification says about ListPetsAfter.
 var metadataPetApiListPetsAfter = operationMetadata{
 	OperationID: "listPetsAfter",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/after",
-	Tags:        []string{"pet"},
-	Summary:     "Lists pets after the id of the last one; the has_more flag says when the list ends",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Lists pets after the id of the last one; the has_more flag says when the list ends",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // ListPetsAfter Lists pets after the id of the last one; the has_more flag says when the list ends
@@ -8898,18 +8874,18 @@ func (a *PetApi) listPetsAfterParams(ctx context.Context, options *opts.ListPets
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiListPetsAfter,
-		order:        []string{"starting_after", "limit"},
+		order:        []string{ "starting_after", "limit", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetAfterPage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -8990,13 +8966,13 @@ func (a *PetApi) ListPetsAfterPages(ctx context.Context, options *opts.ListPetsA
 // metadataPetApiPostNote is what the specification says about PostNote.
 var metadataPetApiPostNote = operationMetadata{
 	OperationID: "postNote",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/notes",
-	Tags:        []string{"pet"},
-	Summary:     "Post a note in either JSON or XML",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Post a note in either JSON or XML",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{  },
+	Extensions: extensionValues{  },
 }
 
 // PostNote Post a note in either JSON or XML
@@ -9007,7 +8983,7 @@ var metadataPetApiPostNote = operationMetadata{
 //   - Tags: pet
 //
 // POST /notes
-func (a *PetApi) PostNote(ctx context.Context, postNoteRequest PostNoteRequest, callOptions ...RequestOption) error {
+func (a *PetApi) PostNote(ctx context.Context, postNoteRequest PostNoteRequest, callOptions ...RequestOption) (error) {
 	result, err := a.PostNoteWithHTTPInfo(ctx, postNoteRequest, callOptions...)
 	if err != nil {
 		return err
@@ -9061,18 +9037,18 @@ func (a *PetApi) postNoteParams(ctx context.Context, postNoteRequest PostNoteReq
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiPostNote,
-		order:        []string{},
+		order:        []string{ },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         noAuth,
-		schemes:      []string{},
-		schemeGroups: [][]string{},
+		schemes:      []string{  },
+		schemeGroups: [][]string{  },
 	}), nil
 }
 
@@ -9092,13 +9068,13 @@ func (a *PetApi) PostNoteAsRequest(ctx context.Context, postNoteRequest PostNote
 // metadataPetApiPostNoteXml is what the specification says about PostNoteXml.
 var metadataPetApiPostNoteXml = operationMetadata{
 	OperationID: "postNote_xml",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/notes",
-	Tags:        []string{"pet"},
-	Summary:     "Post a note in either JSON or XML",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Post a note in either JSON or XML",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{  },
+	Extensions: extensionValues{  },
 }
 
 // PostNoteXml Post a note in either JSON or XML
@@ -9109,7 +9085,7 @@ var metadataPetApiPostNoteXml = operationMetadata{
 //   - Tags: pet
 //
 // POST /notes
-func (a *PetApi) PostNoteXml(ctx context.Context, postNoteRequest PostNoteRequest, callOptions ...RequestOption) error {
+func (a *PetApi) PostNoteXml(ctx context.Context, postNoteRequest PostNoteRequest, callOptions ...RequestOption) (error) {
 	result, err := a.PostNoteXmlWithHTTPInfo(ctx, postNoteRequest, callOptions...)
 	if err != nil {
 		return err
@@ -9163,18 +9139,18 @@ func (a *PetApi) postNoteXmlParams(ctx context.Context, postNoteRequest PostNote
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiPostNoteXml,
-		order:        []string{},
+		order:        []string{ },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/xml",
 		returnType:   "",
 		auth:         noAuth,
-		schemes:      []string{},
-		schemeGroups: [][]string{},
+		schemes:      []string{  },
+		schemeGroups: [][]string{  },
 	}), nil
 }
 
@@ -9194,13 +9170,13 @@ func (a *PetApi) PostNoteXmlAsRequest(ctx context.Context, postNoteRequest PostN
 // metadataPetApiReadPetAsMachine is what the specification says about ReadPetAsMachine.
 var metadataPetApiReadPetAsMachine = operationMetadata{
 	OperationID: "readPetAsMachine",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/{petId}/machine-read",
-	Tags:        []string{"pet"},
-	Summary:     "Reads a pet as a machine client",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "machineAuth", Scopes: []string{"pets:read"}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Reads a pet as a machine client",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "machineAuth", Scopes: []string{ "pets:read" } } } },
+	Extensions: extensionValues{  },
 }
 
 // ReadPetAsMachine Reads a pet as a machine client
@@ -9212,11 +9188,9 @@ var metadataPetApiReadPetAsMachine = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: machineAuth (pets:read)
 //
 // GET /pet/{petId}/machine-read
@@ -9352,19 +9326,19 @@ func (a *PetApi) readPetAsMachineParams(ctx context.Context, petId int64, option
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiReadPetAsMachine,
-		order:        []string{},
+		order:        []string{ },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{"machineAuth"},
-		schemeGroups: [][]string{{"machineAuth"}},
-		scopes:       map[string][]string{"machineAuth": {"pets:read"}},
+		schemes:      []string{ "machineAuth" },
+		schemeGroups: [][]string{ { "machineAuth" },  },
+		scopes:       map[string][]string{ "machineAuth": { "pets:read" } },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -9409,13 +9383,13 @@ func (a *PetApi) ReadPetAsMachineWithStreamingResponse(ctx context.Context, petI
 // metadataPetApiRecordPetCatalogEntry is what the specification says about RecordPetCatalogEntry.
 var metadataPetApiRecordPetCatalogEntry = operationMetadata{
 	OperationID: "recordPetCatalogEntry",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/catalog-entries",
-	Tags:        []string{"pet"},
-	Summary:     "Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // RecordPetCatalogEntry Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
@@ -9427,7 +9401,7 @@ var metadataPetApiRecordPetCatalogEntry = operationMetadata{
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/catalog-entries
-func (a *PetApi) RecordPetCatalogEntry(ctx context.Context, petId int64, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, callOptions ...RequestOption) error {
+func (a *PetApi) RecordPetCatalogEntry(ctx context.Context, petId int64, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, callOptions ...RequestOption) (error) {
 	result, err := a.RecordPetCatalogEntryWithHTTPInfo(ctx, petId, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, callOptions...)
 	if err != nil {
 		return err
@@ -9496,18 +9470,18 @@ func (a *PetApi) recordPetCatalogEntryParams(ctx context.Context, petId int64, p
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiRecordPetCatalogEntry,
-		order:        []string{},
+		order:        []string{ },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -9528,13 +9502,13 @@ func (a *PetApi) RecordPetCatalogEntryAsRequest(ctx context.Context, petId int64
 // metadataPetApiRegisterPetWebhook is what the specification says about RegisterPetWebhook.
 var metadataPetApiRegisterPetWebhook = operationMetadata{
 	OperationID: "registerPetWebhook",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/webhooks",
-	Tags:        []string{"pet"},
-	Summary:     "Registers a callback for a pet, with a uri query parameter and a required uri form field",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Registers a callback for a pet, with a uri query parameter and a required uri form field",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // RegisterPetWebhook Registers a callback for a pet, with a uri query parameter and a required uri form field
@@ -9547,7 +9521,7 @@ var metadataPetApiRegisterPetWebhook = operationMetadata{
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/webhooks
-func (a *PetApi) RegisterPetWebhook(ctx context.Context, petId int64, options *opts.RegisterPetWebhookOptions, callOptions ...RequestOption) error {
+func (a *PetApi) RegisterPetWebhook(ctx context.Context, petId int64, options *opts.RegisterPetWebhookOptions, callOptions ...RequestOption) (error) {
 	result, err := a.RegisterPetWebhookWithHTTPInfo(ctx, petId, options, callOptions...)
 	if err != nil {
 		return err
@@ -9647,18 +9621,18 @@ func (a *PetApi) registerPetWebhookParams(ctx context.Context, petId int64, opti
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiRegisterPetWebhook,
-		order:        []string{"callbackUri", "filter", "Url"},
+		order:        []string{ "callbackUri", "filter", "Url", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/x-www-form-urlencoded",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -9679,13 +9653,13 @@ func (a *PetApi) RegisterPetWebhookAsRequest(ctx context.Context, petId int64, o
 // metadataPetApiSchedulePetReminder is what the specification says about SchedulePetReminder.
 var metadataPetApiSchedulePetReminder = operationMetadata{
 	OperationID: "schedulePetReminder",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/reminder",
-	Tags:        []string{"pet"},
-	Summary:     "Schedule a reminder for a pet",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Schedule a reminder for a pet",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // SchedulePetReminder Schedule a reminder for a pet
@@ -9695,15 +9669,13 @@ var metadataPetApiSchedulePetReminder = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/reminder
-func (a *PetApi) SchedulePetReminder(ctx context.Context, petId int64, options *opts.SchedulePetReminderOptions, petLabel *PetLabel, callOptions ...RequestOption) error {
+func (a *PetApi) SchedulePetReminder(ctx context.Context, petId int64, options *opts.SchedulePetReminderOptions, petLabel *PetLabel, callOptions ...RequestOption) (error) {
 	result, err := a.SchedulePetReminderWithHTTPInfo(ctx, petId, options, petLabel, callOptions...)
 	if err != nil {
 		return err
@@ -9796,18 +9768,18 @@ func (a *PetApi) schedulePetReminderParams(ctx context.Context, petId int64, opt
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiSchedulePetReminder,
-		order:        []string{"snoozeMinutes", "channel"},
+		order:        []string{ "snoozeMinutes", "channel", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -9831,13 +9803,13 @@ func (a *PetApi) SchedulePetReminderAsRequest(ctx context.Context, petId int64, 
 // metadataPetApiSearchPetsByOwner is what the specification says about SearchPetsByOwner.
 var metadataPetApiSearchPetsByOwner = operationMetadata{
 	OperationID: "searchPetsByOwner",
-	Method:      "GET",
+	Method: "GET",
 	URLTemplate: "/pet/search",
-	Tags:        []string{"pet"},
-	Summary:     "Searches pets by owner; a required query sits beside optional array filters, and the list is paged",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{"x-fern-pagination": []byte("{\"cursor\":\"$request.cursor\",\"next_cursor\":\"$response.following\",\"results\":\"$response.rows\"}")},
+	Tags: []string{ "pet" },
+	Summary: "Searches pets by owner; a required query sits beside optional array filters, and the list is paged",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{ "x-fern-pagination": []byte("{\"cursor\":\"$request.cursor\",\"next_cursor\":\"$response.following\",\"results\":\"$response.rows\"}") },
 }
 
 // SearchPetsByOwner Searches pets by owner; a required query sits beside optional array filters, and the list is paged
@@ -10021,18 +9993,18 @@ func (a *PetApi) searchPetsByOwnerParams(ctx context.Context, options *opts.Sear
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiSearchPetsByOwner,
-		order:        []string{"owner", "tags", "ids", "owners", "cursor"},
+		order:        []string{ "owner", "tags", "ids", "owners", "cursor", },
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "PetNotePage",
 		auth:         nil,
-		schemes:      []string{"petStoreBearer"},
-		schemeGroups: [][]string{{"petStoreBearer"}},
+		schemes:      []string{ "petStoreBearer" },
+		schemeGroups: [][]string{ { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -10113,13 +10085,13 @@ func (a *PetApi) SearchPetsByOwnerPages(ctx context.Context, options *opts.Searc
 // metadataPetApiSetPetAvatar is what the specification says about SetPetAvatar.
 var metadataPetApiSetPetAvatar = operationMetadata{
 	OperationID: "setPetAvatar",
-	Method:      "PUT",
+	Method: "PUT",
 	URLTemplate: "/pet/{petId}/avatar",
-	Tags:        []string{"pet"},
-	Summary:     "Set the pet's profile photo",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Set the pet's profile photo",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // SetPetAvatar Set the pet's profile photo
@@ -10129,15 +10101,13 @@ var metadataPetApiSetPetAvatar = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // PUT /pet/{petId}/avatar
-func (a *PetApi) SetPetAvatar(ctx context.Context, petId int64, setPetAvatarRequest SetPetAvatarRequest, callOptions ...RequestOption) error {
+func (a *PetApi) SetPetAvatar(ctx context.Context, petId int64, setPetAvatarRequest SetPetAvatarRequest, callOptions ...RequestOption) (error) {
 	result, err := a.SetPetAvatarWithHTTPInfo(ctx, petId, setPetAvatarRequest, callOptions...)
 	if err != nil {
 		return err
@@ -10206,18 +10176,18 @@ func (a *PetApi) setPetAvatarParams(ctx context.Context, petId int64, setPetAvat
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiSetPetAvatar,
-		order:        []string{},
+		order:        []string{ },
 		method:       "PUT",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -10241,13 +10211,13 @@ func (a *PetApi) SetPetAvatarAsRequest(ctx context.Context, petId int64, setPetA
 // metadataPetApiSetPetAvatarJpeg is what the specification says about SetPetAvatarJpeg.
 var metadataPetApiSetPetAvatarJpeg = operationMetadata{
 	OperationID: "setPetAvatar_jpeg",
-	Method:      "PUT",
+	Method: "PUT",
 	URLTemplate: "/pet/{petId}/avatar",
-	Tags:        []string{"pet"},
-	Summary:     "Set the pet's profile photo",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Set the pet's profile photo",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // SetPetAvatarJpeg Set the pet's profile photo
@@ -10257,15 +10227,13 @@ var metadataPetApiSetPetAvatarJpeg = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // PUT /pet/{petId}/avatar
-func (a *PetApi) SetPetAvatarJpeg(ctx context.Context, petId int64, body *BodySource, callOptions ...RequestOption) error {
+func (a *PetApi) SetPetAvatarJpeg(ctx context.Context, petId int64, body *BodySource, callOptions ...RequestOption) (error) {
 	result, err := a.SetPetAvatarJpegWithHTTPInfo(ctx, petId, body, callOptions...)
 	if err != nil {
 		return err
@@ -10334,19 +10302,19 @@ func (a *PetApi) setPetAvatarJpegParams(ctx context.Context, petId int64, body *
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiSetPetAvatarJpeg,
-		order:        []string{},
+		order:        []string{ },
 		method:       "PUT",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "image/jpeg",
 		returnType:   "",
 		rawBody:      true,
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -10370,13 +10338,13 @@ func (a *PetApi) SetPetAvatarJpegAsRequest(ctx context.Context, petId int64, bod
 // metadataPetApiSetPetAvatarPng is what the specification says about SetPetAvatarPng.
 var metadataPetApiSetPetAvatarPng = operationMetadata{
 	OperationID: "setPetAvatar_png",
-	Method:      "PUT",
+	Method: "PUT",
 	URLTemplate: "/pet/{petId}/avatar",
-	Tags:        []string{"pet"},
-	Summary:     "Set the pet's profile photo",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Set the pet's profile photo",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // SetPetAvatarPng Set the pet's profile photo
@@ -10386,15 +10354,13 @@ var metadataPetApiSetPetAvatarPng = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // PUT /pet/{petId}/avatar
-func (a *PetApi) SetPetAvatarPng(ctx context.Context, petId int64, body *BodySource, callOptions ...RequestOption) error {
+func (a *PetApi) SetPetAvatarPng(ctx context.Context, petId int64, body *BodySource, callOptions ...RequestOption) (error) {
 	result, err := a.SetPetAvatarPngWithHTTPInfo(ctx, petId, body, callOptions...)
 	if err != nil {
 		return err
@@ -10463,19 +10429,19 @@ func (a *PetApi) setPetAvatarPngParams(ctx context.Context, petId int64, body *B
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiSetPetAvatarPng,
-		order:        []string{},
+		order:        []string{ },
 		method:       "PUT",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "image/png",
 		returnType:   "",
 		rawBody:      true,
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -10499,13 +10465,13 @@ func (a *PetApi) SetPetAvatarPngAsRequest(ctx context.Context, petId int64, body
 // metadataPetApiSetPetAvatarThumbnail is what the specification says about SetPetAvatarThumbnail.
 var metadataPetApiSetPetAvatarThumbnail = operationMetadata{
 	OperationID: "setPetAvatarThumbnail",
-	Method:      "PUT",
+	Method: "PUT",
 	URLTemplate: "/pet/{petId}/avatar/thumbnail",
-	Tags:        []string{"pet"},
-	Summary:     "Set the pet's avatar thumbnail as base64",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Set the pet's avatar thumbnail as base64",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // SetPetAvatarThumbnail Set the pet's avatar thumbnail as base64
@@ -10515,15 +10481,13 @@ var metadataPetApiSetPetAvatarThumbnail = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // PUT /pet/{petId}/avatar/thumbnail
-func (a *PetApi) SetPetAvatarThumbnail(ctx context.Context, petId int64, setPetAvatarThumbnailRequest SetPetAvatarThumbnailRequest, callOptions ...RequestOption) error {
+func (a *PetApi) SetPetAvatarThumbnail(ctx context.Context, petId int64, setPetAvatarThumbnailRequest SetPetAvatarThumbnailRequest, callOptions ...RequestOption) (error) {
 	result, err := a.SetPetAvatarThumbnailWithHTTPInfo(ctx, petId, setPetAvatarThumbnailRequest, callOptions...)
 	if err != nil {
 		return err
@@ -10592,18 +10556,18 @@ func (a *PetApi) setPetAvatarThumbnailParams(ctx context.Context, petId int64, s
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiSetPetAvatarThumbnail,
-		order:        []string{},
+		order:        []string{ },
 		method:       "PUT",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -10627,13 +10591,13 @@ func (a *PetApi) SetPetAvatarThumbnailAsRequest(ctx context.Context, petId int64
 // metadataPetApiSetPetPreferences is what the specification says about SetPetPreferences.
 var metadataPetApiSetPetPreferences = operationMetadata{
 	OperationID: "setPetPreferences",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/preferences",
-	Tags:        []string{"pet"},
-	Summary:     "Update a pet's notification preferences",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Update a pet's notification preferences",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // SetPetPreferences Update a pet's notification preferences
@@ -10644,11 +10608,9 @@ var metadataPetApiSetPetPreferences = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/preferences
@@ -10839,18 +10801,18 @@ func (a *PetApi) setPetPreferencesParams(ctx context.Context, petId int64, optio
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiSetPetPreferences,
-		order:        []string{"nickname", "tags", "note", "renewalDate", "reminder", "intervalDays", "ratio", "urgent", "snooze", "route", "aliases", "limits", "labels"},
+		order:        []string{ "nickname", "tags", "note", "renewalDate", "reminder", "intervalDays", "ratio", "urgent", "snooze", "route", "aliases", "limits", "labels", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/x-www-form-urlencoded",
 		returnType:   "ApiResponse",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -10895,13 +10857,13 @@ func (a *PetApi) SetPetPreferencesWithStreamingResponse(ctx context.Context, pet
 // metadataPetApiUpdatePet is what the specification says about UpdatePet.
 var metadataPetApiUpdatePet = operationMetadata{
 	OperationID: "updatePet",
-	Method:      "PUT",
+	Method: "PUT",
 	URLTemplate: "/pet/{petId}",
-	Tags:        []string{"pet"},
-	Summary:     "Update an existing pet",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Update an existing pet",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // UpdatePet Update an existing pet
@@ -10912,13 +10874,10 @@ var metadataPetApiUpdatePet = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 400: *BadRequestException
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // PUT /pet/{petId}
@@ -11054,18 +11013,18 @@ func (a *PetApi) updatePetParams(ctx context.Context, petId int64, pet Pet, call
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiUpdatePet,
-		order:        []string{},
+		order:        []string{ },
 		method:       "PUT",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/json",
 		returnType:   "Pet",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid ID supplied"),
 			"404": describedApiException("Pet not found"),
@@ -11111,13 +11070,13 @@ func (a *PetApi) UpdatePetWithStreamingResponse(ctx context.Context, petId int64
 // metadataPetApiUpdatePetProfile is what the specification says about UpdatePetProfile.
 var metadataPetApiUpdatePetProfile = operationMetadata{
 	OperationID: "updatePetProfile",
-	Method:      "PATCH",
+	Method: "PATCH",
 	URLTemplate: "/pet/{petId}/profile",
-	Tags:        []string{"pet"},
-	Summary:     "Update a part of a pet's profile",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Update a part of a pet's profile",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // UpdatePetProfile Update a part of a pet's profile
@@ -11131,7 +11090,7 @@ var metadataPetApiUpdatePetProfile = operationMetadata{
 //   - Security: petStoreBasic or petStoreBearer
 //
 // PATCH /pet/{petId}/profile
-func (a *PetApi) UpdatePetProfile(ctx context.Context, petId int64, petProfileUpdate PetProfileUpdate, callOptions ...RequestOption) error {
+func (a *PetApi) UpdatePetProfile(ctx context.Context, petId int64, petProfileUpdate PetProfileUpdate, callOptions ...RequestOption) (error) {
 	result, err := a.UpdatePetProfileWithHTTPInfo(ctx, petId, petProfileUpdate, callOptions...)
 	if err != nil {
 		return err
@@ -11200,18 +11159,18 @@ func (a *PetApi) updatePetProfileParams(ctx context.Context, petId int64, petPro
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiUpdatePetProfile,
-		order:        []string{},
+		order:        []string{ },
 		method:       "PATCH",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 	}), nil
 }
 
@@ -11232,13 +11191,13 @@ func (a *PetApi) UpdatePetProfileAsRequest(ctx context.Context, petId int64, pet
 // metadataPetApiUploadPetCertificate is what the specification says about UploadPetCertificate.
 var metadataPetApiUploadPetCertificate = operationMetadata{
 	OperationID: "uploadPetCertificate",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/certificate",
-	Tags:        []string{"pet"},
-	Summary:     "Upload the pet's adoption certificate",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Upload the pet's adoption certificate",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // UploadPetCertificate Upload the pet's adoption certificate
@@ -11249,11 +11208,9 @@ var metadataPetApiUploadPetCertificate = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/certificate
@@ -11399,18 +11356,18 @@ func (a *PetApi) uploadPetCertificateParams(ctx context.Context, petId int64, op
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiUploadPetCertificate,
-		order:        []string{"file"},
+		order:        []string{ "file", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "multipart/form-data",
 		returnType:   "ApiResponse",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -11455,13 +11412,13 @@ func (a *PetApi) UploadPetCertificateWithStreamingResponse(ctx context.Context, 
 // metadataPetApiUploadPetDocument is what the specification says about UploadPetDocument.
 var metadataPetApiUploadPetDocument = operationMetadata{
 	OperationID: "uploadPetDocument",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/documents",
-	Tags:        []string{"pet"},
-	Summary:     "Attach a vet document or health record",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Attach a vet document or health record",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // UploadPetDocument Attach a vet document or health record
@@ -11472,11 +11429,9 @@ var metadataPetApiUploadPetDocument = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/documents
@@ -11640,18 +11595,18 @@ func (a *PetApi) uploadPetDocumentParams(ctx context.Context, petId int64, optio
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiUploadPetDocument,
-		order:        []string{"file", "documentType", "notes", "isPrimary", "pageCount", "takenAt", "swatch"},
+		order:        []string{ "file", "documentType", "notes", "isPrimary", "pageCount", "takenAt", "swatch", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "multipart/form-data",
 		returnType:   "ApiResponse",
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -11696,13 +11651,13 @@ func (a *PetApi) UploadPetDocumentWithStreamingResponse(ctx context.Context, pet
 // metadataPetApiUploadPetDocumentOctet is what the specification says about UploadPetDocumentOctet.
 var metadataPetApiUploadPetDocumentOctet = operationMetadata{
 	OperationID: "uploadPetDocument_octet",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/pet/{petId}/documents",
-	Tags:        []string{"pet"},
-	Summary:     "Attach a vet document or health record",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Attach a vet document or health record",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // UploadPetDocumentOctet Attach a vet document or health record
@@ -11712,11 +11667,9 @@ var metadataPetApiUploadPetDocumentOctet = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
-//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: pet
-//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /pet/{petId}/documents
@@ -11852,19 +11805,19 @@ func (a *PetApi) uploadPetDocumentOctetParams(ctx context.Context, petId int64, 
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiUploadPetDocumentOctet,
-		order:        []string{},
+		order:        []string{ },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/octet-stream",
 		returnType:   "ApiResponse",
 		rawBody:      true,
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},
@@ -11909,13 +11862,13 @@ func (a *PetApi) UploadPetDocumentOctetWithStreamingResponse(ctx context.Context
 // metadataPetApiUploadPetScan is what the specification says about UploadPetScan.
 var metadataPetApiUploadPetScan = operationMetadata{
 	OperationID: "uploadPetScan",
-	Method:      "PUT",
+	Method: "PUT",
 	URLTemplate: "/pet/{petId}/scan",
-	Tags:        []string{"pet"},
-	Summary:     "Upload a scan of the pet's paperwork",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
-	Extensions:  extensionValues{},
+	Tags: []string{ "pet" },
+	Summary: "Upload a scan of the pet's paperwork",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
+	Extensions: extensionValues{  },
 }
 
 // UploadPetScan Upload a scan of the pet's paperwork
@@ -12021,7 +11974,7 @@ func (a *PetApi) uploadPetScanParams(ctx context.Context, petId int64, body *Bod
 	 * in order:
 	 *   - image/*
 	 */
-	declaredConsumes := []string{"image/*"}
+	declaredConsumes := []string{ "image/*" }
 	requestContentTypeValue := "application/octet-stream"
 	if settings.contentType != nil {
 		/* D216: a concrete type inside a declared media range is accepted; a
@@ -12037,7 +11990,7 @@ func (a *PetApi) uploadPetScanParams(ctx context.Context, petId int64, body *Bod
 					matched = true
 				}
 			}
-			for _, prefix := range []string{"image/"} {
+			for _, prefix := range []string{ "image/" } {
 				if chosenConcrete && strings.HasPrefix(chosen, prefix) {
 					matched = true
 				}
@@ -12057,19 +12010,19 @@ func (a *PetApi) uploadPetScanParams(ctx context.Context, petId int64, body *Bod
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataPetApiUploadPetScan,
-		order:        []string{},
+		order:        []string{ },
 		method:       "PUT",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"*/*"},
+		accepts:      []string{ "*/*" },
 		contentType:  requestContentTypeValue,
 		returnType:   "ByteStream",
 		rawBody:      true,
 		auth:         nil,
-		schemes:      []string{},
-		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
+		schemes:      []string{  },
+		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Pet not found"),
 		},

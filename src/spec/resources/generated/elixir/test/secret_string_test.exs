@@ -34,10 +34,7 @@ defmodule PetstoreClient.SecretStringTest do
 
   @tag bhv: "secretstring003"
   test "the serializer writes the plain string and reads it back as a secret" do
-    assert PetstoreClient.ObjectSerializer.sanitize_for_serialization(SecretString.new("abc")) ==
-             "abc"
-
-    assert %SecretString{} =
-             PetstoreClient.ObjectSerializer.convert_to_type("abc", "SecretString")
+    assert PetstoreClient.ObjectSerializer.sanitize_for_serialization(SecretString.new("abc")) == "abc"
+    assert %SecretString{} = PetstoreClient.ObjectSerializer.convert_to_type("abc", "SecretString")
   end
 end

@@ -3,25 +3,25 @@
 package options
 
 import (
-	. "petstore/pkg/models"
 	"time"
+	. "petstore/pkg/models"
 
 	"cloud.google.com/go/civil"
 )
 
 // SetPetPreferencesOptions carries the parameters for the SetPetPreferences operation.
 type SetPetPreferencesOptions struct {
-	Nickname     string
-	Tags         *[]string
-	Note         *string
-	RenewalDate  *civil.Date
-	Reminder     *DateTime
+	Nickname string
+	Tags *[]string
+	Note *string
+	RenewalDate *civil.Date
+	Reminder *DateTime
 	IntervalDays *int32
-	Ratio        *float64
-	Urgent       *bool
-	Snooze       *time.Duration
-	Route        *string
-	Aliases      *[]string
-	Limits       *map[string]int32
-	Labels       *[]string
+	Ratio *float64
+	Urgent *bool
+	Snooze *time.Duration
+	Route *string
+	Aliases *[]string
+	Limits *map[string]int32
+	Labels *[]string
 }

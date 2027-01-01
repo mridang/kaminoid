@@ -109,11 +109,7 @@ impl FromStr for DateTime {
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         /* chrono also reads a space for the `T` and second 60. Its error type has
          * no public constructor, so a refused text is parsed as an empty one. */
-        let checked = if crate::object_serializer::is_date_time(text) {
-            text
-        } else {
-            ""
-        };
+        let checked = if crate::object_serializer::is_date_time(text) { text } else { "" };
         chrono::DateTime::parse_from_rfc3339(checked).map(DateTime)
     }
 }
@@ -185,10 +181,7 @@ mod tests {
     fn a_date_time_is_written_as_iso_8601_with_a_numeric_utc_offset_never_z() {
         let result = instant("2024-01-01T12:30:45Z").to_string();
         assert_eq!(result, "2024-01-01T12:30:45.000+00:00");
-        assert!(
-            !result.ends_with('Z'),
-            "must not use the Z designator: {result}"
-        );
+        assert!(!result.ends_with('Z'), "must not use the Z designator: {result}");
     }
 
     #[test]
@@ -243,11 +236,7 @@ mod tests {
     #[test]
     /* bhv: serializationobject003 */
     fn a_date_time_without_an_offset_is_rejected() {
-        for text in [
-            "2024-01-01T12:30:45",
-            "2024-01-01T12:30:45.123",
-            "2024-01-01 12:30:45",
-        ] {
+        for text in ["2024-01-01T12:30:45", "2024-01-01T12:30:45.123", "2024-01-01 12:30:45"] {
             assert!(
                 serde_json::from_str::<DateTime>(&format!("\"{text}\"")).is_err(),
                 "{text} has no offset and must be rejected"
@@ -263,29 +252,13 @@ mod tests {
         assert!(serde_json::from_str::<DateTime>("\"2024-01-01\"").is_err());
         assert!(serde_json::from_str::<DateTime>("12345").is_err());
         for text in [
-            "2024-01-01T10:00:00",
-            "2024-01-02",
-            "01/02/2024 10:00",
-            "tomorrow",
-            "10:00",
-            "1700000000",
-            "2024-02-30T03:04:05Z",
-            "2024-01-02T24:00:00Z",
-            "2016-12-31T23:59:60Z",
-            "2024-01-02T03:04Z",
-            "2024-01-02T03:04:05+0100",
-            "2024-01-02T03:04:05+01",
-            "2024-01-02T03:04:05+25:00",
-            "2024-01-02 03:04:05Z",
-            "2024-01-02T03:04:05,123Z",
-            "-2024-01-02T03:04:05Z",
-            " 2024-01-02T03:04:05Z",
-            "2024-01-02T03:04:05Z\\n",
+            "2024-01-01T10:00:00", "2024-01-02", "01/02/2024 10:00", "tomorrow",
+            "10:00", "1700000000", "2024-02-30T03:04:05Z", "2024-01-02T24:00:00Z",
+            "2016-12-31T23:59:60Z", "2024-01-02T03:04Z", "2024-01-02T03:04:05+0100", "2024-01-02T03:04:05+01",
+            "2024-01-02T03:04:05+25:00", "2024-01-02 03:04:05Z", "2024-01-02T03:04:05,123Z", "-2024-01-02T03:04:05Z",
+            " 2024-01-02T03:04:05Z", "2024-01-02T03:04:05Z\\n",
         ] {
-            assert!(
-                serde_json::from_str::<DateTime>(&format!("\"{text}\"")).is_err(),
-                "{text}"
-            );
+            assert!(serde_json::from_str::<DateTime>(&format!("\"{text}\"")).is_err(), "{text}");
         }
     }
 
@@ -315,10 +288,7 @@ mod tests {
         let wrapped = DateTime::from(utc);
         assert_eq!(chrono::DateTime::<chrono::Utc>::from(wrapped), utc);
         assert_eq!(wrapped.into_inner().timestamp(), utc.timestamp());
-        assert_eq!(
-            DateTime::default().to_string(),
-            "1970-01-01T00:00:00.000+00:00"
-        );
+        assert_eq!(DateTime::default().to_string(), "1970-01-01T00:00:00.000+00:00");
     }
 
     /// The wire form must be canonical in every position, not only direct
@@ -395,10 +365,7 @@ mod tests {
             .collect();
         assert_eq!(
             items,
-            [
-                "2024-01-01T12:30:45.000+00:00",
-                "2024-01-01T12:30:45.500+05:30"
-            ]
+            ["2024-01-01T12:30:45.000+00:00", "2024-01-01T12:30:45.500+05:30"]
         );
     }
 }

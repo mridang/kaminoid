@@ -13,8 +13,8 @@ package models
 
 // AppendPetNoteRequest is a model class generated from the OpenAPI schema.
 type AppendPetNoteRequest struct {
-	Note   *string `json:"note,omitempty"`
-	Pinned *bool   `json:"pinned,omitempty"`
+	Note *string `json:"note,omitempty"`
+	Pinned *bool `json:"pinned,omitempty"`
 }
 
 // Equal reports whether this AppendPetNoteRequest is value-equal to other.
@@ -62,7 +62,8 @@ func (o AppendPetNoteRequest) WithoutPinned() AppendPetNoteRequest {
 
 // NewAppendPetNoteRequest creates a new AppendPetNoteRequest instance.
 func NewAppendPetNoteRequest() *AppendPetNoteRequest {
-	return &AppendPetNoteRequest{}
+	return &AppendPetNoteRequest{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

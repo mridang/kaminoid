@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.UniqueRosters do
       rosters: "MapSet.t(CrewRoster)"
     }
   end
+
 end

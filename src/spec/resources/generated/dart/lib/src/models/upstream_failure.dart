@@ -15,15 +15,18 @@ class UpstreamFailure {
 
   final String? message;
 
-  const UpstreamFailure({this.code, this.message});
+  const UpstreamFailure({
+    this.code,
+    this.message,
+  });
 
   /// Creates a [UpstreamFailure] from a JSON map.
   factory UpstreamFailure.fromJson(Map<String, dynamic> json) {
     try {
-      return UpstreamFailure(
-        code: decodeAt('code', () => readInt32OrNull(json['code'])),
-        message: decodeAt('message', () => json['message'] as String?),
-      );
+    return UpstreamFailure(
+      code: decodeAt('code', () => readInt32OrNull(json['code'])),
+      message: decodeAt('message', () => json['message'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('UpstreamFailure', e);
     }

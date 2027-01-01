@@ -49,7 +49,8 @@ func (o Measurement) WithoutValue() Measurement {
 
 // NewMeasurement creates a new Measurement instance.
 func NewMeasurement() *Measurement {
-	return &Measurement{}
+	return &Measurement{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

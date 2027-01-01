@@ -17,21 +17,21 @@ defmodule PetstoreClient.Models.Tier do
   """
 
   @typedoc "One of the allowed enum atoms for Tier."
-  @type t :: :small | :medium | :large
+  @type t :: :"small" | :"medium" | :"large"
   @doc """
   The smallest tier.
   """
-  def small, do: :small
+  def small, do: :"small"
 
   @doc """
   The medium tier.
   """
-  def medium, do: :medium
+  def medium, do: :"medium"
 
   @doc """
-  The largest tier. Ends with */ and \#{x} and $x. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds \""" triple quotes.
+  The largest tier. Ends with */ and \#{x} and $x. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.
   """
-  def large, do: :large
+  def large, do: :"large"
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -41,9 +41,9 @@ defmodule PetstoreClient.Models.Tier do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:small), do: "s"
-  def value(:medium), do: "m"
-  def value(:large), do: "l"
+  def value(:"small"), do: "s"
+  def value(:"medium"), do: "m"
+  def value(:"large"), do: "l"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -55,8 +55,8 @@ defmodule PetstoreClient.Models.Tier do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("s"), do: :small
-  def from_value("m"), do: :medium
-  def from_value("l"), do: :large
+  def from_value("s"), do: :"small"
+  def from_value("m"), do: :"medium"
+  def from_value("l"), do: :"large"
   def from_value(value), do: {:error, value}
 end

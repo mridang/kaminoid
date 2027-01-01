@@ -22,8 +22,11 @@ pub struct Department {
 
 impl Department {
     /// Creates a new Department instance with required parameters.
-    pub fn new(name: String) -> Self {
-        Self { name, lead: None }
+    pub fn new(name: String, ) -> Self {
+        Self {
+            name,
+            lead: None,
+        }
     }
 
     /// Returns this value with `name` replaced, every other field kept.

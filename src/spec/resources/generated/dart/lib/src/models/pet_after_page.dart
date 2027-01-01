@@ -23,24 +23,20 @@ class PetAfterPage {
   /// The id of the last pet on this page
   final String? lastId;
 
-  const PetAfterPage({this.data, this.hasMore, this.lastId});
+  const PetAfterPage({
+    this.data,
+    this.hasMore,
+    this.lastId,
+  });
 
   /// Creates a [PetAfterPage] from a JSON map.
   factory PetAfterPage.fromJson(Map<String, dynamic> json) {
     try {
-      return PetAfterPage(
-        data: decodeAt(
-          'data',
-          () => json['data'] != null
-              ? deserializeArray(
-                  json['data'] as List,
-                  (Object? e) => Pet.fromJson(e as Map<String, dynamic>),
-                )
-              : null,
-        ),
-        hasMore: decodeAt('has_more', () => json['has_more'] as bool?),
-        lastId: decodeAt('last_id', () => json['last_id'] as String?),
-      );
+    return PetAfterPage(
+      data: decodeAt('data', () => json['data'] != null ? deserializeArray(json['data'] as List, (Object? e) => Pet.fromJson(e as Map<String, dynamic>)) : null),
+      hasMore: decodeAt('has_more', () => json['has_more'] as bool?),
+      lastId: decodeAt('last_id', () => json['last_id'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PetAfterPage', e);
     }
@@ -97,17 +93,12 @@ class PetAfterPage {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    const DeepCollectionEquality().hash(data),
-    hasMore,
-    lastId,
-  ]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(data), hasMore, lastId]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'PetAfterPage(data: $data, hasMore: $hasMore, lastId: $lastId)';
+  String toString() => 'PetAfterPage(data: $data, hasMore: $hasMore, lastId: $lastId)';
 }

@@ -49,7 +49,8 @@ func (o Wrapper) WithoutInner() Wrapper {
 
 // NewWrapper creates a new Wrapper instance.
 func NewWrapper() *Wrapper {
-	return &Wrapper{}
+	return &Wrapper{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

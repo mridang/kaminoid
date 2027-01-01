@@ -109,7 +109,7 @@ describe Petstore::Client::CallHook do
     )
     Petstore::Client::LoggingCallHook.new(logger).start(call, headers).finish(
       Petstore::Client::CallOutcome.new(status_code: 404, headers: response, error: RuntimeError.new('hidden-value'),
-                                        duration: ISO8601::Duration.new('PT0.25S'), request_body_size: 9)
+                         duration: ISO8601::Duration.new('PT0.25S'), request_body_size: 9)
     )
     out.string
   end

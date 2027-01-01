@@ -17,12 +17,12 @@ defmodule PetstoreClient.Models.QuotaRolesValue do
   """
 
   @typedoc "One of the allowed enum atoms for QuotaRolesValue."
-  @type t :: :admin | :guest
+  @type t :: :"admin" | :"guest"
   @doc "Represents the value \"admin\"."
-  def admin, do: :admin
+  def admin, do: :"admin"
 
   @doc "Represents the value \"guest\"."
-  def guest, do: :guest
+  def guest, do: :"guest"
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -32,8 +32,8 @@ defmodule PetstoreClient.Models.QuotaRolesValue do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:admin), do: "admin"
-  def value(:guest), do: "guest"
+  def value(:"admin"), do: "admin"
+  def value(:"guest"), do: "guest"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -45,7 +45,7 @@ defmodule PetstoreClient.Models.QuotaRolesValue do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("admin"), do: :admin
-  def from_value("guest"), do: :guest
+  def from_value("admin"), do: :"admin"
+  def from_value("guest"), do: :"guest"
   def from_value(value), do: {:error, value}
 end

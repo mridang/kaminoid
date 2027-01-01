@@ -15,22 +15,16 @@ import '../object_serializer.dart';
 class LooseListing {
   final List<Object>? members;
 
-  const LooseListing({this.members});
+  const LooseListing({
+    this.members,
+  });
 
   /// Creates a [LooseListing] from a JSON map.
   factory LooseListing.fromJson(Map<String, dynamic> json) {
     try {
-      return LooseListing(
-        members: decodeAt(
-          'members',
-          () => json['members'] != null
-              ? deserializeArray(
-                  json['members'] as List,
-                  (Object? e) => e as Object,
-                )
-              : null,
-        ),
-      );
+    return LooseListing(
+      members: decodeAt('members', () => json['members'] != null ? deserializeArray(json['members'] as List, (Object? e) => e as Object) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('LooseListing', e);
     }
@@ -50,7 +44,9 @@ class LooseListing {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  LooseListing copyWith({Object? members = copyUnset}) {
+  LooseListing copyWith({
+    Object? members = copyUnset,
+  }) {
     return LooseListing(
       members: copyField<List<Object>>(members, this.members),
     );
@@ -73,8 +69,7 @@ class LooseListing {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([const DeepCollectionEquality().hash(members)]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(members)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

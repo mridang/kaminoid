@@ -14,17 +14,16 @@ use super::ShelfSlot;
 /// PlanShelvesRequest is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct PlanShelvesRequest {
-    #[serde(
-        rename = "slots",
-        serialize_with = "crate::object_serializer::sorted_map::serialize"
-    )]
+    #[serde(rename = "slots", serialize_with = "crate::object_serializer::sorted_map::serialize")]
     pub slots: std::collections::HashMap<String, ShelfSlot>,
 }
 
 impl PlanShelvesRequest {
     /// Creates a new PlanShelvesRequest instance with required parameters.
-    pub fn new(slots: std::collections::HashMap<String, ShelfSlot>) -> Self {
-        Self { slots }
+    pub fn new(slots: std::collections::HashMap<String, ShelfSlot>, ) -> Self {
+        Self {
+            slots,
+        }
     }
 
     /// Returns this value with `slots` replaced, every other field kept.

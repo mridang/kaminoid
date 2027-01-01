@@ -22,8 +22,10 @@ defmodule PetstoreClient.Models.PetHousingUpdate do
   @enforce_keys [
     :kind
   ]
-  defstruct kind: nil,
-            address: PetstoreClient.PatchValue.absent()
+  defstruct [
+    kind: nil,
+    address: PetstoreClient.PatchValue.absent()
+  ]
 
   @doc "Attribute mapping from Elixir field name to JSON key."
   @spec attribute_map() :: %{atom() => String.t()}
@@ -124,7 +126,7 @@ defmodule PetstoreClient.Models.PetHousingUpdate do
   @spec build(map() | list() | nil) :: term()
   def build(data) when not is_map(data) do
     raise PetstoreClient.Errors.SerializationException,
-      message: "Expected a JSON object for PetHousingUpdate, got #{inspect(data)}"
+          message: "Expected a JSON object for PetHousingUpdate, got #{inspect(data)}"
   end
 
   def build(data) do
@@ -142,4 +144,5 @@ defmodule PetstoreClient.Models.PetHousingUpdate do
 
     PetstoreClient.ObjectSerializer.convert_to_type(data, to_string(klass_name))
   end
+
 end

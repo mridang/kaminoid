@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.DossierTag do
       text: "String.t()"
     }
   end
+
 end

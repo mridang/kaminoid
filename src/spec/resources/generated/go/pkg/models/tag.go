@@ -15,7 +15,7 @@ package models
 //
 // Deprecated: This schema is deprecated.
 type Tag struct {
-	Id   *int64  `json:"id,omitempty"`
+	Id *int64 `json:"id,omitempty"`
 	Name *string `json:"name,omitempty"`
 }
 
@@ -64,7 +64,8 @@ func (o Tag) WithoutName() Tag {
 
 // NewTag creates a new Tag instance.
 func NewTag() *Tag {
-	return &Tag{}
+	return &Tag{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

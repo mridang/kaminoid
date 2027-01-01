@@ -34,9 +34,7 @@ impl<'de> serde::Deserialize<'de> for TextEntryTypeEnum {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         match value.as_str() {
             "entry" => Ok(TextEntryTypeEnum::Entry),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum TextEntryTypeEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum TextEntryTypeEnum"))),
         }
     }
 }
@@ -53,8 +51,11 @@ pub struct TextEntry {
 
 impl TextEntry {
     /// Creates a new TextEntry instance with required parameters.
-    pub fn new(r#type: TextEntryTypeEnum, text: String) -> Self {
-        Self { r#type, text }
+    pub fn new(r#type: TextEntryTypeEnum, text: String, ) -> Self {
+        Self {
+            r#type,
+            text,
+        }
     }
 
     /// Returns this value with `r#type` replaced, every other field kept.

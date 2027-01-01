@@ -20,10 +20,10 @@ defmodule PetstoreClient.Models.TrackEntry do
     @moduledoc "Allowed values of TrackEntry.type"
 
     @typedoc "One of the allowed enum atoms for TrackEntry.type."
-    @type t :: :track
+    @type t :: :"track"
 
     @doc "Represents the value \"track\"."
-    def track, do: :track
+    def track, do: :"track"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -33,7 +33,7 @@ defmodule PetstoreClient.Models.TrackEntry do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:track), do: "track"
+    def value(:"track"), do: "track"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -41,7 +41,7 @@ defmodule PetstoreClient.Models.TrackEntry do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("track"), do: :track
+    def from_value("track"), do: :"track"
     def from_value(value), do: {:error, value}
   end
 
@@ -49,10 +49,10 @@ defmodule PetstoreClient.Models.TrackEntry do
     @moduledoc "Allowed values of TrackEntry.medium"
 
     @typedoc "One of the allowed enum atoms for TrackEntry.medium."
-    @type t :: :audio
+    @type t :: :"audio"
 
     @doc "Represents the value \"audio\"."
-    def audio, do: :audio
+    def audio, do: :"audio"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -62,7 +62,7 @@ defmodule PetstoreClient.Models.TrackEntry do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:audio), do: "audio"
+    def value(:"audio"), do: "audio"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -70,7 +70,7 @@ defmodule PetstoreClient.Models.TrackEntry do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("audio"), do: :audio
+    def from_value("audio"), do: :"audio"
     def from_value(value), do: {:error, value}
   end
 
@@ -167,4 +167,5 @@ defmodule PetstoreClient.Models.TrackEntry do
       medium: "Enum<audio=audio>"
     }
   end
+
 end

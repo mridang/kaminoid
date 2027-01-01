@@ -15,10 +15,10 @@ defmodule PetstoreClient.Models.ParcelSeal do
   @type t :: term()
 
   @doc "List of types defined in oneOf (OpenAPI v3)."
-  @spec openapi_one_of() :: [:ParcelSealKeyed | :"map()", ...]
+  @spec openapi_one_of() :: [:"ParcelSealKeyed" | :"map()", ...]
   def openapi_one_of do
     [
-      :ParcelSealKeyed,
+      :"ParcelSealKeyed",
       :"map()"
     ]
   end
@@ -38,10 +38,8 @@ defmodule PetstoreClient.Models.ParcelSeal do
   Wraps a `ParcelSealKeyed` as a `ParcelSeal`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_parcel_seal_keyed(PetstoreClient.Models.ParcelSealKeyed.t()) ::
-          PetstoreClient.Models.ParcelSealKeyed.t()
-  def from_parcel_seal_keyed(%{__struct__: PetstoreClient.Models.ParcelSealKeyed} = value),
-    do: value
+  @spec from_parcel_seal_keyed(PetstoreClient.Models.ParcelSealKeyed.t()) :: PetstoreClient.Models.ParcelSealKeyed.t()
+  def from_parcel_seal_keyed(%{__struct__: PetstoreClient.Models.ParcelSealKeyed} = value), do: value
 
   def from_parcel_seal_keyed(value) do
     raise ArgumentError,
@@ -67,7 +65,7 @@ defmodule PetstoreClient.Models.ParcelSeal do
   # other non-nil value is a wire-shape failure, not a raw Access error.
   def build(data) when not is_map(data) and not is_nil(data) do
     raise PetstoreClient.Errors.SerializationException,
-      message: "Expected a JSON object for ParcelSeal, got #{inspect(data)}"
+          message: "Expected a JSON object for ParcelSeal, got #{inspect(data)}"
   end
 
   def build(data) do
@@ -96,9 +94,9 @@ defmodule PetstoreClient.Models.ParcelSeal do
     # instead of silently building an off-union type.
     unless klass_name in openapi_one_of() do
       raise PetstoreClient.Errors.SerializationException,
-        message:
-          "Discriminator '#{discriminator_value}' for ParcelSeal resolves to " <>
-            "'#{klass_name}', which is not listed in oneOf"
+            message:
+              "Discriminator '#{discriminator_value}' for ParcelSeal resolves to " <>
+                "'#{klass_name}', which is not listed in oneOf"
     end
 
     PetstoreClient.ObjectSerializer.convert_to_type(data, to_string(klass_name))

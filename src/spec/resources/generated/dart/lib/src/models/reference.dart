@@ -77,9 +77,7 @@ class Reference {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize Reference: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize Reference: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is int || v is String || false)) {
@@ -96,17 +94,19 @@ class Reference {
   /// variant, or a `Map<String, dynamic>` for an object variant.
   factory Reference.fromJson(Object? json) {
     try {
-      return Reference(readInt64(json));
+      return Reference(
+        readInt64(json),
+      );
     } catch (_) {}
     try {
-      return Reference(((Object? e) => e as String)(json));
+      return Reference(
+        ((Object? e) => e as String)(json),
+      );
     } catch (_) {}
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException rather than
        returning a silently-empty union that drops the payload. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for Reference',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for Reference');
   }
 
   /// Re-encodes a decoded value to its JSON wire form. Byte values are

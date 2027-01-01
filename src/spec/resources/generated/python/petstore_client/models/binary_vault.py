@@ -9,33 +9,27 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
-
-from pydantic import ConfigDict, Field
-
-from petstore_client._types import ApiModel, Base64Bytes, hash_model
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Base64Bytes
+from typing import Dict
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class BinaryVault(ApiModel):
     """
     BinaryVault
     """
 
-    seal: Optional[Base64Bytes] = Field(
-        default=None,
-        alias="seal",
-        description="A bare byte array; equality compares its contents.",
-    )
-    shards: Optional[List[Base64Bytes]] = Field(
-        default=None,
-        alias="shards",
-        description="A list of byte arrays; equality compares element contents.",
-    )
-    labels: Optional[Dict[str, Base64Bytes]] = Field(
-        default=None,
-        alias="labels",
-        description="A map of byte arrays; equality compares each value's contents.",
-    )
+    seal: Optional[Base64Bytes] = Field(default=None, alias='seal', description="A bare byte array; equality compares its contents.")
+    shards: Optional[List[Base64Bytes]] = Field(default=None, alias='shards', description="A list of byte arrays; equality compares element contents.")
+    labels: Optional[Dict[str, Base64Bytes]] = Field(default=None, alias='labels', description="A map of byte arrays; equality compares each value's contents.")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -50,15 +44,14 @@ class BinaryVault(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 BinaryVaultDict = typing.TypedDict(
-    "BinaryVaultDict",
+    'BinaryVaultDict',
     {
-        "seal": "Optional[Base64Bytes]",
-        "shards": "Optional[List[Base64Bytes]]",
-        "labels": "Optional[Dict[str, Base64Bytes]]",
+        'seal': 'Optional[Base64Bytes]',
+        'shards': 'Optional[List[Base64Bytes]]',
+        'labels': 'Optional[Dict[str, Base64Bytes]]',
     },
     total=False,
 )

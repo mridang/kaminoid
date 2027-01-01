@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,11 +13,13 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** ConflictErrorModel. */
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-    builder = ConflictErrorModel.Builder.class)
+
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = ConflictErrorModel.Builder.class)
 public class ConflictErrorModel {
 
-  /** The {@code reason} property. */
+  /**
+   * The {@code reason} property.
+   */
   @JsonProperty("reason")
   @Nullable
   public final String reason;
@@ -33,7 +34,8 @@ public class ConflictErrorModel {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private ConflictErrorModel(Builder builder) {
     builder.requireNullableProperties();
-    this.reason = builder.reason;
+    this.reason =
+        builder.reason;
   }
 
   /**
@@ -46,8 +48,8 @@ public class ConflictErrorModel {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -83,7 +85,8 @@ public class ConflictErrorModel {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.

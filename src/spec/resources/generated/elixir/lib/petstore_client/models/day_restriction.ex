@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.DayRestriction do
       start_day_of_week: "integer()"
     }
   end
+
 end

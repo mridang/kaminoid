@@ -15,7 +15,9 @@ import 'access_refusal_error.dart';
 class AccessRefusal {
   final AccessRefusalError error;
 
-  const AccessRefusal({required this.error});
+  const AccessRefusal({
+    required this.error,
+  });
 
   /// Creates a [AccessRefusal] from a JSON map.
   factory AccessRefusal.fromJson(Map<String, dynamic> json) {
@@ -28,14 +30,9 @@ class AccessRefusal {
       throw missingField(json, 'error', 'AccessRefusal');
     }
     try {
-      return AccessRefusal(
-        error: decodeAt(
-          'error',
-          () => AccessRefusalError.fromJson(
-            json['error'] as Map<String, dynamic>,
-          ),
-        ),
-      );
+    return AccessRefusal(
+      error: decodeAt('error', () => AccessRefusalError.fromJson(json['error'] as Map<String, dynamic>)),
+    );
     } on TypeError catch (e) {
       throw invalidValue('AccessRefusal', e);
     }
@@ -53,8 +50,12 @@ class AccessRefusal {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  AccessRefusal copyWith({AccessRefusalError? error}) {
-    return AccessRefusal(error: error ?? this.error);
+  AccessRefusal copyWith({
+    AccessRefusalError? error,
+  }) {
+    return AccessRefusal(
+      error: error ?? this.error,
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -64,7 +65,8 @@ class AccessRefusal {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is AccessRefusal && error == other.error;
+    return other is AccessRefusal &&
+        error == other.error;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

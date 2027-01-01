@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,20 +14,27 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** Audit. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Audit.Builder.class)
 public class Audit {
 
-  /** The {@code tags} property. */
+  /**
+   * The {@code tags} property.
+   */
   @JsonProperty("tags")
   @Nullable
   public final List<String> tags;
 
-  /** The {@code score} property. */
+  /**
+   * The {@code score} property.
+   */
   @JsonProperty("score")
   @Nullable
   public final Integer score;
 
-  /** Content media type: application/json */
+  /**
+   * Content media type: application/json
+   */
   @JsonProperty("payload")
   @Nullable
   public final String payload;
@@ -44,11 +50,11 @@ public class Audit {
   private Audit(Builder builder) {
     builder.requireNullableProperties();
     this.tags =
-        builder.tags == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
-    this.score = builder.score;
-    this.payload = builder.payload;
+        builder.tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
+    this.score =
+        builder.score;
+    this.payload =
+        builder.payload;
   }
 
   /**
@@ -61,8 +67,8 @@ public class Audit {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -97,10 +103,7 @@ public class Audit {
      */
     @JsonProperty("tags")
     public Builder tags(@Nullable List<String> tags) {
-      this.tags =
-          tags == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
+      this.tags = tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
       return this;
     }
 
@@ -129,7 +132,8 @@ public class Audit {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -156,15 +160,12 @@ public class Audit {
     if (!(o instanceof Audit other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags)
-        && java.util.Objects.equals(this.score, other.score)
-        && java.util.Objects.equals(this.payload, other.payload);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags) && java.util.Objects.equals(this.score, other.score) && java.util.Objects.equals(this.payload, other.payload);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        com.example.petstore.ObjectSerializer.structuralHashCode(tags), score, payload);
+    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(tags), score, payload);
   }
 
   @Override

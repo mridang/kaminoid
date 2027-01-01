@@ -72,9 +72,7 @@ class LabelOrNote {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize LabelOrNote: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize LabelOrNote: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is String || v is Note || false)) {
@@ -95,9 +93,7 @@ class LabelOrNote {
       return LabelOrNote(((Object? e) => e as String)(json));
     } catch (_) {}
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for LabelOrNote',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for LabelOrNote');
     }
     try {
       return LabelOrNote(Note.fromJson(json));
@@ -106,9 +102,7 @@ class LabelOrNote {
        matched the wire shape. Throw a SerializationException (the same family
        as the discriminator no-match above) so the caller sees a wire-shape
        failure instead of a silently-empty union. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for LabelOrNote',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for LabelOrNote');
   }
 
   /// Value equality on the held variant, element-wise for lists and bytes, so

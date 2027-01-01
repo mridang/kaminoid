@@ -32,7 +32,7 @@ pub struct Boat {
 
 impl Boat {
     /// Creates a new Boat instance with required parameters.
-    pub fn new(registration: String) -> Self {
+    pub fn new(registration: String, ) -> Self {
         Self {
             registration,
             /* Auto-set discriminator from oneOf mapping. */

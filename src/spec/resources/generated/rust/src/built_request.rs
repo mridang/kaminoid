@@ -39,12 +39,7 @@ pub struct BuiltRequest {
 
 impl BuiltRequest {
     /// Creates a request from its four values.
-    pub fn new(
-        method: String,
-        url: String,
-        headers: HashMap<String, String>,
-        body: Option<RequestBody>,
-    ) -> Self {
+    pub fn new(method: String, url: String, headers: HashMap<String, String>, body: Option<RequestBody>) -> Self {
         Self {
             method,
             url,

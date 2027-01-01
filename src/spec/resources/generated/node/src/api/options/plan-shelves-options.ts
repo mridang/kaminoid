@@ -1,5 +1,5 @@
-import type { ShelfSlot } from "../../models/index.js";
-import type { ShelfLabel } from "../../models/index.js";
+import type { ShelfSlot } from '../../models/index.js';
+import type { ShelfLabel } from '../../models/index.js';
 
 /**
  * Options for the planShelves operation.

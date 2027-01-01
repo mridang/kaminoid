@@ -54,10 +54,7 @@ internal static class ClientCredentials
         }
         /* RFC 6749 §2.3.1: form-urlencode the client_id and client_secret
          * separately before joining with ':' and base64-encoding. */
-        string joined =
-            AuthServerClient.FormEncode(clientId)
-            + ":"
-            + AuthServerClient.FormEncode(clientSecret.Expose());
+        string joined = AuthServerClient.FormEncode(clientId) + ":" + AuthServerClient.FormEncode(clientSecret.Expose());
         string credentials = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(joined));
         return new() { ["Authorization"] = "Basic " + credentials };
     }

@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -32,391 +31,364 @@ import javax.annotation.Nullable;
 /**
  * Authenticator for the OAuth2 Device Authorization flow (RFC 8628).
  *
- * <p>Implements {@link HttpAwareAuthenticator} so that the device authorization and token requests
- * use the shared {@link ApiClient} with the same transport configuration (proxy, TLS, timeouts) as
- * regular API calls.
+ * <p>Implements {@link HttpAwareAuthenticator} so that the device authorization
+ * and token requests use the shared {@link ApiClient} with the same transport
+ * configuration (proxy, TLS, timeouts) as regular API calls.
  *
  * <p>Usage:
- *
  * <ol>
- *   <li>Call {@link #requestDeviceAuthorization()} to get the user code and the verification URI
- *   <li>Show both to the user, who approves the request on another device
- *   <li>Call {@link #pollForToken(DeviceAuthorization)}; it returns once the user has approved the
- *       request
- *   <li>Use the authenticator normally — tokens are managed automatically
+ *   <li>Call {@link #requestDeviceAuthorization()} to get the user code and the
+ *       verification URI</li>
+ *   <li>Show both to the user, who approves the request on another device</li>
+ *   <li>Call {@link #pollForToken(DeviceAuthorization)}; it returns once the user
+ *       has approved the request</li>
+ *   <li>Use the authenticator normally — tokens are managed automatically</li>
  * </ol>
  */
-public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator
-    implements HttpAwareAuthenticator {
+public class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator {
 
-  /** The grant type of the device access token request (RFC 8628 section 3.4). */
-  private static final String DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
+    /** The grant type of the device access token request (RFC 8628 section 3.4). */
+    private static final String DEVICE_CODE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
+    /** The polling interval when the server names none (RFC 8628 section 3.2). */
+    private static final long DEFAULT_INTERVAL_SECONDS = 5L;
+    /** The seconds a slow_down answer adds to the interval (RFC 8628 section 3.5). */
+    private static final long SLOW_DOWN_SECONDS = 5L;
 
-  /** The polling interval when the server names none (RFC 8628 section 3.2). */
-  private static final long DEFAULT_INTERVAL_SECONDS = 5L;
+    private final String             host;
+    private final String             clientId;
+    private final String             deviceAuthorizationUrl;
+    private final String             tokenUrl;
+    private final String             refreshUrl;
+    private final List<String>       scopes;
+    private final OAuth2TokenManager tokenManager;
+    private final ObjectMapper       objectMapper = new ObjectMapper();
+    /* The clock the polling waits and the device code expiry are measured with. */
+    private volatile Clock clock = new SystemClock();
 
-  /** The seconds a slow_down answer adds to the interval (RFC 8628 section 3.5). */
-  private static final long SLOW_DOWN_SECONDS = 5L;
+    /**
+     * The answer of the device authorization endpoint (RFC 8628 section 3.2).
+     *
+     * @param deviceCode              the device verification code
+     * @param userCode                the code the user enters at the verification URI
+     * @param verificationUri         the URI the user visits to approve the request
+     * @param verificationUriComplete the verification URI with the user code included, if sent
+     * @param expiresIn               the lifetime of the device code, in seconds
+     * @param interval                the seconds to wait between polls (5 when the server sends none)
+     */
+    public record DeviceAuthorization(
+            String deviceCode,
+            String userCode,
+            String verificationUri,
+            @Nullable String verificationUriComplete,
+            long expiresIn,
+            long interval) {
 
-  private final String host;
-  private final String clientId;
-  private final String deviceAuthorizationUrl;
-  private final String tokenUrl;
-  private final String refreshUrl;
-  private final List<String> scopes;
-  private final OAuth2TokenManager tokenManager;
-  private final ObjectMapper objectMapper = new ObjectMapper();
-  /* The clock the polling waits and the device code expiry are measured with. */
-  private volatile Clock clock = new SystemClock();
+        /** Leaves the device code out, because it is a secret. */
+        @Override
+        public String toString() {
+            return "DeviceAuthorization[deviceCode=***, userCode=" + userCode
+                    + ", verificationUri=" + verificationUri
+                    + ", verificationUriComplete=" + verificationUriComplete
+                    + ", expiresIn=" + expiresIn + ", interval=" + interval + "]";
+        }
+    }
 
-  /**
-   * The answer of the device authorization endpoint (RFC 8628 section 3.2).
-   *
-   * @param deviceCode the device verification code
-   * @param userCode the code the user enters at the verification URI
-   * @param verificationUri the URI the user visits to approve the request
-   * @param verificationUriComplete the verification URI with the user code included, if sent
-   * @param expiresIn the lifetime of the device code, in seconds
-   * @param interval the seconds to wait between polls (5 when the server sends none)
-   */
-  public record DeviceAuthorization(
-      String deviceCode,
-      String userCode,
-      String verificationUri,
-      @Nullable String verificationUriComplete,
-      long expiresIn,
-      long interval) {
+    /**
+     * Create a new device authorization authenticator.
+     *
+     * @param host                   API base URL
+     * @param clientId               OAuth2 client ID
+     * @param deviceAuthorizationUrl device authorization endpoint URL
+     * @param tokenUrl               token endpoint URL
+     * @param scopes                 requested scopes
+     */
+    public OAuth2DeviceAuthorizationAuthenticator(String host, String clientId,
+            String deviceAuthorizationUrl, String tokenUrl, List<String> scopes) {
+        this(host, clientId, deviceAuthorizationUrl, tokenUrl, scopes, null);
+    }
 
-    /** Leaves the device code out, because it is a secret. */
+    /**
+     * Create a new device authorization authenticator with a refresh URL.
+     *
+     * @param host                   API base URL
+     * @param clientId               OAuth2 client ID
+     * @param deviceAuthorizationUrl device authorization endpoint URL
+     * @param tokenUrl               token endpoint URL
+     * @param scopes                 requested scopes
+     * @param refreshUrl             refresh token endpoint URL (falls back to tokenUrl if null)
+     */
+    public OAuth2DeviceAuthorizationAuthenticator(String host, String clientId,
+            String deviceAuthorizationUrl, String tokenUrl, List<String> scopes,
+            @Nullable String refreshUrl) {
+        this.host                   = host;
+        this.clientId               = requireNoControlCharacters("client id", clientId);
+        this.deviceAuthorizationUrl = deviceAuthorizationUrl;
+        this.tokenUrl               = tokenUrl;
+        this.refreshUrl             = refreshUrl != null ? refreshUrl : tokenUrl;
+        this.scopes                 = List.copyOf(scopes);
+        this.tokenManager           = new OAuth2TokenManager();
+    }
+
+    @Override
+    public void setApiClient(ApiClient apiClient) {
+        tokenManager.setApiClient(apiClient);
+        this.clock = apiClient == null ? new SystemClock() : apiClient.clock();
+    }
+
+    /**
+     * Ask the device authorization endpoint for a device code and a user code.
+     * Show the user code and the verification URI to the user, then call
+     * {@link #pollForToken(DeviceAuthorization)}.
+     *
+     * @return the device authorization
+     * @throws OAuth2ServerException when the endpoint answers non-2xx
+     * @throws OAuth2TokenException  when the answer is not a usable device authorization
+     */
+    public DeviceAuthorization requestDeviceAuthorization() {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("client_id", clientId);
+        if (!scopes.isEmpty()) {
+            params.put("scope", String.join(" ", scopes));
+        }
+        String body = tokenManager.postDeviceAuthorization(deviceAuthorizationUrl, params);
+        JsonNode json;
+        try {
+            json = objectMapper.readTree(body);
+        } catch (IOException e) {
+            /* The parser's message is not passed on: it quotes the body. */
+            throw new OAuth2TokenException("Device authorization response is not valid JSON");
+        }
+        if (json == null || !json.isObject()) {
+            throw new OAuth2TokenException("Device authorization response is not a JSON object");
+        }
+        String deviceCode = requiredField(json, "device_code");
+        String userCode = requiredField(json, "user_code");
+        String verificationUri = requiredField(json, "verification_uri");
+        JsonNode completeNode = json.get("verification_uri_complete");
+        String verificationUriComplete =
+                completeNode != null && completeNode.isTextual() && !completeNode.asText().isEmpty()
+                        ? completeNode.asText() : null;
+        long expiresIn = OAuth2TokenManager.parseExpiresIn(json.get("expires_in"));
+        /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
+        Long parsedInterval = OAuth2TokenManager.parseSeconds(json.get("interval"));
+        long interval = parsedInterval == null ? DEFAULT_INTERVAL_SECONDS : parsedInterval;
+        return new DeviceAuthorization(deviceCode, userCode, verificationUri,
+                verificationUriComplete, expiresIn, interval);
+    }
+
+    /**
+     * Poll the token endpoint until the user approves the device authorization.
+     * {@code authorization_pending} keeps polling and {@code slow_down} adds five
+     * seconds to the interval; a success replaces the session.
+     *
+     * @param authorization the device authorization to poll for
+     * @throws OAuth2ServerException when the token endpoint answers with any other error
+     * @throws OAuth2TokenException  when the device code expires before the user approves it
+     */
+    public void pollForToken(DeviceAuthorization authorization) {
+        pollForToken(authorization, null);
+    }
+
+    /**
+     * Poll the token endpoint like {@link #pollForToken(DeviceAuthorization)}, until the caller
+     * cancels the poll with a {@link CancellationToken}. A cancelled poll ends with the same
+     * {@link java.util.concurrent.CancellationException} as a cancelled call, at the latest one
+     * second after the cancel, and sends nothing more.
+     *
+     * @param authorization the device authorization to poll for
+     * @param cancellation the token that cancels the poll, or {@code null} for none
+     * @throws OAuth2ServerException when the token endpoint answers with any other error
+     * @throws OAuth2TokenException  when the device code expires before the user approves it
+     * @throws java.util.concurrent.CancellationException when the poll is cancelled
+     */
+    public void pollForToken(DeviceAuthorization authorization, @Nullable CancellationToken cancellation) {
+        long interval = authorization.interval();
+        long started = clock.nanoTime();
+        while (true) {
+            long elapsed = TimeUnit.NANOSECONDS.toSeconds(clock.nanoTime() - started);
+            if (elapsed + interval > authorization.expiresIn()) {
+                throw new OAuth2TokenException("Device authorization expired before the user approved it");
+            }
+            waitSeconds(interval, cancellation);
+            Map<String, String> params = new LinkedHashMap<>();
+            params.put("grant_type", DEVICE_CODE_GRANT);
+            params.put("client_id", clientId);
+            params.put("device_code", authorization.deviceCode());
+            try {
+                /* RFC 8628 section 3.5: a success replaces the session like a code exchange. */
+                tokenManager.exchange(tokenUrl, params, Collections.emptyMap());
+                return;
+            } catch (OAuth2ServerException e) {
+                if ("authorization_pending".equals(e.getCode())) {
+                    continue;
+                }
+                if ("slow_down".equals(e.getCode())) {
+                    interval += SLOW_DOWN_SECONDS;
+                    continue;
+                }
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * Set fields to add to every token request, refreshes included, such as the {@code audience}
+     * some servers require. A field the grant itself sends keeps its value.
+     *
+     * @param tokenParams the fields by name
+     */
+    public void setTokenParams(Map<String, String> tokenParams) {
+        tokenManager.setTokenParams(tokenParams);
+    }
+
+    /**
+     * Set the function told of every token this authenticator obtains, by a grant or a refresh, so
+     * that it can be saved for a later process. An error it throws fails the call that obtained the
+     * token; the token is kept. It must not call the authenticator.
+     *
+     * @param tokenListener the listener, or {@code null} to remove it
+     */
+    public void setTokenListener(@Nullable java.util.function.Consumer<OAuth2Token> tokenListener) {
+        tokenManager.setTokenListener(tokenListener);
+    }
+
+    /**
+     * Use a token saved earlier, as if the authenticator had obtained it itself. No approval is
+     * needed then.
+     *
+     * @param token the saved token
+     */
+    public void restoreToken(OAuth2Token token) {
+        tokenManager.restoreToken(token);
+    }
+
+    /**
+     * Set the revocation URL (RFC 7009) used when {@link #revokeToken()} is given none. It starts as
+     * the {@code x-revocation-url} of the security scheme.
+     *
+     * @param revocationUrl the revocation endpoint URL, or {@code null} to remove it
+     */
+    public void setRevocationUrl(@Nullable String revocationUrl) {
+        tokenManager.setRevocationUrl(revocationUrl);
+    }
+
+    /**
+     * Revoke the held tokens (RFC 7009) and forget them, for a sign-out: the user must
+     * approve again before the next request. It sends the refresh token, which ends its
+     * access tokens too, or the access token when there is no refresh token.
+     *
+     * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
+     *     then kept
+     * @throws IllegalArgumentException if no revocation URL is set; nothing is sent
+     */
+    public void revokeToken() {
+        revokeToken(null);
+    }
+
+    /**
+     * Revoke the held tokens (RFC 7009) and forget them, for a sign-out: the user must
+     * approve again before the next request. It sends the refresh token, which ends its
+     * access tokens too, or the access token when there is no refresh token.
+     *
+     * @param revocationUrl the revocation endpoint URL, or {@code null} or empty for the one set
+     *     with {@link #setRevocationUrl}
+     * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
+     *     then kept
+     * @throws IllegalArgumentException if no revocation URL is given or set; nothing is sent
+     */
+    public void revokeToken(@Nullable String revocationUrl) {
+        tokenManager.revokeToken(revocationUrl, Map.of("client_id", clientId), Map.of());
+    }
+
+    /**
+     * Drop the cached access token so the next request fetches a new one. The
+     * refresh token is kept, so the new token comes from the refresh grant
+     * when the server issued one.
+     */
+    @Override
+    public void invalidateAccessToken() {
+        tokenManager.invalidateAccessToken();
+    }
+
+    /**
+     * Drop the cached access token only when it is still the refused one. A newer
+     * token that another call has obtained meanwhile is kept.
+     *
+     * @param refusedToken the access token a request was refused with
+     */
+    @Override
+    public void invalidateRefusedToken(String refusedToken) {
+        tokenManager.invalidateRefusedToken(refusedToken);
+    }
+
+    @Override
+    public String getHost() {
+        return host;
+    }
+
+    @Override
+    public Map<String, String> getAuthHeaders() {
+        if (!tokenManager.isExchanged()) {
+            throw new IllegalStateException("Must call pollForToken() before making API requests");
+        }
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("grant_type", "refresh_token");
+        /* An OP that issued no refresh_token leaves none to send: the empty value
+         * makes the manager fail once the access token has expired, with no
+         * request sent. */
+        String refreshToken = tokenManager.getRefreshToken();
+        params.put("refresh_token", refreshToken != null ? refreshToken : "");
+        params.put("client_id", clientId);
+        String token = tokenManager.getAccessToken(refreshUrl, params);
+        return Collections.singletonMap("Authorization", "Bearer " + token);
+    }
+
+    private static String requiredField(JsonNode json, String field) {
+        JsonNode node = json.get(field);
+        if (node == null || !node.isTextual() || node.asText().isEmpty()) {
+            throw new OAuth2TokenException(
+                    "Device authorization response missing or empty " + field + " field");
+        }
+        return node.asText();
+    }
+
+    private void waitSeconds(long seconds, @Nullable CancellationToken cancellation) {
+        try {
+            if (cancellation == null) {
+                clock.sleep(Duration.ofSeconds(seconds));
+                return;
+            }
+            /* One second at a time, so a cancel is seen within a second. */
+            for (long waited = 0; waited < seconds; waited++) {
+                refuseWhenCancelled(cancellation);
+                clock.sleep(Duration.ofSeconds(1));
+            }
+            refuseWhenCancelled(cancellation);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new java.util.concurrent.CancellationException("Polling for the device token was interrupted");
+        }
+    }
+
+    private static void refuseWhenCancelled(CancellationToken cancellation) {
+        if (cancellation.isCancelled()) {
+            throw new java.util.concurrent.CancellationException("The call was cancelled");
+        }
+    }
+
+    /**
+     * Returns a string representation of this authenticator (it holds no
+     * client secret; the tokens are never shown).
+     *
+     * @return a string representation
+     */
     @Override
     public String toString() {
-      return "DeviceAuthorization[deviceCode=***, userCode="
-          + userCode
-          + ", verificationUri="
-          + verificationUri
-          + ", verificationUriComplete="
-          + verificationUriComplete
-          + ", expiresIn="
-          + expiresIn
-          + ", interval="
-          + interval
-          + "]";
+        return getClass().getSimpleName() + "(host=" + host
+                + ", clientId=" + clientId
+                + ", deviceAuthorizationUrl=" + deviceAuthorizationUrl
+                + ", tokenUrl=" + tokenUrl
+                + ", refreshUrl=" + refreshUrl
+                + ", scopes=" + scopes + ")";
     }
-  }
-
-  /**
-   * Create a new device authorization authenticator.
-   *
-   * @param host API base URL
-   * @param clientId OAuth2 client ID
-   * @param deviceAuthorizationUrl device authorization endpoint URL
-   * @param tokenUrl token endpoint URL
-   * @param scopes requested scopes
-   */
-  public OAuth2DeviceAuthorizationAuthenticator(
-      String host,
-      String clientId,
-      String deviceAuthorizationUrl,
-      String tokenUrl,
-      List<String> scopes) {
-    this(host, clientId, deviceAuthorizationUrl, tokenUrl, scopes, null);
-  }
-
-  /**
-   * Create a new device authorization authenticator with a refresh URL.
-   *
-   * @param host API base URL
-   * @param clientId OAuth2 client ID
-   * @param deviceAuthorizationUrl device authorization endpoint URL
-   * @param tokenUrl token endpoint URL
-   * @param scopes requested scopes
-   * @param refreshUrl refresh token endpoint URL (falls back to tokenUrl if null)
-   */
-  public OAuth2DeviceAuthorizationAuthenticator(
-      String host,
-      String clientId,
-      String deviceAuthorizationUrl,
-      String tokenUrl,
-      List<String> scopes,
-      @Nullable String refreshUrl) {
-    this.host = host;
-    this.clientId = requireNoControlCharacters("client id", clientId);
-    this.deviceAuthorizationUrl = deviceAuthorizationUrl;
-    this.tokenUrl = tokenUrl;
-    this.refreshUrl = refreshUrl != null ? refreshUrl : tokenUrl;
-    this.scopes = List.copyOf(scopes);
-    this.tokenManager = new OAuth2TokenManager();
-  }
-
-  @Override
-  public void setApiClient(ApiClient apiClient) {
-    tokenManager.setApiClient(apiClient);
-    this.clock = apiClient == null ? new SystemClock() : apiClient.clock();
-  }
-
-  /**
-   * Ask the device authorization endpoint for a device code and a user code. Show the user code and
-   * the verification URI to the user, then call {@link #pollForToken(DeviceAuthorization)}.
-   *
-   * @return the device authorization
-   * @throws OAuth2ServerException when the endpoint answers non-2xx
-   * @throws OAuth2TokenException when the answer is not a usable device authorization
-   */
-  public DeviceAuthorization requestDeviceAuthorization() {
-    Map<String, String> params = new LinkedHashMap<>();
-    params.put("client_id", clientId);
-    if (!scopes.isEmpty()) {
-      params.put("scope", String.join(" ", scopes));
-    }
-    String body = tokenManager.postDeviceAuthorization(deviceAuthorizationUrl, params);
-    JsonNode json;
-    try {
-      json = objectMapper.readTree(body);
-    } catch (IOException e) {
-      /* The parser's message is not passed on: it quotes the body. */
-      throw new OAuth2TokenException("Device authorization response is not valid JSON");
-    }
-    if (json == null || !json.isObject()) {
-      throw new OAuth2TokenException("Device authorization response is not a JSON object");
-    }
-    String deviceCode = requiredField(json, "device_code");
-    String userCode = requiredField(json, "user_code");
-    String verificationUri = requiredField(json, "verification_uri");
-    JsonNode completeNode = json.get("verification_uri_complete");
-    String verificationUriComplete =
-        completeNode != null && completeNode.isTextual() && !completeNode.asText().isEmpty()
-            ? completeNode.asText()
-            : null;
-    long expiresIn = OAuth2TokenManager.parseExpiresIn(json.get("expires_in"));
-    /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
-    Long parsedInterval = OAuth2TokenManager.parseSeconds(json.get("interval"));
-    long interval = parsedInterval == null ? DEFAULT_INTERVAL_SECONDS : parsedInterval;
-    return new DeviceAuthorization(
-        deviceCode, userCode, verificationUri, verificationUriComplete, expiresIn, interval);
-  }
-
-  /**
-   * Poll the token endpoint until the user approves the device authorization. {@code
-   * authorization_pending} keeps polling and {@code slow_down} adds five seconds to the interval; a
-   * success replaces the session.
-   *
-   * @param authorization the device authorization to poll for
-   * @throws OAuth2ServerException when the token endpoint answers with any other error
-   * @throws OAuth2TokenException when the device code expires before the user approves it
-   */
-  public void pollForToken(DeviceAuthorization authorization) {
-    pollForToken(authorization, null);
-  }
-
-  /**
-   * Poll the token endpoint like {@link #pollForToken(DeviceAuthorization)}, until the caller
-   * cancels the poll with a {@link CancellationToken}. A cancelled poll ends with the same {@link
-   * java.util.concurrent.CancellationException} as a cancelled call, at the latest one second after
-   * the cancel, and sends nothing more.
-   *
-   * @param authorization the device authorization to poll for
-   * @param cancellation the token that cancels the poll, or {@code null} for none
-   * @throws OAuth2ServerException when the token endpoint answers with any other error
-   * @throws OAuth2TokenException when the device code expires before the user approves it
-   * @throws java.util.concurrent.CancellationException when the poll is cancelled
-   */
-  public void pollForToken(
-      DeviceAuthorization authorization, @Nullable CancellationToken cancellation) {
-    long interval = authorization.interval();
-    long started = clock.nanoTime();
-    while (true) {
-      long elapsed = TimeUnit.NANOSECONDS.toSeconds(clock.nanoTime() - started);
-      if (elapsed + interval > authorization.expiresIn()) {
-        throw new OAuth2TokenException("Device authorization expired before the user approved it");
-      }
-      waitSeconds(interval, cancellation);
-      Map<String, String> params = new LinkedHashMap<>();
-      params.put("grant_type", DEVICE_CODE_GRANT);
-      params.put("client_id", clientId);
-      params.put("device_code", authorization.deviceCode());
-      try {
-        /* RFC 8628 section 3.5: a success replaces the session like a code exchange. */
-        tokenManager.exchange(tokenUrl, params, Collections.emptyMap());
-        return;
-      } catch (OAuth2ServerException e) {
-        if ("authorization_pending".equals(e.getCode())) {
-          continue;
-        }
-        if ("slow_down".equals(e.getCode())) {
-          interval += SLOW_DOWN_SECONDS;
-          continue;
-        }
-        throw e;
-      }
-    }
-  }
-
-  /**
-   * Set fields to add to every token request, refreshes included, such as the {@code audience} some
-   * servers require. A field the grant itself sends keeps its value.
-   *
-   * @param tokenParams the fields by name
-   */
-  public void setTokenParams(Map<String, String> tokenParams) {
-    tokenManager.setTokenParams(tokenParams);
-  }
-
-  /**
-   * Set the function told of every token this authenticator obtains, by a grant or a refresh, so
-   * that it can be saved for a later process. An error it throws fails the call that obtained the
-   * token; the token is kept. It must not call the authenticator.
-   *
-   * @param tokenListener the listener, or {@code null} to remove it
-   */
-  public void setTokenListener(@Nullable java.util.function.Consumer<OAuth2Token> tokenListener) {
-    tokenManager.setTokenListener(tokenListener);
-  }
-
-  /**
-   * Use a token saved earlier, as if the authenticator had obtained it itself. No approval is
-   * needed then.
-   *
-   * @param token the saved token
-   */
-  public void restoreToken(OAuth2Token token) {
-    tokenManager.restoreToken(token);
-  }
-
-  /**
-   * Set the revocation URL (RFC 7009) used when {@link #revokeToken()} is given none. It starts as
-   * the {@code x-revocation-url} of the security scheme.
-   *
-   * @param revocationUrl the revocation endpoint URL, or {@code null} to remove it
-   */
-  public void setRevocationUrl(@Nullable String revocationUrl) {
-    tokenManager.setRevocationUrl(revocationUrl);
-  }
-
-  /**
-   * Revoke the held tokens (RFC 7009) and forget them, for a sign-out: the user must approve again
-   * before the next request. It sends the refresh token, which ends its access tokens too, or the
-   * access token when there is no refresh token.
-   *
-   * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
-   *     then kept
-   * @throws IllegalArgumentException if no revocation URL is set; nothing is sent
-   */
-  public void revokeToken() {
-    revokeToken(null);
-  }
-
-  /**
-   * Revoke the held tokens (RFC 7009) and forget them, for a sign-out: the user must approve again
-   * before the next request. It sends the refresh token, which ends its access tokens too, or the
-   * access token when there is no refresh token.
-   *
-   * @param revocationUrl the revocation endpoint URL, or {@code null} or empty for the one set with
-   *     {@link #setRevocationUrl}
-   * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
-   *     then kept
-   * @throws IllegalArgumentException if no revocation URL is given or set; nothing is sent
-   */
-  public void revokeToken(@Nullable String revocationUrl) {
-    tokenManager.revokeToken(revocationUrl, Map.of("client_id", clientId), Map.of());
-  }
-
-  /**
-   * Drop the cached access token so the next request fetches a new one. The refresh token is kept,
-   * so the new token comes from the refresh grant when the server issued one.
-   */
-  @Override
-  public void invalidateAccessToken() {
-    tokenManager.invalidateAccessToken();
-  }
-
-  /**
-   * Drop the cached access token only when it is still the refused one. A newer token that another
-   * call has obtained meanwhile is kept.
-   *
-   * @param refusedToken the access token a request was refused with
-   */
-  @Override
-  public void invalidateRefusedToken(String refusedToken) {
-    tokenManager.invalidateRefusedToken(refusedToken);
-  }
-
-  @Override
-  public String getHost() {
-    return host;
-  }
-
-  @Override
-  public Map<String, String> getAuthHeaders() {
-    if (!tokenManager.isExchanged()) {
-      throw new IllegalStateException("Must call pollForToken() before making API requests");
-    }
-    Map<String, String> params = new LinkedHashMap<>();
-    params.put("grant_type", "refresh_token");
-    /* An OP that issued no refresh_token leaves none to send: the empty value
-     * makes the manager fail once the access token has expired, with no
-     * request sent. */
-    String refreshToken = tokenManager.getRefreshToken();
-    params.put("refresh_token", refreshToken != null ? refreshToken : "");
-    params.put("client_id", clientId);
-    String token = tokenManager.getAccessToken(refreshUrl, params);
-    return Collections.singletonMap("Authorization", "Bearer " + token);
-  }
-
-  private static String requiredField(JsonNode json, String field) {
-    JsonNode node = json.get(field);
-    if (node == null || !node.isTextual() || node.asText().isEmpty()) {
-      throw new OAuth2TokenException(
-          "Device authorization response missing or empty " + field + " field");
-    }
-    return node.asText();
-  }
-
-  private void waitSeconds(long seconds, @Nullable CancellationToken cancellation) {
-    try {
-      if (cancellation == null) {
-        clock.sleep(Duration.ofSeconds(seconds));
-        return;
-      }
-      /* One second at a time, so a cancel is seen within a second. */
-      for (long waited = 0; waited < seconds; waited++) {
-        refuseWhenCancelled(cancellation);
-        clock.sleep(Duration.ofSeconds(1));
-      }
-      refuseWhenCancelled(cancellation);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new java.util.concurrent.CancellationException(
-          "Polling for the device token was interrupted");
-    }
-  }
-
-  private static void refuseWhenCancelled(CancellationToken cancellation) {
-    if (cancellation.isCancelled()) {
-      throw new java.util.concurrent.CancellationException("The call was cancelled");
-    }
-  }
-
-  /**
-   * Returns a string representation of this authenticator (it holds no client secret; the tokens
-   * are never shown).
-   *
-   * @return a string representation
-   */
-  @Override
-  public String toString() {
-    return getClass().getSimpleName()
-        + "(host="
-        + host
-        + ", clientId="
-        + clientId
-        + ", deviceAuthorizationUrl="
-        + deviceAuthorizationUrl
-        + ", tokenUrl="
-        + tokenUrl
-        + ", refreshUrl="
-        + refreshUrl
-        + ", scopes="
-        + scopes
-        + ")";
-  }
 }

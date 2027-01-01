@@ -9,22 +9,25 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Union
-
-from pydantic import ConfigDict, Field
-
-from petstore_client._types import ApiModel, Int64, hash_model
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Int64
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class ParcelList(ApiModel):
     """
     ParcelList
     """
 
-    page_size: Optional[Int64] = Field(default=None, alias="page_size")
-    parcels: Optional[List[ParcelListParcelsItem]] = Field(
-        default=None, alias="parcels"
-    )
+    page_size: Optional[Int64] = Field(default=None, alias='page_size')
+    parcels: Optional[List[ParcelListParcelsItem]] = Field(default=None, alias='parcels')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -39,19 +42,16 @@ class ParcelList(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
-    from petstore_client.models.parcel_list_parcels_item import (
-        ParcelListParcelsItemDict,
-    )
+    from petstore_client.models.parcel_list_parcels_item import ParcelListParcelsItemDict
 
 ParcelListDict = typing.TypedDict(
-    "ParcelListDict",
+    'ParcelListDict',
     {
-        "page_size": "Optional[Int64]",
-        "parcels": "Optional[typing.Sequence[Union[ParcelListParcelsItem, ParcelListParcelsItemDict]]]",
+        'page_size': 'Optional[Int64]',
+        'parcels': 'Optional[typing.Sequence[Union[ParcelListParcelsItem, ParcelListParcelsItemDict]]]',
     },
     total=False,
 )

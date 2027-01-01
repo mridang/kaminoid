@@ -14,7 +14,7 @@
  */
 
 const utf8Encoder = new TextEncoder();
-const utf8Decoder = new TextDecoder("utf-8");
+const utf8Decoder = new TextDecoder('utf-8');
 
 /** The UTF-8 bytes of a string. */
 export function utf8Bytes(text: string): Uint8Array {
@@ -23,9 +23,7 @@ export function utf8Bytes(text: string): Uint8Array {
 
 /** The UTF-8 bytes of a string, compressed with gzip. */
 export async function gzipBytes(text: string): Promise<Uint8Array> {
-  const compressed = new Blob([text])
-    .stream()
-    .pipeThrough(new CompressionStream("gzip"));
+  const compressed = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Uint8Array(await new Response(compressed).arrayBuffer());
 }
 
@@ -75,11 +73,7 @@ export function compareBytes(a: Uint8Array, b: Uint8Array): number {
       return a[i] < b[i] ? -1 : 1;
     }
   }
-  return a.byteLength === b.byteLength
-    ? 0
-    : a.byteLength < b.byteLength
-      ? -1
-      : 1;
+  return a.byteLength === b.byteLength ? 0 : a.byteLength < b.byteLength ? -1 : 1;
 }
 
 /** Characters converted per `String.fromCharCode` call, which keeps the argument list short. */
@@ -87,7 +81,7 @@ const BASE64_CHUNK = 0x8000;
 
 /** RFC 4648 section 4 base64 (standard alphabet, padded) of some bytes. */
 export function base64Encode(bytes: Uint8Array): string {
-  let binary = "";
+  let binary = '';
   for (let i = 0; i < bytes.byteLength; i += BASE64_CHUNK) {
     binary += String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK));
   }
@@ -96,10 +90,7 @@ export function base64Encode(bytes: Uint8Array): string {
 
 /** RFC 4648 section 5 base64url of some bytes, without padding. */
 export function base64UrlEncode(bytes: Uint8Array): string {
-  return base64Encode(bytes)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  return base64Encode(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 /**
@@ -117,6 +108,6 @@ export function base64Decode(text: string): Uint8Array {
 
 /** The bytes of base64url text, with or without padding. */
 export function base64UrlDecode(text: string): Uint8Array {
-  const padded = text.replace(/-/g, "+").replace(/_/g, "/");
-  return base64Decode(padded + "=".repeat((4 - (padded.length % 4)) % 4));
+  const padded = text.replace(/-/g, '+').replace(/_/g, '/');
+  return base64Decode(padded + '='.repeat((4 - (padded.length % 4)) % 4));
 }

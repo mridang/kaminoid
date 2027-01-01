@@ -2,6 +2,9 @@
 
 package options
 
+import (
+)
+
 // ReadPetAsMachineOptions carries the parameters for the ReadPetAsMachine operation.
 type ReadPetAsMachineOptions struct {
 }

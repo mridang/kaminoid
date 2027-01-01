@@ -10,7 +10,6 @@
 import hmac
 from typing import Any, Union
 
-
 class SecretString:
     """A sensitive string, such as a password, an API key or a token (D288).
 
@@ -41,9 +40,7 @@ class SecretString:
         return core_schema.no_info_plain_validator_function(
             read,
             serialization=core_schema.plain_serializer_function_ser_schema(
-                lambda value: value.expose(),
-                return_schema=core_schema.str_schema(),
-                when_used="json",
+                lambda value: value.expose(), return_schema=core_schema.str_schema(), when_used="json"
             ),
         )
 
@@ -54,9 +51,7 @@ class SecretString:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, SecretString):
             return False
-        return hmac.compare_digest(
-            self._value.encode("utf-8"), other._value.encode("utf-8")
-        )
+        return hmac.compare_digest(self._value.encode("utf-8"), other._value.encode("utf-8"))
 
     def __hash__(self) -> int:
         return hash(self._value)
@@ -81,7 +76,6 @@ class SecretString:
 
     def __reduce__(self) -> Any:
         raise TypeError("SecretString cannot be pickled")
-
 
 def plain(credential: Union[str, SecretString]) -> str:
     """Returns the plain text of a credential held as a string or as a ``SecretString``."""

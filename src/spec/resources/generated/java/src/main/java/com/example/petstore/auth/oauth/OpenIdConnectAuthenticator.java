@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -11,15 +10,15 @@
 package com.example.petstore.auth.oauth;
 
 import com.example.petstore.ApiClient;
-import com.example.petstore.ApiHttpResponse;
-import com.example.petstore.Clock;
 import com.example.petstore.SecretString;
-import com.example.petstore.SystemClock;
-import com.example.petstore.auth.BaseAuthenticator;
-import com.example.petstore.auth.HttpAwareAuthenticator;
 import com.example.petstore.errors.ApiException;
 import com.example.petstore.errors.OAuth2TokenException;
+import com.example.petstore.ApiHttpResponse;
+import com.example.petstore.Clock;
+import com.example.petstore.SystemClock;
 import com.example.petstore.errors.SerializationException;
+import com.example.petstore.auth.BaseAuthenticator;
+import com.example.petstore.auth.HttpAwareAuthenticator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -39,569 +38,532 @@ import javax.annotation.Nullable;
 /**
  * Authenticator for OpenID Connect.
  *
- * <p>Fetches the OIDC discovery document to discover the authorization and token endpoints, then
- * delegates to an {@link OAuth2AuthorizationCodeAuthenticator}.
+ * <p>Fetches the OIDC discovery document to discover the authorization and
+ * token endpoints, then delegates to an {@link OAuth2AuthorizationCodeAuthenticator}.
  *
- * <p>Each authorization URL carries a fresh {@code nonce}. The code exchange validates the claims
- * of the {@code id_token} in the token response: the nonce of the authorization URL, the discovered
- * issuer, the client id in the audience and an expiry that has not passed (60 seconds of clock skew
- * are allowed). The signature of the id_token is not verified.
+ * <p>Each authorization URL carries a fresh {@code nonce}. The code exchange
+ * validates the claims of the {@code id_token} in the token response: the
+ * nonce of the authorization URL, the discovered issuer, the client id in the
+ * audience and an expiry that has not passed (60 seconds of clock skew are
+ * allowed). The signature of the id_token is not verified.
  *
- * <p>Implements {@link HttpAwareAuthenticator} so that both the discovery request and subsequent
- * token exchange requests use the shared {@link ApiClient} with the same transport configuration
- * (proxy, TLS, timeouts) as regular API calls.
+ * <p>Implements {@link HttpAwareAuthenticator} so that both the discovery
+ * request and subsequent token exchange requests use the shared
+ * {@link ApiClient} with the same transport configuration (proxy, TLS,
+ * timeouts) as regular API calls.
  */
-public class OpenIdConnectAuthenticator extends BaseAuthenticator
-    implements HttpAwareAuthenticator {
+public class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareAuthenticator {
 
-  private static final Pattern MAX_AGE_PATTERN =
-      Pattern.compile("max-age=(\\d+)", Pattern.CASE_INSENSITIVE);
-  private static final long DEFAULT_MAX_AGE_SECONDS = 86400L;
+    private static final Pattern MAX_AGE_PATTERN =
+            Pattern.compile("max-age=(\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final long DEFAULT_MAX_AGE_SECONDS = 86400L;
+    /** Ceiling applied to a server-supplied max-age (one year), so an absurd
+     * lifetime cannot overflow the expiry arithmetic. */
+    private static final long MAX_MAX_AGE_SECONDS = 31_536_000L;
+    /** Clock skew allowed when checking the expiry of an id_token. */
+    private static final long ID_TOKEN_CLOCK_SKEW_SECONDS = 60L;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
-  /**
-   * Ceiling applied to a server-supplied max-age (one year), so an absurd lifetime cannot overflow
-   * the expiry arithmetic.
-   */
-  private static final long MAX_MAX_AGE_SECONDS = 31_536_000L;
+    private final String       host;
+    private final String       openIdConnectUrl;
+    private final String       clientId;
+    private final SecretString       clientSecret;
+    private final String       redirectUri;
+    private final List<String> scopes;
+    @Nullable private ApiClient apiClient;
+    /** The clock discovery expiry and the id_token expiry are measured with. */
+    private volatile Clock clock = new SystemClock();
+    @Nullable private OAuth2AuthorizationCodeAuthenticator delegate;
+    /** The session of the user, which outlives every delegate. */
+    private final OAuth2TokenManager tokenManager = new OAuth2TokenManager();
+    @Nullable private String discoveredEndpoints;
+    private Instant discoveryExpiry = Instant.EPOCH;
+    /** The issuer named by the last discovery document, or null before the first. */
+    @Nullable private String discoveredIssuer;
+    /** The nonce of the last authorization URL built, until the code exchange uses it. */
+    private final AtomicReference<String> pendingNonce = new AtomicReference<>();
+    /* Held across the discovery GET, so a parked virtual thread is not pinned to a carrier. */
+    private final ReentrantLock lock = new ReentrantLock();
 
-  /** Clock skew allowed when checking the expiry of an id_token. */
-  private static final long ID_TOKEN_CLOCK_SKEW_SECONDS = 60L;
+    /**
+     * Create a new OpenID Connect authenticator from a client secret held as a {@link SecretString}.
+     *
+     * @param host             API base URL
+     * @param openIdConnectUrl OIDC discovery document URL
+     * @param clientId         OAuth2 client ID
+     * @param clientSecret     OAuth2 client secret
+     * @param redirectUri      redirect URI registered with the provider
+     * @param scopes           requested scopes
+     */
+    public OpenIdConnectAuthenticator(String host, String openIdConnectUrl,
+            String clientId, SecretString clientSecret, String redirectUri, List<String> scopes) {
+        this(host, openIdConnectUrl, clientId, clientSecret.expose(), redirectUri, scopes);
+    }
 
-  private static final SecureRandom RANDOM = new SecureRandom();
-
-  private final String host;
-  private final String openIdConnectUrl;
-  private final String clientId;
-  private final SecretString clientSecret;
-  private final String redirectUri;
-  private final List<String> scopes;
-  @Nullable private ApiClient apiClient;
-
-  /** The clock discovery expiry and the id_token expiry are measured with. */
-  private volatile Clock clock = new SystemClock();
-
-  @Nullable private OAuth2AuthorizationCodeAuthenticator delegate;
-
-  /** The session of the user, which outlives every delegate. */
-  private final OAuth2TokenManager tokenManager = new OAuth2TokenManager();
-
-  @Nullable private String discoveredEndpoints;
-  private Instant discoveryExpiry = Instant.EPOCH;
-
-  /** The issuer named by the last discovery document, or null before the first. */
-  @Nullable private String discoveredIssuer;
-
-  /** The nonce of the last authorization URL built, until the code exchange uses it. */
-  private final AtomicReference<String> pendingNonce = new AtomicReference<>();
-
-  /* Held across the discovery GET, so a parked virtual thread is not pinned to a carrier. */
-  private final ReentrantLock lock = new ReentrantLock();
-
-  /**
-   * Create a new OpenID Connect authenticator from a client secret held as a {@link SecretString}.
-   *
-   * @param host API base URL
-   * @param openIdConnectUrl OIDC discovery document URL
-   * @param clientId OAuth2 client ID
-   * @param clientSecret OAuth2 client secret
-   * @param redirectUri redirect URI registered with the provider
-   * @param scopes requested scopes
-   */
-  public OpenIdConnectAuthenticator(
-      String host,
-      String openIdConnectUrl,
-      String clientId,
-      SecretString clientSecret,
-      String redirectUri,
-      List<String> scopes) {
-    this(host, openIdConnectUrl, clientId, clientSecret.expose(), redirectUri, scopes);
-  }
-
-  /**
-   * Create a new OpenID Connect authenticator.
-   *
-   * @param host API base URL
-   * @param openIdConnectUrl OIDC discovery document URL
-   * @param clientId OAuth2 client ID
-   * @param clientSecret OAuth2 client secret
-   * @param redirectUri redirect URI registered with the provider
-   * @param scopes requested scopes
-   */
-  public OpenIdConnectAuthenticator(
-      String host,
-      String openIdConnectUrl,
-      String clientId,
-      String clientSecret,
-      String redirectUri,
-      List<String> scopes) {
-    this.host = host;
-    this.openIdConnectUrl = openIdConnectUrl;
-    this.clientId = requireNoControlCharacters("client id", clientId);
-    this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
-    this.redirectUri = redirectUri;
-    /* OpenID Connect Core 3.1.2.1: the scope parameter must contain "openid". */
-    this.scopes =
-        java.util.stream.Stream.concat(
+    /**
+     * Create a new OpenID Connect authenticator.
+     *
+     * @param host              API base URL
+     * @param openIdConnectUrl  OIDC discovery document URL
+     * @param clientId          OAuth2 client ID
+     * @param clientSecret      OAuth2 client secret
+     * @param redirectUri       redirect URI registered with the provider
+     * @param scopes            requested scopes
+     */
+    public OpenIdConnectAuthenticator(String host, String openIdConnectUrl,
+            String clientId, String clientSecret, String redirectUri, List<String> scopes) {
+        this.host             = host;
+        this.openIdConnectUrl = openIdConnectUrl;
+        this.clientId         = requireNoControlCharacters("client id", clientId);
+        this.clientSecret     = new SecretString(requireNoControlCharacters("client secret", clientSecret));
+        this.redirectUri      = redirectUri;
+        /* OpenID Connect Core 3.1.2.1: the scope parameter must contain "openid". */
+        this.scopes           = java.util.stream.Stream.concat(
                 java.util.stream.Stream.of("openid"),
                 scopes.stream().filter(s -> !"openid".equals(s)))
-            .collect(
-                java.util.stream.Collectors.collectingAndThen(
-                    java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList));
-  }
-
-  @Override
-  public void setApiClient(ApiClient apiClient) {
-    lock.lock();
-    try {
-      this.apiClient = apiClient;
-      this.clock = apiClient == null ? new SystemClock() : apiClient.clock();
-      tokenManager.setApiClient(apiClient);
-    } finally {
-      lock.unlock();
+                .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList));
     }
-  }
 
-  private OAuth2AuthorizationCodeAuthenticator getDelegate() {
-    lock.lock();
-    try {
-      if (delegate != null && clock.instant().isBefore(discoveryExpiry)) {
-        return delegate;
-      }
-      if (apiClient == null) {
-        throw new IllegalStateException(
-            "ApiClient has not been injected. "
-                + "Ensure the Client constructor calls setApiClient() "
-                + "on HttpAwareAuthenticator before making API requests.");
-      }
-      /* Discovery is an HTTP call like any other: a transport failure
-       * propagates unchanged as NetworkException / NetworkTimeoutException. */
-      if (!isSecureOrLoopback(openIdConnectUrl)) {
-        throw new IllegalArgumentException("OIDC discovery URL must use https");
-      }
-      Map<String, String> headers = new HashMap<>();
-      headers.put("Accept", "application/json");
-      /* The identity provider is a different origin: the transport's default
-       * headers, which may hold the API credentials, stay off this request. */
-      ApiHttpResponse response =
-          apiClient.sendRequest("GET", openIdConnectUrl, headers, null, false, true);
-      /* Guard the HTTP status before parsing: a 5xx/4xx discovery
-       * response is typically an HTML/text error page, which would
-       * otherwise surface as a confusing "invalid JSON" error instead
-       * of the real "discovery failed" condition. */
-      if (response.statusCode() < 200 || response.statusCode() >= 300) {
-        throw ApiException.fromResponse(
-            "GET", openIdConnectUrl, response.statusCode(), response.headers(), response.body());
-      }
-      JsonNode discovery;
-      try {
-        discovery = new ObjectMapper().readTree(response.body());
-      } catch (IOException e) {
-        /* Neither the parser's message nor the exception is passed on: Jackson quotes the
-         * offending text of the document. */
-        throw new SerializationException("OIDC discovery document is not valid JSON");
-      }
-      if (discovery == null || !discovery.isObject()) {
-        throw new SerializationException("OIDC discovery document is not a JSON object");
-      }
-      String authorizationEndpoint = requireEndpoint(discovery, "authorization_endpoint");
-      String tokenEndpoint = requireEndpoint(discovery, "token_endpoint");
-      String issuer = requireMatchingIssuer(discovery);
-      requireSecureEndpoint(authorizationEndpoint, "authorization_endpoint");
-      requireSecureEndpoint(tokenEndpoint, "token_endpoint");
-      /* The session (tokens and the exchanged flag) lives in the token
-       * manager, which outlives discovery: a document that names the same
-       * endpoints keeps the delegate, and one that names new endpoints gets
-       * a delegate built around the previous token manager, so a refresh of
-       * the discovery cache never discards the code exchange. */
-      String endpoints = authorizationEndpoint + "\n" + tokenEndpoint;
-      OAuth2AuthorizationCodeAuthenticator current = delegate;
-      if (current == null) {
-        current =
-            new OAuth2AuthorizationCodeAuthenticator(
-                host,
-                clientId,
-                clientSecret.expose(),
-                authorizationEndpoint,
-                tokenEndpoint,
-                redirectUri,
-                scopes,
-                tokenManager);
-      } else if (!endpoints.equals(discoveredEndpoints)) {
-        OAuth2AuthorizationCodeAuthenticator previous = current;
-        current =
-            new OAuth2AuthorizationCodeAuthenticator(
-                host,
-                clientId,
-                clientSecret.expose(),
-                authorizationEndpoint,
-                tokenEndpoint,
-                redirectUri,
-                scopes,
-                tokenManager);
-        /* A PKCE verifier issued with an authorization URL must still be
-         * there when the code comes back after a rediscovery. */
-        current.adoptPkceVerifierFrom(previous);
-      }
-      delegate = current;
-      discoveredEndpoints = endpoints;
-      discoveredIssuer = issuer;
-      current.setApiClient(apiClient);
-      discoveryExpiry = clock.instant().plusSeconds(parseMaxAge(response.headers()));
-      return current;
-    } finally {
-      lock.unlock();
-    }
-  }
-
-  /**
-   * Extract a required endpoint URL from the discovery document, validating that it is present and
-   * non-empty.
-   *
-   * @param discovery the parsed discovery document
-   * @param field the discovery field name (e.g. {@code token_endpoint})
-   * @return the endpoint URL
-   * @throws SerializationException if the field is absent, null, not a string, or empty
-   */
-  private static String requireEndpoint(JsonNode discovery, String field) {
-    JsonNode node = discovery.get(field);
-    if (node == null || node.isNull()) {
-      throw new SerializationException("OIDC discovery document is missing '" + field + "'");
-    }
-    if (!node.isTextual()) {
-      throw new SerializationException("OIDC discovery document field is not a string: " + field);
-    }
-    String value = node.asText();
-    if (value.isEmpty()) {
-      throw new SerializationException("OIDC discovery document is missing '" + field + "'");
-    }
-    return value;
-  }
-
-  /**
-   * Reject a discovered endpoint that would carry the client secret, the code or a token in clear
-   * text: it must be https, or http on a loopback host.
-   */
-  private static void requireSecureEndpoint(String endpoint, String field) {
-    if (!isSecureOrLoopback(endpoint)) {
-      throw new SerializationException(
-          "OIDC discovery document '" + field + "' must be an https URL");
-    }
-  }
-
-  /**
-   * Reject a discovery document whose {@code issuer} differs from the discovery URL without its
-   * {@code /.well-known/openid-configuration} suffix (OpenID Connect Discovery 4.3), compared
-   * without a trailing slash. A document without an issuer is rejected too, since the issuer is
-   * required; a discovery URL of another shape has no issuer to compare.
-   *
-   * @return the issuer the document names
-   */
-  private String requireMatchingIssuer(JsonNode discovery) {
-    JsonNode issuer = discovery.get("issuer");
-    String suffix = "/.well-known/openid-configuration";
-    String expected =
-        openIdConnectUrl.endsWith(suffix)
-            ? openIdConnectUrl.substring(0, openIdConnectUrl.length() - suffix.length())
-            : null;
-    if (issuer == null
-        || !issuer.isTextual()
-        || (expected != null
-            && !stripTrailingSlash(issuer.asText()).equals(stripTrailingSlash(expected)))) {
-      throw new SerializationException(
-          "OIDC discovery document issuer does not match the discovery URL");
-    }
-    return issuer.asText();
-  }
-
-  private static String stripTrailingSlash(String url) {
-    return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
-  }
-
-  /**
-   * The hosts clear text is allowed to: {@code localhost}, the addresses of {@code 127.0.0.0/8} and
-   * {@code ::1}. The whole host is matched, so a public name such as {@code 127.example.com} is not
-   * one of them.
-   */
-  private static final Pattern LOOPBACK_HOST =
-      Pattern.compile(
-          "localhost|127(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}|\\[::1]",
-          Pattern.CASE_INSENSITIVE);
-
-  /** An https URL, or an http URL whose host is a loopback address (RFC 8252 section 8.3). */
-  private static boolean isSecureOrLoopback(String url) {
-    try {
-      java.net.URI uri = java.net.URI.create(url);
-      String scheme = uri.getScheme();
-      if ("https".equalsIgnoreCase(scheme)) {
-        return true;
-      }
-      String host = uri.getHost();
-      return "http".equalsIgnoreCase(scheme)
-          && host != null
-          && LOOPBACK_HOST.matcher(host).matches();
-    } catch (IllegalArgumentException invalid) {
-      return false;
-    }
-  }
-
-  /**
-   * Parse {@code Cache-Control: max-age=<seconds>} from response headers.
-   *
-   * @param headers the response headers
-   * @return the parsed max-age in seconds, or 86400 (RFC 8414 default) if the header is absent or
-   *     does not contain a {@code max-age} directive; a larger value is clamped to one year
-   */
-  private static long parseMaxAge(ApiHttpResponse.ResponseHeaders headers) {
-    String cacheControl = headers.firstValue("Cache-Control").orElse(null);
-    if (cacheControl != null) {
-      Matcher matcher = MAX_AGE_PATTERN.matcher(cacheControl);
-      if (matcher.find()) {
+    @Override
+    public void setApiClient(ApiClient apiClient) {
+        lock.lock();
         try {
-          return Math.min(Long.parseLong(matcher.group(1)), MAX_MAX_AGE_SECONDS);
-        } catch (NumberFormatException overflow) {
-          /* The pattern matched only digits, so the value is beyond the ceiling. */
-          return MAX_MAX_AGE_SECONDS;
+            this.apiClient = apiClient;
+            this.clock = apiClient == null ? new SystemClock() : apiClient.clock();
+            tokenManager.setApiClient(apiClient);
+        } finally {
+            lock.unlock();
         }
-      }
     }
-    return DEFAULT_MAX_AGE_SECONDS;
-  }
 
-  /**
-   * Build the authorization URL using the discovered authorization endpoint.
-   *
-   * @param state CSRF state parameter
-   * @return the authorization URL
-   */
-  public String buildAuthorizationUrl(@Nullable String state) {
-    String url = getDelegate().buildAuthorizationUrl(state);
-    /* OpenID Connect Core 3.1.2.1: a fresh nonce binds the id_token to
-     * this request; the exchange checks it once. */
-    String nonce = newNonce();
-    pendingNonce.set(nonce);
-    return url + "&nonce=" + nonce;
-  }
-
-  /**
-   * Exchange an authorization code for tokens using the discovered token endpoint.
-   *
-   * @param code the authorization code from the callback
-   */
-  public void exchangeCode(String code) {
-    OAuth2AuthorizationCodeAuthenticator current = getDelegate();
-    String nonce = pendingNonce.getAndSet(null);
-    String issuer;
-    lock.lock();
-    try {
-      issuer = discoveredIssuer;
-    } finally {
-      lock.unlock();
-    }
-    current.exchangeCode(code, idToken -> validateIdToken(idToken, nonce, issuer));
-  }
-
-  /**
-   * Validate the claims of the id_token of a code exchange (OpenID Connect Core 3.1.3.7): the nonce
-   * of the authorization URL when one was sent, the discovered issuer, the client id in the
-   * audience and the expiry. A response without an id_token is not checked. The payload is decoded
-   * without verifying the signature.
-   *
-   * @throws OAuth2TokenException when a claim does not hold
-   */
-  private void validateIdToken(
-      @Nullable String idToken, @Nullable String nonce, @Nullable String issuer) {
-    if (idToken == null) {
-      return;
-    }
-    JsonNode claims = decodeIdToken(idToken);
-    if (nonce != null) {
-      JsonNode claim = claims.get("nonce");
-      if (claim == null || !claim.isTextual() || !nonce.equals(claim.asText())) {
-        throw new OAuth2TokenException(
-            "The id_token nonce does not match the authorization request");
-      }
-    }
-    JsonNode iss = claims.get("iss");
-    if (issuer == null || iss == null || !iss.isTextual() || !issuer.equals(iss.asText())) {
-      throw new OAuth2TokenException("The id_token issuer does not match the discovered issuer");
-    }
-    if (!audienceContains(claims.get("aud"), clientId)) {
-      throw new OAuth2TokenException("The id_token audience does not contain the client id");
-    }
-    JsonNode exp = claims.get("exp");
-    if (exp == null || !exp.isNumber()) {
-      throw new OAuth2TokenException("The id_token is malformed");
-    }
-    if (clock.instant().getEpochSecond() >= exp.asDouble() + ID_TOKEN_CLOCK_SKEW_SECONDS) {
-      throw new OAuth2TokenException("The id_token has expired");
-    }
-  }
-
-  /** The claims of a compact JWS: the second segment, base64url-decoded JSON. */
-  private static JsonNode decodeIdToken(String idToken) {
-    String[] parts = idToken.split("\\.", -1);
-    if (parts.length != 3) {
-      throw new OAuth2TokenException("The id_token is malformed");
-    }
-    try {
-      JsonNode claims =
-          new ObjectMapper()
-              .readTree(
-                  new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8));
-      if (claims == null || !claims.isObject()) {
-        throw new OAuth2TokenException("The id_token is malformed");
-      }
-      return claims;
-    } catch (IOException | IllegalArgumentException e) {
-      throw new OAuth2TokenException("The id_token is malformed");
-    }
-  }
-
-  private static boolean audienceContains(@Nullable JsonNode aud, String clientId) {
-    if (aud == null) {
-      return false;
-    }
-    if (aud.isTextual()) {
-      return clientId.equals(aud.asText());
-    }
-    if (aud.isArray()) {
-      for (JsonNode entry : aud) {
-        if (entry.isTextual() && clientId.equals(entry.asText())) {
-          return true;
+    private OAuth2AuthorizationCodeAuthenticator getDelegate() {
+        lock.lock();
+        try {
+            if (delegate != null && clock.instant().isBefore(discoveryExpiry)) {
+                return delegate;
+            }
+            if (apiClient == null) {
+                throw new IllegalStateException(
+                        "ApiClient has not been injected. "
+                                + "Ensure the Client constructor calls setApiClient() "
+                                + "on HttpAwareAuthenticator before making API requests.");
+            }
+            /* Discovery is an HTTP call like any other: a transport failure
+             * propagates unchanged as NetworkException / NetworkTimeoutException. */
+            if (!isSecureOrLoopback(openIdConnectUrl)) {
+                throw new IllegalArgumentException("OIDC discovery URL must use https");
+            }
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Accept", "application/json");
+            /* The identity provider is a different origin: the transport's default
+             * headers, which may hold the API credentials, stay off this request. */
+            ApiHttpResponse response = apiClient.sendRequest(
+                    "GET", openIdConnectUrl, headers, null, false, true);
+            /* Guard the HTTP status before parsing: a 5xx/4xx discovery
+             * response is typically an HTML/text error page, which would
+             * otherwise surface as a confusing "invalid JSON" error instead
+             * of the real "discovery failed" condition. */
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw ApiException.fromResponse(
+                        "GET", openIdConnectUrl, response.statusCode(), response.headers(), response.body());
+            }
+            JsonNode discovery;
+            try {
+                discovery = new ObjectMapper().readTree(response.body());
+            } catch (IOException e) {
+                /* Neither the parser's message nor the exception is passed on: Jackson quotes the
+                 * offending text of the document. */
+                throw new SerializationException("OIDC discovery document is not valid JSON");
+            }
+            if (discovery == null || !discovery.isObject()) {
+                throw new SerializationException(
+                        "OIDC discovery document is not a JSON object");
+            }
+            String authorizationEndpoint = requireEndpoint(discovery, "authorization_endpoint");
+            String tokenEndpoint         = requireEndpoint(discovery, "token_endpoint");
+            String issuer = requireMatchingIssuer(discovery);
+            requireSecureEndpoint(authorizationEndpoint, "authorization_endpoint");
+            requireSecureEndpoint(tokenEndpoint, "token_endpoint");
+            /* The session (tokens and the exchanged flag) lives in the token
+             * manager, which outlives discovery: a document that names the same
+             * endpoints keeps the delegate, and one that names new endpoints gets
+             * a delegate built around the previous token manager, so a refresh of
+             * the discovery cache never discards the code exchange. */
+            String endpoints = authorizationEndpoint + "\n" + tokenEndpoint;
+            OAuth2AuthorizationCodeAuthenticator current = delegate;
+            if (current == null) {
+                current = new OAuth2AuthorizationCodeAuthenticator(
+                        host, clientId, clientSecret.expose(), authorizationEndpoint,
+                        tokenEndpoint, redirectUri, scopes, tokenManager);
+            } else if (!endpoints.equals(discoveredEndpoints)) {
+                OAuth2AuthorizationCodeAuthenticator previous = current;
+                current = new OAuth2AuthorizationCodeAuthenticator(
+                        host, clientId, clientSecret.expose(), authorizationEndpoint,
+                        tokenEndpoint, redirectUri, scopes, tokenManager);
+                /* A PKCE verifier issued with an authorization URL must still be
+                 * there when the code comes back after a rediscovery. */
+                current.adoptPkceVerifierFrom(previous);
+            }
+            delegate = current;
+            discoveredEndpoints = endpoints;
+            discoveredIssuer = issuer;
+            current.setApiClient(apiClient);
+            discoveryExpiry = clock.instant().plusSeconds(parseMaxAge(response.headers()));
+            return current;
+        } finally {
+            lock.unlock();
         }
-      }
     }
-    return false;
-  }
 
-  /** A fresh nonce: 32 random bytes as unpadded base64url, 43 characters. */
-  private static String newNonce() {
-    byte[] bytes = new byte[32];
-    RANDOM.nextBytes(bytes);
-    return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-  }
+    /**
+     * Extract a required endpoint URL from the discovery document, validating
+     * that it is present and non-empty.
+     *
+     * @param discovery the parsed discovery document
+     * @param field     the discovery field name (e.g. {@code token_endpoint})
+     * @return the endpoint URL
+     * @throws SerializationException if the field is absent, null, not a
+     *         string, or empty
+     */
+    private static String requireEndpoint(JsonNode discovery, String field) {
+        JsonNode node = discovery.get(field);
+        if (node == null || node.isNull()) {
+            throw new SerializationException(
+                    "OIDC discovery document is missing '" + field + "'");
+        }
+        if (!node.isTextual()) {
+            throw new SerializationException(
+                    "OIDC discovery document field is not a string: " + field);
+        }
+        String value = node.asText();
+        if (value.isEmpty()) {
+            throw new SerializationException(
+                    "OIDC discovery document is missing '" + field + "'");
+        }
+        return value;
+    }
 
-  /**
-   * Set fields to add to every token request, refreshes included, such as the {@code audience} some
-   * servers require. A field the grant itself sends keeps its value.
-   *
-   * @param tokenParams the fields by name
-   */
-  public void setTokenParams(Map<String, String> tokenParams) {
-    tokenManager.setTokenParams(tokenParams);
-  }
+    /**
+     * Reject a discovered endpoint that would carry the client secret, the code or a token in
+     * clear text: it must be https, or http on a loopback host.
+     */
+    private static void requireSecureEndpoint(String endpoint, String field) {
+        if (!isSecureOrLoopback(endpoint)) {
+            throw new SerializationException(
+                    "OIDC discovery document '" + field + "' must be an https URL");
+        }
+    }
 
-  /**
-   * Set the function told of every token this authenticator obtains, by a grant or a refresh, so
-   * that it can be saved for a later process. An error it throws fails the call that obtained the
-   * token; the token is kept. It must not call the authenticator.
-   *
-   * @param tokenListener the listener, or {@code null} to remove it
-   */
-  public void setTokenListener(@Nullable java.util.function.Consumer<OAuth2Token> tokenListener) {
-    tokenManager.setTokenListener(tokenListener);
-  }
+    /**
+     * Reject a discovery document whose {@code issuer} differs from the
+     * discovery URL without its {@code /.well-known/openid-configuration}
+     * suffix (OpenID Connect Discovery 4.3), compared without a trailing slash.
+     * A document without an issuer is rejected too, since the issuer is
+     * required; a discovery URL of another shape has no issuer to compare.
+     *
+     * @return the issuer the document names
+     */
+    private String requireMatchingIssuer(JsonNode discovery) {
+        JsonNode issuer = discovery.get("issuer");
+        String suffix = "/.well-known/openid-configuration";
+        String expected =
+                openIdConnectUrl.endsWith(suffix)
+                        ? openIdConnectUrl.substring(0, openIdConnectUrl.length() - suffix.length())
+                        : null;
+        if (issuer == null
+                || !issuer.isTextual()
+                || (expected != null
+                        && !stripTrailingSlash(issuer.asText()).equals(stripTrailingSlash(expected)))) {
+            throw new SerializationException(
+                    "OIDC discovery document issuer does not match the discovery URL");
+        }
+        return issuer.asText();
+    }
 
-  /**
-   * Use a token saved earlier, as if the authenticator had obtained it itself. No code exchange is
-   * needed then.
-   *
-   * @param token the saved token
-   */
-  public void restoreToken(OAuth2Token token) {
-    tokenManager.restoreToken(token);
-  }
+    private static String stripTrailingSlash(String url) {
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
 
-  /**
-   * Set the revocation URL (RFC 7009) used when {@link #revokeToken()} is given none. It starts as
-   * the {@code x-revocation-url} of the security scheme.
-   *
-   * @param revocationUrl the revocation endpoint URL, or {@code null} to remove it
-   */
-  public void setRevocationUrl(@Nullable String revocationUrl) {
-    tokenManager.setRevocationUrl(revocationUrl);
-  }
+    /**
+     * The hosts clear text is allowed to: {@code localhost}, the addresses of
+     * {@code 127.0.0.0/8} and {@code ::1}. The whole host is matched, so a public name such as
+     * {@code 127.example.com} is not one of them.
+     */
+    private static final Pattern LOOPBACK_HOST =
+            Pattern.compile(
+                    "localhost|127(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}|\\[::1]",
+                    Pattern.CASE_INSENSITIVE);
 
-  /**
-   * Revoke the held tokens (RFC 7009) and forget them, for a sign-out: a new code must be exchanged
-   * before the next request. It sends the refresh token, which ends its access tokens too, or the
-   * access token when there is no refresh token.
-   *
-   * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
-   *     then kept
-   * @throws IllegalArgumentException if no revocation URL is set; nothing is sent
-   */
-  public void revokeToken() {
-    revokeToken(null);
-  }
+    /** An https URL, or an http URL whose host is a loopback address (RFC 8252 section 8.3). */
+    private static boolean isSecureOrLoopback(String url) {
+        try {
+            java.net.URI uri = java.net.URI.create(url);
+            String scheme = uri.getScheme();
+            if ("https".equalsIgnoreCase(scheme)) {
+                return true;
+            }
+            String host = uri.getHost();
+            return "http".equalsIgnoreCase(scheme)
+                    && host != null
+                    && LOOPBACK_HOST.matcher(host).matches();
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
 
-  /**
-   * Revoke the held tokens (RFC 7009) and forget them, for a sign-out: a new code must be exchanged
-   * before the next request. It sends the refresh token, which ends its access tokens too, or the
-   * access token when there is no refresh token.
-   *
-   * @param revocationUrl the revocation endpoint URL, or {@code null} or empty for the one set with
-   *     {@link #setRevocationUrl}
-   * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
-   *     then kept
-   * @throws IllegalArgumentException if no revocation URL is given or set; nothing is sent
-   */
-  public void revokeToken(@Nullable String revocationUrl) {
-    tokenManager.revokeToken(
-        revocationUrl,
-        Map.of("client_id", clientId, "client_secret", clientSecret.expose()),
-        Map.of());
-  }
+    /**
+     * Parse {@code Cache-Control: max-age=<seconds>} from response headers.
+     *
+     * @param headers the response headers
+     * @return the parsed max-age in seconds, or 86400 (RFC 8414 default) if
+     *         the header is absent or does not contain a {@code max-age} directive;
+     *         a larger value is clamped to one year
+     */
+    private static long parseMaxAge(ApiHttpResponse.ResponseHeaders headers) {
+        String cacheControl = headers.firstValue("Cache-Control").orElse(null);
+        if (cacheControl != null) {
+            Matcher matcher = MAX_AGE_PATTERN.matcher(cacheControl);
+            if (matcher.find()) {
+                try {
+                    return Math.min(Long.parseLong(matcher.group(1)), MAX_MAX_AGE_SECONDS);
+                } catch (NumberFormatException overflow) {
+                    /* The pattern matched only digits, so the value is beyond the ceiling. */
+                    return MAX_MAX_AGE_SECONDS;
+                }
+            }
+        }
+        return DEFAULT_MAX_AGE_SECONDS;
+    }
 
-  /**
-   * Drop the cached access token so the next request fetches a new one, keeping the refresh token.
-   * Nothing is discovered: before the first discovery there is no token to drop.
-   */
-  @Override
-  public void invalidateAccessToken() {
-    tokenManager.invalidateAccessToken();
-  }
+    /**
+     * Build the authorization URL using the discovered authorization endpoint.
+     *
+     * @param state CSRF state parameter
+     * @return the authorization URL
+     */
+    public String buildAuthorizationUrl(@Nullable String state) {
+        String url = getDelegate().buildAuthorizationUrl(state);
+        /* OpenID Connect Core 3.1.2.1: a fresh nonce binds the id_token to
+         * this request; the exchange checks it once. */
+        String nonce = newNonce();
+        pendingNonce.set(nonce);
+        return url + "&nonce=" + nonce;
+    }
 
-  /**
-   * Drop the cached access token only when it is still the refused one. A newer token that another
-   * call has obtained meanwhile is kept.
-   *
-   * @param refusedToken the access token a request was refused with
-   */
-  @Override
-  public void invalidateRefusedToken(String refusedToken) {
-    tokenManager.invalidateRefusedToken(refusedToken);
-  }
+    /**
+     * Exchange an authorization code for tokens using the discovered token endpoint.
+     *
+     * @param code the authorization code from the callback
+     */
+    public void exchangeCode(String code) {
+        OAuth2AuthorizationCodeAuthenticator current = getDelegate();
+        String nonce = pendingNonce.getAndSet(null);
+        String issuer;
+        lock.lock();
+        try {
+            issuer = discoveredIssuer;
+        } finally {
+            lock.unlock();
+        }
+        current.exchangeCode(code, idToken -> validateIdToken(idToken, nonce, issuer));
+    }
 
-  @Override
-  public String getHost() {
-    return host;
-  }
+    /**
+     * Validate the claims of the id_token of a code exchange (OpenID Connect
+     * Core 3.1.3.7): the nonce of the authorization URL when one was sent, the
+     * discovered issuer, the client id in the audience and the expiry. A
+     * response without an id_token is not checked. The payload is decoded
+     * without verifying the signature.
+     *
+     * @throws OAuth2TokenException when a claim does not hold
+     */
+    private void validateIdToken(@Nullable String idToken, @Nullable String nonce,
+            @Nullable String issuer) {
+        if (idToken == null) {
+            return;
+        }
+        JsonNode claims = decodeIdToken(idToken);
+        if (nonce != null) {
+            JsonNode claim = claims.get("nonce");
+            if (claim == null || !claim.isTextual() || !nonce.equals(claim.asText())) {
+                throw new OAuth2TokenException(
+                        "The id_token nonce does not match the authorization request");
+            }
+        }
+        JsonNode iss = claims.get("iss");
+        if (issuer == null || iss == null || !iss.isTextual() || !issuer.equals(iss.asText())) {
+            throw new OAuth2TokenException("The id_token issuer does not match the discovered issuer");
+        }
+        if (!audienceContains(claims.get("aud"), clientId)) {
+            throw new OAuth2TokenException("The id_token audience does not contain the client id");
+        }
+        JsonNode exp = claims.get("exp");
+        if (exp == null || !exp.isNumber()) {
+            throw new OAuth2TokenException("The id_token is malformed");
+        }
+        if (clock.instant().getEpochSecond() >= exp.asDouble() + ID_TOKEN_CLOCK_SKEW_SECONDS) {
+            throw new OAuth2TokenException("The id_token has expired");
+        }
+    }
 
-  @Override
-  public Map<String, String> getAuthHeaders() {
-    return getDelegate().getAuthHeaders();
-  }
+    /** The claims of a compact JWS: the second segment, base64url-decoded JSON. */
+    private static JsonNode decodeIdToken(String idToken) {
+        String[] parts = idToken.split("\\.", -1);
+        if (parts.length != 3) {
+            throw new OAuth2TokenException("The id_token is malformed");
+        }
+        try {
+            JsonNode claims = new ObjectMapper().readTree(
+                    new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8));
+            if (claims == null || !claims.isObject()) {
+                throw new OAuth2TokenException("The id_token is malformed");
+            }
+            return claims;
+        } catch (IOException | IllegalArgumentException e) {
+            throw new OAuth2TokenException("The id_token is malformed");
+        }
+    }
 
-  /**
-   * Returns a string representation that redacts the client secret so credentials never leak into
-   * logs or stack traces (matching the other SDKs).
-   *
-   * @return a redacted string representation
-   */
-  @Override
-  public String toString() {
-    return getClass().getSimpleName()
-        + "(host="
-        + host
-        + ", openIdConnectUrl="
-        + openIdConnectUrl
-        + ", clientId="
-        + clientId
-        + ", clientSecret=***, redirectUri="
-        + redirectUri
-        + ", scopes="
-        + scopes
-        + ")";
-  }
+    private static boolean audienceContains(@Nullable JsonNode aud, String clientId) {
+        if (aud == null) {
+            return false;
+        }
+        if (aud.isTextual()) {
+            return clientId.equals(aud.asText());
+        }
+        if (aud.isArray()) {
+            for (JsonNode entry : aud) {
+                if (entry.isTextual() && clientId.equals(entry.asText())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** A fresh nonce: 32 random bytes as unpadded base64url, 43 characters. */
+    private static String newNonce() {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /**
+     * Set fields to add to every token request, refreshes included, such as the {@code audience}
+     * some servers require. A field the grant itself sends keeps its value.
+     *
+     * @param tokenParams the fields by name
+     */
+    public void setTokenParams(Map<String, String> tokenParams) {
+        tokenManager.setTokenParams(tokenParams);
+    }
+
+    /**
+     * Set the function told of every token this authenticator obtains, by a grant or a refresh, so
+     * that it can be saved for a later process. An error it throws fails the call that obtained the
+     * token; the token is kept. It must not call the authenticator.
+     *
+     * @param tokenListener the listener, or {@code null} to remove it
+     */
+    public void setTokenListener(@Nullable java.util.function.Consumer<OAuth2Token> tokenListener) {
+        tokenManager.setTokenListener(tokenListener);
+    }
+
+    /**
+     * Use a token saved earlier, as if the authenticator had obtained it itself. No code exchange is
+     * needed then.
+     *
+     * @param token the saved token
+     */
+    public void restoreToken(OAuth2Token token) {
+        tokenManager.restoreToken(token);
+    }
+
+    /**
+     * Set the revocation URL (RFC 7009) used when {@link #revokeToken()} is given none. It starts as
+     * the {@code x-revocation-url} of the security scheme.
+     *
+     * @param revocationUrl the revocation endpoint URL, or {@code null} to remove it
+     */
+    public void setRevocationUrl(@Nullable String revocationUrl) {
+        tokenManager.setRevocationUrl(revocationUrl);
+    }
+
+    /**
+     * Revoke the held tokens (RFC 7009) and forget them, for a sign-out: a new code must be
+     * exchanged before the next request. It sends the refresh token, which ends its
+     * access tokens too, or the access token when there is no refresh token.
+     *
+     * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
+     *     then kept
+     * @throws IllegalArgumentException if no revocation URL is set; nothing is sent
+     */
+    public void revokeToken() {
+        revokeToken(null);
+    }
+
+    /**
+     * Revoke the held tokens (RFC 7009) and forget them, for a sign-out: a new code must be
+     * exchanged before the next request. It sends the refresh token, which ends its
+     * access tokens too, or the access token when there is no refresh token.
+     *
+     * @param revocationUrl the revocation endpoint URL, or {@code null} or empty for the one set
+     *     with {@link #setRevocationUrl}
+     * @throws com.example.petstore.errors.OAuth2ServerException if the server refuses; the token is
+     *     then kept
+     * @throws IllegalArgumentException if no revocation URL is given or set; nothing is sent
+     */
+    public void revokeToken(@Nullable String revocationUrl) {
+        tokenManager.revokeToken(
+                revocationUrl,
+                Map.of("client_id", clientId, "client_secret", clientSecret.expose()),
+                Map.of());
+    }
+
+    /**
+     * Drop the cached access token so the next request fetches a new one,
+     * keeping the refresh token. Nothing is discovered: before the first
+     * discovery there is no token to drop.
+     */
+    @Override
+    public void invalidateAccessToken() {
+        tokenManager.invalidateAccessToken();
+    }
+
+    /**
+     * Drop the cached access token only when it is still the refused one. A newer
+     * token that another call has obtained meanwhile is kept.
+     *
+     * @param refusedToken the access token a request was refused with
+     */
+    @Override
+    public void invalidateRefusedToken(String refusedToken) {
+        tokenManager.invalidateRefusedToken(refusedToken);
+    }
+
+    @Override
+    public String getHost() {
+        return host;
+    }
+
+    @Override
+    public Map<String, String> getAuthHeaders() {
+        return getDelegate().getAuthHeaders();
+    }
+
+    /**
+     * Returns a string representation that redacts the client secret so
+     * credentials never leak into logs or stack traces (matching the other
+     * SDKs).
+     *
+     * @return a redacted string representation
+     */
+    @Override
+    public String toString() {
+        return getClass().getSimpleName() + "(host=" + host
+                + ", openIdConnectUrl=" + openIdConnectUrl
+                + ", clientId=" + clientId
+                + ", clientSecret=***, redirectUri=" + redirectUri
+                + ", scopes=" + scopes + ")";
+    }
 }

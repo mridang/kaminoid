@@ -14,17 +14,16 @@
 pub struct NullableBalance {
     /* Required AND nullable: the key must be present on decode (null is a legal
      * value) and is always written on encode, as null when the value is None. */
-    #[serde(
-        rename = "balance",
-        with = "crate::object_serializer::decimal_string::option"
-    )]
+    #[serde(rename = "balance", with = "crate::object_serializer::decimal_string::option")]
     pub balance: Option<rust_decimal::Decimal>,
 }
 
 impl NullableBalance {
     /// Creates a new NullableBalance instance with required parameters.
-    pub fn new(balance: Option<rust_decimal::Decimal>) -> Self {
-        Self { balance }
+    pub fn new(balance: Option<rust_decimal::Decimal>, ) -> Self {
+        Self {
+            balance,
+        }
     }
 
     /// Returns this value with `balance` replaced, every other field kept.

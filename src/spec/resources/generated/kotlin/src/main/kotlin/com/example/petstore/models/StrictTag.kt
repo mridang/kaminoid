@@ -13,22 +13,27 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @com.example.petstore.UnevaluatedPropertiesFalse
 @Serializable
 data class StrictTag(
-    /**
-     * The `id` property.
-     */
-    @SerialName("id")
-    @Serializable(with = com.example.petstore.StrictLongSerializer::class)
-    val id: Long? = null,
-    /**
-     * The `name` property.
-     */
-    @SerialName("name")
-    val name: String? = null,
-)
+  /**
+   * The `id` property.
+   */
+  @SerialName("id")
+  @Serializable(with = com.example.petstore.StrictLongSerializer::class)
+  val id: Long? = null,
+  /**
+   * The `name` property.
+   */
+  @SerialName("name")
+  val name: String? = null,
+) {
+}

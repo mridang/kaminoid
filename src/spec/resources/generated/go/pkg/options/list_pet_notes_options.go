@@ -2,6 +2,9 @@
 
 package options
 
+import (
+)
+
 // ListPetNotesOptions carries the parameters for the ListPetNotes operation.
 type ListPetNotesOptions struct {
 	Pos *string

@@ -22,10 +22,12 @@ defmodule PetstoreClient.Api.ResponseHeaders.ListPetFeedResponseHeaders do
   * `link` - The `Link` header. The next page as rel="next", when there is one
   """
   @type t :: %__MODULE__{
-          link: String.t() | nil
+          link: String.t() | nil,
         }
 
-  defstruct link: nil
+  defstruct [
+    link: nil,
+  ]
 
   @doc """
   Reads the declared headers from the `ResponseHeaders` of a response, matching each name in any
@@ -35,7 +37,7 @@ defmodule PetstoreClient.Api.ResponseHeaders.ListPetFeedResponseHeaders do
   @spec from_headers(PetstoreClient.ResponseHeaders.t() | nil) :: t()
   def from_headers(headers) do
     %__MODULE__{
-      link: header(headers, "link")
+      link: header(headers, "link"),
     }
   end
 

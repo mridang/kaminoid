@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.Default do
       kind: "String.t()"
     }
   end
+
 end

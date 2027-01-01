@@ -28,17 +28,17 @@ import (
 
 // FormatDefaults is a model class generated from the OpenAPI schema.
 type FormatDefaults struct {
-	Identifier *uuid.UUID       `json:"identifier,omitempty"`
-	Homepage   *string          `json:"homepage,omitempty"`
-	Alarm      *string          `json:"alarm,omitempty"`
-	Interval   *time.Duration   `json:"interval,omitempty"`
-	Token      *[]byte          `json:"token,omitempty"`
-	Gateway    *netip.Addr      `json:"gateway,omitempty"`
-	Relay      *netip.Addr      `json:"relay,omitempty"`
-	Fee        *decimal.Decimal `json:"fee,omitempty"`
-	Total      *decimal.Decimal `json:"total,omitempty"`
-	CreatedOn  *civil.Date      `json:"createdOn,omitempty"`
-	CreatedAt  *DateTime        `json:"createdAt,omitempty"`
+	Identifier *uuid.UUID `json:"identifier,omitempty"`
+	Homepage *string `json:"homepage,omitempty"`
+	Alarm *string `json:"alarm,omitempty"`
+	Interval *time.Duration `json:"interval,omitempty"`
+	Token *[]byte `json:"token,omitempty"`
+	Gateway *netip.Addr `json:"gateway,omitempty"`
+	Relay *netip.Addr `json:"relay,omitempty"`
+	Fee *decimal.Decimal `json:"fee,omitempty"`
+	Total *decimal.Decimal `json:"total,omitempty"`
+	CreatedOn *civil.Date `json:"createdOn,omitempty"`
+	CreatedAt *DateTime `json:"createdAt,omitempty"`
 }
 
 // Equal reports whether this FormatDefaults is value-equal to other.
@@ -207,16 +207,16 @@ func NewFormatDefaults() *FormatDefaults {
 	var defaultCreatedAt DateTime = DateTime(time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC))
 	return &FormatDefaults{
 		Identifier: &defaultIdentifier,
-		Homepage:   &defaultHomepage,
-		Alarm:      &defaultAlarm,
-		Interval:   &defaultInterval,
-		Token:      &defaultToken,
-		Gateway:    &defaultGateway,
-		Relay:      &defaultRelay,
-		Fee:        &defaultFee,
-		Total:      &defaultTotal,
-		CreatedOn:  &defaultCreatedOn,
-		CreatedAt:  &defaultCreatedAt,
+		Homepage: &defaultHomepage,
+		Alarm: &defaultAlarm,
+		Interval: &defaultInterval,
+		Token: &defaultToken,
+		Gateway: &defaultGateway,
+		Relay: &defaultRelay,
+		Fee: &defaultFee,
+		Total: &defaultTotal,
+		CreatedOn: &defaultCreatedOn,
+		CreatedAt: &defaultCreatedAt,
 	}
 }
 

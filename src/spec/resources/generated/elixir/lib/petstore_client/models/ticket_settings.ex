@@ -107,4 +107,5 @@ defmodule PetstoreClient.Models.TicketSettings do
       pace: "TicketSettingsPace"
     }
   end
+
 end

@@ -77,7 +77,7 @@ func (v StampedRecordObjectEnum) MarshalJSON() ([]byte, error) {
 
 type StampedRecord struct {
 	// Example: stamp-1
-	Id     *string                 `json:"id,omitempty"`
+	Id *string `json:"id,omitempty"`
 	Object StampedRecordObjectEnum `json:"object"`
 }
 

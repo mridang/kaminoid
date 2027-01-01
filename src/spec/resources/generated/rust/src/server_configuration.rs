@@ -152,10 +152,7 @@ impl ServerConfiguration {
     ///
     /// Returns [`ConfigurationException::InvalidServerVariable`] if an override value
     /// is not in the variable's enum constraint.
-    pub fn url(
-        &self,
-        overrides: &HashMap<String, String>,
-    ) -> Result<String, ConfigurationException> {
+    pub fn url(&self, overrides: &HashMap<String, String>) -> Result<String, ConfigurationException> {
         let mut resolved: HashMap<&str, String> = HashMap::with_capacity(self.variables.len());
         for (var_name, variable) in &self.variables {
             let value = overrides
@@ -163,7 +160,9 @@ impl ServerConfiguration {
                 .unwrap_or(&variable.default_value)
                 .clone();
 
-            if !variable.enum_values.is_empty() && !variable.enum_values.contains(&value) {
+            if !variable.enum_values.is_empty()
+                && !variable.enum_values.contains(&value)
+            {
                 return Err(ConfigurationException::InvalidServerVariable(format!(
                     "Invalid value '{}' for server variable '{}'. Allowed values: [{}]",
                     value,
@@ -175,10 +174,7 @@ impl ServerConfiguration {
             resolved.insert(var_name.as_str(), value);
         }
 
-        let values: Vec<(&str, &str)> = resolved
-            .iter()
-            .map(|(name, value)| (*name, value.as_str()))
-            .collect();
+        let values: Vec<(&str, &str)> = resolved.iter().map(|(name, value)| (*name, value.as_str())).collect();
         Ok(expand_placeholders(&self.url_template, &values))
     }
 }
@@ -195,10 +191,7 @@ pub(crate) fn expand_placeholders(template: &str, values: &[(&str, &str)]) -> St
         let tail = &rest[open..];
         let known = tail.find('}').and_then(|close| {
             let name = &tail[1..close];
-            values
-                .iter()
-                .find(|(candidate, _)| *candidate == name)
-                .map(|(_, value)| (close, *value))
+            values.iter().find(|(candidate, _)| *candidate == name).map(|(_, value)| (close, *value))
         });
         match known {
             Some((close, value)) => {

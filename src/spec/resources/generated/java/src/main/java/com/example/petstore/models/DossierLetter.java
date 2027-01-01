@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,14 +13,19 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** DossierLetter. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DossierLetter.Builder.class)
 public class DossierLetter {
 
-  /** The {@code sheets} property. */
+  /**
+   * The {@code sheets} property.
+   */
   @JsonProperty("sheets")
   public final Long sheets;
 
-  /** The {@code signer} property. */
+  /**
+   * The {@code signer} property.
+   */
   @JsonProperty("signer")
   @Nullable
   public final DossierSigner signer;
@@ -40,8 +44,10 @@ public class DossierLetter {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private DossierLetter(Builder builder) {
     builder.requireNullableProperties();
-    this.sheets = java.util.Objects.requireNonNull(builder.sheets, "sheets is required");
-    this.signer = builder.signer;
+    this.sheets =
+        java.util.Objects.requireNonNull(builder.sheets, "sheets is required");
+    this.signer =
+        builder.signer;
   }
 
   /**
@@ -54,8 +60,8 @@ public class DossierLetter {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -87,8 +93,7 @@ public class DossierLetter {
      * @return this builder
      */
     @JsonProperty("sheets")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder sheets(Long sheets) {
       this.sheets = sheets;
       return this;
@@ -107,7 +112,8 @@ public class DossierLetter {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -134,8 +140,7 @@ public class DossierLetter {
     if (!(o instanceof DossierLetter other)) {
       return false;
     }
-    return java.util.Objects.equals(this.sheets, other.sheets)
-        && java.util.Objects.equals(this.signer, other.signer);
+    return java.util.Objects.equals(this.sheets, other.sheets) && java.util.Objects.equals(this.signer, other.signer);
   }
 
   @Override

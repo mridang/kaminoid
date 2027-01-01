@@ -13,10 +13,10 @@ package models
 
 // TicketSettings is a model class generated from the OpenAPI schema.
 type TicketSettings struct {
-	Options *SubmitTicketOptionsModel     `json:"options,omitempty"`
-	Server  *GetStagingPetInfoServerModel `json:"server,omitempty"`
-	Pace    *TicketSettingsPace           `json:"pace,omitempty"`
-	Proof   *TicketProof                  `json:"proof,omitempty"`
+	Options *SubmitTicketOptionsModel `json:"options,omitempty"`
+	Server *GetStagingPetInfoServerModel `json:"server,omitempty"`
+	Pace *TicketSettingsPace `json:"pace,omitempty"`
+	Proof *TicketProof `json:"proof,omitempty"`
 }
 
 // Equal reports whether this TicketSettings is value-equal to other.
@@ -88,7 +88,8 @@ func (o TicketSettings) WithoutProof() TicketSettings {
 
 // NewTicketSettings creates a new TicketSettings instance.
 func NewTicketSettings() *TicketSettings {
-	return &TicketSettings{}
+	return &TicketSettings{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

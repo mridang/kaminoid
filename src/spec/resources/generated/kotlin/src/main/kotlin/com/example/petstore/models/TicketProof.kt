@@ -14,8 +14,11 @@ package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /*
@@ -39,134 +42,113 @@ import kotlinx.serialization.serializer
 
 @Serializable(with = TicketProof.Serializer::class)
 class TicketProof(
-    @Contextual
-    val actualInstance: Any? = null,
+  @Contextual
+  val actualInstance: Any? = null
 ) {
-    // Value equality: two wrappers are equal when they hold equal variants.
-    override fun equals(other: Any?): Boolean =
-        this === other ||
-            (other is TicketProof && deepEquals(actualInstance, other.actualInstance))
+  // Value equality: two wrappers are equal when they hold equal variants.
+  override fun equals(other: Any?): Boolean =
+    this === other ||
+      (other is TicketProof && deepEquals(actualInstance, other.actualInstance))
 
-    override fun hashCode(): Int = deepHash(actualInstance)
+  override fun hashCode(): Int = deepHash(actualInstance)
 
-    override fun toString(): String = "TicketProof(actualInstance=${renderForToString(actualInstance)})"
+  override fun toString(): String = "TicketProof(actualInstance=${renderForToString(actualInstance)})"
 
-    private fun deepEquals(
-        a: Any?,
-        b: Any?,
-    ): Boolean =
-        when {
-            a is ByteArray && b is ByteArray -> a.contentEquals(b)
-            a is List<*> && b is List<*> ->
-                a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
-            else -> a == b
-        }
-
-    private fun deepHash(a: Any?): Int =
-        when (a) {
-            null -> 0
-            is ByteArray -> a.contentHashCode()
-            is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
-            else -> a.hashCode()
-        }
-
-    private fun renderForToString(a: Any?): String =
-        when (a) {
-            is ByteArray -> a.contentToString()
-            is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
-            else -> a.toString()
-        }
-
-    /** Tells whether this union holds a [TicketKeyProof]. */
-    val isTicketKeyProof: Boolean
-        get() = actualInstance is TicketKeyProof
-
-    /** The held variant as a [TicketKeyProof], or null when this union holds another variant. */
-    fun asTicketKeyProof(): TicketKeyProof? = actualInstance as? TicketKeyProof
-
-    companion object {
-        /** Wraps a [Map<String, @Contextual Any>] as this union. */
-        fun fromMapOfStringAny(value: Map<String, @Contextual Any>): TicketProof = TicketProof(value)
-
-        /** Wraps a [TicketKeyProof] as this union. */
-        fun fromTicketKeyProof(value: TicketKeyProof): TicketProof = TicketProof(value)
+  private fun deepEquals(a: Any?, b: Any?): Boolean =
+    when {
+      a is ByteArray && b is ByteArray -> a.contentEquals(b)
+      a is List<*> && b is List<*> ->
+        a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
+      else -> a == b
     }
 
-    internal object Serializer : kotlinx.serialization.KSerializer<TicketProof> {
-        override val descriptor =
-            kotlinx.serialization.descriptors.buildClassSerialDescriptor("TicketProof") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
-            }
-
-        override fun serialize(
-            encoder: kotlinx.serialization.encoding.Encoder,
-            value: TicketProof,
-        ) {
-            val jsonEncoder =
-                encoder as? kotlinx.serialization.json.JsonEncoder
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "TicketProof can only be serialized to JSON",
-                    )
-            val instance =
-                value.actualInstance
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "TicketProof has no actualInstance to serialize",
-                    )
-            // Dispatch on the concrete variant type and encode it as its own bare
-            // object; the discriminator property lives on the variant itself.
-            // encodeSerializableValue is an Encoder member, so no extra import is
-            // needed and the variant's own (possibly contextual) serializer is used.
-            when (instance) {
-                is TicketKeyProof ->
-                    jsonEncoder.encodeJsonElement(
-                        com.example.petstore.ObjectSerializer
-                            .encodeVariant(jsonEncoder.json, TicketKeyProof.serializer(), instance),
-                    )
-                is Map<*, *> ->
-                    jsonEncoder.encodeJsonElement(
-                        jsonEncoder.json.encodeToJsonElement(jsonEncoder.json.serializersModule.getContextual(Any::class)!!, instance),
-                    )
-                else -> throw kotlinx.serialization.SerializationException(
-                    "Unsupported TicketProof variant: ${instance::class.simpleName}",
-                )
-            }
-        }
-
-        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): TicketProof {
-            val jsonDecoder =
-                decoder as? kotlinx.serialization.json.JsonDecoder
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "TicketProof can only be deserialized from JSON",
-                    )
-            val element = jsonDecoder.decodeJsonElement()
-            val obj =
-                element as? kotlinx.serialization.json.JsonObject
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "Expected a JSON object for TicketProof but found ${element::class.simpleName}",
-                    )
-            val discriminator =
-                (
-                    obj["method"]
-                        as? kotlinx.serialization.json.JsonPrimitive
-                )?.content
-                    ?: throw kotlinx.serialization.SerializationException(
-                        "Missing discriminator property 'method' in TicketProof",
-                    )
-            // Resolve the variant from the discriminator value, then decode the
-            // matching concrete type. An unknown value fails loud rather than
-            // silently yielding an empty wrapper.
-            val instance: Any =
-                when (discriminator) {
-                    "key" ->
-                        com.example.petstore.ObjectSerializer
-                            .decodeVariant(jsonDecoder, TicketKeyProof.serializer(), obj)
-                    "none" ->
-                        jsonDecoder.json.decodeFromJsonElement(jsonDecoder.json.serializersModule.getContextual(Any::class)!!, obj)
-                    else -> throw kotlinx.serialization.SerializationException(
-                        "Unknown discriminator value '$discriminator' for TicketProof",
-                    )
-                }
-            return TicketProof(instance)
-        }
+  private fun deepHash(a: Any?): Int =
+    when (a) {
+      null -> 0
+      is ByteArray -> a.contentHashCode()
+      is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
+      else -> a.hashCode()
     }
+
+  private fun renderForToString(a: Any?): String =
+    when (a) {
+      is ByteArray -> a.contentToString()
+      is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
+      else -> a.toString()
+    }
+
+  /** Tells whether this union holds a [TicketKeyProof]. */
+  val isTicketKeyProof: Boolean
+    get() = actualInstance is TicketKeyProof
+
+  /** The held variant as a [TicketKeyProof], or null when this union holds another variant. */
+  fun asTicketKeyProof(): TicketKeyProof? = actualInstance as? TicketKeyProof
+
+  companion object {
+    /** Wraps a [Map<String, @Contextual Any>] as this union. */
+    fun fromMapOfStringAny(value: Map<String, @Contextual Any>): TicketProof = TicketProof(value)
+
+    /** Wraps a [TicketKeyProof] as this union. */
+    fun fromTicketKeyProof(value: TicketKeyProof): TicketProof = TicketProof(value)
+  }
+
+  internal object Serializer : kotlinx.serialization.KSerializer<TicketProof> {
+    override val descriptor =
+      kotlinx.serialization.descriptors.buildClassSerialDescriptor("TicketProof") {
+        annotations = listOf(com.example.petstore.UnionWrapper())
+      }
+
+    override fun serialize(
+      encoder: kotlinx.serialization.encoding.Encoder,
+      value: TicketProof,
+    ) {
+      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
+        ?: throw kotlinx.serialization.SerializationException(
+          "TicketProof can only be serialized to JSON")
+      val instance = value.actualInstance
+        ?: throw kotlinx.serialization.SerializationException(
+          "TicketProof has no actualInstance to serialize")
+      // Dispatch on the concrete variant type and encode it as its own bare
+      // object; the discriminator property lives on the variant itself.
+      // encodeSerializableValue is an Encoder member, so no extra import is
+      // needed and the variant's own (possibly contextual) serializer is used.
+      when (instance) {
+        is TicketKeyProof ->
+          jsonEncoder.encodeJsonElement(
+            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, TicketKeyProof.serializer(), instance))
+        is Map<*, *> ->
+          jsonEncoder.encodeJsonElement(
+            jsonEncoder.json.encodeToJsonElement(jsonEncoder.json.serializersModule.getContextual(Any::class)!!, instance))
+        else -> throw kotlinx.serialization.SerializationException(
+          "Unsupported TicketProof variant: ${instance::class.simpleName}")
+      }
+    }
+
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): TicketProof {
+      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
+        ?: throw kotlinx.serialization.SerializationException(
+          "TicketProof can only be deserialized from JSON")
+      val element = jsonDecoder.decodeJsonElement()
+      val obj = element as? kotlinx.serialization.json.JsonObject
+        ?: throw kotlinx.serialization.SerializationException(
+          "Expected a JSON object for TicketProof but found ${element::class.simpleName}")
+      val discriminator =
+        (obj["method"]
+          as? kotlinx.serialization.json.JsonPrimitive)?.content
+          ?: throw kotlinx.serialization.SerializationException(
+            "Missing discriminator property 'method' in TicketProof")
+      // Resolve the variant from the discriminator value, then decode the
+      // matching concrete type. An unknown value fails loud rather than
+      // silently yielding an empty wrapper.
+      val instance: Any = when (discriminator) {
+        "key" ->
+          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, TicketKeyProof.serializer(), obj)
+        "none" ->
+          jsonDecoder.json.decodeFromJsonElement(jsonDecoder.json.serializersModule.getContextual(Any::class)!!, obj)
+        else -> throw kotlinx.serialization.SerializationException(
+          "Unknown discriminator value '$discriminator' for TicketProof")
+      }
+      return TicketProof(instance)
+    }
+  }
 }

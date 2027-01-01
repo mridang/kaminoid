@@ -12,7 +12,6 @@
 import threading
 from typing import Callable, List
 
-
 class CancellationToken:
     """A cancellation that any thread can trigger.
 

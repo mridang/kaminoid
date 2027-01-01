@@ -229,7 +229,7 @@ class Paginator<T, C> private constructor(
                             emit(Page(list, null, result))
                         } else {
                             emit(Page(list, next, result))
-                            // The page itself is good: it was delivered, and the next read raises.
+                            /* The page itself is good: it was delivered, and the next read raises. */
                             if (next == sent) {
                                 throw PaginationException(
                                     "The server returned the cursor that was just sent, so the list cannot advance",
@@ -268,7 +268,7 @@ class Paginator<T, C> private constructor(
                             }
                         }
                         emit(Page(list, null, result))
-                        // The page itself is good: it was delivered, and the next read raises.
+                        /* The page itself is good: it was delivered, and the next read raises. */
                         if (refusal != null) {
                             throw refusal
                         }
@@ -315,12 +315,8 @@ class Paginator<T, C> private constructor(
             val schemeA = a.scheme?.lowercase(Locale.ROOT).orEmpty()
             val schemeB = b.scheme?.lowercase(Locale.ROOT).orEmpty()
             val web = schemeB == "http" || schemeB == "https"
-            return schemeA == schemeB &&
-                web &&
-                a.host != null &&
-                b.host != null &&
-                a.host.equals(b.host, ignoreCase = true) &&
-                portOf(a) == portOf(b)
+            return schemeA == schemeB && web && a.host != null && b.host != null &&
+                a.host.equals(b.host, ignoreCase = true) && portOf(a) == portOf(b)
         }
 
         private fun portOf(uri: URI): Int =

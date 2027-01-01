@@ -63,15 +63,12 @@ class TicketProof {
   /// Creates a [TicketProof] from a JSON value.
   factory TicketProof.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for TicketProof',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for TicketProof');
     }
     final disc = json['method'];
     if (disc == null) {
       throw SerializationException(
-        "Missing discriminator property 'method' in TicketProof",
-      );
+          "Missing discriminator property 'method' in TicketProof");
     }
     switch (disc) {
       case 'key':
@@ -84,8 +81,7 @@ class TicketProof {
            callers can distinguish wire-shape failures from generic
            argument errors. */
         throw SerializationException(
-          "Unknown discriminator value '$disc' for TicketProof",
-        );
+            "Unknown discriminator value '$disc' for TicketProof");
     }
   }
 

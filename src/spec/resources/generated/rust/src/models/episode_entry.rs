@@ -34,9 +34,7 @@ impl<'de> serde::Deserialize<'de> for EpisodeEntryTypeEnum {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         match value.as_str() {
             "episode" => Ok(EpisodeEntryTypeEnum::Episode),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum EpisodeEntryTypeEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum EpisodeEntryTypeEnum"))),
         }
     }
 }
@@ -64,7 +62,7 @@ pub struct EpisodeEntry {
 
 impl EpisodeEntry {
     /// Creates a new EpisodeEntry instance with required parameters.
-    pub fn new(legacy_code: String) -> Self {
+    pub fn new(legacy_code: String, ) -> Self {
         Self {
             legacy_code,
             /* Auto-set discriminator from oneOf mapping. */

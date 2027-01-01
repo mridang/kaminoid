@@ -11,18 +11,10 @@ Every operation of the API, with an example that passes what the operation requi
 Create an adoption request
 
 ```typescript file
-import { Client, Adoption, AdoptionStatusEnum, UUID } from "petstore-client";
+import { Client, Adoption, AdoptionStatusEnum, UUID } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.adoptions.createAdoption(
-    new Adoption({
-      id: "6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01" as UUID,
-      petId: 1n,
-      adoptedAt: new Date("2026-01-31T12:30:45.000+00:00"),
-      homeVisit: true,
-      status: AdoptionStatusEnum.Pending,
-    }),
-  );
+  await client.adoptions.createAdoption(new Adoption({ id: '6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01' as UUID, petId: 1n, adoptedAt: new Date('2026-01-31T12:30:45.000+00:00'), homeVisit: true, status: AdoptionStatusEnum.Pending }));
 }
 ```
 
@@ -41,12 +33,10 @@ Deprecated: This operation is deprecated. Listing by status moved to the paged c
 Fetch the decision on an adoption
 
 ```typescript file
-import { Client, UUID } from "petstore-client";
+import { Client, UUID } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.adoptions.getAdoption(
-    "6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01" as UUID,
-  );
+  await client.adoptions.getAdoption('6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01' as UUID);
 }
 ```
 
@@ -57,13 +47,10 @@ async function call(client: Client): Promise<void> {
 Upload the signed adoption contract
 
 ```typescript file
-import { Client, BodySource, UUID } from "petstore-client";
+import { Client, BodySource, UUID } from 'petstore-client';
 
 async function call(client: Client, body: BodySource): Promise<void> {
-  await client.adoptions.uploadAdoptionContract(
-    "6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01" as UUID,
-    body,
-  );
+  await client.adoptions.uploadAdoptionContract('6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01' as UUID, body);
 }
 ```
 
@@ -74,7 +61,7 @@ async function call(client: Client, body: BodySource): Promise<void> {
 `GET /search/documents`
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.documents.searchDocuments();
@@ -90,7 +77,7 @@ async function call(client: Client): Promise<void> {
 Reports that the service is up, with a body that names no model
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.health.pingHealth();
@@ -104,10 +91,10 @@ async function call(client: Client): Promise<void> {
 Probes one component, whose path parameter is an inline union with no schema name
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.health.probeHealth("example");
+  await client.health.probeHealth('example');
 }
 ```
 
@@ -120,7 +107,7 @@ async function call(client: Client): Promise<void> {
 Acknowledge a notice
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.notices.acknowledgeNotice();
@@ -134,7 +121,7 @@ async function call(client: Client): Promise<void> {
 Attach an image to the notice board
 
 ```typescript file
-import { Client, BodySource } from "petstore-client";
+import { Client, BodySource } from 'petstore-client';
 
 async function call(client: Client, body: BodySource): Promise<void> {
   await client.notices.attachNoticeImage(body);
@@ -150,12 +137,10 @@ async function call(client: Client, body: BodySource): Promise<void> {
 Add a new pet to the store
 
 ```typescript file
-import { Client, Pet } from "petstore-client";
+import { Client, Pet } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.addPet(
-    new Pet({ name: "doggie", photoUrls: new Set(["example"]) }),
-  );
+  await client.pet.addPet(new Pet({ name: 'doggie', photoUrls: new Set(['example']) }));
 }
 ```
 
@@ -166,10 +151,10 @@ async function call(client: Client): Promise<void> {
 Add a label to a pet
 
 ```typescript file
-import { Client, PetLabel } from "petstore-client";
+import { Client, PetLabel } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.addPetLabel(1n, new PetLabel({ label: "vaccinated" }));
+  await client.pet.addPetLabel(1n, new PetLabel({ label: 'vaccinated' }));
 }
 ```
 
@@ -180,10 +165,10 @@ async function call(client: Client): Promise<void> {
 Add a label to a pet
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.addPetLabelForm(1n, { label: "vaccinated" });
+  await client.pet.addPetLabelForm(1n, { label: 'vaccinated' });
 }
 ```
 
@@ -194,13 +179,10 @@ async function call(client: Client): Promise<void> {
 Add photos to the pet's gallery
 
 ```typescript file
-import { Client, BodySource, PhotoMetadata } from "petstore-client";
+import { Client, BodySource, PhotoMetadata } from 'petstore-client';
 
 async function call(client: Client, files: Array<BodySource>): Promise<void> {
-  await client.pet.addPetPhotos(1n, {
-    files: files,
-    metadata: new PhotoMetadata(),
-  });
+  await client.pet.addPetPhotos(1n, { files: files, metadata: new PhotoMetadata() });
 }
 ```
 
@@ -211,7 +193,7 @@ async function call(client: Client, files: Array<BodySource>): Promise<void> {
 Record a treatment for a pet
 
 ```typescript file
-import { Client, PetTreatment } from "petstore-client";
+import { Client, PetTreatment } from 'petstore-client';
 
 async function call(client: Client, petTreatment: PetTreatment): Promise<void> {
   await client.pet.addPetTreatment(1n, petTreatment);
@@ -225,7 +207,7 @@ async function call(client: Client, petTreatment: PetTreatment): Promise<void> {
 Appends a note to a pet, where every option is optional and the body is a form
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.appendPetNote(1n);
@@ -239,7 +221,7 @@ async function call(client: Client): Promise<void> {
 Attach files in a multipart/mixed request
 
 ```typescript file
-import { Client, BodySource } from "petstore-client";
+import { Client, BodySource } from 'petstore-client';
 
 async function call(client: Client, file: BodySource): Promise<void> {
   await client.pet.attachPetFiles(1n, { file: file });
@@ -253,7 +235,7 @@ async function call(client: Client, file: BodySource): Promise<void> {
 Upload an image whose content type the caller chooses
 
 ```typescript file
-import { Client, BodySource } from "petstore-client";
+import { Client, BodySource } from 'petstore-client';
 
 async function call(client: Client, image: BodySource): Promise<void> {
   await client.pet.attachPetImage(1n, { image: image });
@@ -267,18 +249,10 @@ async function call(client: Client, image: BodySource): Promise<void> {
 Create an adoption request
 
 ```typescript file
-import { Client, Adoption, AdoptionStatusEnum, UUID } from "petstore-client";
+import { Client, Adoption, AdoptionStatusEnum, UUID } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.createAdoption(
-    new Adoption({
-      id: "6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01" as UUID,
-      petId: 1n,
-      adoptedAt: new Date("2026-01-31T12:30:45.000+00:00"),
-      homeVisit: true,
-      status: AdoptionStatusEnum.Pending,
-    }),
-  );
+  await client.pet.createAdoption(new Adoption({ id: '6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01' as UUID, petId: 1n, adoptedAt: new Date('2026-01-31T12:30:45.000+00:00'), homeVisit: true, status: AdoptionStatusEnum.Pending }));
 }
 ```
 
@@ -289,7 +263,7 @@ async function call(client: Client): Promise<void> {
 Deletes a pet
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.deletePet(1n);
@@ -303,7 +277,7 @@ async function call(client: Client): Promise<void> {
 Download a vet document
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const stream = await client.pet.downloadPetDocument(1n, 1n);
@@ -319,10 +293,10 @@ async function call(client: Client): Promise<void> {
 List pets born on a given date
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.findPetsBornOn("2026-01-31");
+  await client.pet.findPetsBornOn('2026-01-31');
 }
 ```
 
@@ -341,7 +315,7 @@ Deprecated: This operation is deprecated. Listing by status moved to the paged c
 Get external pet info
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.getExternalPetInfo(1n);
@@ -355,7 +329,7 @@ async function call(client: Client): Promise<void> {
 Get multi-server pet info
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.getMultiServerPetInfo(1n);
@@ -369,7 +343,7 @@ async function call(client: Client): Promise<void> {
 Get the pet's profile photo
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const stream = await client.pet.getPetAvatar(1n);
@@ -385,7 +359,7 @@ async function call(client: Client): Promise<void> {
 Get the pet's avatar thumbnail as base64
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.getPetAvatarThumbnail(1n);
@@ -407,13 +381,10 @@ Deprecated: This operation is deprecated.
 Look up a pet by name (simple string path param + required query)
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.getPetByName("example", {
-    category: "example",
-    xCorrelationId: "example",
-  });
+  await client.pet.getPetByName('example', { category: 'example', xCorrelationId: 'example' });
 }
 ```
 
@@ -424,10 +395,10 @@ async function call(client: Client): Promise<void> {
 Look up a pet by note (required query parameters whose value may be null)
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.getPetByNote({ note: "example", rank: 1 });
+  await client.pet.getPetByNote({ note: 'example', rank: 1 });
 }
 ```
 
@@ -438,7 +409,7 @@ async function call(client: Client): Promise<void> {
 Get the pet's passport
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.getPetPassport(1n);
@@ -452,7 +423,7 @@ async function call(client: Client): Promise<void> {
 Get a photo or its metadata
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const stream = await client.pet.getPetPhoto(1n, 1n);
@@ -468,7 +439,7 @@ async function call(client: Client): Promise<void> {
 Get a photo or its metadata
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const stream = await client.pet.getPetPhotoJpeg(1n, 1n);
@@ -484,7 +455,7 @@ async function call(client: Client): Promise<void> {
 Get a photo or its metadata
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const stream = await client.pet.getPetPhotoPng(1n, 1n);
@@ -500,10 +471,10 @@ async function call(client: Client): Promise<void> {
 Get a <plain> "text" summary & it's short
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.getPetSummary(1n, "2026-01-31", { session: "example" });
+  await client.pet.getPetSummary(1n, '2026-01-31', { session: 'example' });
 }
 ```
 
@@ -514,10 +485,10 @@ async function call(client: Client): Promise<void> {
 Get a tag for a pet
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.getPetTag(1n, "example");
+  await client.pet.getPetTag(1n, 'example');
 }
 ```
 
@@ -528,7 +499,7 @@ async function call(client: Client): Promise<void> {
 Get staging pet info
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.getStagingPetInfo(1n);
@@ -542,7 +513,7 @@ async function call(client: Client): Promise<void> {
 Lists archived pets; it looks paged, and the generator option says it is not
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetArchive();
@@ -556,7 +527,7 @@ async function call(client: Client): Promise<void> {
 Lists the pet catalog one page at a time with a next-cursor token
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetCatalog();
@@ -570,7 +541,7 @@ async function call(client: Client): Promise<void> {
 Lists pet events; only the generator option says it is paged
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetEvents();
@@ -584,7 +555,7 @@ async function call(client: Client): Promise<void> {
 Lists the pet feed one page at a time with a Link header
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetFeed();
@@ -598,7 +569,7 @@ async function call(client: Client): Promise<void> {
 Finds pets and their owners; two lists make it ambiguous, so it is not paged
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetMatches();
@@ -612,7 +583,7 @@ async function call(client: Client): Promise<void> {
 Lists pets with the URL of the next page in the body
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetNextUrl();
@@ -626,7 +597,7 @@ async function call(client: Client): Promise<void> {
 Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetNotes();
@@ -640,7 +611,7 @@ async function call(client: Client): Promise<void> {
 Lists pets by offset and limit; the list ends on an empty page
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetOffsets();
@@ -654,7 +625,7 @@ async function call(client: Client): Promise<void> {
 Lists pets one numbered page at a time; the list ends on an empty page
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetPageNumbers();
@@ -668,7 +639,7 @@ async function call(client: Client): Promise<void> {
 Lists pets after the id of the last one; the has_more flag says when the list ends
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.listPetsAfter();
@@ -682,10 +653,10 @@ async function call(client: Client): Promise<void> {
 Post a note in either JSON or XML
 
 ```typescript file
-import { Client, PostNoteRequest } from "petstore-client";
+import { Client, PostNoteRequest } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.postNote(new PostNoteRequest({ text: "example" }));
+  await client.pet.postNote(new PostNoteRequest({ text: 'example' }));
 }
 ```
 
@@ -696,10 +667,10 @@ async function call(client: Client): Promise<void> {
 Post a note in either JSON or XML
 
 ```typescript file
-import { Client, PostNoteRequest } from "petstore-client";
+import { Client, PostNoteRequest } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.postNoteXml(new PostNoteRequest({ text: "example" }));
+  await client.pet.postNoteXml(new PostNoteRequest({ text: 'example' }));
 }
 ```
 
@@ -710,7 +681,7 @@ async function call(client: Client): Promise<void> {
 Reads a pet as a machine client
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.readPetAsMachine(1n);
@@ -724,16 +695,10 @@ async function call(client: Client): Promise<void> {
 Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
 
 ```typescript file
-import {
-  Client,
-  PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-} from "petstore-client";
+import { Client, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.recordPetCatalogEntry(
-    1n,
-    new PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(),
-  );
+  await client.pet.recordPetCatalogEntry(1n, new PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields());
 }
 ```
 
@@ -744,13 +709,10 @@ async function call(client: Client): Promise<void> {
 Registers a callback for a pet, with a uri query parameter and a required uri form field
 
 ```typescript file
-import { Client, URI } from "petstore-client";
+import { Client, URI } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.registerPetWebhook(1n, {
-    callbackUri: "https://example.com" as URI,
-    url: "https://example.com" as URI,
-  });
+  await client.pet.registerPetWebhook(1n, { callbackUri: 'https://example.com' as URI, url: 'https://example.com' as URI });
 }
 ```
 
@@ -761,10 +723,10 @@ async function call(client: Client): Promise<void> {
 Schedule a reminder for a pet
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.schedulePetReminder(1n, { channel: "example" });
+  await client.pet.schedulePetReminder(1n, { channel: 'example' });
 }
 ```
 
@@ -775,10 +737,10 @@ async function call(client: Client): Promise<void> {
 Searches pets by owner; a required query sits beside optional array filters, and the list is paged
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.searchPetsByOwner({ owner: "Ada" });
+  await client.pet.searchPetsByOwner({ owner: 'Ada' });
 }
 ```
 
@@ -789,16 +751,10 @@ async function call(client: Client): Promise<void> {
 Set the pet's profile photo
 
 ```typescript file
-import { Client, SetPetAvatarRequest } from "petstore-client";
+import { Client, SetPetAvatarRequest } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.setPetAvatar(
-    1n,
-    new SetPetAvatarRequest({
-      data: new Uint8Array(Buffer.from("ZXhhbXBsZQ==", "base64")),
-      mimeType: "image/jpeg",
-    }),
-  );
+  await client.pet.setPetAvatar(1n, new SetPetAvatarRequest({ data: new Uint8Array(Buffer.from('ZXhhbXBsZQ==', 'base64')), mimeType: 'image/jpeg' }));
 }
 ```
 
@@ -809,7 +765,7 @@ async function call(client: Client): Promise<void> {
 Set the pet's profile photo
 
 ```typescript file
-import { Client, BodySource } from "petstore-client";
+import { Client, BodySource } from 'petstore-client';
 
 async function call(client: Client, body: BodySource): Promise<void> {
   await client.pet.setPetAvatarJpeg(1n, body);
@@ -823,7 +779,7 @@ async function call(client: Client, body: BodySource): Promise<void> {
 Set the pet's profile photo
 
 ```typescript file
-import { Client, BodySource } from "petstore-client";
+import { Client, BodySource } from 'petstore-client';
 
 async function call(client: Client, body: BodySource): Promise<void> {
   await client.pet.setPetAvatarPng(1n, body);
@@ -837,13 +793,10 @@ async function call(client: Client, body: BodySource): Promise<void> {
 Set the pet's avatar thumbnail as base64
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.setPetAvatarThumbnail(
-    1n,
-    new Uint8Array(Buffer.from("ZXhhbXBsZQ==", "base64")),
-  );
+  await client.pet.setPetAvatarThumbnail(1n, new Uint8Array(Buffer.from('ZXhhbXBsZQ==', 'base64')));
 }
 ```
 
@@ -854,10 +807,10 @@ async function call(client: Client): Promise<void> {
 Update a pet's notification preferences
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.setPetPreferences(1n, { nickname: "example" });
+  await client.pet.setPetPreferences(1n, { nickname: 'example' });
 }
 ```
 
@@ -868,13 +821,10 @@ async function call(client: Client): Promise<void> {
 Update an existing pet
 
 ```typescript file
-import { Client, Pet } from "petstore-client";
+import { Client, Pet } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.pet.updatePet(
-    1n,
-    new Pet({ name: "doggie", photoUrls: new Set(["example"]) }),
-  );
+  await client.pet.updatePet(1n, new Pet({ name: 'doggie', photoUrls: new Set(['example']) }));
 }
 ```
 
@@ -885,7 +835,7 @@ async function call(client: Client): Promise<void> {
 Update a part of a pet's profile
 
 ```typescript file
-import { Client, PetProfileUpdate } from "petstore-client";
+import { Client, PetProfileUpdate } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.pet.updatePetProfile(1n, new PetProfileUpdate());
@@ -899,7 +849,7 @@ async function call(client: Client): Promise<void> {
 Upload the pet's adoption certificate
 
 ```typescript file
-import { Client, BodySource } from "petstore-client";
+import { Client, BodySource } from 'petstore-client';
 
 async function call(client: Client, file: BodySource): Promise<void> {
   await client.pet.uploadPetCertificate(1n, { file: file });
@@ -913,7 +863,7 @@ async function call(client: Client, file: BodySource): Promise<void> {
 Attach a vet document or health record
 
 ```typescript file
-import { Client, BodySource } from "petstore-client";
+import { Client, BodySource } from 'petstore-client';
 
 async function call(client: Client, file: BodySource): Promise<void> {
   await client.pet.uploadPetDocument(1n, { file: file });
@@ -927,7 +877,7 @@ async function call(client: Client, file: BodySource): Promise<void> {
 Attach a vet document or health record
 
 ```typescript file
-import { Client, BodySource } from "petstore-client";
+import { Client, BodySource } from 'petstore-client';
 
 async function call(client: Client, body: BodySource): Promise<void> {
   await client.pet.uploadPetDocumentOctet(1n, body);
@@ -941,7 +891,7 @@ async function call(client: Client, body: BodySource): Promise<void> {
 Upload a scan of the pet's paperwork
 
 ```typescript file
-import { Client, BodySource } from "petstore-client";
+import { Client, BodySource } from 'petstore-client';
 
 async function call(client: Client, body: BodySource): Promise<void> {
   const stream = await client.pet.uploadPetScan(1n, body);
@@ -959,10 +909,10 @@ async function call(client: Client, body: BodySource): Promise<void> {
 Read a fallback, declaring a default response
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.problems.getFallback("example");
+  await client.problems.getFallback('example');
 }
 ```
 
@@ -973,10 +923,10 @@ async function call(client: Client): Promise<void> {
 Read a member, declaring a 404 with a different schema
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.problems.getMember("example");
+  await client.problems.getMember('example');
 }
 ```
 
@@ -987,10 +937,10 @@ async function call(client: Client): Promise<void> {
 Read a project, declaring a 404 with its own schema
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.problems.getProject("example");
+  await client.problems.getProject('example');
 }
 ```
 
@@ -1001,10 +951,10 @@ async function call(client: Client): Promise<void> {
 Read a range, declaring one schema for every 4XX status
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.problems.getRange("example");
+  await client.problems.getRange('example');
 }
 ```
 
@@ -1015,10 +965,10 @@ async function call(client: Client): Promise<void> {
 Read an upstream, declaring one schema for every 5XX status
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.problems.getUpstream("example");
+  await client.problems.getUpstream('example');
 }
 ```
 
@@ -1029,10 +979,10 @@ async function call(client: Client): Promise<void> {
 Take a lock, declaring one schema under two statuses
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.problems.takeLock("example");
+  await client.problems.takeLock('example');
 }
 ```
 
@@ -1045,7 +995,7 @@ async function call(client: Client): Promise<void> {
 Audit the shelves, answering with the slots or with a task that was accepted
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.auditShelves();
@@ -1059,7 +1009,7 @@ async function call(client: Client): Promise<void> {
 Checks the ticket audit log
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.auditr153();
@@ -1073,7 +1023,7 @@ async function call(client: Client): Promise<void> {
 Count the shelves, answering with the counts or with a task that was accepted
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.countShelves();
@@ -1087,10 +1037,10 @@ async function call(client: Client): Promise<void> {
 Create an account
 
 ```typescript file
-import { Client, Account } from "petstore-client";
+import { Client, Account } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.createAccount(new Account({ username: "example" }));
+  await client.store.createAccount(new Account({ username: 'example' }));
 }
 ```
 
@@ -1101,7 +1051,7 @@ async function call(client: Client): Promise<void> {
 Delete purchase order by ID
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.deleteOrder(1n);
@@ -1115,7 +1065,7 @@ async function call(client: Client): Promise<void> {
 Exports every order as JSON Lines, with an item schema beside the array schema
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const feed = await client.store.exportOrderLinesStream();
@@ -1136,7 +1086,7 @@ async function call(client: Client): Promise<void> {
 Exports every order as a multipart/mixed body, one order per part
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const feed = await client.store.exportOrderPartsStream();
@@ -1157,7 +1107,7 @@ async function call(client: Client): Promise<void> {
 Exports every order as JSON Lines
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const feed = await client.store.exportOrdersStream();
@@ -1178,7 +1128,7 @@ async function call(client: Client): Promise<void> {
 Exports every order as a JSON text sequence
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const feed = await client.store.exportOrdersSequenceStream();
@@ -1199,7 +1149,7 @@ async function call(client: Client): Promise<void> {
 Export the shelves, answering with the file or with the receipt of an export that was accepted
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.exportShelves();
@@ -1213,7 +1163,7 @@ async function call(client: Client): Promise<void> {
 Returns the latest order change, or streams the changes as server-sent events
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.followOrders();
@@ -1227,7 +1177,7 @@ async function call(client: Client): Promise<void> {
 Returns the latest order change, or streams the changes as server-sent events
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const feed = await client.store.followOrdersStream();
@@ -1248,7 +1198,7 @@ async function call(client: Client): Promise<void> {
 Read the audit trail, which needs a bearer token and an API key together
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getAuditTrail();
@@ -1262,7 +1212,7 @@ async function call(client: Client): Promise<void> {
 Echoes a swatch supplied via path, query and header parameters.
 
 ```typescript file
-import { Client, Swatch } from "petstore-client";
+import { Client, Swatch } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getBySwatch(Swatch.Red);
@@ -1276,7 +1226,7 @@ async function call(client: Client): Promise<void> {
 Returns a model exercising schema defaults on deserialize.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getDefaults();
@@ -1290,7 +1240,7 @@ async function call(client: Client): Promise<void> {
 Returns a department (mutual-recursion codegen fixture).
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getDepartment();
@@ -1304,7 +1254,7 @@ async function call(client: Client): Promise<void> {
 Returns categories grouped into an array of string-keyed maps.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getGroupedCategories();
@@ -1318,7 +1268,7 @@ async function call(client: Client): Promise<void> {
 Returns pet inventories by status
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getInventory();
@@ -1332,10 +1282,10 @@ async function call(client: Client): Promise<void> {
 Read a ledger entry, whose path parameter is named like a local of the generated method
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.getLedgerEntry("example", "example");
+  await client.store.getLedgerEntry('example', 'example');
 }
 ```
 
@@ -1346,7 +1296,7 @@ async function call(client: Client): Promise<void> {
 Returns a matrix as an array of integer arrays.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getMatrix();
@@ -1360,10 +1310,10 @@ async function call(client: Client): Promise<void> {
 Reads a memo from the server its path declares
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.getMemo("m1");
+  await client.store.getMemo('m1');
 }
 ```
 
@@ -1374,7 +1324,7 @@ async function call(client: Client): Promise<void> {
 Reads one exact decimal as the whole response body.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getNativeAmount();
@@ -1388,7 +1338,7 @@ async function call(client: Client): Promise<void> {
 Reads values of the formats the SDKs type natively.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getNativeValues();
@@ -1402,7 +1352,7 @@ async function call(client: Client): Promise<void> {
 Find purchase order by ID
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getOrderById(1n);
@@ -1416,16 +1366,10 @@ async function call(client: Client): Promise<void> {
 Find purchase order by tracking id
 
 ```typescript file
-import { Client, UUID } from "petstore-client";
+import { Client, UUID } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.getOrderByTrackingId(
-    "6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01" as UUID,
-    {
-      sessionId: "6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01" as UUID,
-      since: new Date("2026-01-31T12:30:45.000+00:00"),
-    },
-  );
+  await client.store.getOrderByTrackingId('6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01' as UUID, { sessionId: '6f2c1a34-9b7d-4c55-8a10-2f6e8d3b7c01' as UUID, since: new Date('2026-01-31T12:30:45.000+00:00') });
 }
 ```
 
@@ -1436,7 +1380,7 @@ async function call(client: Client): Promise<void> {
 Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getStockItem();
@@ -1450,7 +1394,7 @@ async function call(client: Client): Promise<void> {
 Returns a bare enum (value-type response codegen fixture).
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getSwatch();
@@ -1464,7 +1408,7 @@ async function call(client: Client): Promise<void> {
 Returns swatches grouped as an array of string-keyed enum maps.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getSwatchGroups();
@@ -1478,7 +1422,7 @@ async function call(client: Client): Promise<void> {
 Returns timestamps grouped as an array of string-keyed maps.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getTimestampGroups();
@@ -1492,7 +1436,7 @@ async function call(client: Client): Promise<void> {
 Returns a self-referential tree (recursive-type codegen fixture)
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.getTree();
@@ -1506,12 +1450,10 @@ async function call(client: Client): Promise<void> {
 Reads a workspace
 
 ```typescript file
-import { Client, GetWorkspaceWindowParameter } from "petstore-client";
+import { Client, GetWorkspaceWindowParameter } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.getWorkspace("example", {
-    window: new GetWorkspaceWindowParameter({ from: "example" }),
-  });
+  await client.store.getWorkspace('example', { window: new GetWorkspaceWindowParameter({ from: 'example' }) });
 }
 ```
 
@@ -1522,10 +1464,10 @@ async function call(client: Client): Promise<void> {
 Checks that a memo exists with a HEAD request
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.headMemo("m1");
+  await client.store.headMemo('m1');
 }
 ```
 
@@ -1536,7 +1478,7 @@ async function call(client: Client): Promise<void> {
 Reads a list of exact decimals as the whole response body.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.listNativeAmounts();
@@ -1550,7 +1492,7 @@ async function call(client: Client): Promise<void> {
 Looks an account up by a password-formatted query and header value
 
 ```typescript file
-import { Client, SecretString } from "petstore-client";
+import { Client, SecretString } from 'petstore-client';
 
 async function call(client: Client, passphrase: SecretString): Promise<void> {
   await client.store.lookupAccount({ passphrase: passphrase });
@@ -1564,10 +1506,10 @@ async function call(client: Client, passphrase: SecretString): Promise<void> {
 Lists the methods a memo accepts with an OPTIONS request
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.optionsMemo("m1");
+  await client.store.optionsMemo('m1');
 }
 ```
 
@@ -1578,10 +1520,10 @@ async function call(client: Client): Promise<void> {
 Changes a memo with a PATCH request
 
 ```typescript file
-import { Client, Memo } from "petstore-client";
+import { Client, Memo } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.patchMemo("m1", new Memo({ memoId: "example" }));
+  await client.store.patchMemo('m1', new Memo({ memoId: 'example' }));
 }
 ```
 
@@ -1592,7 +1534,7 @@ async function call(client: Client): Promise<void> {
 Place an order for a pet
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.placeOrder();
@@ -1606,10 +1548,10 @@ async function call(client: Client): Promise<void> {
 Plan the shelves
 
 ```typescript file
-import { Client, ShelfSlot } from "petstore-client";
+import { Client, ShelfSlot } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.planShelves({ slots: { key: new ShelfSlot() } });
+  await client.store.planShelves({ slots: { 'key': new ShelfSlot() } });
 }
 ```
 
@@ -1620,7 +1562,7 @@ async function call(client: Client): Promise<void> {
 Reserve stock, answering with the existing or a new reservation
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.reserveStock();
@@ -1634,7 +1576,7 @@ async function call(client: Client): Promise<void> {
 Searches the store; exercises content-encoded, Set and time-of-day parameters.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.searchStore();
@@ -1648,7 +1590,7 @@ async function call(client: Client): Promise<void> {
 Submit an allowance whose schema uses every validation keyword
 
 ```typescript file
-import { Client, Allowance } from "petstore-client";
+import { Client, Allowance } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.submitAllowance(new Allowance());
@@ -1662,12 +1604,10 @@ async function call(client: Client): Promise<void> {
 Submits a support ticket
 
 ```typescript file
-import { Client, SubmitTicket } from "petstore-client";
+import { Client, SubmitTicket } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.submitTicket(
-    new SubmitTicket({ subject: "Broken latch" }),
-  );
+  await client.store.submitTicket(new SubmitTicket({ subject: 'Broken latch' }));
 }
 ```
 
@@ -1678,7 +1618,7 @@ async function call(client: Client): Promise<void> {
 Submits the last ticket again
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.store.submitTicket_0();
@@ -1692,7 +1632,7 @@ async function call(client: Client): Promise<void> {
 Reads the settings of a ticket
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client, ticketCode: string): Promise<void> {
   await client.store.ticketsSettings(ticketCode);
@@ -1706,10 +1646,10 @@ async function call(client: Client, ticketCode: string): Promise<void> {
 Echoes a memo request with a TRACE request
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
-  await client.store.traceMemo("m1");
+  await client.store.traceMemo('m1');
 }
 ```
 
@@ -1720,7 +1660,7 @@ async function call(client: Client): Promise<void> {
 Streams plain text notices as server-sent events
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const feed = await client.store.watchNoticesStream();
@@ -1741,7 +1681,7 @@ async function call(client: Client): Promise<void> {
 Streams order changes as server-sent events whose data is JSON
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const feed = await client.store.watchOrderEnvelopesStream();
@@ -1762,7 +1702,7 @@ async function call(client: Client): Promise<void> {
 Streams order changes as server-sent events
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   const feed = await client.store.watchOrdersStream();
@@ -1783,7 +1723,7 @@ async function call(client: Client): Promise<void> {
 `GET /tasks/current`
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function call(client: Client): Promise<void> {
   await client.tasks.getCurrentTask();

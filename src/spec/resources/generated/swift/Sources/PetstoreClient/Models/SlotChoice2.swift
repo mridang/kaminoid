@@ -11,234 +11,230 @@ import Foundation
 
 /// SlotChoice2 is a union type (anyOf).
 public struct SlotChoice2: Codable, @unchecked Sendable {
-  /* anyOf is lossless: EVERY variant that successfully validates is retained,
-     not just the first match. A payload co-satisfying several variants keeps
-     them all so re-encoding emits the union of their fields with no silent
-     drop. `_values` holds each decoded variant in declaration order; `_value`
-     exposes the first for `actualInstance()`. */
-  private let _values: [Any]
-  private var _value: Any { _values[0] }
+    /* anyOf is lossless: EVERY variant that successfully validates is retained,
+       not just the first match. A payload co-satisfying several variants keeps
+       them all so re-encoding emits the union of their fields with no silent
+       drop. `_values` holds each decoded variant in declaration order; `_value`
+       exposes the first for `actualInstance()`. */
+    private let _values: [Any]
+    private var _value: Any { _values[0] }
 
-  /// Wraps every retained variant of this anyOf, in declaration order. Mirrors
-  /// the multi-instance constructors the other SDKs expose (e.g. Java's
-  /// `List<Object>` form and Kotlin's `matchedInstances = …`) so a co-satisfying
-  /// value can be built in code, not only decoded. An empty list wraps no variant,
-  /// so it yields `nil` instead of an instance that traps when it is read, and so does
-  /// a list that holds a value that is not one of the variants.
-  public init?(_ values: [Any]) {
-    guard !values.isEmpty, values.allSatisfy({ Self.isVariant($0) }) else { return nil }
-    self._values = values
-  }
-
-  /// The non-failable form of `init?(_:)` for a value that is known to hold one variant (D235).
-  private init(unchecked values: [Any]) {
-    self._values = values
-  }
-
-  /// Whether a value is one of the variants of this anyOf.
-  private static func isVariant(_ value: Any) -> Bool {
-    if value is SlotChoice { return true }
-    if value is AnyCodable { return true }
-    return false
-  }
-
-  /// Wraps a `SlotChoice` as this anyOf, without the failable initialiser: a single variant is never empty.
-  public static func fromSlotChoice(_ value: SlotChoice) -> SlotChoice2 {
-    return SlotChoice2(unchecked: [value])
-  }
-
-  /// Whether any retained variant is a `SlotChoice`.
-  public var isSlotChoice: Bool {
-    return _values.contains { $0 is SlotChoice }
-  }
-
-  /// The first retained variant that is a `SlotChoice`, or nil when none is.
-  public var asSlotChoice: SlotChoice? {
-    return _values.lazy.compactMap { $0 as? SlotChoice }.first
-  }
-
-  /// Wraps a `AnyCodable` as this anyOf, without the failable initialiser: a single variant is never empty.
-  public static func fromAnyCodable(_ value: AnyCodable) -> SlotChoice2 {
-    return SlotChoice2(unchecked: [value])
-  }
-
-  /// Whether any retained variant is a `AnyCodable`.
-  public var isAnyCodable: Bool {
-    return _values.contains { $0 is AnyCodable }
-  }
-
-  /// The first retained variant that is a `AnyCodable`, or nil when none is.
-  public var asAnyCodable: AnyCodable? {
-    return _values.lazy.compactMap { $0 as? AnyCodable }.first
-  }
-
-  /// Calls the function of the variant this union holds and returns its result.
-  /// There is one function per variant, so a variant that the document gains
-  /// later is a compile error here and never a case that is silently missed.
-  /// The first declared variant that holds is the one called.
-  ///
-  /// - Parameters:
-  ///   - onSlotChoice: Called with a `SlotChoice`.
-  ///   - onAnyCodable: Called with a `AnyCodable`.
-  /// - Returns: What the called function returned.
-  /// - Throws: What the called function threw.
-  public func match<R>(
-    onSlotChoice: (SlotChoice) throws -> R,
-    onAnyCodable: (AnyCodable) throws -> R
-  ) rethrows -> R {
-    if let value = asSlotChoice {
-      return try onSlotChoice(value)
-    }
-    if let value = asAnyCodable {
-      return try onAnyCodable(value)
-    }
-    preconditionFailure("The SlotChoice2 union holds no declared variant")
-  }
-
-  public init(from decoder: Decoder) throws {
-    let container = try decoder.singleValueContainer()
-    let data = try container.decode(AnyCodable.self)
-    let rawData = try ObjectSerializer.encodeToData(data)
-
-    var matched: [Any] = []
-    /* Try each anyOf type in declaration order and RETAIN every variant that decodes. */
-    if let v = try? ObjectSerializer.decodeFromData(rawData, as: SlotChoice.self) {
-      matched.append(v)
-    }
-    if let v = try? ObjectSerializer.decodeFromData(rawData, as: AnyCodable.self) {
-      matched.append(v)
-    }
-    if matched.isEmpty {
-      throw DecodingError.dataCorrupted(
-        DecodingError.Context(
-          codingPath: decoder.codingPath,
-          debugDescription: "Data does not match any anyOf schemas for SlotChoice2"
-        )
-      )
-    }
-    self._values = matched
-  }
-
-  public func encode(to encoder: Encoder) throws {
-    /* A `format: byte` variant is represented as Data (scalar) or [Data]
-       (array). Encoding Data through its own Encodable conformance
-       (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
-       encoder's base64 data strategy. Routing it through the single-value
-       container instead applies the configured .base64 strategy, so a byte
-       variant rides the wire as a base64 string (and an array of byte values
-       as an array of base64 strings), matching the bare format:byte field. */
-    if _values.count == 1 {
-      var container = encoder.singleValueContainer()
-      switch _values[0] {
-      case let bytes as Data:
-        try container.encode(bytes)
-      case let byteArrays as [Data]:
-        try container.encode(byteArrays)
-      case let encodable as Encodable:
-        try encodable.encode(to: encoder)
-      default:
-        throw EncodingError.invalidValue(
-          self,
-          EncodingError.Context(
-            codingPath: encoder.codingPath,
-            debugDescription: "SlotChoice2 holds no value and cannot be encoded"
-          )
-        )
-      }
-      return
+    /// Wraps every retained variant of this anyOf, in declaration order. Mirrors
+    /// the multi-instance constructors the other SDKs expose (e.g. Java's
+    /// `List<Object>` form and Kotlin's `matchedInstances = …`) so a co-satisfying
+    /// value can be built in code, not only decoded. An empty list wraps no variant,
+    /// so it yields `nil` instead of an instance that traps when it is read, and so does
+    /// a list that holds a value that is not one of the variants.
+    public init?(_ values: [Any]) {
+        guard !values.isEmpty, values.allSatisfy({ Self.isVariant($0) }) else { return nil }
+        self._values = values
     }
 
-    /* Multiple variants were co-satisfied. Encode each to its own JSON
-       object and MERGE the fields into a single union object so every
-       retained variant's data round-trips losslessly. Later variants
-       clobber earlier shared keys, so a collision resolves to the last
-       member's value and the key is emitted exactly once. Scalar
-       (non-object) variants are kept as a fallback only when no object
-       variant produced a merge. The merged object is written in the order of the variants and of
-       their properties. */
-    var merged: [(key: String, value: AnyCodable)] = []
-    var scalarFallback: Any?
-    var sawObject = false
-    for variant in _values {
-      guard let encodable = variant as? Encodable else { continue }
-      let variantData = try ObjectSerializer.encodeToData(AnyEncodableBox(encodable))
-      if let object = try? ObjectSerializer.decodeFromData(
-        variantData, as: [String: AnyCodable].self)
-      {
-        sawObject = true
-        /* The keys keep the order the variant wrote them in; a later variant replaces a shared key
-           where it already stands. */
-        let written = ObjectSerializer.topLevelKeyOrder(
-          String(decoding: variantData, as: UTF8.self))
-        let unwritten = object.keys.filter { !written.contains($0) }.sorted()
-        for key in written + unwritten {
-          guard let value = object[key] else { continue }
-          if let at = merged.firstIndex(where: { $0.key == key }) {
-            merged[at].value = value
-          } else {
-            merged.append((key: key, value: value))
-          }
+    /// The non-failable form of `init?(_:)` for a value that is known to hold one variant (D235).
+    private init(unchecked values: [Any]) {
+        self._values = values
+    }
+
+    /// Whether a value is one of the variants of this anyOf.
+    private static func isVariant(_ value: Any) -> Bool {
+        if value is SlotChoice { return true }
+        if value is AnyCodable { return true }
+        return false
+    }
+
+    /// Wraps a `SlotChoice` as this anyOf, without the failable initialiser: a single variant is never empty.
+    public static func fromSlotChoice(_ value: SlotChoice) -> SlotChoice2 {
+        return SlotChoice2(unchecked: [value])
+    }
+
+    /// Whether any retained variant is a `SlotChoice`.
+    public var isSlotChoice: Bool {
+        return _values.contains { $0 is SlotChoice }
+    }
+
+    /// The first retained variant that is a `SlotChoice`, or nil when none is.
+    public var asSlotChoice: SlotChoice? {
+        return _values.lazy.compactMap { $0 as? SlotChoice }.first
+    }
+
+    /// Wraps a `AnyCodable` as this anyOf, without the failable initialiser: a single variant is never empty.
+    public static func fromAnyCodable(_ value: AnyCodable) -> SlotChoice2 {
+        return SlotChoice2(unchecked: [value])
+    }
+
+    /// Whether any retained variant is a `AnyCodable`.
+    public var isAnyCodable: Bool {
+        return _values.contains { $0 is AnyCodable }
+    }
+
+    /// The first retained variant that is a `AnyCodable`, or nil when none is.
+    public var asAnyCodable: AnyCodable? {
+        return _values.lazy.compactMap { $0 as? AnyCodable }.first
+    }
+
+    /// Calls the function of the variant this union holds and returns its result.
+    /// There is one function per variant, so a variant that the document gains
+    /// later is a compile error here and never a case that is silently missed.
+    /// The first declared variant that holds is the one called.
+    ///
+    /// - Parameters:
+    ///   - onSlotChoice: Called with a `SlotChoice`.
+    ///   - onAnyCodable: Called with a `AnyCodable`.
+    /// - Returns: What the called function returned.
+    /// - Throws: What the called function threw.
+    public func match<R>(
+        onSlotChoice: (SlotChoice) throws -> R,
+        onAnyCodable: (AnyCodable) throws -> R
+    ) rethrows -> R {
+        if let value = asSlotChoice {
+            return try onSlotChoice(value)
         }
-      } else if let scalar = try? ObjectSerializer.decodeFromData(variantData, as: AnyCodable.self)
-      {
-        scalarFallback = scalar.value
-      }
+        if let value = asAnyCodable {
+            return try onAnyCodable(value)
+        }
+        preconditionFailure("The SlotChoice2 union holds no declared variant")
     }
 
-    var container = encoder.singleValueContainer()
-    /* An object variant with no fields (an empty map) is still written, as {}. */
-    if sawObject || !merged.isEmpty {
-      try container.encode(ObjectSerializer.OrderedObject(entries: merged))
-    } else if let scalar = scalarFallback {
-      try container.encode(AnyCodable(scalar))
-    } else {
-      throw EncodingError.invalidValue(
-        self,
-        EncodingError.Context(
-          codingPath: encoder.codingPath,
-          debugDescription: "SlotChoice2 holds no value and cannot be encoded"
-        )
-      )
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let data = try container.decode(AnyCodable.self)
+        let rawData = try ObjectSerializer.encodeToData(data)
+
+        var matched: [Any] = []
+        /* Try each anyOf type in declaration order and RETAIN every variant that decodes. */
+        if let v = try? ObjectSerializer.decodeFromData(rawData, as: SlotChoice.self) {
+            matched.append(v)
+        }
+        if let v = try? ObjectSerializer.decodeFromData(rawData, as: AnyCodable.self) {
+            matched.append(v)
+        }
+        if matched.isEmpty {
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Data does not match any anyOf schemas for SlotChoice2"
+                )
+            )
+        }
+        self._values = matched
     }
-  }
 
-  /// Returns the first retained variant of the union type.
-  public func actualInstance() -> Any {
-    return _value
-  }
+    public func encode(to encoder: Encoder) throws {
+        /* A `format: byte` variant is represented as Data (scalar) or [Data]
+           (array). Encoding Data through its own Encodable conformance
+           (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
+           encoder's base64 data strategy. Routing it through the single-value
+           container instead applies the configured .base64 strategy, so a byte
+           variant rides the wire as a base64 string (and an array of byte values
+           as an array of base64 strings), matching the bare format:byte field. */
+        if _values.count == 1 {
+            var container = encoder.singleValueContainer()
+            switch _values[0] {
+            case let bytes as Data:
+                try container.encode(bytes)
+            case let byteArrays as [Data]:
+                try container.encode(byteArrays)
+            case let encodable as Encodable:
+                try encodable.encode(to: encoder)
+            default:
+                throw EncodingError.invalidValue(
+                    self,
+                    EncodingError.Context(
+                        codingPath: encoder.codingPath,
+                        debugDescription: "SlotChoice2 holds no value and cannot be encoded"
+                    )
+                )
+            }
+            return
+        }
 
-  /// Returns every retained variant, in declaration order. A lossless anyOf
-  /// may hold more than one when a payload co-satisfies multiple schemas.
-  public func matchedInstances() -> [Any] {
-    return _values
-  }
+        /* Multiple variants were co-satisfied. Encode each to its own JSON
+           object and MERGE the fields into a single union object so every
+           retained variant's data round-trips losslessly. Later variants
+           clobber earlier shared keys, so a collision resolves to the last
+           member's value and the key is emitted exactly once. Scalar
+           (non-object) variants are kept as a fallback only when no object
+           variant produced a merge. The merged object is written in the order of the variants and of
+           their properties. */
+        var merged: [(key: String, value: AnyCodable)] = []
+        var scalarFallback: Any?
+        var sawObject = false
+        for variant in _values {
+            guard let encodable = variant as? Encodable else { continue }
+            let variantData = try ObjectSerializer.encodeToData(AnyEncodableBox(encodable))
+            if let object = try? ObjectSerializer.decodeFromData(variantData, as: [String: AnyCodable].self) {
+                sawObject = true
+                /* The keys keep the order the variant wrote them in; a later variant replaces a shared key
+                   where it already stands. */
+                let written = ObjectSerializer.topLevelKeyOrder(String(decoding: variantData, as: UTF8.self))
+                let unwritten = object.keys.filter { !written.contains($0) }.sorted()
+                for key in written + unwritten {
+                    guard let value = object[key] else { continue }
+                    if let at = merged.firstIndex(where: { $0.key == key }) {
+                        merged[at].value = value
+                    } else {
+                        merged.append((key: key, value: value))
+                    }
+                }
+            } else if let scalar = try? ObjectSerializer.decodeFromData(variantData, as: AnyCodable.self) {
+                scalarFallback = scalar.value
+            }
+        }
+
+        var container = encoder.singleValueContainer()
+        /* An object variant with no fields (an empty map) is still written, as {}. */
+        if sawObject || !merged.isEmpty {
+            try container.encode(ObjectSerializer.OrderedObject(entries: merged))
+        } else if let scalar = scalarFallback {
+            try container.encode(AnyCodable(scalar))
+        } else {
+            throw EncodingError.invalidValue(
+                self,
+                EncodingError.Context(
+                    codingPath: encoder.codingPath,
+                    debugDescription: "SlotChoice2 holds no value and cannot be encoded"
+                )
+            )
+        }
+    }
+
+    /// Returns the first retained variant of the union type.
+    public func actualInstance() -> Any {
+        return _value
+    }
+
+    /// Returns every retained variant, in declaration order. A lossless anyOf
+    /// may hold more than one when a payload co-satisfies multiple schemas.
+    public func matchedInstances() -> [Any] {
+        return _values
+    }
 }
 
 /* Union wrappers compare by value: two wrappers are equal when they encode to
    the same canonical JSON, and hash the same bytes. */
 extension SlotChoice2: Hashable {
-  private var canonicalJson: Data? {
-    return try? ObjectSerializer.encodeToData(self)
-  }
+    private var canonicalJson: Data? {
+        return try? ObjectSerializer.encodeToData(self)
+    }
 
-  public static func == (lhs: SlotChoice2, rhs: SlotChoice2) -> Bool {
-    guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
-    return left == right
-  }
+    public static func == (lhs: SlotChoice2, rhs: SlotChoice2) -> Bool {
+        guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
+        return left == right
+    }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(canonicalJson)
-  }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(canonicalJson)
+    }
 }
 
 /* Type-erasing Encodable wrapper used by the lossless anyOf merge so a stored
    `Any`-typed variant can be re-encoded through the serializer. */
 private struct AnyEncodableBox: Encodable {
-  private let _encode: (Encoder) throws -> Void
-  init(_ encodable: Encodable) {
-    self._encode = encodable.encode
-  }
-  func encode(to encoder: Encoder) throws {
-    try _encode(encoder)
-  }
+    private let _encode: (Encoder) throws -> Void
+    init(_ encodable: Encodable) {
+        self._encode = encodable.encode
+    }
+    func encode(to encoder: Encoder) throws {
+        try _encode(encoder)
+    }
 }

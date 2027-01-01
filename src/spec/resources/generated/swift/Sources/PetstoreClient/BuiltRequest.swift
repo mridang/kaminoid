@@ -19,42 +19,41 @@ import Foundation
 /// ``headers`` holds the credential of the call. ``description``, `dump()` and `Mirror` show the
 /// method and the URL without its query, never a header or the body.
 public struct BuiltRequest: Sendable {
-  /// The HTTP method.
-  public let method: String
+    /// The HTTP method.
+    public let method: String
 
-  /// The full URL, the query included.
-  public let url: String
+    /// The full URL, the query included.
+    public let url: String
 
-  /// The headers of the call, the credential included.
-  public let headers: [String: String]
+    /// The headers of the call, the credential included.
+    public let headers: [String: String]
 
-  /// `Data` with the serialised body, a ``BodySource`` for a binary or multipart body, or nil for none.
-  public let body: (any Sendable)?
+    /// `Data` with the serialised body, a ``BodySource`` for a binary or multipart body, or nil for none.
+    public let body: (any Sendable)?
 
-  /// Creates a request, for a hand-written fake of an API group.
-  public init(method: String, url: String, headers: [String: String], body: (any Sendable)?) {
-    self.method = method
-    self.url = url
-    self.headers = headers
-    self.body = body
-  }
+    /// Creates a request, for a hand-written fake of an API group.
+    public init(method: String, url: String, headers: [String: String], body: (any Sendable)?) {
+        self.method = method
+        self.url = url
+        self.headers = headers
+        self.body = body
+    }
 }
 
 extension BuiltRequest: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-  /// The request by its method and its URL without the query.
-  public var description: String {
-    return "BuiltRequest(method: \(method), url: \(DefaultApiClient.redactedURL(url)))"
-  }
+    /// The request by its method and its URL without the query.
+    public var description: String {
+        return "BuiltRequest(method: \(method), url: \(DefaultApiClient.redactedURL(url)))"
+    }
 
-  /// The same text as ``description``.
-  public var debugDescription: String {
-    description
-  }
+    /// The same text as ``description``.
+    public var debugDescription: String {
+        description
+    }
 
-  /// Hides the query, the headers and the body from `dump()` and `Mirror`.
-  public var customMirror: Mirror {
-    Mirror(
-      self, children: ["method": method, "url": DefaultApiClient.redactedURL(url)],
-      displayStyle: .struct)
-  }
+    /// Hides the query, the headers and the body from `dump()` and `Mirror`.
+    public var customMirror: Mirror {
+        Mirror(
+            self, children: ["method": method, "url": DefaultApiClient.redactedURL(url)], displayStyle: .struct)
+    }
 }

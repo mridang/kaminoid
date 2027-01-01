@@ -24,6 +24,6 @@ export class OpenAPIException extends Error {
     /* ES2022 cause option preserves any underlying error so callers can
      * drill down via `err.cause` without losing the original stack trace. */
     super(message, options);
-    this.name = "OpenAPIException";
+    this.name = 'OpenAPIException';
   }
 }

@@ -9,37 +9,38 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import Optional
-
-from pydantic import ConfigDict, Field
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class SubscriptionIntervalEnum(str, Enum):
     """Subscription - interval"""
 
     #: Billed every month.
-    MONTHLY = "month"
+    MONTHLY = 'month'
     #: Billed every year.
-    YEARLY = "year"
+    YEARLY = 'year'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class Subscription(ApiModel):
     """
     Subscription
     """
 
-    tier: Optional[Tier] = Field(default_factory=lambda: Tier.MEDIUM, alias="tier")
-    rank: Rank = Field(alias="rank")
-    stage: Optional[Stage] = Field(default=None, alias="stage")
-    bucket: Optional[Bucket] = Field(default=None, alias="bucket")
-    interval: Optional[SubscriptionIntervalEnum] = Field(default=None, alias="interval")
+    tier: Optional[Tier] = Field(default_factory=lambda: Tier.MEDIUM, alias='tier')
+    rank: Rank = Field(alias='rank')
+    stage: Optional[Stage] = Field(default=None, alias='stage')
+    bucket: Optional[Bucket] = Field(default=None, alias='bucket')
+    interval: Optional[SubscriptionIntervalEnum] = Field(default=None, alias='interval')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -54,31 +55,28 @@ class Subscription(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 _SubscriptionDictRequired = typing.TypedDict(
-    "_SubscriptionDictRequired",
+    '_SubscriptionDictRequired',
     {
-        "rank": "Rank",
+        'rank': 'Rank',
     },
 )
 
 _SubscriptionDictOptional = typing.TypedDict(
-    "_SubscriptionDictOptional",
+    '_SubscriptionDictOptional',
     {
-        "tier": "Optional[Tier]",
-        "stage": "Optional[Stage]",
-        "bucket": "Optional[Bucket]",
-        "interval": "Optional[SubscriptionIntervalEnum]",
+        'tier': 'Optional[Tier]',
+        'stage': 'Optional[Stage]',
+        'bucket': 'Optional[Bucket]',
+        'interval': 'Optional[SubscriptionIntervalEnum]',
     },
     total=False,
 )
 
-
 class SubscriptionDict(_SubscriptionDictRequired, _SubscriptionDictOptional):
     """The dict form of :class:`Subscription`."""
-
 
 from petstore_client.models.bucket import Bucket
 from petstore_client.models.rank import Rank

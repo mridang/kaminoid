@@ -17,8 +17,8 @@ import (
 
 // Letter is a model class generated from the OpenAPI schema.
 type Letter struct {
-	Kind  string       `json:"kind"`
-	Pages *int32       `json:"pages,omitempty"`
+	Kind string `json:"kind"`
+	Pages *int32 `json:"pages,omitempty"`
 	Route *LetterRoute `json:"route,omitempty"`
 }
 

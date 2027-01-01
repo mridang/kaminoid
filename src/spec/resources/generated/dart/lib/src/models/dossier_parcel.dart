@@ -17,7 +17,10 @@ class DossierParcel {
 
   final DossierSigner? signer;
 
-  const DossierParcel({required this.grams, this.signer});
+  const DossierParcel({
+    required this.grams,
+    this.signer,
+  });
 
   /// Creates a [DossierParcel] from a JSON map.
   factory DossierParcel.fromJson(Map<String, dynamic> json) {
@@ -30,15 +33,10 @@ class DossierParcel {
       throw missingField(json, 'grams', 'DossierParcel');
     }
     try {
-      return DossierParcel(
-        grams: decodeAt('grams', () => readInt64(json['grams'])),
-        signer: decodeAt(
-          'signer',
-          () => json['signer'] != null
-              ? DossierSigner.fromJson(json['signer'] as Map<String, dynamic>)
-              : null,
-        ),
-      );
+    return DossierParcel(
+      grams: decodeAt('grams', () => readInt64(json['grams'])),
+      signer: decodeAt('signer', () => json['signer'] != null ? DossierSigner.fromJson(json['signer'] as Map<String, dynamic>) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('DossierParcel', e);
     }
@@ -59,7 +57,10 @@ class DossierParcel {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  DossierParcel copyWith({int? grams, Object? signer = copyUnset}) {
+  DossierParcel copyWith({
+    int? grams,
+    Object? signer = copyUnset,
+  }) {
     return DossierParcel(
       grams: grams ?? this.grams,
       signer: copyField<DossierSigner>(signer, this.signer),

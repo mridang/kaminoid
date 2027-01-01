@@ -31,14 +31,14 @@ import (
 )
 
 var (
-	proxyURL              string
-	authProxyURL          string
-	chasmURL              string
-	chasmHTTPURL          string
-	chasmHTTPSURL         string
+	proxyURL         string
+	authProxyURL     string
+	chasmURL         string
+	chasmHTTPURL     string
+	chasmHTTPSURL    string
 	chasmInternalHTTPURL  string
 	chasmInternalHTTPSURL string
-	caCertPath            string
+	caCertPath       string
 
 	// The HTTP/2 front of the mock server (fixtures/http2/nginx.conf).
 	http2URL         string

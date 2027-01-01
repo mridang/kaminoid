@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,15 +13,20 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** StrictTag. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = StrictTag.Builder.class)
 public class StrictTag {
 
-  /** The {@code id} property. */
+  /**
+   * The {@code id} property.
+   */
   @JsonProperty("id")
   @Nullable
   public final Long id;
 
-  /** The {@code name} property. */
+  /**
+   * The {@code name} property.
+   */
   @JsonProperty("name")
   @Nullable
   public final String name;
@@ -37,8 +41,10 @@ public class StrictTag {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private StrictTag(Builder builder) {
     builder.requireNullableProperties();
-    this.id = builder.id;
-    this.name = builder.name;
+    this.id =
+        builder.id;
+    this.name =
+        builder.name;
   }
 
   /**
@@ -51,8 +57,8 @@ public class StrictTag {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -117,9 +123,7 @@ public class StrictTag {
     void requireNullableProperties() {
       if (unknownProperty != null) {
         throw new IllegalArgumentException(
-            "Unknown property '"
-                + unknownProperty
-                + "' on StrictTag (unevaluatedProperties:false)");
+            "Unknown property '" + unknownProperty + "' on StrictTag (unevaluatedProperties:false)");
       }
     }
 
@@ -148,8 +152,7 @@ public class StrictTag {
     if (!(o instanceof StrictTag other)) {
       return false;
     }
-    return java.util.Objects.equals(this.id, other.id)
-        && java.util.Objects.equals(this.name, other.name);
+    return java.util.Objects.equals(this.id, other.id) && java.util.Objects.equals(this.name, other.name);
   }
 
   @Override

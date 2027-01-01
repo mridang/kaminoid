@@ -2,10 +2,11 @@
 
 package options
 
-import "petstore/pkg/secret"
+import (
+)
 
 // LookupAccountOptions carries the parameters for the LookupAccount operation.
 type LookupAccountOptions struct {
-	Passphrase  secret.SecretString
+	Passphrase secret.SecretString
 	XAccountPin *secret.SecretString
 }

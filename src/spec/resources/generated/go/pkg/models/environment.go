@@ -49,7 +49,8 @@ func (o Environment) WithoutRegion() Environment {
 
 // NewEnvironment creates a new Environment instance.
 func NewEnvironment() *Environment {
-	return &Environment{}
+	return &Environment{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

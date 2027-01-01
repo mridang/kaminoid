@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,10 +15,13 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** PetPassport. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PetPassport.Builder.class)
 public class PetPassport {
 
-  /** The {@code pet} property. */
+  /**
+   * The {@code pet} property.
+   */
   @JsonProperty("pet")
   @Nullable
   public final Pet pet;
@@ -33,12 +35,16 @@ public class PetPassport {
   @Nullable
   public final byte[] thumbnail;
 
-  /** Base64-encoded scans of each passport page */
+  /**
+   * Base64-encoded scans of each passport page
+   */
   @JsonProperty("scans")
   @Nullable
   public final List<byte[]> scans;
 
-  /** The {@code issuedAt} property. */
+  /**
+   * The {@code issuedAt} property.
+   */
   @JsonProperty("issuedAt")
   @Nullable
   public final OffsetDateTime issuedAt;
@@ -60,14 +66,16 @@ public class PetPassport {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private PetPassport(Builder builder) {
     builder.requireNullableProperties();
-    this.pet = builder.pet;
-    this.thumbnail = builder.thumbnail == null ? null : builder.thumbnail.clone();
+    this.pet =
+        builder.pet;
+    this.thumbnail =
+        builder.thumbnail == null ? null : builder.thumbnail.clone();
     this.scans =
-        builder.scans == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.scans));
-    this.issuedAt = builder.issuedAt;
-    this.biometricChip = builder.biometricChip == null ? null : builder.biometricChip.clone();
+        builder.scans == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.scans));
+    this.issuedAt =
+        builder.issuedAt;
+    this.biometricChip =
+        builder.biometricChip == null ? null : builder.biometricChip.clone();
   }
 
   /**
@@ -80,8 +88,8 @@ public class PetPassport {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -144,10 +152,7 @@ public class PetPassport {
      */
     @JsonProperty("scans")
     public Builder scans(@Nullable List<byte[]> scans) {
-      this.scans =
-          scans == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(scans));
+      this.scans = scans == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(scans));
       return this;
     }
 
@@ -176,7 +181,8 @@ public class PetPassport {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -203,21 +209,12 @@ public class PetPassport {
     if (!(o instanceof PetPassport other)) {
       return false;
     }
-    return java.util.Objects.equals(this.pet, other.pet)
-        && java.util.Arrays.equals(this.thumbnail, other.thumbnail)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.scans, other.scans)
-        && java.util.Objects.equals(this.issuedAt, other.issuedAt)
-        && java.util.Arrays.equals(this.biometricChip, other.biometricChip);
+    return java.util.Objects.equals(this.pet, other.pet) && java.util.Arrays.equals(this.thumbnail, other.thumbnail) && com.example.petstore.ObjectSerializer.structuralEquals(this.scans, other.scans) && java.util.Objects.equals(this.issuedAt, other.issuedAt) && java.util.Arrays.equals(this.biometricChip, other.biometricChip);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        pet,
-        java.util.Arrays.hashCode(thumbnail),
-        com.example.petstore.ObjectSerializer.structuralHashCode(scans),
-        issuedAt,
-        java.util.Arrays.hashCode(biometricChip));
+    return java.util.Objects.hash(pet, java.util.Arrays.hashCode(thumbnail), com.example.petstore.ObjectSerializer.structuralHashCode(scans), issuedAt, java.util.Arrays.hashCode(biometricChip));
   }
 
   @Override

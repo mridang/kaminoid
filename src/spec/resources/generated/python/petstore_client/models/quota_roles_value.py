@@ -9,14 +9,13 @@
 
 from enum import Enum
 
-
 class QuotaRolesValue(str, Enum):
     """
     QuotaRolesValue
     """
 
-    ADMIN = "admin"
-    GUEST = "guest"
+    ADMIN = 'admin'
+    GUEST = 'guest'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

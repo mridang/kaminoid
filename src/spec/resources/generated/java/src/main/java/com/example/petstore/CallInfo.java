@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -19,8 +18,8 @@ package com.example.petstore;
  * @param url the request URL without its query string and fragment
  * @param serverAddress the lower-case host of the request URL, without port and without the
  *     brackets of an IPv6 literal
- * @param clock the clock the client was built with; a hook that needs the start of a call reads its
- *     monotonic reading here at the start
+ * @param clock the clock the client was built with; a hook that needs the start of a call reads
+ *     its monotonic reading here at the start
  * @param tags the tags of the operation, in document order
  * @param summary the summary of the operation, empty when it has none
  * @param deprecated whether the operation is deprecated
@@ -28,67 +27,60 @@ package com.example.petstore;
  * @param extensions the vendor extensions of the operation, each value as JSON text
  */
 public record CallInfo(
-    String operationId,
-    String method,
-    String urlTemplate,
-    String url,
-    String serverAddress,
-    Clock clock,
-    java.util.List<String> tags,
-    String summary,
-    boolean deprecated,
-    java.util.List<java.util.List<SecurityRequirement>> security,
-    java.util.Map<String, String> extensions) {
+        String operationId,
+        String method,
+        String urlTemplate,
+        String url,
+        String serverAddress,
+        Clock clock,
+        java.util.List<String> tags,
+        String summary,
+        boolean deprecated,
+        java.util.List<java.util.List<SecurityRequirement>> security,
+        java.util.Map<String, String> extensions) {
 
-  /** Copies the collections, so that a hook cannot change them. */
-  public CallInfo {
-    tags = java.util.List.copyOf(tags);
-    security = java.util.List.copyOf(security);
-    extensions = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(extensions));
-  }
+    /**
+     * Copies the collections, so that a hook cannot change them.
+     */
+    public CallInfo {
+        tags = java.util.List.copyOf(tags);
+        security = java.util.List.copyOf(security);
+        extensions = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(extensions));
+    }
 
-  /**
-   * Creates the description of a call with no tags, summary, security or extensions.
-   *
-   * @param operationId the operation id exactly as written in the spec
-   * @param method the upper-case HTTP method
-   * @param urlTemplate the spec path template of the operation without the server base path
-   * @param url the request URL without its query string and fragment
-   * @param serverAddress the lower-case host of the request URL
-   * @param clock the clock the client was built with
-   */
-  public CallInfo(
-      String operationId,
-      String method,
-      String urlTemplate,
-      String url,
-      String serverAddress,
-      Clock clock) {
-    this(
-        operationId,
-        method,
-        urlTemplate,
-        url,
-        serverAddress,
-        clock,
-        java.util.List.of(),
-        "",
-        false,
-        java.util.List.of(),
-        java.util.Map.of());
-  }
+    /**
+     * Creates the description of a call with no tags, summary, security or extensions.
+     *
+     * @param operationId the operation id exactly as written in the spec
+     * @param method the upper-case HTTP method
+     * @param urlTemplate the spec path template of the operation without the server base path
+     * @param url the request URL without its query string and fragment
+     * @param serverAddress the lower-case host of the request URL
+     * @param clock the clock the client was built with
+     */
+    public CallInfo(
+            String operationId,
+            String method,
+            String urlTemplate,
+            String url,
+            String serverAddress,
+            Clock clock) {
+        this(
+                operationId, method, urlTemplate, url, serverAddress, clock,
+                java.util.List.of(), "", false, java.util.List.of(), java.util.Map.of());
+    }
 
-  /**
-   * Creates the description of a call timed by the {@link SystemClock}.
-   *
-   * @param operationId the operation id exactly as written in the spec
-   * @param method the upper-case HTTP method
-   * @param urlTemplate the spec path template of the operation without the server base path
-   * @param url the request URL without its query string and fragment
-   * @param serverAddress the lower-case host of the request URL
-   */
-  public CallInfo(
-      String operationId, String method, String urlTemplate, String url, String serverAddress) {
-    this(operationId, method, urlTemplate, url, serverAddress, new SystemClock());
-  }
+    /**
+     * Creates the description of a call timed by the {@link SystemClock}.
+     *
+     * @param operationId the operation id exactly as written in the spec
+     * @param method the upper-case HTTP method
+     * @param urlTemplate the spec path template of the operation without the server base path
+     * @param url the request URL without its query string and fragment
+     * @param serverAddress the lower-case host of the request URL
+     */
+    public CallInfo(
+            String operationId, String method, String urlTemplate, String url, String serverAddress) {
+        this(operationId, method, urlTemplate, url, serverAddress, new SystemClock());
+    }
 }

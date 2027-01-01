@@ -9,7 +9,6 @@
 
 from enum import Enum
 
-
 class TicketTempo(int, Enum):
     """
     TicketTempo

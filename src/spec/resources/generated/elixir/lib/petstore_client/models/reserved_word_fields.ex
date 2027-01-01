@@ -96,4 +96,5 @@ defmodule PetstoreClient.Models.ReservedWordFields do
       default: "String.t()"
     }
   end
+
 end

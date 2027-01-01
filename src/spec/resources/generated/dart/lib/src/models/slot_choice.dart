@@ -73,9 +73,7 @@ class SlotChoice {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize SlotChoice: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize SlotChoice: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is TextChoice || v is NumberChoice || false)) {
@@ -93,9 +91,7 @@ class SlotChoice {
   /// Creates a [SlotChoice] from a JSON value.
   factory SlotChoice.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for SlotChoice',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for SlotChoice');
     }
     try {
       return SlotChoice(TextChoice.fromJson(json));
@@ -107,9 +103,7 @@ class SlotChoice {
        matched the wire shape. Throw a SerializationException (the same family
        as the discriminator no-match above) so the caller sees a wire-shape
        failure instead of a silently-empty union. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for SlotChoice',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for SlotChoice');
   }
 
   /// Value equality on the held variant, element-wise for lists and bytes, so

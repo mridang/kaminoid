@@ -21,26 +21,22 @@ void checkStreamOptions(StreamOptions options) {
   final idleTimeout = options.idleTimeout;
   if (idleTimeout != null && idleTimeout < 0) {
     throw ArgumentError(
-      'Invalid idleTimeout: must be a non-negative number of milliseconds (got $idleTimeout)',
-    );
+        'Invalid idleTimeout: must be a non-negative number of milliseconds (got $idleTimeout)');
   }
   final maxReconnects = options.maxReconnects;
   if (maxReconnects != null && maxReconnects < -1) {
     throw ArgumentError(
-      'Invalid maxReconnects: must be -1 or more (got $maxReconnects)',
-    );
+        'Invalid maxReconnects: must be -1 or more (got $maxReconnects)');
   }
   final reconnectDelay = options.reconnectDelay;
   if (reconnectDelay != null && reconnectDelay < 0) {
     throw ArgumentError(
-      'Invalid reconnectDelay: must not be negative (got $reconnectDelay)',
-    );
+        'Invalid reconnectDelay: must not be negative (got $reconnectDelay)');
   }
   final maxEventBytes = options.maxEventBytes;
   if (maxEventBytes != null && maxEventBytes <= 0) {
     throw ArgumentError(
-      'Invalid maxEventBytes: must be positive (got $maxEventBytes)',
-    );
+        'Invalid maxEventBytes: must be positive (got $maxEventBytes)');
   }
 }
 
@@ -71,8 +67,8 @@ class OverLimit implements Exception {
 class LineReader {
   /// Reads lines of at most [maxBytes] bytes from [source].
   LineReader(Stream<List<int>> source, this.maxBytes)
-    : _source = source,
-      _iterator = StreamIterator<List<int>>(source);
+      : _source = source,
+        _iterator = StreamIterator<List<int>>(source);
 
   /// The longest a line may be, in bytes.
   final int maxBytes;
@@ -99,8 +95,7 @@ class LineReader {
     while (true) {
       if (_position >= _chunk.length) {
         final source = _source;
-        if (_ended ||
-            (!_started && source is ByteStream && isByteStreamClosed(source))) {
+        if (_ended || (!_started && source is ByteStream && isByteStreamClosed(source))) {
           _ended = true;
           return _finish(line, any);
         }
@@ -191,8 +186,8 @@ class SseParser {
   /// Parses [source], giving up on an event of more than [maxEventBytes], with
   /// [lastEventId] as the id the stream starts from.
   SseParser(Stream<List<int>> source, this.maxEventBytes, [String? lastEventId])
-    : _lines = LineReader(source, maxEventBytes),
-      lastEventId = lastEventId ?? '';
+      : _lines = LineReader(source, maxEventBytes),
+        lastEventId = lastEventId ?? '';
 
   /// The longest an event may be, in bytes.
   final int maxEventBytes;

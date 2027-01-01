@@ -21,7 +21,9 @@ pub struct PhaseHolder {
 impl PhaseHolder {
     /// Creates a new PhaseHolder instance with required parameters.
     pub fn new() -> Self {
-        Self { phase: None }
+        Self {
+            phase: None,
+        }
     }
 
     /// Returns this value with `phase` replaced, every other field kept.

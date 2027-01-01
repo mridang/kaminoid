@@ -15,11 +15,11 @@ defmodule PetstoreClient.Models.Parcel do
   @type t :: term()
 
   @doc "List of types defined in oneOf (OpenAPI v3)."
-  @spec openapi_one_of() :: [:Letter | :Packet, ...]
+  @spec openapi_one_of() :: [:"Letter" | :"Packet", ...]
   def openapi_one_of do
     [
-      :Letter,
-      :Packet
+      :"Letter",
+      :"Packet"
     ]
   end
 
@@ -90,7 +90,7 @@ defmodule PetstoreClient.Models.Parcel do
   # other non-nil value is a wire-shape failure, not a raw Access error.
   def build(data) when not is_map(data) and not is_nil(data) do
     raise PetstoreClient.Errors.SerializationException,
-      message: "Expected a JSON object for Parcel, got #{inspect(data)}"
+          message: "Expected a JSON object for Parcel, got #{inspect(data)}"
   end
 
   def build(data) do
@@ -117,9 +117,9 @@ defmodule PetstoreClient.Models.Parcel do
     # instead of silently building an off-union type.
     unless klass_name in openapi_one_of() do
       raise PetstoreClient.Errors.SerializationException,
-        message:
-          "Discriminator '#{discriminator_value}' for Parcel resolves to " <>
-            "'#{klass_name}', which is not listed in oneOf"
+            message:
+              "Discriminator '#{discriminator_value}' for Parcel resolves to " <>
+                "'#{klass_name}', which is not listed in oneOf"
     end
 
     PetstoreClient.ObjectSerializer.convert_to_type(data, to_string(klass_name))

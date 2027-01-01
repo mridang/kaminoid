@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.Task do
       title: "String.t()"
     }
   end
+
 end

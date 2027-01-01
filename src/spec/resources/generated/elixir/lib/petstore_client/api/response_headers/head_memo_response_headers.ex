@@ -24,10 +24,12 @@ defmodule PetstoreClient.Api.ResponseHeaders.HeadMemoResponseHeaders do
   A line that closes */ early, and one that holds \"\"\" triple quotes.
   """
   @type t :: %__MODULE__{
-          x_revision: integer() | nil
+          x_revision: integer() | nil,
         }
 
-  defstruct x_revision: nil
+  defstruct [
+    x_revision: nil,
+  ]
 
   @doc """
   Reads the declared headers from the `ResponseHeaders` of a response, matching each name in any
@@ -37,8 +39,7 @@ defmodule PetstoreClient.Api.ResponseHeaders.HeadMemoResponseHeaders do
   @spec from_headers(PetstoreClient.ResponseHeaders.t() | nil) :: t()
   def from_headers(headers) do
     %__MODULE__{
-      x_revision:
-        with_value(header(headers, "x-revision"), &parse_integer(&1, "X-Revision", "integer"))
+      x_revision: with_value(header(headers, "x-revision"), &parse_integer(&1, "X-Revision", "integer")),
     }
   end
 

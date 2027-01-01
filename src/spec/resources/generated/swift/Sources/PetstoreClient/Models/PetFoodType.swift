@@ -11,12 +11,12 @@ import Foundation
 
 /// PetFoodType is an enumeration of allowed values.
 public enum PetFoodType: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
-  case dry = "dry"
-  case wet = "wet"
+    case dry = "dry"
+    case wet = "wet"
 
-  /// The wire value (`"active"`, `2`), not the case name, so interpolating
-  /// the enum prints what the server sees.
-  public var description: String {
-    return "\(rawValue)"
-  }
+    /// The wire value (`"active"`, `2`), not the case name, so interpolating
+    /// the enum prints what the server sees.
+    public var description: String {
+        return "\(rawValue)"
+    }
 }

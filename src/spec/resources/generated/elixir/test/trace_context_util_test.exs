@@ -8,11 +8,7 @@ defmodule PetstoreClient.TraceContextUtilTest do
   defmodule MarkedPropagator do
     def inject(_context, carrier, set_fun, _options) do
       if Map.has_key?(carrier, "x-marked") do
-        set_fun.(
-          "traceparent",
-          "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
-          carrier
-        )
+        set_fun.("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01", carrier)
       else
         carrier
       end
@@ -88,7 +84,6 @@ defmodule PetstoreClient.TraceContextUtilTest do
         "Content-Type" => "application/json",
         "X-Request-ID" => "abc-123"
       }
-
       result = PetstoreClient.TraceContextUtil.inject_trace_context(headers)
       assert map_size(result) == 3
       assert result["Authorization"] == "Bearer token"
@@ -104,10 +99,7 @@ defmodule PetstoreClient.TraceContextUtilTest do
     on_exit(fn -> :opentelemetry.set_text_map_injector(previous) end)
 
     headers =
-      PetstoreClient.TraceContextUtil.inject_trace_context(%{
-        "x-marked" => "1",
-        "x-keep" => "yes"
-      })
+      PetstoreClient.TraceContextUtil.inject_trace_context(%{"x-marked" => "1", "x-keep" => "yes"})
 
     assert headers["traceparent"] == "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
     assert headers["x-keep"] == "yes"

@@ -13,7 +13,7 @@ package models
 
 // RejectedRequest is a model class generated from the OpenAPI schema.
 type RejectedRequest struct {
-	Code    *int32  `json:"code,omitempty"`
+	Code *int32 `json:"code,omitempty"`
 	Message *string `json:"message,omitempty"`
 }
 
@@ -62,7 +62,8 @@ func (o RejectedRequest) WithoutMessage() RejectedRequest {
 
 // NewRejectedRequest creates a new RejectedRequest instance.
 func NewRejectedRequest() *RejectedRequest {
-	return &RejectedRequest{}
+	return &RejectedRequest{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -15,15 +15,18 @@ class ProjectNotFound {
 
   final String? message;
 
-  const ProjectNotFound({this.code, this.message});
+  const ProjectNotFound({
+    this.code,
+    this.message,
+  });
 
   /// Creates a [ProjectNotFound] from a JSON map.
   factory ProjectNotFound.fromJson(Map<String, dynamic> json) {
     try {
-      return ProjectNotFound(
-        code: decodeAt('code', () => readInt32OrNull(json['code'])),
-        message: decodeAt('message', () => json['message'] as String?),
-      );
+    return ProjectNotFound(
+      code: decodeAt('code', () => readInt32OrNull(json['code'])),
+      message: decodeAt('message', () => json['message'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ProjectNotFound', e);
     }

@@ -11,52 +11,52 @@ import Foundation
 
 /// DossierLetter is a model class generated from the OpenAPI schema.
 public struct DossierLetter: Codable, Sendable, Equatable, Hashable {
-  public let sheets: Int64
-  public let signer: DossierSigner?
+    public let sheets: Int64
+    public let signer: DossierSigner?
 
-  enum CodingKeys: String, CodingKey, CaseIterable {
-    case sheets = "sheets"
-    case signer = "signer"
-  }
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case sheets = "sheets"
+        case signer = "signer"
+    }
 
-  /// Creates a new DossierLetter instance.
-  public init(sheets: Int64, signer: DossierSigner? = nil) {
-    self.sheets = sheets
-    self.signer = signer
-  }
+    /// Creates a new DossierLetter instance.
+    public init(sheets: Int64, signer: DossierSigner? = nil) {
+        self.sheets = sheets
+        self.signer = signer
+    }
 
-  /// Returns a copy of this instance with the given properties replaced. A
-  /// property left out keeps its value; to clear an optional property pass
-  /// `.some(nil)`, since a bare `nil` also means "keep".
-  public func copy(sheets: Int64? = nil, signer: DossierSigner?? = .none) -> DossierLetter {
-    return DossierLetter(sheets: sheets ?? self.sheets, signer: signer ?? self.signer)
-  }
+    /// Returns a copy of this instance with the given properties replaced. A
+    /// property left out keeps its value; to clear an optional property pass
+    /// `.some(nil)`, since a bare `nil` also means "keep".
+    public func copy(sheets: Int64? = nil, signer: DossierSigner?? = .none) -> DossierLetter {
+        return DossierLetter(sheets: sheets ?? self.sheets, signer: signer ?? self.signer)
+    }
 
-  /// Decodes this instance from the given decoder.
-  ///
-  /// Required fields use `decode(_:forKey:)`; optional fields use
-  /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
-  /// payload but the schema declares a `default`, that default is applied —
-  /// matching the cross-language "apply schema default on deserialise"
-  /// expectation. An explicit JSON `null` is a provided value and is
-  /// preserved as `nil` rather than replaced by the default.
-  /// Unknown JSON keys are silently ignored — matching the cross-language
-  /// "discard extras on deserialise" expectation.
-  public init(from decoder: Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    self.sheets = try container.decode(Int64.self, forKey: .sheets)
-    self.signer = try container.decodeIfPresent(DossierSigner.self, forKey: .signer)
-  }
+    /// Decodes this instance from the given decoder.
+    ///
+    /// Required fields use `decode(_:forKey:)`; optional fields use
+    /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
+    /// payload but the schema declares a `default`, that default is applied —
+    /// matching the cross-language "apply schema default on deserialise"
+    /// expectation. An explicit JSON `null` is a provided value and is
+    /// preserved as `nil` rather than replaced by the default.
+    /// Unknown JSON keys are silently ignored — matching the cross-language
+    /// "discard extras on deserialise" expectation.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.sheets = try container.decode(Int64.self, forKey: .sheets)
+        self.signer = try container.decodeIfPresent(DossierSigner.self, forKey: .signer)
+    }
 
-  /// Encodes this instance, omitting nil optional fields from the JSON output.
-  ///
-  /// Uses `encodeIfPresent` for every optional property so that unset values
-  /// are dropped from the wire payload rather than emitted as `null` — matching
-  /// the cross-language "discard nulls on serialise" expectation. A nullable
-  /// property with a schema default writes its nil as `null` (D222).
-  public func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(ObjectSerializer.ordered(self.sheets), forKey: .sheets)
-    try container.encodeIfPresent(ObjectSerializer.ordered(self.signer), forKey: .signer)
-  }
+    /// Encodes this instance, omitting nil optional fields from the JSON output.
+    ///
+    /// Uses `encodeIfPresent` for every optional property so that unset values
+    /// are dropped from the wire payload rather than emitted as `null` — matching
+    /// the cross-language "discard nulls on serialise" expectation. A nullable
+    /// property with a schema default writes its nil as `null` (D222).
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(ObjectSerializer.ordered(self.sheets), forKey: .sheets)
+        try container.encodeIfPresent(ObjectSerializer.ordered(self.signer), forKey: .signer)
+    }
 }

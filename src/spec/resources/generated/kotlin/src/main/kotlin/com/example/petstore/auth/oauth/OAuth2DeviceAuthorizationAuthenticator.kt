@@ -16,10 +16,12 @@ import com.example.petstore.auth.BaseAuthenticator
 import com.example.petstore.auth.HttpAwareAuthenticator
 import com.example.petstore.errors.OAuth2ServerException
 import com.example.petstore.errors.OAuth2TokenException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Authenticator for the OAuth2 Device Authorization flow (RFC 8628).
@@ -48,8 +50,8 @@ open class OAuth2DeviceAuthorizationAuthenticator(
     private val tokenUrl: String,
     private val scopes: List<String>,
     private val refreshUrl: String? = null,
-) : BaseAuthenticator(),
-    HttpAwareAuthenticator {
+) : BaseAuthenticator(), HttpAwareAuthenticator {
+
     init {
         require(clientId.none { it == '\r' || it == '\n' || it == '\u0000' }) {
             "OAuth2 client id must not contain CR, LF, or NUL characters"
@@ -85,7 +87,7 @@ open class OAuth2DeviceAuthorizationAuthenticator(
 
     private val effectiveRefreshUrl: String = refreshUrl ?: tokenUrl
 
-    // The clock the polling waits and the device code expiry are measured with: the client's clock.
+    /* The clock the polling waits and the device code expiry are measured with: the client's clock. */
     private val clock: Clock
         get() = tokenManager.apiClient?.clock ?: SystemClock
 
@@ -177,20 +179,18 @@ open class OAuth2DeviceAuthorizationAuthenticator(
             params["scope"] = scopes.joinToString(" ")
         }
         val body = tokenManager.postDeviceAuthorization(deviceAuthorizationUrl, params)
-        val element =
-            try {
-                JSON.parseToJsonElement(body)
-            } catch (_: IllegalArgumentException) {
-                // The parser's message is not kept: it quotes the body.
-                throw OAuth2TokenException("Device authorization response is not valid JSON")
-            }
-        if (element is JsonPrimitive && !element.isString && !isJsonLiteral(element.content)) {
-            // A bare top-level word is read as an unquoted literal instead of being rejected.
+        val element = try {
+            JSON.parseToJsonElement(body)
+        } catch (_: IllegalArgumentException) {
+            /* The parser's message is not kept: it quotes the body. */
             throw OAuth2TokenException("Device authorization response is not valid JSON")
         }
-        val json =
-            element as? JsonObject
-                ?: throw OAuth2TokenException("Device authorization response is not a JSON object")
+        if (element is JsonPrimitive && !element.isString && !isJsonLiteral(element.content)) {
+            /* A bare top-level word is read as an unquoted literal instead of being rejected. */
+            throw OAuth2TokenException("Device authorization response is not valid JSON")
+        }
+        val json = element as? JsonObject
+            ?: throw OAuth2TokenException("Device authorization response is not a JSON object")
         val deviceCode = requiredField(json, "device_code")
         val userCode = requiredField(json, "user_code")
         val verificationUri = requiredField(json, "verification_uri")
@@ -227,14 +227,13 @@ open class OAuth2DeviceAuthorizationAuthenticator(
                 throw OAuth2TokenException("Device authorization expired before the user approved it")
             }
             clock.sleep(interval.seconds)
-            val params =
-                mapOf(
-                    "grant_type" to DEVICE_CODE_GRANT,
-                    "client_id" to clientId,
-                    "device_code" to authorization.deviceCode,
-                )
+            val params = mapOf(
+                "grant_type" to DEVICE_CODE_GRANT,
+                "client_id" to clientId,
+                "device_code" to authorization.deviceCode,
+            )
             try {
-                // RFC 8628 section 3.5: a success replaces the session like a code exchange.
+                /* RFC 8628 section 3.5: a success replaces the session like a code exchange. */
                 tokenManager.exchange(tokenUrl, params)
                 return
             } catch (e: OAuth2ServerException) {
@@ -251,12 +250,11 @@ open class OAuth2DeviceAuthorizationAuthenticator(
 
     override suspend fun getAuthHeaders(): Map<String, String> {
         check(tokenManager.isExchanged()) { "Must call pollForToken() before making API requests" }
-        val params =
-            mutableMapOf(
-                "grant_type" to "refresh_token",
-                "refresh_token" to (tokenManager.getRefreshToken() ?: ""),
-                "client_id" to clientId,
-            )
+        val params = mutableMapOf(
+            "grant_type" to "refresh_token",
+            "refresh_token" to (tokenManager.getRefreshToken() ?: ""),
+            "client_id" to clientId,
+        )
         val token = tokenManager.getAccessToken(effectiveRefreshUrl, params)
         return mapOf("Authorization" to "Bearer $token")
     }
@@ -273,12 +271,10 @@ open class OAuth2DeviceAuthorizationAuthenticator(
 
         val JSON = Json { ignoreUnknownKeys = true }
 
-        fun isJsonLiteral(content: String): Boolean = content == "true" || content == "false" || content == "null" || content.toDoubleOrNull() != null
+        fun isJsonLiteral(content: String): Boolean =
+            content == "true" || content == "false" || content == "null" || content.toDoubleOrNull() != null
 
-        fun requiredField(
-            json: JsonObject,
-            field: String,
-        ): String {
+        fun requiredField(json: JsonObject, field: String): String {
             val value = json[field] as? JsonPrimitive
             if (value == null || !value.isString || value.content.isEmpty()) {
                 throw OAuth2TokenException("Device authorization response missing or empty $field field")

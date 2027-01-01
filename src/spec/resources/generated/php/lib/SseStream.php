@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -46,7 +44,7 @@ use PetstoreClient\Errors\StreamException;
  * @category Class
  * @package  PetstoreClient
  */
-final class SseStream implements \IteratorAggregate, \Stringable
+final class SseStream implements \IteratorAggregate
 {
     private const int MAX_RECONNECT_DELAY_MILLIS = 30000;
 
@@ -187,7 +185,7 @@ final class SseStream implements \IteratorAggregate, \Stringable
         try {
             while (!$this->done) {
                 $event = $this->advance();
-                if (!$event instanceof \PetstoreClient\ServerSentEvent) {
+                if ($event === null) {
                     break;
                 }
                 yield $event;
@@ -292,7 +290,7 @@ final class SseStream implements \IteratorAggregate, \Stringable
             }
             $this->lastEventId = $this->parser->lastEventId();
             $this->serverRetry = $this->parser->retry();
-            if ($raw instanceof \PetstoreClient\ServerSentEvent) {
+            if ($raw !== null) {
                 $this->consecutive = 0;
 
                 return $this->deliver($raw);
@@ -330,7 +328,7 @@ final class SseStream implements \IteratorAggregate, \Stringable
             return null;
         }
         $data = $raw->raw;
-        if ($this->decoder instanceof \Closure) {
+        if ($this->decoder !== null) {
             try {
                 $data = ($this->decoder)($raw->raw);
             } catch (SerializationException $failure) {
@@ -363,14 +361,14 @@ final class SseStream implements \IteratorAggregate, \Stringable
         while (true) {
             $this->current->close();
             if ($this->maxReconnects === 0) {
-                if ($cause instanceof \PetstoreClient\Errors\ApiException) {
+                if ($cause !== null) {
                     throw $cause;
                 }
 
                 return false;
             }
             if ($this->maxReconnects > 0 && $this->consecutive >= $this->maxReconnects) {
-                if ($cause instanceof \PetstoreClient\Errors\ApiException) {
+                if ($cause !== null) {
                     throw $cause;
                 }
 
@@ -410,12 +408,12 @@ final class SseStream implements \IteratorAggregate, \Stringable
     /** The wait a `Retry-After` header asks for after a 429, 502, 503 or 504, in milliseconds. */
     private function retryAfterOf(?ApiException $failure): ?int
     {
-        if (!$failure instanceof \PetstoreClient\Errors\ApiException || $failure instanceof NetworkException) {
+        if ($failure === null || $failure instanceof NetworkException) {
             return null;
         }
         $status = $failure->getStatusCode();
         $headers = $failure->getResponseHeaders();
-        if (!$headers instanceof \PetstoreClient\ResponseHeaders || !in_array($status, [429, 502, 503, 504], true)) {
+        if ($headers === null || !in_array($status, [429, 502, 503, 504], true)) {
             return null;
         }
         $seconds = AbstractApiClient::retryAfterSeconds(

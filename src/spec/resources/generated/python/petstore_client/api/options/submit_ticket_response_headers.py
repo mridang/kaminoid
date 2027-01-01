@@ -16,11 +16,10 @@ from typing import Callable, List, Optional, TypeVar
 from petstore_client.api_http_response import ResponseHeaders
 from petstore_client.errors.serialization_exception import SerializationException
 
-_T = TypeVar("_T")
+_T = TypeVar('_T')
 
-_INTEGER = re.compile(r"[+-]?[0-9]+")
-_NUMBER = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
-
+_INTEGER = re.compile(r'[+-]?[0-9]+')
+_NUMBER = re.compile(r'[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?')
 
 @dataclass(frozen=True)
 class SubmitTicketResponseHeaders:
@@ -46,49 +45,36 @@ class SubmitTicketResponseHeaders:
                 declared type.
         """
         return cls(
-            set_cookie=_read(headers, "Set-Cookie", "string", _to_str),
+            set_cookie=_read(headers, 'Set-Cookie', 'string', _to_str),
         )
-
 
 def _to_str(value: str) -> str:
     return value
-
 
 def _to_int(value: str) -> int:
     if _INTEGER.fullmatch(value) is None:
         raise ValueError(value)
     return int(value)
 
-
 def _to_float(value: str) -> float:
     if _NUMBER.fullmatch(value) is None:
         raise ValueError(value)
     return float(value)
 
-
 def _to_bool(value: str) -> bool:
-    if value == "true":
+    if value == 'true':
         return True
-    if value == "false":
+    if value == 'false':
         return False
     raise ValueError(value)
-
 
 def _parse(name: str, kind: str, value: str, parse: Callable[[str], _T]) -> _T:
     try:
         parsed = parse(value)
         # A plain integer is 32 bits wide in every SDK, and a long is 64 bits.
-        if (
-            kind == "integer"
-            and isinstance(parsed, int)
-            and not -(2**31) <= parsed < 2**31
-        ):
+        if kind == 'integer' and isinstance(parsed, int) and not -(2**31) <= parsed < 2**31:
             raise ValueError(value)
-        if (
-            kind == "long"
-            and isinstance(parsed, int)
-            and not -(2**63) <= parsed < 2**63
-        ):
+        if kind == 'long' and isinstance(parsed, int) and not -(2**63) <= parsed < 2**63:
             raise ValueError(value)
         return parsed
     except ValueError as exc:
@@ -96,18 +82,16 @@ def _parse(name: str, kind: str, value: str, parse: Callable[[str], _T]) -> _T:
             f"Response header '{name}' is not a valid {kind}: '{value}'", exc
         ) from exc
 
-
 def _read(
     headers: ResponseHeaders, name: str, kind: str, parse: Callable[[str], _T]
 ) -> Optional[_T]:
     value = headers.get(name)
     return None if value is None else _parse(name, kind, value, parse)
 
-
 def _read_list(
     headers: ResponseHeaders, name: str, kind: str, parse: Callable[[str], _T]
 ) -> Optional[List[_T]]:
-    if name.lower() == "set-cookie":
+    if name.lower() == 'set-cookie':
         # Each Set-Cookie line is one value; a comma inside a cookie is not a separator.
         lines = headers.get_all(name)
         if not lines:
@@ -116,8 +100,4 @@ def _read_list(
     lines = headers.get_all(name)
     if not lines:
         return None
-    return [
-        _parse(name, kind, item.strip(), parse)
-        for line in lines
-        for item in line.split(",")
-    ]
+    return [_parse(name, kind, item.strip(), parse) for line in lines for item in line.split(',')]

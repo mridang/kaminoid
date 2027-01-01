@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.TextChoice do
       text: "String.t()"
     }
   end
+
 end

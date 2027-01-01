@@ -98,4 +98,5 @@ defmodule PetstoreClient.Models.ProjectNotFound do
       message: "String.t()"
     }
   end
+
 end

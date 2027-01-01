@@ -9,20 +9,25 @@
 
 from __future__ import annotations
 
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Int64
+from pydantic import StrictStr
 from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
-from petstore_client._types import ApiModel, Int64, hash_model
-
+from decimal import Decimal
+from enum import Enum
 
 class ParcelListParcelsItem(ApiModel):
     """
     ParcelListParcelsItem
     """
 
-    id: Optional[StrictStr] = Field(default=None, alias="id")
-    weight: Optional[Int64] = Field(default=None, alias="weight")
+    id: Optional[StrictStr] = Field(default=None, alias='id')
+    weight: Optional[Int64] = Field(default=None, alias='weight')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -37,14 +42,13 @@ class ParcelListParcelsItem(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 ParcelListParcelsItemDict = typing.TypedDict(
-    "ParcelListParcelsItemDict",
+    'ParcelListParcelsItemDict',
     {
-        "id": "Optional[StrictStr]",
-        "weight": "Optional[Int64]",
+        'id': 'Optional[StrictStr]',
+        'weight': 'Optional[Int64]',
     },
     total=False,
 )

@@ -92,4 +92,5 @@ defmodule PetstoreClient.Models.Platform do
       name: "String.t()"
     }
   end
+
 end

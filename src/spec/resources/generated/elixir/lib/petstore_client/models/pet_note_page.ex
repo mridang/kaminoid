@@ -97,4 +97,5 @@ defmodule PetstoreClient.Models.PetNotePage do
       following: "String.t()"
     }
   end
+
 end

@@ -136,18 +136,12 @@ const NO_FILES: &str =
 
 /// A file cannot be opened from a page.
 pub(crate) async fn open_file(_path: &std::path::Path) -> std::io::Result<(BodyChunks, u64)> {
-    Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        NO_FILES,
-    ))
+    Err(std::io::Error::new(std::io::ErrorKind::Unsupported, NO_FILES))
 }
 
 /// A file cannot be opened from a page.
 pub(crate) async fn open_file_chunks(_path: &std::path::Path) -> std::io::Result<BodyChunks> {
-    Err(std::io::Error::new(
-        std::io::ErrorKind::Unsupported,
-        NO_FILES,
-    ))
+    Err(std::io::Error::new(std::io::ErrorKind::Unsupported, NO_FILES))
 }
 
 /// The browser has already decoded a body that names one of its codecs, so the

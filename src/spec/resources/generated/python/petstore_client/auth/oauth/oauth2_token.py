@@ -13,7 +13,6 @@ from typing import Optional, Sequence
 
 from ...secret_string import SecretString
 
-
 @dataclass(frozen=True)
 class OAuth2Token:
     """One token an OAuth2 or OpenID Connect authenticator holds.

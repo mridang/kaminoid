@@ -15,7 +15,11 @@ import 'shape.dart';
 class Square extends Shape {
   final double side;
 
-  const Square({super.shapeType = 'Square', super.label, required this.side});
+  const Square({
+    super.shapeType = 'Square',
+    super.label,
+    required this.side,
+  });
 
   /// Creates a [Square] from a JSON map.
   factory Square.fromJson(Map<String, dynamic> json) {
@@ -43,11 +47,11 @@ class Square extends Shape {
       throw missingField(json, 'side', 'Square');
     }
     try {
-      return Square(
-        shapeType: decodeAt('shapeType', () => json['shapeType'] as String),
-        label: decodeAt('label', () => json['label'] as String?),
-        side: decodeAt('side', () => readDouble(json['side'])),
-      );
+    return Square(
+      shapeType: decodeAt('shapeType', () => json['shapeType'] as String),
+      label: decodeAt('label', () => json['label'] as String?),
+      side: decodeAt('side', () => readDouble(json['side'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Square', e);
     }
@@ -108,6 +112,5 @@ class Square extends Shape {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Square(shapeType: $shapeType, label: $label, side: $side)';
+  String toString() => 'Square(shapeType: $shapeType, label: $label, side: $side)';
 }

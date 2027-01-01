@@ -22,10 +22,12 @@ defmodule PetstoreClient.Api.ResponseHeaders.OptionsMemoResponseHeaders do
   * `allow` - The `Allow` header.
   """
   @type t :: %__MODULE__{
-          allow: String.t() | nil
+          allow: String.t() | nil,
         }
 
-  defstruct allow: nil
+  defstruct [
+    allow: nil,
+  ]
 
   @doc """
   Reads the declared headers from the `ResponseHeaders` of a response, matching each name in any
@@ -35,7 +37,7 @@ defmodule PetstoreClient.Api.ResponseHeaders.OptionsMemoResponseHeaders do
   @spec from_headers(PetstoreClient.ResponseHeaders.t() | nil) :: t()
   def from_headers(headers) do
     %__MODULE__{
-      allow: header(headers, "allow")
+      allow: header(headers, "allow"),
     }
   end
 

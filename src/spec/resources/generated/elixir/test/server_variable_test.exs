@@ -73,4 +73,5 @@ defmodule PetstoreClient.ServerVariableTest do
       assert first == second
     end
   end
+
 end

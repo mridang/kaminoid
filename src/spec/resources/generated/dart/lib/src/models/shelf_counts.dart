@@ -17,31 +17,18 @@ class ShelfCounts {
 
   final Map<String, int>? byBin;
 
-  const ShelfCounts({this.counts, this.byBin});
+  const ShelfCounts({
+    this.counts,
+    this.byBin,
+  });
 
   /// Creates a [ShelfCounts] from a JSON map.
   factory ShelfCounts.fromJson(Map<String, dynamic> json) {
     try {
-      return ShelfCounts(
-        counts: decodeAt(
-          'counts',
-          () => json['counts'] != null
-              ? deserializeArray(
-                  json['counts'] as List,
-                  (Object? e) => readInt64(e),
-                )
-              : null,
-        ),
-        byBin: decodeAt(
-          'byBin',
-          () => json['byBin'] != null
-              ? deserializeMap(
-                  json['byBin'] as Map<String, dynamic>,
-                  (Object? e) => readInt64(e),
-                )
-              : null,
-        ),
-      );
+    return ShelfCounts(
+      counts: decodeAt('counts', () => json['counts'] != null ? deserializeArray(json['counts'] as List, (Object? e) => readInt64(e)) : null),
+      byBin: decodeAt('byBin', () => json['byBin'] != null ? deserializeMap(json['byBin'] as Map<String, dynamic>, (Object? e) => readInt64(e)) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('ShelfCounts', e);
     }
@@ -92,10 +79,7 @@ class ShelfCounts {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    const DeepCollectionEquality().hash(counts),
-    const DeepCollectionEquality().hash(byBin),
-  ]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(counts), const DeepCollectionEquality().hash(byBin)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

@@ -28,9 +28,8 @@ from petstore_client.call_hook import CallInfo, CallObserver, CallOutcome
 from petstore_client.errors import NetworkException, NetworkTimeoutException
 from petstore_client.errors.serialization_exception import SerializationException
 
-_SCOPE_NAME = "petstore-client"
+_SCOPE_NAME = 'petstore-client'
 _SCOPE_VERSION = __version__
-
 
 def _error_type(outcome: CallOutcome) -> Optional[str]:
     if outcome.status_code >= 400:
@@ -39,25 +38,19 @@ def _error_type(outcome: CallOutcome) -> Optional[str]:
     if error is None:
         return None
     if isinstance(error, NetworkTimeoutException):
-        return "timeout"
+        return 'timeout'
     if isinstance(error, NetworkException):
-        return "network_error"
+        return 'network_error'
     if isinstance(error, SerializationException):
-        return "serialization_error"
+        return 'serialization_error'
     if isinstance(error, asyncio.CancelledError) or (
-        type(error) is RuntimeError and str(error) == "The call was cancelled"
+        type(error) is RuntimeError and str(error) == 'The call was cancelled'
     ):
-        return "cancelled"
-    return "_OTHER"
-
+        return 'cancelled'
+    return '_OTHER'
 
 class _Observer:
-    def __init__(
-        self,
-        hook: "OpenTelemetryCallHook",
-        span: trace.Span,
-        attributes: Dict[str, AttributeValue],
-    ) -> None:
+    def __init__(self, hook: 'OpenTelemetryCallHook', span: trace.Span, attributes: Dict[str, AttributeValue]) -> None:
         self._hook = hook
         self._span = span
         self._attributes = attributes
@@ -66,10 +59,10 @@ class _Observer:
         seconds = outcome.duration.total_seconds()
         attributes: Dict[str, AttributeValue] = dict(self._attributes)
         if outcome.status_code > 0:
-            attributes["http.response.status_code"] = outcome.status_code
+            attributes['http.response.status_code'] = outcome.status_code
         error_type = _error_type(outcome)
         if error_type is not None:
-            attributes["error.type"] = error_type
+            attributes['error.type'] = error_type
         try:
             self._span.set_attributes(attributes)
             if outcome.status_code >= 400 or outcome.error is not None:
@@ -78,7 +71,6 @@ class _Observer:
             self._span.end()
         self._hook._count.add(1, attributes)
         self._hook._duration.record(seconds, attributes)
-
 
 class OpenTelemetryCallHook:
     """Records a client span, ``http.client.request.count`` and
@@ -113,22 +105,16 @@ class OpenTelemetryCallHook:
             meter = meter_provider.get_meter(_SCOPE_NAME, _SCOPE_VERSION)
         else:
             meter = metrics.get_meter(_SCOPE_NAME, _SCOPE_VERSION)
-        self._count = meter.create_counter(
-            "http.client.request.count", unit="{request}"
-        )
-        self._duration = meter.create_histogram(
-            "http.client.request.duration", unit="s"
-        )
+        self._count = meter.create_counter('http.client.request.count', unit='{request}')
+        self._duration = meter.create_histogram('http.client.request.duration', unit='s')
 
     def start(self, info: CallInfo, headers: Dict[str, str]) -> Optional[CallObserver]:
         attributes: Dict[str, AttributeValue] = {
-            "http.request.method": info.method,
-            "url.template": info.url_template,
-            "server.address": info.server_address,
+            'http.request.method': info.method,
+            'url.template': info.url_template,
+            'server.address': info.server_address,
         }
-        span = self._tracer.start_span(
-            info.operation_id, kind=SpanKind.CLIENT, attributes=attributes
-        )
+        span = self._tracer.start_span(info.operation_id, kind=SpanKind.CLIENT, attributes=attributes)
         context = trace.set_span_in_context(span)
         if self._propagator is not None:
             self._propagator.inject(headers, context=context)

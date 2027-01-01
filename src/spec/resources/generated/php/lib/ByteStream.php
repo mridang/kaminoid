@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -299,7 +297,7 @@ final class ByteStream implements StreamInterface
             $this->close();
         }
 
-        return new ApiHttpResponse($this->statusCode, $this->bodyText($collected, $this->headers), $this->headers);
+        return new ApiHttpResponse($this->statusCode, self::bodyText($collected, $this->headers), $this->headers);
     }
 
     /**
@@ -324,15 +322,14 @@ final class ByteStream implements StreamInterface
      *
      * @param ResponseHeaders $headers the response headers
      */
-    private function bodyText(string $bytes, ResponseHeaders $headers): string
+    private static function bodyText(string $bytes, ResponseHeaders $headers): string
     {
         $contentType = $headers->getFirstHeader('content-type') ?? '';
         $mediaType = trim(explode(';', $contentType)[0]);
         if ($mediaType !== '' && !self::isTextMediaType($mediaType)) {
             return base64_encode($bytes);
         }
-        if (
-            preg_match('/(?:^|;)\s*charset\s*=\s*"?([^";\s]+)/i', $contentType, $found) === 1
+        if (preg_match('/(?:^|;)\s*charset\s*=\s*"?([^";\s]+)/i', $contentType, $found) === 1
             && !in_array(strtolower($found[1]), ['utf-8', 'utf8'], true)
             && function_exists('mb_convert_encoding')
         ) {

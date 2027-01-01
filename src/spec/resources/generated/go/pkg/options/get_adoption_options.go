@@ -2,6 +2,9 @@
 
 package options
 
+import (
+)
+
 // GetAdoptionOptions carries the parameters for the GetAdoption operation.
 type GetAdoptionOptions struct {
 	/* MaxFee Highest fee in USD the caller will pay */

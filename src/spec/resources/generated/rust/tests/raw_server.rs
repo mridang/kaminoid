@@ -184,9 +184,7 @@ impl RawServer {
         F: Fn(&mut Conn) + Send + Sync + 'static,
     {
         let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
-        listener
-            .set_nonblocking(true)
-            .expect("non-blocking listener");
+        listener.set_nonblocking(true).expect("non-blocking listener");
         let port = listener.local_addr().expect("local address").port();
         let shared = Arc::new(Shared {
             hits: AtomicUsize::new(0),
@@ -250,13 +248,7 @@ impl RawServer {
 
     /// A script for other tests: one chunk, then silence until the test releases the server.
     pub fn one_chunk_then_hold(conn: &mut Conn) {
-        let _ = conn.head(
-            200,
-            &[
-                "Content-Type: application/octet-stream",
-                "Transfer-Encoding: chunked",
-            ],
-        );
+        let _ = conn.head(200, &["Content-Type: application/octet-stream", "Transfer-Encoding: chunked"]);
         let _ = conn.chunk("tick");
         conn.await_release();
     }
@@ -273,19 +265,13 @@ impl RefusedPort {
     /// Takes a free port.
     pub fn bind() -> RefusedPort {
         let socket = tokio::net::TcpSocket::new_v4().expect("a socket");
-        socket
-            .bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0)))
-            .expect("failed to bind");
+        socket.bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0))).expect("failed to bind");
         RefusedPort { socket }
     }
 
     /// The URL of `path` on this port.
     pub fn url(&self, path: &str) -> String {
-        format!(
-            "http://{}{}",
-            self.socket.local_addr().expect("local address"),
-            path
-        )
+        format!("http://{}{}", self.socket.local_addr().expect("local address"), path)
     }
 }
 
@@ -301,27 +287,13 @@ pub fn in_process_with_dead_proxy(test: &str) -> bool {
         return true;
     }
     let mut command = std::process::Command::new(std::env::current_exe().expect("the test binary"));
-    command
-        .args(["--exact", test])
-        .env(MARKER, "1")
-        .env_remove("NO_PROXY")
-        .env_remove("no_proxy");
-    for name in [
-        "HTTP_PROXY",
-        "http_proxy",
-        "HTTPS_PROXY",
-        "https_proxy",
-        "ALL_PROXY",
-        "all_proxy",
-    ] {
+    command.args(["--exact", test]).env(MARKER, "1").env_remove("NO_PROXY").env_remove("no_proxy");
+    for name in ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"] {
         command.env(name, "http://proxy.invalid");
     }
     let output = command.output().expect("the test binary starts");
     let report = String::from_utf8_lossy(&output.stdout);
-    assert!(
-        output.status.success() && report.contains("1 passed"),
-        "{test} failed with a dead proxy: {report}"
-    );
+    assert!(output.status.success() && report.contains("1 passed"), "{test} failed with a dead proxy: {report}");
     false
 }
 
@@ -344,51 +316,38 @@ impl TlsServer {
             .expect("the server certificate fixture")
             .collect::<Result<Vec<_>, _>>()
             .expect("a PEM certificate chain");
-        let key = PrivateKeyDer::from_pem_file(format!("{certs}server-key.pem"))
-            .expect("the server key fixture");
+        let key = PrivateKeyDer::from_pem_file(format!("{certs}server-key.pem")).expect("the server key fixture");
         let config = Arc::new(
-            rustls::ServerConfig::builder_with_provider(Arc::new(
-                rustls::crypto::aws_lc_rs::default_provider(),
-            ))
-            .with_safe_default_protocol_versions()
-            .expect("TLS protocol versions")
-            .with_no_client_auth()
-            .with_single_cert(chain, key)
-            .expect("a usable certificate and key"),
+            rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+                .with_safe_default_protocol_versions()
+                .expect("TLS protocol versions")
+                .with_no_client_auth()
+                .with_single_cert(chain, key)
+                .expect("a usable certificate and key"),
         );
         let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
-        listener
-            .set_nonblocking(true)
-            .expect("non-blocking listener");
+        listener.set_nonblocking(true).expect("non-blocking listener");
         let port = listener.local_addr().expect("local address").port();
         let hits = Arc::new(AtomicUsize::new(0));
         let stopped = Arc::new(AtomicBool::new(false));
         let response = format!(
             "HTTP/1.1 {} Test\r\n{}Content-Length: 0\r\nConnection: close\r\n\r\n",
             status,
-            headers
-                .iter()
-                .map(|header| format!("{header}\r\n"))
-                .collect::<String>()
+            headers.iter().map(|header| format!("{header}\r\n")).collect::<String>()
         );
         let (counted, stopping) = (hits.clone(), stopped.clone());
         std::thread::spawn(move || {
             while !stopping.load(Ordering::SeqCst) {
                 match listener.accept() {
                     Ok((stream, _)) => {
-                        let (config, counted, response) =
-                            (config.clone(), counted.clone(), response.clone());
+                        let (config, counted, response) = (config.clone(), counted.clone(), response.clone());
                         std::thread::spawn(move || answer_tls(stream, config, &counted, &response));
                     }
                     Err(_) => std::thread::sleep(Duration::from_millis(5)),
                 }
             }
         });
-        TlsServer {
-            port,
-            hits,
-            stopped,
-        }
+        TlsServer { port, hits, stopped }
     }
 
     /// The URL of `path` on this server.
@@ -408,12 +367,7 @@ impl Drop for TlsServer {
     }
 }
 
-fn answer_tls(
-    stream: TcpStream,
-    config: Arc<rustls::ServerConfig>,
-    hits: &AtomicUsize,
-    response: &str,
-) {
+fn answer_tls(stream: TcpStream, config: Arc<rustls::ServerConfig>, hits: &AtomicUsize, response: &str) {
     stream.set_nonblocking(false).expect("blocking connection");
     let Ok(connection) = rustls::ServerConnection::new(config) else {
         return;
@@ -434,10 +388,7 @@ fn answer_tls(
     let length = String::from_utf8_lossy(&head)
         .to_ascii_lowercase()
         .lines()
-        .find_map(|line| {
-            line.strip_prefix("content-length:")
-                .and_then(|value| value.trim().parse::<usize>().ok())
-        })
+        .find_map(|line| line.strip_prefix("content-length:").and_then(|value| value.trim().parse::<usize>().ok()))
         .unwrap_or(0);
     let mut body = vec![0u8; length];
     let _ = tls.read_exact(&mut body);
@@ -453,11 +404,7 @@ impl Drop for RawServer {
     }
 }
 
-fn handle(
-    mut stream: TcpStream,
-    shared: Arc<Shared>,
-    script: Arc<dyn Fn(&mut Conn) + Send + Sync>,
-) {
+fn handle(mut stream: TcpStream, shared: Arc<Shared>, script: Arc<dyn Fn(&mut Conn) + Send + Sync>) {
     stream.set_nonblocking(false).expect("blocking connection");
     let mut head = Vec::new();
     let mut byte = [0u8; 1];
@@ -470,11 +417,6 @@ fn handle(
     let head = String::from_utf8_lossy(&head).into_owned();
     let hit = shared.hits.fetch_add(1, Ordering::SeqCst) + 1;
     shared.heads.lock().expect("heads lock").push(head.clone());
-    let mut conn = Conn {
-        stream,
-        hit,
-        head,
-        shared,
-    };
+    let mut conn = Conn { stream, hit, head, shared };
     script(&mut conn);
 }

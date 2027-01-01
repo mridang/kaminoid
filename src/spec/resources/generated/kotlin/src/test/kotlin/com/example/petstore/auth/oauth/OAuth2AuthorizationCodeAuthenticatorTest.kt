@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test
 import java.util.LinkedList
 
 class OAuth2AuthorizationCodeAuthenticatorTest {
+
     private class FakeApiClient : ApiClient {
         private val responses = LinkedList<ApiHttpResponse>()
         var lastBody: String? = null
@@ -31,10 +32,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         var requestCount: Int = 0
             private set
 
-        fun enqueue(
-            body: String,
-            statusCode: Int = 200,
-        ) {
+        fun enqueue(body: String, statusCode: Int = 200) {
             responses.add(ApiHttpResponse(statusCode, body, ResponseHeaders.of(emptyMap())))
         }
 
@@ -43,7 +41,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean,
+            noRedirect: Boolean
         ): ApiHttpResponse {
             lastUrl = url
             lastBody = body?.toString()
@@ -63,28 +61,27 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertNotEquals(first, second)
     }
 
-    private fun createAuthenticator(): OAuth2AuthorizationCodeAuthenticator =
-        OAuth2AuthorizationCodeAuthenticator(
+    private fun createAuthenticator(): OAuth2AuthorizationCodeAuthenticator {
+        return OAuth2AuthorizationCodeAuthenticator(
             host = "https://api.example.com",
             clientId = "my-client-id",
             clientSecret = "my-client-secret",
             authorizationUrl = "https://auth.example.com/authorize",
             tokenUrl = "https://auth.example.com/token",
             redirectUri = "https://app.example.com/callback",
-            scopes = listOf("read", "write"),
+            scopes = listOf("read", "write")
         )
+    }
 
     @Test
     @Tag("authoauthtwoauthcode951")
     @DisplayName("a client id or client secret with a control character is refused when the authenticator is built")
     fun aClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
-        for (
-        (id, secret, credential) in
-        listOf(
-            Triple("a\r\nb", "secret", "client id"),
-            Triple("id", "a\nb", "client secret"),
-        )
-        ) {
+        for ((id, secret, credential) in
+            listOf(
+                Triple("a\r\nb", "secret", "client id"),
+                Triple("id", "a\nb", "client secret"),
+            )) {
             val refused =
                 org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
                     OAuth2AuthorizationCodeAuthenticator(
@@ -117,9 +114,11 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertTrue(url.startsWith("https://auth.example.com/authorize?"))
     }
 
-    private fun challengeOf(url: String): String = Regex("code_challenge=([^&]+)").find(url)!!.groupValues[1]
+    private fun challengeOf(url: String): String =
+        Regex("code_challenge=([^&]+)").find(url)!!.groupValues[1]
 
-    private fun verifierSentIn(body: String?): String? = Regex("code_verifier=([^&]+)").find(body.orEmpty())?.groupValues?.get(1)
+    private fun verifierSentIn(body: String?): String? =
+        Regex("code_verifier=([^&]+)").find(body.orEmpty())?.groupValues?.get(1)
 
     @Test
     @Tag("auth008")
@@ -275,10 +274,9 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         val auth = createAuthenticator()
         auth.setApiClient(client)
 
-        val empty =
-            assertThrowsExactly(IllegalArgumentException::class.java) {
-                runBlocking { auth.exchangeCode("") }
-            }
+        val empty = assertThrowsExactly(IllegalArgumentException::class.java) {
+            runBlocking { auth.exchangeCode("") }
+        }
         assertEquals("Authorization code must not be empty", empty.message)
         // No token request should have been dispatched.
         assertNull(client.lastBody, "no token request should be sent for an empty code")
@@ -461,7 +459,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         assertNotNull(caught, "expected getAuthHeaders to throw before exchangeCode")
         assertTrue(
             caught is IllegalStateException,
-            "expected IllegalStateException, got " + caught!!::class.java.name,
+            "expected IllegalStateException, got " + caught!!::class.java.name
         )
 
         // Caller continues normally after catching -- no process crash.
@@ -476,16 +474,15 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         // a query component (e.g. tenant-scoped Auth0 URLs). The builder
         // must preserve existing query items alongside the OAuth2 ones
         // using '&' as the separator, not '?'.
-        val auth =
-            OAuth2AuthorizationCodeAuthenticator(
-                host = "https://api.example.com",
-                clientId = "my-client-id",
-                clientSecret = "my-client-secret",
-                authorizationUrl = "https://x.auth0.com/authorize?audience=api",
-                tokenUrl = "https://x.auth0.com/oauth/token",
-                redirectUri = "https://app.example.com/callback",
-                scopes = listOf("read"),
-            )
+        val auth = OAuth2AuthorizationCodeAuthenticator(
+            host = "https://api.example.com",
+            clientId = "my-client-id",
+            clientSecret = "my-client-secret",
+            authorizationUrl = "https://x.auth0.com/authorize?audience=api",
+            tokenUrl = "https://x.auth0.com/oauth/token",
+            redirectUri = "https://app.example.com/callback",
+            scopes = listOf("read")
+        )
 
         val url = auth.buildAuthorizationUrl()
 
@@ -523,16 +520,15 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     fun theCodeExchangeBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-        val auth =
-            OAuth2AuthorizationCodeAuthenticator(
-                host = "https://api.example.com",
-                clientId = "id-._~*!'()",
-                clientSecret = "my-client-secret",
-                authorizationUrl = "https://auth.example.com/authorize",
-                tokenUrl = "https://auth.example.com/token",
-                redirectUri = "https://app.example.com/callback",
-                scopes = listOf("read"),
-            )
+        val auth = OAuth2AuthorizationCodeAuthenticator(
+            host = "https://api.example.com",
+            clientId = "id-._~*!'()",
+            clientSecret = "my-client-secret",
+            authorizationUrl = "https://auth.example.com/authorize",
+            tokenUrl = "https://auth.example.com/token",
+            redirectUri = "https://app.example.com/callback",
+            scopes = listOf("read")
+        )
         auth.setApiClient(client)
 
         runBlocking { auth.exchangeCode("c~*!'()") }
@@ -544,16 +540,15 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     @Tag("authoauthtwoauthcode004")
     @DisplayName("the authorization URL percent encodes reserved punctuation and keeps tilde literal")
     fun theAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTildeLiteral() {
-        val auth =
-            OAuth2AuthorizationCodeAuthenticator(
-                host = "https://api.example.com",
-                clientId = "id-._~*!'()",
-                clientSecret = "my-client-secret",
-                authorizationUrl = "https://auth.example.com/authorize",
-                tokenUrl = "https://auth.example.com/token",
-                redirectUri = "https://app.example.com/callback",
-                scopes = listOf("read"),
-            )
+        val auth = OAuth2AuthorizationCodeAuthenticator(
+            host = "https://api.example.com",
+            clientId = "id-._~*!'()",
+            clientSecret = "my-client-secret",
+            authorizationUrl = "https://auth.example.com/authorize",
+            tokenUrl = "https://auth.example.com/token",
+            redirectUri = "https://app.example.com/callback",
+            scopes = listOf("read")
+        )
 
         val url = auth.buildAuthorizationUrl("st~*!'() x")
 
@@ -570,17 +565,16 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
 
-        val auth =
-            OAuth2AuthorizationCodeAuthenticator(
-                host = "https://api.example.com",
-                clientId = "my-client-id",
-                clientSecret = "my-client-secret",
-                authorizationUrl = "https://auth.example.com/authorize",
-                tokenUrl = "https://auth.example.com/token",
-                redirectUri = "https://app.example.com/callback",
-                scopes = listOf("read"),
-                refreshUrl = "https://auth.example.com/refresh",
-            )
+        val auth = OAuth2AuthorizationCodeAuthenticator(
+            host = "https://api.example.com",
+            clientId = "my-client-id",
+            clientSecret = "my-client-secret",
+            authorizationUrl = "https://auth.example.com/authorize",
+            tokenUrl = "https://auth.example.com/token",
+            redirectUri = "https://app.example.com/callback",
+            scopes = listOf("read"),
+            refreshUrl = "https://auth.example.com/refresh"
+        )
         auth.setApiClient(client)
 
         runBlocking { auth.exchangeCode("auth-code-xyz") }
@@ -598,13 +592,8 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
         client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
 
-        val auth =
-            UserAuthAuthorizationCodeAuthenticator(
-                "https://api.example.com",
-                "cid",
-                "sec",
-                "https://app.example.com/callback",
-            )
+        val auth = UserAuthAuthorizationCodeAuthenticator(
+            "https://api.example.com", "cid", "sec", "https://app.example.com/callback")
         auth.setApiClient(client)
 
         val url = auth.buildAuthorizationUrl()
@@ -631,10 +620,9 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
             }
         }
         try {
-            val ex =
-                assertThrows(IllegalArgumentException::class.java) {
-                    UserAuthAuthorizationCodeAuthenticator("https://api.example.com")
-                }
+            val ex = assertThrows(IllegalArgumentException::class.java) {
+                UserAuthAuthorizationCodeAuthenticator("https://api.example.com")
+            }
             assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID"), ex.message)
         } finally {
             CredentialEnvironment.lookup = saved
@@ -644,17 +632,20 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     @Test
     @Tag("auth048")
     @DisplayName("the authorization code flow builds the exact authorize URL with the declared scopes")
-    fun theAuthorizationCodeFlowBuildsTheExactAuthorizeURLWithTheDeclaredScopes() = theCodeExchangeGoesToTokenUrlAndTheRefreshGrantToRefreshUrl()
+    fun theAuthorizationCodeFlowBuildsTheExactAuthorizeURLWithTheDeclaredScopes() =
+        theCodeExchangeGoesToTokenUrlAndTheRefreshGrantToRefreshUrl()
 
     @Test
     @Tag("auth052")
     @DisplayName("an OAuth authenticator with no token refuses to produce headers")
-    fun anOAuthAuthenticatorWithNoTokenRefusesToProduceHeaders() = authHeadersBeforeExchangeReturnsRecoverableError()
+    fun anOAuthAuthenticatorWithNoTokenRefusesToProduceHeaders() =
+        authHeadersBeforeExchangeReturnsRecoverableError()
 
     @Test
     @Tag("auth053")
     @DisplayName("exchanging a code discards any refresh token previously held")
-    fun exchangingACodeDiscardsAnyRefreshTokenPreviouslyHeld() = secondExchangeWithoutRefreshTokenDropsTheOldRefreshToken()
+    fun exchangingACodeDiscardsAnyRefreshTokenPreviouslyHeld() =
+        secondExchangeWithoutRefreshTokenDropsTheOldRefreshToken()
 
     @Test
     @Tag("auth014")
@@ -755,39 +746,39 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
                     headers: Map<String, String>,
                     body: Any?,
                     noRedirect: Boolean,
-                ): ApiHttpResponse = throw cause
-            },
-        )
-        val thrown =
-            assertThrowsExactly(java.io.IOException::class.java) {
-                runBlocking { auth.exchangeCode("auth-code-xyz") }
+                ): ApiHttpResponse {
+                    throw cause
+                }
             }
+        )
+        val thrown = assertThrowsExactly(java.io.IOException::class.java) {
+            runBlocking { auth.exchangeCode("auth-code-xyz") }
+        }
         assertSame(cause, thrown)
     }
 
     @Test
     @Tag("authoauthtwoauthcode950")
     @DisplayName("a restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange")
-    fun aRestoredTokenNeedsNoCodeExchangeAndARevokedOneNeedsANewOne() =
-        runBlocking<Unit> {
-            val client = FakeApiClient()
-            client.enqueue("""{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}""")
-            client.enqueue("")
-            val auth = createAuthenticator()
-            auth.setApiClient(client)
-            auth.restoreToken(OAuth2Token(SecretString(""), SecretString("ref1")))
-            val saved = mutableListOf<String?>()
-            auth.setTokenListener { saved.add(it.refreshToken?.expose()) }
+    fun aRestoredTokenNeedsNoCodeExchangeAndARevokedOneNeedsANewOne() = runBlocking<Unit> {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}""")
+        client.enqueue("")
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+        auth.restoreToken(OAuth2Token(SecretString(""), SecretString("ref1")))
+        val saved = mutableListOf<String?>()
+        auth.setTokenListener { saved.add(it.refreshToken?.expose()) }
 
-            assertEquals(mapOf("Authorization" to "Bearer tok2"), auth.getAuthHeaders())
-            assertEquals(listOf<String?>("ref2"), saved)
-            auth.revokeToken("https://auth.example.com/revoke")
+        assertEquals(mapOf("Authorization" to "Bearer tok2"), auth.getAuthHeaders())
+        assertEquals(listOf<String?>("ref2"), saved)
+        auth.revokeToken("https://auth.example.com/revoke")
 
-            assertEquals(
-                "client_id=my-client-id&client_secret=my-client-secret&token=ref2&token_type_hint=refresh_token",
-                client.lastBody,
-            )
-            val refused = assertThrowsExactly(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
-            assertEquals("Must call exchangeCode() before making API requests", refused.message)
-        }
+        assertEquals(
+            "client_id=my-client-id&client_secret=my-client-secret&token=ref2&token_type_hint=refresh_token",
+            client.lastBody,
+        )
+        val refused = assertThrowsExactly(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
+        assertEquals("Must call exchangeCode() before making API requests", refused.message)
+    }
 }

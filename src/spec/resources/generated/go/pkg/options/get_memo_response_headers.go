@@ -16,9 +16,9 @@ import (
 // NewGetMemoResponseHeadersFrom from the headers of the raw response
 // (ApiResult.Headers); a header the response did not carry reads as nil.
 type GetMemoResponseHeaders struct {
-	xRevision  *int32
-	xLabels    []string
-	xArchived  *bool
+	xRevision *int32
+	xLabels []string
+	xArchived *bool
 	xExpiresAt *models.DateTime
 }
 
@@ -31,7 +31,7 @@ func (h *GetMemoResponseHeaders) XRevision() *int32 {
 
 // XLabels returns the X-Labels response header, or nil when the response did not carry it.
 //
-// # The labels of the memo
+// The labels of the memo
 //
 // Example: ["C:\\users\\Nina","*/*"]
 func (h *GetMemoResponseHeaders) XLabels() []string {
@@ -40,7 +40,7 @@ func (h *GetMemoResponseHeaders) XLabels() []string {
 
 // XArchived returns the X-Archived response header, or nil when the response did not carry it.
 //
-// # Whether the memo is archived
+// Whether the memo is archived
 //
 // Example: false
 func (h *GetMemoResponseHeaders) XArchived() *bool {

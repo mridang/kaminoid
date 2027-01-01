@@ -26,10 +26,7 @@ impl<'de> serde::Deserialize<'de> for Tally {
     {
         use serde::de::Error as _;
         let text = crate::object_serializer::json_text(deserializer)?;
-        if let Some(value) = crate::object_serializer::matching_json_text::<
-            std::collections::HashMap<String, i32>,
-        >(&text)
-        {
+        if let Some(value) = crate::object_serializer::matching_json_text::<std::collections::HashMap<String, i32>>(&text) {
             return Ok(Tally::StdCollectionsHashMapStringI32(value));
         }
         if let Some(value) = crate::object_serializer::matching_json_text::<Medication>(&text) {
@@ -47,15 +44,11 @@ impl Tally {
     /// compile error here and never a case that is silently missed.
     pub fn match_with<R>(
         &self,
-        on_std_collections_hash_map_string_i32: impl FnOnce(
-            &std::collections::HashMap<String, i32>,
-        ) -> R,
+        on_std_collections_hash_map_string_i32: impl FnOnce(&std::collections::HashMap<String, i32>) -> R,
         on_medication: impl FnOnce(&Medication) -> R,
     ) -> R {
         match self {
-            Tally::StdCollectionsHashMapStringI32(value) => {
-                on_std_collections_hash_map_string_i32(value)
-            }
+            Tally::StdCollectionsHashMapStringI32(value) => on_std_collections_hash_map_string_i32(value),
             Tally::Medication(value) => on_medication(value),
         }
     }

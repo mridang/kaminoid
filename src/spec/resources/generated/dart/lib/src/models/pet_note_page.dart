@@ -17,23 +17,18 @@ class PetNotePage {
 
   final String? following;
 
-  const PetNotePage({this.rows, this.following});
+  const PetNotePage({
+    this.rows,
+    this.following,
+  });
 
   /// Creates a [PetNotePage] from a JSON map.
   factory PetNotePage.fromJson(Map<String, dynamic> json) {
     try {
-      return PetNotePage(
-        rows: decodeAt(
-          'rows',
-          () => json['rows'] != null
-              ? deserializeArray(
-                  json['rows'] as List,
-                  (Object? e) => e as String,
-                )
-              : null,
-        ),
-        following: decodeAt('following', () => json['following'] as String?),
-      );
+    return PetNotePage(
+      rows: decodeAt('rows', () => json['rows'] != null ? deserializeArray(json['rows'] as List, (Object? e) => e as String) : null),
+      following: decodeAt('following', () => json['following'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PetNotePage', e);
     }
@@ -84,8 +79,7 @@ class PetNotePage {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([const DeepCollectionEquality().hash(rows), following]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(rows), following]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

@@ -14,33 +14,19 @@
 pub struct NullableContainers {
     /* Required AND nullable: the key must be present on decode (null is a legal
      * value) and is always written on encode, as null when the value is None. */
-    #[serde(
-        rename = "labels",
-        deserialize_with = "crate::object_serializer::required_nullable::deserialize",
-        serialize_with = "crate::object_serializer::sorted_map::option"
-    )]
+    #[serde(rename = "labels", deserialize_with = "crate::object_serializer::required_nullable::deserialize", serialize_with = "crate::object_serializer::sorted_map::option")]
     pub labels: Option<std::collections::HashMap<String, String>>,
     #[serde(rename = "tags", skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
-    #[serde(
-        rename = "aliases",
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::object_serializer::sorted_map::option"
-    )]
+    #[serde(rename = "aliases", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
     pub aliases: Option<std::collections::HashMap<String, String>>,
-    #[serde(
-        rename = "counters",
-        serialize_with = "crate::object_serializer::sorted_map::serialize"
-    )]
+    #[serde(rename = "counters", serialize_with = "crate::object_serializer::sorted_map::serialize")]
     pub counters: std::collections::HashMap<String, i64>,
 }
 
 impl NullableContainers {
     /// Creates a new NullableContainers instance with required parameters.
-    pub fn new(
-        labels: Option<std::collections::HashMap<String, String>>,
-        counters: std::collections::HashMap<String, i64>,
-    ) -> Self {
+    pub fn new(labels: Option<std::collections::HashMap<String, String>>, counters: std::collections::HashMap<String, i64>, ) -> Self {
         Self {
             labels,
             counters,
@@ -52,10 +38,7 @@ impl NullableContainers {
     /// Returns this value with `labels` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_labels(
-        mut self,
-        labels: Option<std::collections::HashMap<String, String>>,
-    ) -> Self {
+    pub fn with_labels(mut self, labels: Option<std::collections::HashMap<String, String>>) -> Self {
         self.labels = labels;
         self
     }

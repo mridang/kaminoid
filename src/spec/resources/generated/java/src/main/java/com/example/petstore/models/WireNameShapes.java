@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,24 +12,28 @@ package com.example.petstore.models;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
-/**
- * Ends a comment early with *_/ or opens one with /_*, holds a regex ^[a-z]+$, a generic
- * List{@literal <}String{@literal >}, #{interpolation}, $variable, \(swift) and an @example tag.
- */
+/** Ends a comment early with *_/ or opens one with /_*, holds a regex ^[a-z]+$, a generic List{@literal <}String{@literal >}, #{interpolation}, $variable, \(swift) and an @example tag. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = WireNameShapes.Builder.class)
 public class WireNameShapes {
 
-  /** A wire name that starts with a dollar sign. */
+  /**
+   * A wire name that starts with a dollar sign.
+   */
   @JsonProperty("$parent")
   @Nullable
   public final String parent;
 
-  /** A wire name that starts with an at sign. */
+  /**
+   * A wire name that starts with an at sign.
+   */
   @JsonProperty("@type")
   @Nullable
   public final String type;
 
-  /** A wire name with a dot. */
+  /**
+   * A wire name with a dot.
+   */
   @JsonProperty("a.b")
   @Nullable
   public final String ab;
@@ -54,10 +57,14 @@ public class WireNameShapes {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private WireNameShapes(Builder builder) {
     builder.requireNullableProperties();
-    this.parent = builder.parent;
-    this.type = builder.type;
-    this.ab = builder.ab;
-    this.code = builder.code;
+    this.parent =
+        builder.parent;
+    this.type =
+        builder.type;
+    this.ab =
+        builder.ab;
+    this.code =
+        builder.code;
   }
 
   /**
@@ -70,8 +77,8 @@ public class WireNameShapes {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -149,7 +156,8 @@ public class WireNameShapes {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -176,10 +184,7 @@ public class WireNameShapes {
     if (!(o instanceof WireNameShapes other)) {
       return false;
     }
-    return java.util.Objects.equals(this.parent, other.parent)
-        && java.util.Objects.equals(this.type, other.type)
-        && java.util.Objects.equals(this.ab, other.ab)
-        && java.util.Objects.equals(this.code, other.code);
+    return java.util.Objects.equals(this.parent, other.parent) && java.util.Objects.equals(this.type, other.type) && java.util.Objects.equals(this.ab, other.ab) && java.util.Objects.equals(this.code, other.code);
   }
 
   @Override

@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -43,7 +41,6 @@ function makeOAuth2TokenManagerResponse(
     if ($refreshToken !== null) {
         $body['refresh_token'] = $refreshToken;
     }
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     return new ApiHttpResponse(200, (string) json_encode($body), new ResponseHeaders(['Content-Type' => 'application/json']));
 }
 
@@ -281,7 +278,6 @@ test('an expires in beyond one year is clamped to one year', function (mixed $ex
 
 test('the token request body is serialised with its parameters in one fixed key order', function (): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode(['access_token' => 'a1']), new ResponseHeaders(['Content-Type' => 'application/json'])));
     $manager = new OAuth2TokenManager();
     $manager->setApiClient($client);
@@ -318,7 +314,6 @@ test('a padded decimal expires in string is accepted as a lifetime', function ()
     expect($client->capturedRequests)->toHaveCount(1);
 })->group('authoauthtwotokenmgr045');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an expires in string outside the plain decimal grammar leaves the token stale', function (string $expiresIn): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(
@@ -463,7 +458,6 @@ test('a failed token request raises an error', function (): void {
 test('a 2xx token response that is not JSON raises the OAuth2 token error', function (): void {
     // A 2xx answer whose body is not JSON is unusable: OAuth2TokenException.
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, '<html>not json</html>', new ResponseHeaders(['Content-Type' => 'text/html'])));
 
     $manager = new OAuth2TokenManager();
@@ -600,7 +594,6 @@ test('token post requests no redirect from transport', function (): void {
 test('token endpoint redirect is rejected', function (int $status): void {
     ini_set('zend.exception_ignore_args', '0');
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse($status, '', new ResponseHeaders(['Location' => 'https://attacker.example.com/token'])));
 
     $manager = new OAuth2TokenManager();
@@ -613,7 +606,6 @@ test('token endpoint redirect is rejected', function (int $status): void {
         expect($e::class)->toBe(OAuth2ServerException::class);
         assert($e instanceof OAuth2ServerException);
         expect($e->statusCode)->toBe($status);
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $frames = array_filter($e->getTrace(), static fn (array $frame): bool => ($frame['class'] ?? '') === OAuth2TokenManager::class);
         expect(print_r(array_column($frames, 'args'), true))->not->toContain('topsecret');
     });
@@ -679,7 +671,6 @@ test('a 2xx token response that is not a JSON object is refused and its body is 
     string $message
 ): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, $body, new ResponseHeaders(['Content-Type' => 'application/json'])));
 
     $manager = new OAuth2TokenManager();
@@ -702,7 +693,6 @@ test('a 2xx token response that is not a JSON object is refused and its body is 
 
 test('unusable token response has the canonical message and no cause', function (string $body): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, $body, new ResponseHeaders(['Content-Type' => 'application/json'])));
 
     $manager = new OAuth2TokenManager();
@@ -790,10 +780,8 @@ test('non string refresh token is ignored', function (mixed $refreshToken): void
     'null' => [null],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a token server error shows the words of the server as its message', function (int $status, string $body, string $expected): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse($status, $body, new ResponseHeaders(['Content-Type' => 'application/json'])));
 
     $manager = new OAuth2TokenManager();
@@ -832,9 +820,7 @@ test('the refresh grant goes to the refresh Url', function (): void {
     $manager->setApiClient($client);
     $params = ['grant_type' => 'client_credentials', 'client_id' => 'cid', 'client_secret' => 'sec'];
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $manager->getAccessToken('https://auth.example.com/token', $params, ['X-Extra' => 'e'], 'https://auth.example.com/refresh');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $token = $manager->getAccessToken('https://auth.example.com/token', $params, ['X-Extra' => 'e'], 'https://auth.example.com/refresh');
 
     expect($token)->toBe('fresh_access');
@@ -873,7 +859,6 @@ test('exchange bypasses the cached token and the refresh token', function (): vo
     $manager = new OAuth2TokenManager();
     $manager->setApiClient($client);
     $manager->exchange('https://auth.example.com/token', ['grant_type' => 'authorization_code', 'code' => 'a']);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $token = $manager->exchange('https://auth.example.com/token', ['grant_type' => 'authorization_code', 'code' => 'b']);
 
     expect($token)->toBe('second');
@@ -896,11 +881,9 @@ test('failed exchange restores the previous session', function (): void {
     $manager->setApiClient($client);
     $manager->exchange('https://auth.example.com/token', ['grant_type' => 'authorization_code', 'code' => 'a']);
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => $manager->exchange('https://auth.example.com/token', ['grant_type' => 'authorization_code', 'code' => 'bad']))
         ->toThrow(OAuth2ServerException::class);
     expect($manager->getRefreshToken())->toBe('first_refresh');
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))->toBe('first');
     expect($client->capturedRequests)->toHaveCount(2);
 })->group('authoauthtwotokenmgr015');
@@ -916,7 +899,6 @@ test('when the first code exchange fails no session is recorded', function (): v
     $manager = new OAuth2TokenManager();
     $manager->setApiClient($client);
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn () => $manager->exchange('https://auth.example.com/token', ['grant_type' => 'authorization_code', 'code' => 'bad']))
         ->toThrow(OAuth2ServerException::class);
     expect($manager->isExchanged())->toBeFalse();
@@ -958,7 +940,6 @@ test('refresh grant carries the refresh token and the client credentials only', 
 
 test('an OAuth2 server error without an error code takes its message from the raw body', function (): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(502, 'Bad Gateway', new ResponseHeaders(['Content-Type' => 'text/plain'])));
 
     $manager = new OAuth2TokenManager();
@@ -1005,9 +986,7 @@ test('a form token request writes a space as plus and encodes other reserved pun
 test('when refresh and the fallback grant both fail the caller gets the fallback grants error', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(makeOAuth2TokenManagerResponse('first', 0, 'revoked_refresh'));
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(401, (string) json_encode(['error' => 'invalid_grant']), new ResponseHeaders(['Content-Type' => 'application/json'])));
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(503, (string) json_encode(['error' => 'temporarily_unavailable']), new ResponseHeaders(['Content-Type' => 'application/json'])));
 
     $manager = new OAuth2TokenManager();
@@ -1043,7 +1022,6 @@ test('a token error keeps a valid error code when its optional fields are malfor
         expect($error->uri)->toBeNull();
     }
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(400, (string) json_encode(['error' => 7]), new ResponseHeaders(['Content-Type' => 'application/json'])));
 
     try {
@@ -1057,14 +1035,12 @@ test('a token error keeps a valid error code when its optional fields are malfor
 test('a synchronous header call on a credential that needs an async step raises an error', function (): void {
     $manager = new OAuth2TokenManager();
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): string => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))
         ->toThrow(\LogicException::class);
 })->group('auth001');
 
 test('a non success token response surfaces as an OAuth2 server error with status and body', function (): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(401, 'token endpoint refused', new ResponseHeaders(['Content-Type' => 'text/plain'])));
 
     $manager = new OAuth2TokenManager();
@@ -1091,7 +1067,6 @@ test('a network failure during a token request reaches the caller unchanged', fu
     expect($caught)->toBe($failure);
 })->group('auth055');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an expires in value is honoured only as a decimal number otherwise the token is stale', function (mixed $expiresIn, bool $cached): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
@@ -1167,10 +1142,8 @@ test('a rejected unreachable or malformed refresh falls back to the original gra
     expect($client->capturedRequests[2]['body'])->toContain('grant_type=password');
 })->group('auth057');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a token whose lifetime is not a finite number is not cached so the next call fetches one', function (string $body): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, $body, new ResponseHeaders(['Content-Type' => 'application/json'])));
     $client->enqueueResponse(makeOAuth2TokenManagerResponse('inf2', 3600));
 
@@ -1190,7 +1163,6 @@ test('a token whose lifetime is not a finite number is not cached so the next ca
 
 test('a token response with an empty or non string access token or a non object body is refused', function (): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode(['access_token' => 12345, 'expires_in' => 3600]), new ResponseHeaders(['Content-Type' => 'application/json'])));
     $manager = new OAuth2TokenManager();
     $manager->setApiClient($client);
@@ -1199,10 +1171,8 @@ test('a token response with an empty or non string access token or a non object 
         ->toThrow(OAuth2TokenException::class, 'access_token');
 })->group('misc069');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an OAuth server error keeps both its HTTP status and its OAuth error code', function (int $status, string $body, string $expected): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse($status, $body, new ResponseHeaders(['Content-Type' => 'application/json'])));
 
     $manager = new OAuth2TokenManager();
@@ -1298,7 +1268,6 @@ test('cancelling a call stops the token request it started', function (): void {
     $caught = null;
 
     try {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         CancellationScope::run($token, static fn (): string => $manager->getAccessToken($server->url('/token'), ['grant_type' => 'client_credentials']));
     } catch (\Throwable $e) {
         $caught = $e;
@@ -1327,7 +1296,6 @@ test('a cancelled token refresh is rethrown and the original grant is not run as
     $caught = null;
 
     try {
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         CancellationScope::run($token, static fn (): string => $manager->getAccessToken($server->url('/token'), ['grant_type' => 'password']));
     } catch (\Throwable $e) {
         $caught = $e;
@@ -1358,7 +1326,6 @@ test('stopping a token manager twice is a no op and a later token request fails 
     expect($client->capturedRequests)->toBe([]);
 })->group('misc185');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('replacing the access token while others read headers is race free and each read sees one token', function (): void {
     /** @var \ArrayObject<int, string> $requests */
     $requests = new \ArrayObject();
@@ -1366,7 +1333,6 @@ test('replacing the access token while others read headers is race free and each
     $manager = new OAuth2TokenManager();
     $manager->setApiClient($client);
     $reader = new \Fiber(
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         static fn (): string => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials'])
     );
     $reader->start();
@@ -1377,7 +1343,6 @@ test('replacing the access token while others read headers is race free and each
 
     $read = $reader->getReturn();
     expect(['replacement', 'late'])->toContain($read);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials']))->toBe($read);
 })->group('misc001');
 
@@ -1388,7 +1353,6 @@ test('token state set and read from several threads never shows a value that was
     $manager = new OAuth2TokenManager();
     $manager->setApiClient($client);
     $slowReader = new \Fiber(
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         static fn (): string => $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials'])
     );
     $slowReader->start();
@@ -1405,7 +1369,6 @@ test('token state set and read from several threads never shows a value that was
     );
 })->group('auth030');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a token restored while a token request is in flight is the session that is kept', function (string $request): void {
     /** @var \ArrayObject<int, string> $requests */
     $requests = new \ArrayObject();
@@ -1457,7 +1420,6 @@ test('a call that waited for a revocation does not refresh with the revoked toke
     expect($requests->getArrayCopy())->toBe(['https://auth.example.com/revoke']);
 })->group('authoauthtwotokenmgr957');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the token parameters are sent with every token request and never replace a field of the grant', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(makeOAuth2TokenManagerResponse('tok1', 0, 'ref1'));
@@ -1466,9 +1428,7 @@ test('the token parameters are sent with every token request and never replace a
     $manager->setApiClient($client);
     $manager->setTokenParams(['audience' => 'https://api.example.com', 'grant_type' => 'ignored']);
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials', 'client_id' => 'id']);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $manager->getAccessToken('https://auth.example.com/token', ['grant_type' => 'client_credentials', 'client_id' => 'id']);
 
     expect(array_column($client->capturedRequests, 'body'))->toBe([
@@ -1544,7 +1504,6 @@ test('an error of the token listener fails the call and keeps the token', functi
     expect($client->capturedRequests)->toHaveCount(1);
 })->group('authoauthtwotokenmgr953');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('revoking posts the refresh token or the access token and forgets the session while a refusal keeps it', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(503, '{"error":"temporarily_unavailable"}', new ResponseHeaders([])));
@@ -1608,7 +1567,6 @@ test('a revocation with no URL at all is refused before anything is sent and the
     expect($manager->getRefreshToken())->toBe('ref');
 })->group('authoauthtwotokenmgr959');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a scope set shares the token parameters and the listener and is restored and revoked with its scopes', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, '{"access_token":"tok1"}', new ResponseHeaders([])));
@@ -1633,7 +1591,6 @@ test('a scope set shares the token parameters and the listener and is restored a
     $later->setApiClient($client);
     assert($saved[0] instanceof OAuth2Token);
     $later->restoreToken($saved[0]);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($later->forScopes(['read', 'write'])->getAccessToken('https://auth.example.com/token', $grant))->toBe('tok1');
     $later->revokeToken('https://auth.example.com/revoke');
     expect($client->capturedRequests[1]['body'])->toBe('token=tok1&token_type_hint=access_token');
@@ -1692,22 +1649,18 @@ function deviceFakeTime(OAuth2DeviceAuthorizationAuthenticator $authenticator): 
 
 function deviceAuthorization(int $interval, int $expiresIn = 600): DeviceAuthorization
 {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     return new DeviceAuthorization('dev-code', 'USER-CODE', 'https://auth.example.com/activate', null, $expiresIn, $interval);
 }
 
 test('the device authorization request posts the client id and space separated scopes', function (): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(deviceAnswer(200, '{"device_code":"dev-code","user_code":"USER-CODE","verification_uri":"https://auth.example.com/activate","verification_uri_complete":"https://auth.example.com/activate?user_code=USER-CODE","expires_in":600,"interval":7}'));
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(deviceAnswer(200, '{"device_code":"dev-code","user_code":"USER-CODE","verification_uri":"https://auth.example.com/activate","expires_in":"900"}'));
     $authenticator = deviceAuthenticator($client);
 
     $first = $authenticator->requestDeviceAuthorization();
     $second = $authenticator->requestDeviceAuthorization();
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(array_column($client->capturedRequests, 'url'))->toBe(['https://auth.example.com/device', 'https://auth.example.com/device']);
     expect($client->capturedRequests[0]['body'])->toBe('client_id=device-client&scope=read+write');
     expect($first)->toEqual(new DeviceAuthorization(
@@ -1724,7 +1677,6 @@ test('the device authorization request posts the client id and space separated s
     expect(print_r($first, true))->not->toContain('dev-code');
 })->group('authoauthtwodevice700');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test(
     'a client id with a control character is refused when the device authenticator is built',
     function (): void {
@@ -1747,15 +1699,11 @@ test('an unusable device authorization response fails with the exact OAuth2 toke
 })->group('authoauthtwodevice701')->with([
     ['<html>', 'Device authorization response is not valid JSON'],
     ['["device_code"]', 'Device authorization response is not a JSON object'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     ['{"user_code":"U","verification_uri":"https://v"}', 'Device authorization response missing or empty device_code field'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     ['{"device_code":"D","user_code":"","verification_uri":"https://v"}', 'Device authorization response missing or empty user_code field'],
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     ['{"device_code":"D","user_code":"U","verification_uri":7}', 'Device authorization response missing or empty verification_uri field'],
 ]);
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test(
     'a negative or malformed interval is five seconds and a lifetime of that kind is zero',
     function (string $expiresIn, string $interval): void {
@@ -1827,7 +1775,6 @@ test('polling posts the device code grant and keeps polling while authorization 
 
     expect(array_column($client->capturedRequests, 'url'))->toBe(array_fill(0, 3, 'https://auth.example.com/token'));
     expect($client->capturedRequests[2]['body'])
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toBe('grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=device-client&device_code=dev-code');
     expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer device-token']);
 })->group('authoauthtwodevice702');
@@ -1920,7 +1867,6 @@ test('a restored token needs no poll and a revoked one needs a new approval', fu
 
 test('the generated device scheme wrapper passes the spec URLs and scopes in declared order', function (): void {
     $client = new MockTokenApiClient();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(deviceAnswer(200, '{"device_code":"dev-code","user_code":"USER-CODE","verification_uri":"https://auth.example.com/activate","expires_in":600}'));
     $client->enqueueResponse(deviceGranted());
     $authenticator = new DeviceAuthDeviceAuthorizationAuthenticator('https://api.example.com', 'device-client');
@@ -1929,7 +1875,6 @@ test('the generated device scheme wrapper passes the spec URLs and scopes in dec
 
     $authenticator->pollForToken($authenticator->requestDeviceAuthorization());
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(array_column($client->capturedRequests, 'url'))->toBe(['https://auth.example.com/oauth/device', 'https://auth.example.com/oauth/token']);
     parse_str((string) $client->capturedRequests[0]['body'], $form);
     expect($form['scope'] ?? null)->toBe('pets:read pets:write');

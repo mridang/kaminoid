@@ -21,8 +21,8 @@ type Category struct {
 	// Any breed, as in */* — */*
 	Name *string `json:"name,omitempty"`
 	/* Annotation A free-form value, or null. An anyOf of untyped branches. */
-	Annotation *any    `json:"annotation,omitempty"`
-	Type       *string `json:"type,omitempty"`
+	Annotation *any `json:"annotation,omitempty"`
+	Type *string `json:"type,omitempty"`
 }
 
 // Equal reports whether this Category is value-equal to other.

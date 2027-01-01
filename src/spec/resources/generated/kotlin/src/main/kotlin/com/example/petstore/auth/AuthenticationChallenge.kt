@@ -126,26 +126,14 @@ data class AuthenticationChallenge(
             return at
         }
 
-        private fun skipSpaces(
-            text: String,
-            from: Int,
-        ): Int = endOf(text, from) { it == ' ' || it == '\t' }
+        private fun skipSpaces(text: String, from: Int): Int = endOf(text, from) { it == ' ' || it == '\t' }
 
-        private fun endOfToken(
-            text: String,
-            from: Int,
-        ): Int = endOf(text, from) { isLetterOrDigit(it) || it in TOKEN_SYMBOLS }
+        private fun endOfToken(text: String, from: Int): Int = endOf(text, from) { isLetterOrDigit(it) || it in TOKEN_SYMBOLS }
 
-        private fun endOfBareValue(
-            text: String,
-            from: Int,
-        ): Int = endOf(text, from) { it !in ", \t" }
+        private fun endOfBareValue(text: String, from: Int): Int = endOf(text, from) { it !in ", \t" }
 
         /** The place after the quoted text; the end of the header when the quote is never closed. */
-        private fun endOfQuoted(
-            text: String,
-            from: Int,
-        ): Int {
+        private fun endOfQuoted(text: String, from: Int): Int {
             var at = from + 1
             while (at < text.length && text[at] != '"') {
                 at += if (text[at] == '\\') 2 else 1
@@ -153,10 +141,7 @@ data class AuthenticationChallenge(
             return minOf(at + 1, text.length)
         }
 
-        private fun unquoted(
-            text: String,
-            from: Int,
-        ): String {
+        private fun unquoted(text: String, from: Int): String {
             val value = StringBuilder()
             var at = from + 1
             while (at < text.length && text[at] != '"') {
@@ -173,10 +158,7 @@ data class AuthenticationChallenge(
          * The place after the token68 of a scheme such as Negotiate, which only a comma or the end of the
          * header may follow; the start when there is none.
          */
-        private fun endOfToken68(
-            text: String,
-            from: Int,
-        ): Int {
+        private fun endOfToken68(text: String, from: Int): Int {
             val end = endOf(text, from) { isLetterOrDigit(it) || it in TOKEN68_SYMBOLS }
             if (end == from) {
                 return from

@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -60,7 +58,7 @@ final class PatchMemoResponseHeaders
         $xRevision = $raw === null ? null : self::parseInt('X-Revision', 'integer', $raw);
         $raw = self::items($headers, 'X-Labels');
         $xLabels = $raw === null ? null : array_map(
-            trim(...),
+            static fn (string $item): string => trim($item),
             $raw,
         );
         $raw = $headers->getFirstHeader('X-Archived');
@@ -106,7 +104,6 @@ final class PatchMemoResponseHeaders
             $canonical = ($match[1] === '-' && $match[2] !== '0' ? '-' : '') . $match[2];
             $number = (int) $canonical;
             /* A plain integer is 32 bits wide in every SDK; a long is 64 bits. */
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             if ((string) $number === $canonical && ($kind !== 'integer' || ($number >= -2147483648 && $number <= 2147483647))) {
                 return $number;
             }

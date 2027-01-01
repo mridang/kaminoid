@@ -19,9 +19,9 @@ import 'tier.dart';
 enum SubscriptionIntervalEnum {
   /// Billed every month.
   monthly('month'),
-
   /// Billed every year.
-  yearly('year');
+  yearly('year'),
+  ;
 
   final String value;
   const SubscriptionIntervalEnum(this.value);
@@ -30,9 +30,7 @@ enum SubscriptionIntervalEnum {
   static SubscriptionIntervalEnum fromJson(String value) {
     return SubscriptionIntervalEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError(
-        "Unexpected value '$value' for enum SubscriptionIntervalEnum",
-      ),
+      orElse: () => throw ArgumentError("Unexpected value '$value' for enum SubscriptionIntervalEnum"),
     );
   }
 
@@ -72,37 +70,15 @@ class Subscription {
       throw missingField(json, 'rank', 'Subscription');
     }
     try {
-      return Subscription(
-        /* A schema `default` fills in only when the key is OMITTED; an explicit
+    return Subscription(
+      /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-        tier: json.containsKey('tier')
-            ? decodeAt(
-                'tier',
-                () => json['tier'] != null
-                    ? Tier.fromJson(json['tier'] as String)
-                    : null,
-              )
-            : Tier.medium,
-        rank: decodeAt('rank', () => Rank.fromJson(json['rank'] as int)),
-        stage: decodeAt(
-          'stage',
-          () => json['stage'] != null
-              ? Stage.fromJson(json['stage'] as String)
-              : null,
-        ),
-        bucket: decodeAt(
-          'bucket',
-          () => json['bucket'] != null
-              ? Bucket.fromJson(json['bucket'] as int)
-              : null,
-        ),
-        interval: decodeAt(
-          'interval',
-          () => json['interval'] != null
-              ? SubscriptionIntervalEnum.fromJson(json['interval'] as String)
-              : null,
-        ),
-      );
+      tier: json.containsKey('tier') ? decodeAt('tier', () => json['tier'] != null ? Tier.fromJson(json['tier'] as String) : null) : Tier.medium,
+      rank: decodeAt('rank', () => Rank.fromJson(json['rank'] as int)),
+      stage: decodeAt('stage', () => json['stage'] != null ? Stage.fromJson(json['stage'] as String) : null),
+      bucket: decodeAt('bucket', () => json['bucket'] != null ? Bucket.fromJson(json['bucket'] as int) : null),
+      interval: decodeAt('interval', () => json['interval'] != null ? SubscriptionIntervalEnum.fromJson(json['interval'] as String) : null),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Subscription', e);
     }
@@ -176,6 +152,5 @@ class Subscription {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Subscription(tier: $tier, rank: $rank, stage: $stage, bucket: $bucket, interval: $interval)';
+  String toString() => 'Subscription(tier: $tier, rank: $rank, stage: $stage, bucket: $bucket, interval: $interval)';
 }

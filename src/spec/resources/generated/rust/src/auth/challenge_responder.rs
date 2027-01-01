@@ -133,9 +133,7 @@ impl ChallengeResponder {
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Sets the callback and goes back to the credentials of the authenticator itself.
@@ -167,11 +165,7 @@ impl ChallengeResponder {
     /// Drops the credentials the API refused, unless newer ones have replaced them.
     pub(crate) fn forget(&self, refused: &Arc<dyn Authenticator>) {
         let mut state = self.state();
-        if state
-            .given
-            .as_ref()
-            .is_some_and(|given| Arc::ptr_eq(given, refused))
-        {
+        if state.given.as_ref().is_some_and(|given| Arc::ptr_eq(given, refused)) {
             state.given = None;
         }
     }
@@ -180,9 +174,7 @@ impl ChallengeResponder {
     /// one that names an error, else the first one.
     pub(crate) fn to_answer(header: &str) -> Option<AuthenticationChallenge> {
         let mut challenges = AuthenticationChallenge::parse(header);
-        let named = challenges
-            .iter()
-            .position(|challenge| challenge.error.is_some());
+        let named = challenges.iter().position(|challenge| challenge.error.is_some());
         (!challenges.is_empty()).then(|| challenges.swap_remove(named.unwrap_or(0)))
     }
 
@@ -209,25 +201,15 @@ impl ChallengeResponder {
         let _one_run = self.running.lock().await;
         let (callback, version) = {
             let state = self.state();
-            if let Some(earlier) = state
-                .answers
-                .get(&asked)
-                .filter(|earlier| earlier.run > runs_when_sent)
-            {
-                return earlier
-                    .outcome
-                    .as_ref()
-                    .copied()
-                    .map_err(SharedError::hand_out);
+            if let Some(earlier) = state.answers.get(&asked).filter(|earlier| earlier.run > runs_when_sent) {
+                return earlier.outcome.as_ref().copied().map_err(SharedError::hand_out);
             }
             let Some(callback) = state.callback.clone() else {
                 return Ok(false);
             };
             (callback, state.version)
         };
-        let run = RUNNING_HERE.scope(running_here, async move {
-            callback(challenge, call, auth_server).await
-        });
+        let run = RUNNING_HERE.scope(running_here, async move { callback(challenge, call, auth_server).await });
         let answer = match run.await.map_err(Error::from) {
             Ok(answer) => Ok(answer),
             /* A cancelled run answers nothing for the other calls. */
@@ -239,9 +221,7 @@ impl ChallengeResponder {
         if state.version != version {
             /* A callback that was replaced meanwhile gives nothing. */
             drop(state);
-            return outcome
-                .map(|_| false)
-                .map_err(|error| SharedError::hand_out(&error));
+            return outcome.map(|_| false).map_err(|error| SharedError::hand_out(&error));
         }
         if let Ok(Some(given)) = answer {
             /* The authenticator the callback is set on, or a view of it, sends its own. */
@@ -256,13 +236,7 @@ impl ChallengeResponder {
         }
         state.runs += 1;
         let run = state.runs;
-        state.answers.insert(
-            asked,
-            Answer {
-                run,
-                outcome: outcome.clone(),
-            },
-        );
+        state.answers.insert(asked, Answer { run, outcome: outcome.clone() });
         outcome.map_err(|error| SharedError::hand_out(&error))
     }
 }

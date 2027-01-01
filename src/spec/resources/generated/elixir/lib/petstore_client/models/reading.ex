@@ -111,4 +111,5 @@ defmodule PetstoreClient.Models.Reading do
       nothing: "any()"
     }
   end
+
 end

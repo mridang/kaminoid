@@ -16,7 +16,6 @@ from petstore_client.api_http_response import ResponseHeaders
 from .clock import Clock
 from .operation_metadata import SecurityRequirement
 
-
 @dataclass(frozen=True)
 class CallInfo:
     """What a :class:`CallHook` is told about a call when it starts.
@@ -42,11 +41,10 @@ class CallInfo:
     server_address: str
     clock: Clock
     tags: Sequence[str] = ()
-    summary: str = ""
+    summary: str = ''
     deprecated: bool = False
     security: Sequence[Sequence[SecurityRequirement]] = ()
     extensions: Mapping[str, str] = field(default_factory=dict, hash=False)
-
 
 @dataclass(frozen=True)
 class CallOutcome:
@@ -67,7 +65,6 @@ class CallOutcome:
     duration: timedelta
     request_body_size: Optional[int] = None
 
-
 @dataclass(frozen=True)
 class RetryInfo:
     """The attempt that failed and the wait before the next one, handed to :meth:`RetryObserver.retry`.
@@ -82,7 +79,6 @@ class RetryInfo:
     delay: timedelta
     status_code: int
     error: Optional[BaseException]
-
 
 @runtime_checkable
 class CallObserver(Protocol):
@@ -99,7 +95,6 @@ class CallObserver(Protocol):
         result or its own error.
         """
         ...
-
 
 @runtime_checkable
 class RetryObserver(CallObserver, Protocol):
@@ -118,7 +113,6 @@ class RetryObserver(CallObserver, Protocol):
         must not block, and an error raised here is swallowed.
         """
         ...
-
 
 @runtime_checkable
 class CallHook(Protocol):
@@ -142,7 +136,6 @@ class CallHook(Protocol):
         """
         ...
 
-
 class _ChainedObserver:
     def __init__(self, observers: List[CallObserver]) -> None:
         self._observers = observers
@@ -162,7 +155,6 @@ class _ChainedObserver:
             except Exception:
                 pass
 
-
 class _ChainedHook:
     def __init__(self, hooks: List[CallHook]) -> None:
         self._hooks = hooks
@@ -175,14 +167,11 @@ class _ChainedHook:
             except BaseException as failure:
                 # The hooks that already started learn that the call was refused. It
                 # never began, so its duration is zero (D141).
-                _ChainedObserver(observers).finish(
-                    CallOutcome(0, None, failure, timedelta())
-                )
+                _ChainedObserver(observers).finish(CallOutcome(0, None, failure, timedelta()))
                 raise
             if observer is not None:
                 observers.append(observer)
         return _ChainedObserver(observers)
-
 
 def chain(*hooks: CallHook) -> CallHook:
     """A hook that starts the given hooks in the order given and finishes

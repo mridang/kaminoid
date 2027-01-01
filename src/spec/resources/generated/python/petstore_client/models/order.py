@@ -9,32 +9,31 @@
 
 from __future__ import annotations
 
-from enum import Enum
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import CanonicalUuid
+from petstore_client._types import Int32
+from petstore_client._types import Int64
+from petstore_client._types import OffsetDateTime
+from pydantic import StrictBool
 from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictBool
-
-from petstore_client._types import (
-    ApiModel,
-    CanonicalUuid,
-    Int32,
-    Int64,
-    OffsetDateTime,
-    hash_model,
-)
-
+from decimal import Decimal
+from enum import Enum
 
 class OrderStatusEnum(str, Enum):
     """Order - status"""
 
-    PLACED = "placed"
-    APPROVED = "approved"
-    DELIVERED = "delivered"
+    PLACED = 'placed'
+    APPROVED = 'approved'
+    DELIVERED = 'delivered'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class Order(ApiModel):
     """
@@ -42,18 +41,16 @@ class Order(ApiModel):
     """
 
     # Example: 10
-    id: Optional[Int64] = Field(default=None, alias="id")
+    id: Optional[Int64] = Field(default=None, alias='id')
     # Example: 198772
-    pet_id: Optional[Int64] = Field(default=None, alias="petId")
+    pet_id: Optional[Int64] = Field(default=None, alias='petId')
     # Example: 7
-    quantity: Optional[Int32] = Field(default=None, alias="quantity")
-    tracking_id: Optional[CanonicalUuid] = Field(default=None, alias="trackingId")
-    ship_date: Optional[OffsetDateTime] = Field(default=None, alias="shipDate")
+    quantity: Optional[Int32] = Field(default=None, alias='quantity')
+    tracking_id: Optional[CanonicalUuid] = Field(default=None, alias='trackingId')
+    ship_date: Optional[OffsetDateTime] = Field(default=None, alias='shipDate')
     # Example: 'approved'
-    status: Optional[OrderStatusEnum] = Field(
-        default=OrderStatusEnum.PLACED, alias="status", description="Order Status"
-    )
-    complete: Optional[StrictBool] = Field(default=None, alias="complete")
+    status: Optional[OrderStatusEnum] = Field(default=OrderStatusEnum.PLACED, alias='status', description="Order Status")
+    complete: Optional[StrictBool] = Field(default=None, alias='complete')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -68,19 +65,18 @@ class Order(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 OrderDict = typing.TypedDict(
-    "OrderDict",
+    'OrderDict',
     {
-        "id": "Optional[Int64]",
-        "petId": "Optional[Int64]",
-        "quantity": "Optional[Int32]",
-        "trackingId": "Optional[CanonicalUuid]",
-        "shipDate": "Optional[OffsetDateTime]",
-        "status": "Optional[OrderStatusEnum]",
-        "complete": "Optional[StrictBool]",
+        'id': 'Optional[Int64]',
+        'petId': 'Optional[Int64]',
+        'quantity': 'Optional[Int32]',
+        'trackingId': 'Optional[CanonicalUuid]',
+        'shipDate': 'Optional[OffsetDateTime]',
+        'status': 'Optional[OrderStatusEnum]',
+        'complete': 'Optional[StrictBool]',
     },
     total=False,
 )

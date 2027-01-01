@@ -65,8 +65,7 @@ class Configuration {
   ///
   /// Returns a copy of the headers, so modifying it does not affect this
   /// configuration.
-  Map<String, String> get defaultHeaders =>
-      Map<String, String>.from(_defaultHeaders);
+  Map<String, String> get defaultHeaders => Map<String, String>.from(_defaultHeaders);
 
   /// Query parameters added to every request that does not send them itself,
   /// in the order they are sent.
@@ -97,9 +96,7 @@ class Configuration {
         lower == 'proxy-authorization' ||
         lower == 'set-cookie' ||
         lower == 'www-authenticate' ||
-        lower.contains('key') ||
-        lower.contains('secret') ||
-        lower.contains('token');
+        lower.contains('key') || lower.contains('secret') || lower.contains('token');
   }
 
   /// Create a new builder for constructing [Configuration] instances.
@@ -179,10 +176,7 @@ class ConfigurationBuilder {
   /// the given [variables] and stores the result as the base URL. If the user
   /// also calls [baseUrl] after this method, the explicit base URL wins.
   /// Variables not present in [variables] use their default values.
-  ConfigurationBuilder server(
-    ServerConfiguration server, [
-    Map<String, String>? variables,
-  ]) {
+  ConfigurationBuilder server(ServerConfiguration server, [Map<String, String>? variables]) {
     _baseUrl = server.url(variables);
     return this;
   }

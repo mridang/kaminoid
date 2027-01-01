@@ -22,10 +22,14 @@ final class PatchValue<T extends Object> {
   final T? value;
 
   /// A property that is left out of the body.
-  const PatchValue.absent() : isAbsent = true, value = null;
+  const PatchValue.absent()
+      : isAbsent = true,
+        value = null;
 
   /// A property that is written as `null`.
-  const PatchValue.ofNull() : isAbsent = false, value = null;
+  const PatchValue.ofNull()
+      : isAbsent = false,
+        value = null;
 
   /// A property that is written with a value.
   const PatchValue.of(T this.value) : isAbsent = false;

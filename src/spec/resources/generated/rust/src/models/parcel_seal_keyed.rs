@@ -30,7 +30,7 @@ pub struct ParcelSealKeyed {
 
 impl ParcelSealKeyed {
     /// Creates a new ParcelSealKeyed instance with required parameters.
-    pub fn new(key: String) -> Self {
+    pub fn new(key: String, ) -> Self {
         Self {
             /* Auto-set discriminator from oneOf mapping. */
             kind: "keyed".to_string(),

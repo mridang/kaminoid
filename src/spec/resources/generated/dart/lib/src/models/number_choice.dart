@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class NumberChoice {
   final int? number;
 
-  const NumberChoice({this.number});
+  const NumberChoice({
+    this.number,
+  });
 
   /// Creates a [NumberChoice] from a JSON map.
   factory NumberChoice.fromJson(Map<String, dynamic> json) {
     try {
-      return NumberChoice(
-        number: decodeAt('number', () => readInt64OrNull(json['number'])),
-      );
+    return NumberChoice(
+      number: decodeAt('number', () => readInt64OrNull(json['number'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('NumberChoice', e);
     }
@@ -40,8 +42,12 @@ class NumberChoice {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  NumberChoice copyWith({Object? number = copyUnset}) {
-    return NumberChoice(number: copyField<int>(number, this.number));
+  NumberChoice copyWith({
+    Object? number = copyUnset,
+  }) {
+    return NumberChoice(
+      number: copyField<int>(number, this.number),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -51,7 +57,8 @@ class NumberChoice {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is NumberChoice && number == other.number;
+    return other is NumberChoice &&
+        number == other.number;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

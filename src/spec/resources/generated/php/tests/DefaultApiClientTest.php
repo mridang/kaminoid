@@ -40,7 +40,6 @@ test('with TLS verification disabled a certificate that fails validation is acce
         ->build();
 
     $client = new DefaultApiClient($transport);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $response = $client->sendRequest('GET', 'https://' . $address . ':' . ($parts['port'] ?? 443) . '/test/echo', [], null);
 
     expect($response->statusCode)->toBe(200);
@@ -62,7 +61,7 @@ test('a CA bundle file trusts every certificate it contains', function (): void 
     openssl_x509_export($cert, $unrelatedPem);
     $bundle = tempnam(sys_get_temp_dir(), 'ca-bundle-');
     assert(is_string($bundle));
-    file_put_contents($bundle, $unrelatedPem . file_get_contents($caCertPath));
+    file_put_contents($bundle, $unrelatedPem . (string) file_get_contents($caCertPath));
 
     try {
         $transport = TransportOptions::builder()
@@ -354,7 +353,6 @@ test('injects request id header', function (): void {
     $json = json_decode($response->body, true);
     expect($json['headers'])->toHaveKey('x-request-id');
     expect($json['headers']['x-request-id'])->toBeString();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($json['headers']['x-request-id'])->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/');
 })->group('transport013');
 
@@ -420,7 +418,6 @@ test('each Set-Cookie response line stays its own value, in order, and get retur
         'a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/',
         'b=2; Expires=Thu, 22 Oct 2026 07:28:00 GMT; Path=/',
     ]);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($response->headers->getFirstHeader('set-cookie'))->toBe('a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/');
 })->group('transport097');
 
@@ -476,7 +473,6 @@ test('a redirect response is returned to the caller when following redirects is 
 test('a redirect that turns the follow-up into a GET drops the body and its length', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
     $transport = TransportOptions::builder()->followRedirects(true)->maxRedirects(5)->build();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $response = (new DefaultApiClient($transport))->sendRequest('POST', $chasmUrl . '/test/redirect/303', ['Content-Type' => 'application/json'], 'hello-body');
     /** @var array<string, mixed> $json */
     $json = json_decode($response->body, true);
@@ -590,23 +586,23 @@ test('one client shared by 50 concurrent calls returns each call the response to
  */
 test('concurrent requests do not share their redirect budget', function (): void {
     // Router script for `php -S`: 302 -> /chain/{n-1} until /chain/0 -> 200.
-    $router = <<<'PHP_WRAP'
-    <?php
-    header('Connection: close');
-    $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
-    if (preg_match('#^/chain/(\d+)$#', (string) $path, $m)) {
-        $n = (int) $m[1];
-        if ($n <= 0) {
-            http_response_code(200);
-            echo 'ok';
+    $router = <<<'PHP'
+        <?php
+        header('Connection: close');
+        $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
+        if (preg_match('#^/chain/(\d+)$#', (string) $path, $m)) {
+            $n = (int) $m[1];
+            if ($n <= 0) {
+                http_response_code(200);
+                echo 'ok';
+                return true;
+            }
+            header('Location: /chain/' . ($n - 1), true, 302);
             return true;
         }
-        header('Location: /chain/' . ($n - 1), true, 302);
+        http_response_code(404);
         return true;
-    }
-    http_response_code(404);
-    return true;
-    PHP_WRAP;
+        PHP;
 
     // tempnam() reserves a unique base path; append .php for the router and
     // drop the original reservation so we don't leave an orphan temp file.
@@ -849,8 +845,8 @@ test('proxy URL with embedded basic auth credentials routes through proxy', func
     // The Squid fixture's second port answers 407 unless the request carries
     // Basic proxy credentials, so a success through it proves the credentials
     // embedded in the proxy URL reached the proxy.
-    $proxy = parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_HOST) . ':'
-        . parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_PORT);
+    $proxy = (string) parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_HOST) . ':'
+        . (string) parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_PORT);
     $client = new DefaultApiClient(
         TransportOptions::builder()->proxy('http://user:pass@' . $proxy)->build()
     );
@@ -941,7 +937,6 @@ test('the default transport rejects a certificate from an untrusted CA', functio
 
 test('per call options override the options object and unset ones fall through to its value', function (): void {
     $chasmUrl = getenv('CHASM_HTTP_URL') ?: '';
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client = new DefaultApiClient(TransportOptions::builder()->defaultHeader('Accept', 'text/plain')->maxRetries(0)->build());
 
     $overridden = $client->sendRequest('GET', $chasmUrl . '/test/echo', ['Accept' => 'application/json'], null);
@@ -967,7 +962,6 @@ test('a multipart form upload sends its file part with the file content in the r
     $response = (new DefaultApiClient())->sendRequest('POST', $chasmUrl . '/test/echo', [], ['file' => 'file content']);
     expect($response->body)->toContain('file content');
 })->group('misc240');
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a server certificate signed by another CA than the configured one is rejected as a network error', function (): void {
     $chasmUrl = getenv('CHASM_HTTPS_URL') ?: '';
 
@@ -1013,7 +1007,6 @@ test('a server certificate from a trusted CA is still rejected when the hostname
         ->build();
     $client = new DefaultApiClient($transport);
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): mixed => $client->sendRequest('GET', 'https://' . $address . ':' . ($parts['port'] ?? 443) . '/test/echo', [], null))
         ->toThrow(\PetstoreClient\Errors\NetworkException::class);
 })->group('misc268');
@@ -1059,8 +1052,8 @@ test('credentials in the proxy URL are accepted by an authenticating proxy end t
     // The Squid fixture's second port answers 407 unless the request carries
     // Basic proxy credentials, so a success through it proves the credentials
     // embedded in the proxy URL reached the proxy.
-    $proxy = parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_HOST) . ':'
-        . parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_PORT);
+    $proxy = (string) parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_HOST) . ':'
+        . (string) parse_url((string) getenv('PROXY_AUTH_URL'), PHP_URL_PORT);
     $client = new DefaultApiClient(
         TransportOptions::builder()->proxy('http://user:pass@' . $proxy)->build()
     );
@@ -1134,7 +1127,6 @@ test('a header of an HTTP/2 response is found by its name in any case', function
     expect($response->headers->getFirstHeader(':status'))->toBeNull();
 })->group('alpn005');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a call that exceeds its timeout over HTTP/2 fails alone, and a call that runs beside it succeeds', function (): void {
     $url = getenv('HTTP2_URL') ?: '';
     $client = new DefaultApiClient(alpnOptions()->timeout(2000)->maxRetries(0)->build());

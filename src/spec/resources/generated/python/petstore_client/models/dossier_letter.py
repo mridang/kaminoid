@@ -9,20 +9,24 @@
 
 from __future__ import annotations
 
-from typing import Optional, Union
-
-from pydantic import ConfigDict, Field
-
-from petstore_client._types import ApiModel, Int64, hash_model
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Int64
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class DossierLetter(ApiModel):
     """
     DossierLetter
     """
 
-    sheets: Int64 = Field(alias="sheets")
-    signer: Optional[DossierSigner] = Field(default=None, alias="signer")
+    sheets: Int64 = Field(alias='sheets')
+    signer: Optional[DossierSigner] = Field(default=None, alias='signer')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -37,31 +41,28 @@ class DossierLetter(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.dossier_signer import DossierSignerDict
 
 _DossierLetterDictRequired = typing.TypedDict(
-    "_DossierLetterDictRequired",
+    '_DossierLetterDictRequired',
     {
-        "sheets": "Int64",
+        'sheets': 'Int64',
     },
 )
 
 _DossierLetterDictOptional = typing.TypedDict(
-    "_DossierLetterDictOptional",
+    '_DossierLetterDictOptional',
     {
-        "signer": "Optional[Union[DossierSigner, DossierSignerDict]]",
+        'signer': 'Optional[Union[DossierSigner, DossierSignerDict]]',
     },
     total=False,
 )
 
-
 class DossierLetterDict(_DossierLetterDictRequired, _DossierLetterDictOptional):
     """The dict form of :class:`DossierLetter`."""
-
 
 from petstore_client.models.dossier_signer import DossierSigner
 

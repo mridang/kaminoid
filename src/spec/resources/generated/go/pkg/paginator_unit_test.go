@@ -90,7 +90,7 @@ func TestPaginator_TheFirstRelOfALinkIsUsedEvenWhenItIsEmpty(t *testing.T) {
 	for header, want := range map[string]string{
 		`<https://api.example.com/items?page=2>; rel=""; rel="next"`:     "",
 		`<https://api.example.com/items?page=2>; rel="prev"; rel="next"`: "",
-		"<https://api.example.com/items?page=2>; rel=\"prev\tnext\"":     "https://api.example.com/items?page=2",
+		"<https://api.example.com/items?page=2>; rel=\"prev\tnext\"":      "https://api.example.com/items?page=2",
 	} {
 		if got, ok := linkNext(header); got != want || ok != (want != "") {
 			t.Errorf("%s: got %q (%v), want %q", header, got, ok, want)

@@ -114,13 +114,7 @@ defmodule PetstoreClient.CallHook do
           :throw -> {:throw, reason}
         end
 
-      finish(observers, %CallOutcome{
-        status_code: 0,
-        headers: nil,
-        error: error,
-        duration: %Duration{}
-      })
-
+      finish(observers, %CallOutcome{status_code: 0, headers: nil, error: error, duration: %Duration{}})
       :erlang.raise(kind, reason, __STACKTRACE__)
   end
 

@@ -9,19 +9,21 @@
 
 from __future__ import annotations
 
-from typing import Union
-
-from pydantic import ConfigDict, Field
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from decimal import Decimal
+from enum import Enum
 
 class AccessRefusal(ApiModel):
     """
     AccessRefusal
     """
 
-    error: AccessRefusalError = Field(alias="error")
+    error: AccessRefusalError = Field(alias='error')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -36,16 +38,15 @@ class AccessRefusal(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.access_refusal_error import AccessRefusalErrorDict
 
 AccessRefusalDict = typing.TypedDict(
-    "AccessRefusalDict",
+    'AccessRefusalDict',
     {
-        "error": "Union[AccessRefusalError, AccessRefusalErrorDict]",
+        'error': 'Union[AccessRefusalError, AccessRefusalErrorDict]',
     },
 )
 

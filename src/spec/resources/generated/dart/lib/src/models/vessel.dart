@@ -18,7 +18,10 @@ abstract class Vessel {
 
   final String registration;
 
-  const Vessel({this.vesselType, required this.registration});
+  const Vessel({
+    this.vesselType,
+    required this.registration,
+  });
 
   /// Decodes the subtype that the discriminator value names. A payload without the
   /// discriminator, or with a value no mapping lists, is a [SerializationException].
@@ -26,8 +29,7 @@ abstract class Vessel {
     final disc = json['vesselType'];
     if (disc == null) {
       throw SerializationException(
-        "Missing discriminator property 'vesselType' in Vessel",
-      );
+          "Missing discriminator property 'vesselType' in Vessel");
     }
     switch (disc) {
       case 'boat':
@@ -36,8 +38,7 @@ abstract class Vessel {
         return Ship.fromJson(json);
       default:
         throw SerializationException(
-          "Unknown discriminator value '$disc' for Vessel",
-        );
+            "Unknown discriminator value '$disc' for Vessel");
     }
   }
 
@@ -76,6 +77,5 @@ abstract class Vessel {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Vessel(vesselType: $vesselType, registration: $registration)';
+  String toString() => 'Vessel(vesselType: $vesselType, registration: $registration)';
 }

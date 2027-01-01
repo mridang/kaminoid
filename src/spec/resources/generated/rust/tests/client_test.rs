@@ -13,19 +13,19 @@ mod raw_server;
 
 use std::future::Future;
 
-use petstore::api::options::*;
-use petstore::api::*;
-use petstore::models::*;
-use petstore::ApiResult;
-use petstore::BodySource;
-use petstore::ByteStream;
+use raw_server::{RawServer, RefusedPort};
 use petstore::Client;
 use petstore::ClientTrait;
-use petstore::JsonLinesStream;
+use petstore::ApiResult;
+use petstore::BodySource;
 use petstore::Paginator;
+use petstore::ByteStream;
+use petstore::JsonLinesStream;
 use petstore::SseStream;
 use petstore::StreamOptions;
-use raw_server::{RawServer, RefusedPort};
+use petstore::api::*;
+use petstore::api::options::*;
+use petstore::models::*;
 
 /* The signatures of the fakes name `crate::date_time`, which is the SDK's module; this file is its own
  * crate, so the path is made to resolve to the SDK's. */
@@ -67,9 +67,7 @@ fn a_client_can_be_built_with_an_authenticator_and_null_transport_options() {
 /* bhv: lifecycle011 */
 fn construct_with_authenticator_and_transport_options() {
     let authenticator = BearerAuthenticator::new("/api/v3", "test-token").unwrap();
-    let transport = TransportOptionsBuilder::new()
-        .build()
-        .expect("valid transport options");
+    let transport = TransportOptionsBuilder::new().build().expect("valid transport options");
 
     let client = Client::new(Box::new(authenticator), Some(transport));
 
@@ -87,38 +85,21 @@ async fn a_client_built_with_a_token_provider_asks_it_for_the_token() {
     });
     let asked = std::sync::atomic::AtomicUsize::new(0);
     let provider: TokenProvider = std::sync::Arc::new(move || {
-        let token =
-            ["one", "two"][asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst)].to_string();
+        let token = ["one", "two"][asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst)].to_string();
         Box::pin(async move { Ok(token) })
     });
-    let client =
-        Client::with_token_provider(Some(&server.url("")), provider, None).expect("a client");
+    let client = Client::with_token_provider(Some(&server.url("")), provider, None).expect("a client");
 
-    client
-        .store
-        .delete_order(1, None)
-        .await
-        .expect("the first call");
-    client
-        .store
-        .delete_order(1, None)
-        .await
-        .expect("the second call");
+    client.store.delete_order(1, None).await.expect("the first call");
+    client.store.delete_order(1, None).await.expect("the second call");
 
     let sent: Vec<String> = server
         .heads()
         .iter()
-        .flat_map(|head| {
-            head.lines()
-                .map(str::to_ascii_lowercase)
-                .collect::<Vec<_>>()
-        })
+        .flat_map(|head| head.lines().map(str::to_ascii_lowercase).collect::<Vec<_>>())
         .filter(|line| line.starts_with("authorization:"))
         .collect();
-    assert_eq!(
-        sent,
-        ["authorization: bearer one", "authorization: bearer two"]
-    );
+    assert_eq!(sent, ["authorization: bearer one", "authorization: bearer two"]);
 }
 
 /// RFC 7230 §3.2.6 — ApiKeyAuthenticator's Header location rejects anything
@@ -128,7 +109,8 @@ async fn a_client_built_with_a_token_provider_asks_it_for_the_token() {
 /* bhv: lifecycle002 */
 fn an_api_key_in_header_mode_rejects_crlf_and_non_ascii_characters() {
     for key in ["abc\r\nInjected: yes", "kéy"] {
-        let result = ApiKeyAuthenticator::new("/api/v3", "X-Api-Key", key, ApiKeyLocation::Header);
+        let result =
+            ApiKeyAuthenticator::new("/api/v3", "X-Api-Key", key, ApiKeyLocation::Header);
         assert!(
             matches!(result, Err(ConfigurationException::InvalidArgument(_))),
             "expected InvalidArgument for {:?}, got {:?}",
@@ -142,8 +124,13 @@ fn an_api_key_in_header_mode_rejects_crlf_and_non_ascii_characters() {
 /* bhv: lifecycle003 */
 fn the_api_key_authenticator_in_query_mode_accepts_non_ascii_characters() {
     // Non-header locations accept arbitrary chars.
-    let auth =
-        ApiKeyAuthenticator::new("/api/v3", "api_key", "kéy", ApiKeyLocation::Query).unwrap();
+    let auth = ApiKeyAuthenticator::new(
+        "/api/v3",
+        "api_key",
+        "kéy",
+        ApiKeyLocation::Query,
+    )
+    .unwrap();
     assert_eq!(auth.query_params().get("api_key"), Some(&"kéy".to_string()));
 }
 
@@ -169,8 +156,7 @@ fn the_client_exposes_every_api_group() {
 #[test]
 /* bhv: misc188 */
 fn a_client_reports_itself_as_closed_only_after_close_has_been_called_on_it() {
-    let client =
-        Client::with_token(Some("/api/v3"), Some("test-token"), None).expect("valid token");
+    let client = Client::with_token(Some("/api/v3"), Some("test-token"), None).expect("valid token");
     assert!(!client.is_closed());
     client.close();
     assert!(client.is_closed());
@@ -197,14 +183,8 @@ static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 const BASE_URL_VAR: &str = "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL";
 const TOKEN_VAR: &str = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN";
 
-fn with_environment<R>(
-    base_url: Option<&str>,
-    access_token: Option<&str>,
-    body: impl FnOnce() -> R,
-) -> R {
-    let _guard = ENV_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+fn with_environment<R>(base_url: Option<&str>, access_token: Option<&str>, body: impl FnOnce() -> R) -> R {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let saved = [
         (BASE_URL_VAR, std::env::var(BASE_URL_VAR).ok()),
         (TOKEN_VAR, std::env::var(TOKEN_VAR).ok()),
@@ -245,13 +225,9 @@ fn a_client_built_with_no_credential_at_all_is_refused() {
 #[test]
 /* bhv: lifecycle028 */
 fn an_explicit_host_and_token_win_over_the_environment() {
-    with_environment(
-        Some("https://env.example.com"),
-        Some("env\r\ntoken"),
-        || {
-            assert!(Client::with_token(Some("/api/v3"), Some("test-token"), None).is_ok());
-        },
-    );
+    with_environment(Some("https://env.example.com"), Some("env\r\ntoken"), || {
+        assert!(Client::with_token(Some("/api/v3"), Some("test-token"), None).is_ok());
+    });
 }
 
 #[test]
@@ -289,21 +265,11 @@ fn a_token_passed_to_the_client_is_preferred_to_the_one_in_the_environment() {
 fn fails_when_the_client_is_built_with_no_token_and_no_variable() {
     with_environment(None, Some("env-token"), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains(
-                "The API host is required: pass host or set SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"
-            ),
-            "{}",
-            text
-        );
+        assert!(text.contains("The API host is required: pass host or set SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"), "{}", text);
     });
     with_environment(Some("/api/v3"), None, || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"),
-            "{}",
-            text
-        );
+        assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), "{}", text);
     });
 }
 
@@ -312,19 +278,11 @@ fn fails_when_the_client_is_built_with_no_token_and_no_variable() {
 fn an_empty_base_url_or_token_environment_value_counts_as_unset_and_fails_naming_it() {
     with_environment(Some(""), Some("env-token"), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"),
-            "{}",
-            text
-        );
+        assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"), "{}", text);
     });
     with_environment(Some("/api/v3"), Some(""), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"),
-            "{}",
-            text
-        );
+        assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), "{}", text);
     });
 }
 
@@ -333,11 +291,7 @@ fn an_empty_base_url_or_token_environment_value_counts_as_unset_and_fails_naming
 fn an_environment_credential_that_is_set_but_empty_counts_as_unset_and_an_empty_value_is_refused() {
     with_environment(Some("/api/v3"), Some(""), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"),
-            "{}",
-            text
-        );
+        assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), "{}", text);
     });
     with_environment(Some("/api/v3"), Some("env-token"), || {
         let text = invalid_argument_text(Client::with_token(None, Some(""), None));
@@ -349,19 +303,13 @@ fn an_environment_credential_that_is_set_but_empty_counts_as_unset_and_an_empty_
 /* bhv: lifecycle016 */
 fn with_token_fails_when_no_token_provider_or_environment_variable_gives_one() {
     with_environment(Some("/api/v3"), None, || {
-        let provider: TokenProvider =
-            std::sync::Arc::new(|| Box::pin(async { Ok("provider-token".to_string()) }));
+        let provider: TokenProvider = std::sync::Arc::new(|| Box::pin(async { Ok("provider-token".to_string()) }));
         assert!(Client::with_token_provider(None, provider, None).is_ok());
     });
     with_environment(None, None, || {
-        let provider: TokenProvider =
-            std::sync::Arc::new(|| Box::pin(async { Ok("provider-token".to_string()) }));
+        let provider: TokenProvider = std::sync::Arc::new(|| Box::pin(async { Ok("provider-token".to_string()) }));
         let text = invalid_argument_text(Client::with_token_provider(None, provider, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"),
-            "{}",
-            text
-        );
+        assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"), "{}", text);
     });
 }
 
@@ -371,7 +319,8 @@ fn with_token_fails_when_no_token_provider_or_environment_variable_gives_one() {
 /* bhv: lifecycle004 */
 fn the_api_key_authenticator_in_header_mode_rejects_cr_lf_and_non_ascii_characters() {
     for key in ["abc\rdef", "naïve"] {
-        let result = ApiKeyAuthenticator::new("/api/v3", "X-Api-Key", key, ApiKeyLocation::Header);
+        let result =
+            ApiKeyAuthenticator::new("/api/v3", "X-Api-Key", key, ApiKeyLocation::Header);
         assert!(
             matches!(result, Err(ConfigurationException::InvalidArgument(_))),
             "expected InvalidArgument for {:?}, got {:?}",
@@ -400,10 +349,7 @@ async fn the_base_url_comes_from_the_default_authenticator_then_the_first_scheme
             );
         }
     });
-    let transport = TransportOptionsBuilder::new()
-        .max_retries(0)
-        .build()
-        .expect("valid transport options");
+    let transport = TransportOptionsBuilder::new().max_retries(0).build().expect("valid transport options");
     let client = Client::new(
         Box::new(BearerAuthenticator::new(&base_url, "test-token").unwrap()),
         Some(transport),
@@ -411,14 +357,8 @@ async fn the_base_url_comes_from_the_default_authenticator_then_the_first_scheme
 
     let _ = client.store.delete_order(1, None).await;
 
-    let request = rx
-        .recv()
-        .expect("the request reached the authenticator's host");
-    assert!(
-        request.starts_with("DELETE /store/order/1 "),
-        "unexpected request: {}",
-        request
-    );
+    let request = rx.recv().expect("the request reached the authenticator's host");
+    assert!(request.starts_with("DELETE /store/order/1 "), "unexpected request: {}", request);
 }
 
 /* F824 / S9: a caller-supplied transport stays usable after the client that
@@ -465,7 +405,8 @@ async fn closing_a_client_never_closes_a_transport_the_caller_supplied() {
 fn takes_one_optional_keyword_credential_per_security_scheme_named_after_it() {
     let host = "/api/v3";
     let credentials = petstore::Credentials::new()
-        .with_pet_store_basic(BearerAuthenticator::new(host, "test-token").unwrap());
+        .with_pet_store_basic(BearerAuthenticator::new(host, "test-token").unwrap())
+        ;
     let client = Client::with_credentials(host, credentials, None);
     let _ = &client;
 }
@@ -520,10 +461,7 @@ fn the_client_provides_a_generated_wrapper_class_for_every_security_scheme_the_s
 fn a_client_with_no_host_or_an_empty_token_is_refused_at_construction() {
     with_environment(None, None, || {
         let no_host = Client::with_token(None, Some("token"), None);
-        assert!(
-            no_host.is_err(),
-            "a client without a host must not be built"
-        );
+        assert!(no_host.is_err(), "a client without a host must not be built");
     });
     for token in ["", "   ", "tok\r\nInjected: yes", "ñoño"] {
         match Client::with_token(Some("http://localhost"), Some(token), None) {
@@ -550,21 +488,11 @@ fn a_client_built_without_a_required_host_or_token_fails_at_once_with_a_missing_
 fn when_a_credential_is_found_nowhere_the_error_names_the_variable_that_should_supply_it() {
     with_environment(None, Some("env-token"), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains(
-                "The API host is required: pass host or set SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"
-            ),
-            "{}",
-            text
-        );
+        assert!(text.contains("The API host is required: pass host or set SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"), "{}", text);
     });
     with_environment(Some("/api/v3"), None, || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"),
-            "{}",
-            text
-        );
+        assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), "{}", text);
     });
 }
 
@@ -589,23 +517,14 @@ fn a_credential_not_passed_to_the_constructor_is_read_from_the_matching_environm
 
 #[test]
 /* bhv: misc208 */
-fn an_environment_variable_set_to_an_empty_value_is_treated_as_unset_by_the_implicit_authenticator()
-{
+fn an_environment_variable_set_to_an_empty_value_is_treated_as_unset_by_the_implicit_authenticator() {
     with_environment(Some(""), Some("env-token"), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"),
-            "{}",
-            text
-        );
+        assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"), "{}", text);
     });
     with_environment(Some("/api/v3"), Some(""), || {
         let text = invalid_argument_text(Client::with_token(None, None, None));
-        assert!(
-            text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"),
-            "{}",
-            text
-        );
+        assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), "{}", text);
     });
 }
 
@@ -617,9 +536,7 @@ struct FakeAdoptionsApi {
 
 impl FakeAdoptionsApi {
     fn new() -> Self {
-        Self {
-            calls: std::sync::Mutex::new(Vec::new()),
-        }
+        Self { calls: std::sync::Mutex::new(Vec::new()) }
     }
 
     fn failure(&self) -> petstore::Error {
@@ -627,18 +544,9 @@ impl FakeAdoptionsApi {
     }
 
     fn fresh_failure() -> petstore::Error {
-        let api_error = petstore::errors::api_exception::ApiException::new(
-            404,
-            "missing".to_string(),
-            None,
-            None,
-        );
-        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error)
-            .expect("a 404 is a client error");
-        petstore::Error::from(
-            petstore::errors::not_found_exception::NotFoundException::try_from(client_error)
-                .expect("a 404 is not found"),
-        )
+        let api_error = petstore::errors::api_exception::ApiException::new(404, "missing".to_string(), None, None);
+        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error).expect("a 404 is a client error");
+        petstore::Error::from(petstore::errors::not_found_exception::NotFoundException::try_from(client_error).expect("a 404 is not found"))
     }
 }
 
@@ -648,11 +556,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<Adoption, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("create_adoption( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("create_adoption( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -661,11 +567,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Adoption>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "create_adoption_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("create_adoption_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -674,11 +578,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "create_adoption_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("create_adoption_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -687,11 +589,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "create_adoption_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("create_adoption_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -699,11 +599,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
     fn find_pets_by_status(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_by_status( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_by_status( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -712,11 +610,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
     fn find_pets_by_status_with_http_info(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_by_status_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_by_status_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -725,11 +621,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
     fn find_pets_by_status_as_request(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_by_status_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_by_status_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -738,11 +632,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
     fn find_pets_by_status_with_streaming_response(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_by_status_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_by_status_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -750,12 +642,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         &self,
         adoption_id: uuid::Uuid,
         options: Option<&GetAdoptionOptions>,
+
     ) -> impl Future<Output = Result<AdoptionResult, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_adoption({:?}, options={})",
-            adoption_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_adoption({:?}, options={})", adoption_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -764,12 +653,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         &self,
         adoption_id: uuid::Uuid,
         options: Option<&GetAdoptionOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<AdoptionResult>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_adoption_with_http_info({:?}, options={})",
-            adoption_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_adoption_with_http_info({:?}, options={})", adoption_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -778,12 +664,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         &self,
         adoption_id: uuid::Uuid,
         options: Option<&GetAdoptionOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_adoption_as_request({:?}, options={})",
-            adoption_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_adoption_as_request({:?}, options={})", adoption_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -792,12 +675,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         &self,
         adoption_id: uuid::Uuid,
         options: Option<&GetAdoptionOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_adoption_with_streaming_response({:?}, options={})",
-            adoption_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_adoption_with_streaming_response({:?}, options={})", adoption_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -806,12 +686,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         adoption_id: uuid::Uuid,
         body: BodySource,
         options: Option<&UploadAdoptionContractOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_adoption_contract({:?}, options={})",
-            adoption_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_adoption_contract({:?}, options={})", adoption_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -821,12 +698,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         adoption_id: uuid::Uuid,
         body: BodySource,
         options: Option<&UploadAdoptionContractOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_adoption_contract_with_http_info({:?}, options={})",
-            adoption_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_adoption_contract_with_http_info({:?}, options={})", adoption_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -836,12 +710,9 @@ impl AdoptionsApiTrait for FakeAdoptionsApi {
         adoption_id: uuid::Uuid,
         body: BodySource,
         options: Option<&UploadAdoptionContractOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_adoption_contract_as_request({:?}, options={})",
-            adoption_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_adoption_contract_as_request({:?}, options={})", adoption_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -855,9 +726,7 @@ struct FakeDocumentsApi {
 
 impl FakeDocumentsApi {
     fn new() -> Self {
-        Self {
-            calls: std::sync::Mutex::new(Vec::new()),
-        }
+        Self { calls: std::sync::Mutex::new(Vec::new()) }
     }
 
     fn failure(&self) -> petstore::Error {
@@ -865,18 +734,9 @@ impl FakeDocumentsApi {
     }
 
     fn fresh_failure() -> petstore::Error {
-        let api_error = petstore::errors::api_exception::ApiException::new(
-            404,
-            "missing".to_string(),
-            None,
-            None,
-        );
-        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error)
-            .expect("a 404 is a client error");
-        petstore::Error::from(
-            petstore::errors::not_found_exception::NotFoundException::try_from(client_error)
-                .expect("a 404 is not found"),
-        )
+        let api_error = petstore::errors::api_exception::ApiException::new(404, "missing".to_string(), None, None);
+        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error).expect("a 404 is a client error");
+        petstore::Error::from(petstore::errors::not_found_exception::NotFoundException::try_from(client_error).expect("a 404 is not found"))
     }
 }
 
@@ -885,11 +745,9 @@ impl DocumentsApiTrait for FakeDocumentsApi {
     fn search_documents(
         &self,
         options: Option<&SearchDocumentsOptions>,
+
     ) -> impl Future<Output = Result<DocumentShapes, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("search_documents( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("search_documents( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -897,11 +755,9 @@ impl DocumentsApiTrait for FakeDocumentsApi {
     fn search_documents_with_http_info(
         &self,
         options: Option<&SearchDocumentsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<DocumentShapes>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_documents_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_documents_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -909,11 +765,9 @@ impl DocumentsApiTrait for FakeDocumentsApi {
     fn search_documents_as_request(
         &self,
         options: Option<&SearchDocumentsOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_documents_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_documents_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -921,11 +775,9 @@ impl DocumentsApiTrait for FakeDocumentsApi {
     fn search_documents_with_streaming_response(
         &self,
         options: Option<&SearchDocumentsOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_documents_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_documents_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -939,9 +791,7 @@ struct FakeHealthApi {
 
 impl FakeHealthApi {
     fn new() -> Self {
-        Self {
-            calls: std::sync::Mutex::new(Vec::new()),
-        }
+        Self { calls: std::sync::Mutex::new(Vec::new()) }
     }
 
     fn failure(&self) -> petstore::Error {
@@ -949,18 +799,9 @@ impl FakeHealthApi {
     }
 
     fn fresh_failure() -> petstore::Error {
-        let api_error = petstore::errors::api_exception::ApiException::new(
-            404,
-            "missing".to_string(),
-            None,
-            None,
-        );
-        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error)
-            .expect("a 404 is a client error");
-        petstore::Error::from(
-            petstore::errors::not_found_exception::NotFoundException::try_from(client_error)
-                .expect("a 404 is not found"),
-        )
+        let api_error = petstore::errors::api_exception::ApiException::new(404, "missing".to_string(), None, None);
+        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error).expect("a 404 is a client error");
+        petstore::Error::from(petstore::errors::not_found_exception::NotFoundException::try_from(client_error).expect("a 404 is not found"))
     }
 }
 
@@ -969,11 +810,9 @@ impl HealthApiTrait for FakeHealthApi {
     fn ping_health(
         &self,
         options: Option<&PingHealthOptions>,
+
     ) -> impl Future<Output = Result<String, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("ping_health( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("ping_health( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -981,11 +820,9 @@ impl HealthApiTrait for FakeHealthApi {
     fn ping_health_with_http_info(
         &self,
         options: Option<&PingHealthOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<String>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "ping_health_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("ping_health_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -993,11 +830,9 @@ impl HealthApiTrait for FakeHealthApi {
     fn ping_health_as_request(
         &self,
         options: Option<&PingHealthOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "ping_health_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("ping_health_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1005,11 +840,9 @@ impl HealthApiTrait for FakeHealthApi {
     fn ping_health_with_streaming_response(
         &self,
         options: Option<&PingHealthOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "ping_health_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("ping_health_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1017,12 +850,9 @@ impl HealthApiTrait for FakeHealthApi {
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
+
     ) -> impl Future<Output = Result<String, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "probe_health({:?}, options={})",
-            probe,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("probe_health({:?}, options={})", probe, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1031,12 +861,9 @@ impl HealthApiTrait for FakeHealthApi {
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<String>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "probe_health_with_http_info({:?}, options={})",
-            probe,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("probe_health_with_http_info({:?}, options={})", probe, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1045,12 +872,9 @@ impl HealthApiTrait for FakeHealthApi {
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "probe_health_as_request({:?}, options={})",
-            probe,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("probe_health_as_request({:?}, options={})", probe, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1059,12 +883,9 @@ impl HealthApiTrait for FakeHealthApi {
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "probe_health_with_streaming_response({:?}, options={})",
-            probe,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("probe_health_with_streaming_response({:?}, options={})", probe, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1078,9 +899,7 @@ struct FakeNoticesApi {
 
 impl FakeNoticesApi {
     fn new() -> Self {
-        Self {
-            calls: std::sync::Mutex::new(Vec::new()),
-        }
+        Self { calls: std::sync::Mutex::new(Vec::new()) }
     }
 
     fn failure(&self) -> petstore::Error {
@@ -1088,18 +907,9 @@ impl FakeNoticesApi {
     }
 
     fn fresh_failure() -> petstore::Error {
-        let api_error = petstore::errors::api_exception::ApiException::new(
-            404,
-            "missing".to_string(),
-            None,
-            None,
-        );
-        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error)
-            .expect("a 404 is a client error");
-        petstore::Error::from(
-            petstore::errors::not_found_exception::NotFoundException::try_from(client_error)
-                .expect("a 404 is not found"),
-        )
+        let api_error = petstore::errors::api_exception::ApiException::new(404, "missing".to_string(), None, None);
+        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error).expect("a 404 is a client error");
+        petstore::Error::from(petstore::errors::not_found_exception::NotFoundException::try_from(client_error).expect("a 404 is not found"))
     }
 }
 
@@ -1108,11 +918,9 @@ impl NoticesApiTrait for FakeNoticesApi {
     fn acknowledge_notice(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
+
     ) -> impl Future<Output = Result<NoticeAcknowledgement, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "acknowledge_notice( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("acknowledge_notice( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1120,11 +928,9 @@ impl NoticesApiTrait for FakeNoticesApi {
     fn acknowledge_notice_with_http_info(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<NoticeAcknowledgement>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "acknowledge_notice_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("acknowledge_notice_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1132,11 +938,9 @@ impl NoticesApiTrait for FakeNoticesApi {
     fn acknowledge_notice_as_request(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "acknowledge_notice_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("acknowledge_notice_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1144,11 +948,9 @@ impl NoticesApiTrait for FakeNoticesApi {
     fn acknowledge_notice_with_streaming_response(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "acknowledge_notice_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("acknowledge_notice_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1159,10 +961,7 @@ impl NoticesApiTrait for FakeNoticesApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_notice_image( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_notice_image( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1174,10 +973,7 @@ impl NoticesApiTrait for FakeNoticesApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_notice_image_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_notice_image_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1189,10 +985,7 @@ impl NoticesApiTrait for FakeNoticesApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_notice_image_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_notice_image_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1206,9 +999,7 @@ struct FakePetApi {
 
 impl FakePetApi {
     fn new() -> Self {
-        Self {
-            calls: std::sync::Mutex::new(Vec::new()),
-        }
+        Self { calls: std::sync::Mutex::new(Vec::new()) }
     }
 
     fn failure(&self) -> petstore::Error {
@@ -1216,18 +1007,9 @@ impl FakePetApi {
     }
 
     fn fresh_failure() -> petstore::Error {
-        let api_error = petstore::errors::api_exception::ApiException::new(
-            404,
-            "missing".to_string(),
-            None,
-            None,
-        );
-        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error)
-            .expect("a 404 is a client error");
-        petstore::Error::from(
-            petstore::errors::not_found_exception::NotFoundException::try_from(client_error)
-                .expect("a 404 is not found"),
-        )
+        let api_error = petstore::errors::api_exception::ApiException::new(404, "missing".to_string(), None, None);
+        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error).expect("a 404 is a client error");
+        petstore::Error::from(petstore::errors::not_found_exception::NotFoundException::try_from(client_error).expect("a 404 is not found"))
     }
 }
 
@@ -1237,11 +1019,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("add_pet( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("add_pet( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1250,11 +1030,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1263,11 +1041,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1276,11 +1052,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet: Pet,
         options: Option<&AddPetOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1289,12 +1063,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_label({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_label({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1304,12 +1075,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_label_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_label_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1319,12 +1087,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_label: PetLabel,
         options: Option<&AddPetLabelOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_label_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_label_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1332,12 +1097,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_label_form({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_label_form({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1346,12 +1108,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_label_form_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_label_form_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1360,12 +1119,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetLabelFormOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_label_form_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_label_form_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1373,12 +1129,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<Vec<Photo>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_photos({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_photos({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1387,12 +1140,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Photo>>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_photos_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_photos_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1401,12 +1151,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_photos_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_photos_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1415,12 +1162,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AddPetPhotosOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_photos_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_photos_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1429,12 +1173,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<PetTreatment, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_treatment({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_treatment({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1444,12 +1185,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetTreatment>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_treatment_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_treatment_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1459,12 +1197,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_treatment_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_treatment_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1474,12 +1209,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_treatment: PetTreatment,
         options: Option<&AddPetTreatmentOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "add_pet_treatment_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("add_pet_treatment_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1487,12 +1219,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "append_pet_note({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("append_pet_note({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1501,12 +1230,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "append_pet_note_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("append_pet_note_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1515,12 +1241,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AppendPetNoteOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "append_pet_note_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("append_pet_note_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1528,12 +1251,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_pet_files({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_pet_files({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1542,12 +1262,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_pet_files_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_pet_files_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1556,12 +1273,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_pet_files_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_pet_files_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1570,12 +1284,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetFilesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_pet_files_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_pet_files_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1583,12 +1294,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_pet_image({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_pet_image({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1597,12 +1305,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_pet_image_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_pet_image_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1611,12 +1316,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_pet_image_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_pet_image_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1625,12 +1327,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&AttachPetImageOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "attach_pet_image_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("attach_pet_image_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1638,11 +1337,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<Adoption, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("create_adoption( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("create_adoption( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1651,11 +1348,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Adoption>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "create_adoption_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("create_adoption_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1664,11 +1359,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "create_adoption_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("create_adoption_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1677,11 +1370,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         adoption: Adoption,
         options: Option<&CreateAdoptionOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "create_adoption_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("create_adoption_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1689,12 +1380,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "delete_pet({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("delete_pet({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1703,12 +1391,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "delete_pet_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("delete_pet_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1717,12 +1402,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&DeletePetOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "delete_pet_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("delete_pet_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1731,13 +1413,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "download_pet_document({:?},{:?}, options={})",
-            pet_id,
-            document_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("download_pet_document({:?},{:?}, options={})", pet_id, document_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1747,13 +1425,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "download_pet_document_with_http_info({:?},{:?}, options={})",
-            pet_id,
-            document_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("download_pet_document_with_http_info({:?},{:?}, options={})", pet_id, document_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1763,13 +1437,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         document_id: i64,
         options: Option<&DownloadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "download_pet_document_as_request({:?},{:?}, options={})",
-            pet_id,
-            document_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("download_pet_document_as_request({:?},{:?}, options={})", pet_id, document_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1777,12 +1447,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_born_on({:?}, options={})",
-            born_on,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_born_on({:?}, options={})", born_on, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1791,12 +1458,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_born_on_with_http_info({:?}, options={})",
-            born_on,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_born_on_with_http_info({:?}, options={})", born_on, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1805,12 +1469,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_born_on_as_request({:?}, options={})",
-            born_on,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_born_on_as_request({:?}, options={})", born_on, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1819,12 +1480,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         born_on: chrono::NaiveDate,
         options: Option<&FindPetsBornOnOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_born_on_with_streaming_response({:?}, options={})",
-            born_on,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_born_on_with_streaming_response({:?}, options={})", born_on, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1832,11 +1490,9 @@ impl PetApiTrait for FakePetApi {
     fn find_pets_by_status(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_by_status( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_by_status( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1845,11 +1501,9 @@ impl PetApiTrait for FakePetApi {
     fn find_pets_by_status_with_http_info(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_by_status_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_by_status_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1858,11 +1512,9 @@ impl PetApiTrait for FakePetApi {
     fn find_pets_by_status_as_request(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_by_status_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_by_status_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1871,11 +1523,9 @@ impl PetApiTrait for FakePetApi {
     fn find_pets_by_status_with_streaming_response(
         &self,
         options: Option<&FindPetsByStatusOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "find_pets_by_status_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("find_pets_by_status_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1884,12 +1534,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_external_pet_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_external_pet_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1899,12 +1546,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_external_pet_info_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_external_pet_info_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1914,12 +1558,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_external_pet_info_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_external_pet_info_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1929,12 +1570,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetExternalPetInfoServer>,
         options: Option<&GetExternalPetInfoOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_external_pet_info_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_external_pet_info_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1943,12 +1581,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_multi_server_pet_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_multi_server_pet_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1958,12 +1593,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_multi_server_pet_info_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_multi_server_pet_info_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1973,12 +1605,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_multi_server_pet_info_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_multi_server_pet_info_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -1988,12 +1617,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetMultiServerPetInfoServer>,
         options: Option<&GetMultiServerPetInfoOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_multi_server_pet_info_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_multi_server_pet_info_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2001,12 +1627,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_avatar({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_avatar({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2015,12 +1638,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_avatar_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_avatar_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2029,12 +1649,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_avatar_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_avatar_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2042,12 +1659,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<Vec<u8>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_avatar_thumbnail({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_avatar_thumbnail({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2056,12 +1670,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<u8>>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_avatar_thumbnail_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_avatar_thumbnail_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2070,12 +1681,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_avatar_thumbnail_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_avatar_thumbnail_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2084,12 +1692,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_avatar_thumbnail_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_avatar_thumbnail_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2099,12 +1704,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_id({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_id({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2115,12 +1717,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_id_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_id_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2131,12 +1730,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_id_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_id_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2147,12 +1743,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetPetByIdServer>,
         options: Option<&GetPetByIdOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_id_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_id_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2160,12 +1753,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_name({:?}, options={})",
-            name,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_name({:?}, options={})", name, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2174,12 +1764,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_name_with_http_info({:?}, options={})",
-            name,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_name_with_http_info({:?}, options={})", name, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2188,12 +1775,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_name_as_request({:?}, options={})",
-            name,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_name_as_request({:?}, options={})", name, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2202,23 +1786,18 @@ impl PetApiTrait for FakePetApi {
         &self,
         name: String,
         options: Option<&GetPetByNameOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_name_with_streaming_response({:?}, options={})",
-            name,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_name_with_streaming_response({:?}, options={})", name, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_pet_by_note(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_pet_by_note( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_note( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2226,11 +1805,9 @@ impl PetApiTrait for FakePetApi {
     fn get_pet_by_note_with_http_info(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_note_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_note_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2238,11 +1815,9 @@ impl PetApiTrait for FakePetApi {
     fn get_pet_by_note_as_request(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_note_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_note_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2250,11 +1825,9 @@ impl PetApiTrait for FakePetApi {
     fn get_pet_by_note_with_streaming_response(
         &self,
         options: Option<&GetPetByNoteOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_by_note_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_by_note_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2262,12 +1835,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<PetPassport, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_passport({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_passport({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2276,12 +1846,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetPassport>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_passport_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_passport_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2290,12 +1857,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_passport_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_passport_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2304,12 +1868,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&GetPetPassportOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_passport_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_passport_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2318,13 +1879,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_photo({:?},{:?}, options={})",
-            pet_id,
-            photo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_photo({:?},{:?}, options={})", pet_id, photo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2334,13 +1891,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_photo_with_http_info({:?},{:?}, options={})",
-            pet_id,
-            photo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_photo_with_http_info({:?},{:?}, options={})", pet_id, photo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2350,13 +1903,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_photo_as_request({:?},{:?}, options={})",
-            pet_id,
-            photo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_photo_as_request({:?},{:?}, options={})", pet_id, photo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2365,13 +1914,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_photo_jpeg({:?},{:?}, options={})",
-            pet_id,
-            photo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_photo_jpeg({:?},{:?}, options={})", pet_id, photo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2381,13 +1926,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_photo_jpeg_with_http_info({:?},{:?}, options={})",
-            pet_id,
-            photo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_photo_jpeg_with_http_info({:?},{:?}, options={})", pet_id, photo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2397,13 +1938,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoJpegOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_photo_jpeg_as_request({:?},{:?}, options={})",
-            pet_id,
-            photo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_photo_jpeg_as_request({:?},{:?}, options={})", pet_id, photo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2412,13 +1949,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> impl Future<Output = Result<ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_photo_png({:?},{:?}, options={})",
-            pet_id,
-            photo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_photo_png({:?},{:?}, options={})", pet_id, photo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2428,13 +1961,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_photo_png_with_http_info({:?},{:?}, options={})",
-            pet_id,
-            photo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_photo_png_with_http_info({:?},{:?}, options={})", pet_id, photo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2444,13 +1973,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         photo_id: i64,
         options: Option<&GetPetPhotoPngOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_photo_png_as_request({:?},{:?}, options={})",
-            pet_id,
-            photo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_photo_png_as_request({:?},{:?}, options={})", pet_id, photo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2459,13 +1984,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<String, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_summary({:?},{:?}, options={})",
-            pet_id,
-            as_of,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_summary({:?},{:?}, options={})", pet_id, as_of, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2475,13 +1996,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<String>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_summary_with_http_info({:?},{:?}, options={})",
-            pet_id,
-            as_of,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_summary_with_http_info({:?},{:?}, options={})", pet_id, as_of, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2491,13 +2008,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_summary_as_request({:?},{:?}, options={})",
-            pet_id,
-            as_of,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_summary_as_request({:?},{:?}, options={})", pet_id, as_of, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2507,13 +2020,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         as_of: chrono::NaiveDate,
         options: Option<&GetPetSummaryOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_summary_with_streaming_response({:?},{:?}, options={})",
-            pet_id,
-            as_of,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_summary_with_streaming_response({:?},{:?}, options={})", pet_id, as_of, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2522,13 +2031,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_tag({:?},{:?}, options={})",
-            pet_id,
-            tag_name,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_tag({:?},{:?}, options={})", pet_id, tag_name, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2538,13 +2043,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_tag_with_http_info({:?},{:?}, options={})",
-            pet_id,
-            tag_name,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_tag_with_http_info({:?},{:?}, options={})", pet_id, tag_name, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2554,13 +2055,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_tag_as_request({:?},{:?}, options={})",
-            pet_id,
-            tag_name,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_tag_as_request({:?},{:?}, options={})", pet_id, tag_name, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2570,13 +2067,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         tag_name: String,
         options: Option<&GetPetTagOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_pet_tag_with_streaming_response({:?},{:?}, options={})",
-            pet_id,
-            tag_name,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_pet_tag_with_streaming_response({:?},{:?}, options={})", pet_id, tag_name, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2585,12 +2078,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_staging_pet_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_staging_pet_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2600,12 +2090,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_staging_pet_info_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_staging_pet_info_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2615,12 +2102,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_staging_pet_info_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_staging_pet_info_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2630,23 +2114,18 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         server: Option<&dyn GetStagingPetInfoServer>,
         options: Option<&GetStagingPetInfoOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_staging_pet_info_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_staging_pet_info_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pet_archive(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<PetArchivePage, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("list_pet_archive( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_archive( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2654,11 +2133,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_archive_with_http_info(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetArchivePage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_archive_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_archive_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2666,11 +2143,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_archive_as_request(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_archive_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_archive_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2678,22 +2153,18 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_archive_with_streaming_response(
         &self,
         options: Option<&ListPetArchiveOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_archive_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_archive_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pet_catalog(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<PetCatalogPage, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("list_pet_catalog( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_catalog( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2701,11 +2172,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_catalog_with_http_info(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetCatalogPage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_catalog_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_catalog_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2713,31 +2182,23 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_catalog_pages(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> Paginator<Pet, String, PetCatalogPage> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_catalog_pages( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_catalog_pages( options={})", options.is_some()));
         /* Only a generated method makes a paginator, so the fake asks a real group over a closed
          * client for it: no request is sent, and a read of it fails. */
         let transport = petstore::DefaultApiClient::new(None);
         transport.close();
-        PetApi::new(
-            std::sync::Arc::new(transport),
-            petstore::ConfigurationBuilder::new().build(),
-            None,
-        )
-        .list_pet_catalog_pages(options)
+        PetApi::new(std::sync::Arc::new(transport), petstore::ConfigurationBuilder::new().build(), None)
+            .list_pet_catalog_pages(options, )
     }
 
     fn list_pet_catalog_as_request(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_catalog_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_catalog_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2745,22 +2206,18 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_catalog_with_streaming_response(
         &self,
         options: Option<&ListPetCatalogOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_catalog_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_catalog_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pet_events(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<PetEventPage, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("list_pet_events( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_events( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2768,11 +2225,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_events_with_http_info(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetEventPage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_events_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_events_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2780,31 +2235,23 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_events_pages(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> Paginator<String, String, PetEventPage> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_events_pages( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_events_pages( options={})", options.is_some()));
         /* Only a generated method makes a paginator, so the fake asks a real group over a closed
          * client for it: no request is sent, and a read of it fails. */
         let transport = petstore::DefaultApiClient::new(None);
         transport.close();
-        PetApi::new(
-            std::sync::Arc::new(transport),
-            petstore::ConfigurationBuilder::new().build(),
-            None,
-        )
-        .list_pet_events_pages(options)
+        PetApi::new(std::sync::Arc::new(transport), petstore::ConfigurationBuilder::new().build(), None)
+            .list_pet_events_pages(options, )
     }
 
     fn list_pet_events_as_request(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_events_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_events_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2812,22 +2259,18 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_events_with_streaming_response(
         &self,
         options: Option<&ListPetEventsOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_events_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_events_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pet_feed(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<Vec<Pet>, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("list_pet_feed( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_feed( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2835,11 +2278,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_feed_with_http_info(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Pet>>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_feed_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_feed_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2847,31 +2288,23 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_feed_pages(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> Paginator<Pet, (), Vec<Pet>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_feed_pages( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_feed_pages( options={})", options.is_some()));
         /* Only a generated method makes a paginator, so the fake asks a real group over a closed
          * client for it: no request is sent, and a read of it fails. */
         let transport = petstore::DefaultApiClient::new(None);
         transport.close();
-        PetApi::new(
-            std::sync::Arc::new(transport),
-            petstore::ConfigurationBuilder::new().build(),
-            None,
-        )
-        .list_pet_feed_pages(options)
+        PetApi::new(std::sync::Arc::new(transport), petstore::ConfigurationBuilder::new().build(), None)
+            .list_pet_feed_pages(options, )
     }
 
     fn list_pet_feed_as_request(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_feed_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_feed_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2879,22 +2312,18 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_feed_with_streaming_response(
         &self,
         options: Option<&ListPetFeedOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_feed_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_feed_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pet_matches(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<PetMatchPage, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("list_pet_matches( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_matches( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2902,11 +2331,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_matches_with_http_info(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetMatchPage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_matches_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_matches_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2914,11 +2341,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_matches_as_request(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_matches_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_matches_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2926,22 +2351,18 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_matches_with_streaming_response(
         &self,
         options: Option<&ListPetMatchesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_matches_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_matches_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pet_next_url(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<PetNextUrlPage, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("list_pet_next_url( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_next_url( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2949,11 +2370,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_next_url_with_http_info(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetNextUrlPage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_next_url_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_next_url_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2961,31 +2380,23 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_next_url_pages(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> Paginator<Pet, (), PetNextUrlPage> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_next_url_pages( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_next_url_pages( options={})", options.is_some()));
         /* Only a generated method makes a paginator, so the fake asks a real group over a closed
          * client for it: no request is sent, and a read of it fails. */
         let transport = petstore::DefaultApiClient::new(None);
         transport.close();
-        PetApi::new(
-            std::sync::Arc::new(transport),
-            petstore::ConfigurationBuilder::new().build(),
-            None,
-        )
-        .list_pet_next_url_pages(options)
+        PetApi::new(std::sync::Arc::new(transport), petstore::ConfigurationBuilder::new().build(), None)
+            .list_pet_next_url_pages(options, )
     }
 
     fn list_pet_next_url_as_request(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_next_url_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_next_url_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -2993,22 +2404,18 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_next_url_with_streaming_response(
         &self,
         options: Option<&ListPetNextUrlOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_next_url_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_next_url_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pet_notes(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<PetNotePage, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("list_pet_notes( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_notes( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3016,11 +2423,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_notes_with_http_info(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetNotePage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_notes_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_notes_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3028,31 +2433,23 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_notes_pages(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> Paginator<String, String, PetNotePage> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_notes_pages( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_notes_pages( options={})", options.is_some()));
         /* Only a generated method makes a paginator, so the fake asks a real group over a closed
          * client for it: no request is sent, and a read of it fails. */
         let transport = petstore::DefaultApiClient::new(None);
         transport.close();
-        PetApi::new(
-            std::sync::Arc::new(transport),
-            petstore::ConfigurationBuilder::new().build(),
-            None,
-        )
-        .list_pet_notes_pages(options)
+        PetApi::new(std::sync::Arc::new(transport), petstore::ConfigurationBuilder::new().build(), None)
+            .list_pet_notes_pages(options, )
     }
 
     fn list_pet_notes_as_request(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_notes_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_notes_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3060,22 +2457,18 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_notes_with_streaming_response(
         &self,
         options: Option<&ListPetNotesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_notes_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_notes_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pet_offsets(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<PetOffsetPage, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("list_pet_offsets( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_offsets( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3083,11 +2476,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_offsets_with_http_info(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetOffsetPage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_offsets_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_offsets_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3095,31 +2486,23 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_offsets_pages(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> Paginator<Pet, i32, PetOffsetPage> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_offsets_pages( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_offsets_pages( options={})", options.is_some()));
         /* Only a generated method makes a paginator, so the fake asks a real group over a closed
          * client for it: no request is sent, and a read of it fails. */
         let transport = petstore::DefaultApiClient::new(None);
         transport.close();
-        PetApi::new(
-            std::sync::Arc::new(transport),
-            petstore::ConfigurationBuilder::new().build(),
-            None,
-        )
-        .list_pet_offsets_pages(options)
+        PetApi::new(std::sync::Arc::new(transport), petstore::ConfigurationBuilder::new().build(), None)
+            .list_pet_offsets_pages(options, )
     }
 
     fn list_pet_offsets_as_request(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_offsets_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_offsets_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3127,22 +2510,18 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_offsets_with_streaming_response(
         &self,
         options: Option<&ListPetOffsetsOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_offsets_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_offsets_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pet_page_numbers(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<PetPageNumberPage, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_page_numbers( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_page_numbers( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3150,11 +2529,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_page_numbers_with_http_info(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetPageNumberPage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_page_numbers_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_page_numbers_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3162,31 +2539,23 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_page_numbers_pages(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> Paginator<Pet, i32, PetPageNumberPage> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_page_numbers_pages( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_page_numbers_pages( options={})", options.is_some()));
         /* Only a generated method makes a paginator, so the fake asks a real group over a closed
          * client for it: no request is sent, and a read of it fails. */
         let transport = petstore::DefaultApiClient::new(None);
         transport.close();
-        PetApi::new(
-            std::sync::Arc::new(transport),
-            petstore::ConfigurationBuilder::new().build(),
-            None,
-        )
-        .list_pet_page_numbers_pages(options)
+        PetApi::new(std::sync::Arc::new(transport), petstore::ConfigurationBuilder::new().build(), None)
+            .list_pet_page_numbers_pages(options, )
     }
 
     fn list_pet_page_numbers_as_request(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_page_numbers_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_page_numbers_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3194,22 +2563,18 @@ impl PetApiTrait for FakePetApi {
     fn list_pet_page_numbers_with_streaming_response(
         &self,
         options: Option<&ListPetPageNumbersOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pet_page_numbers_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pet_page_numbers_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_pets_after(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<PetAfterPage, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("list_pets_after( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("list_pets_after( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3217,11 +2582,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pets_after_with_http_info(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetAfterPage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pets_after_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pets_after_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3229,31 +2592,23 @@ impl PetApiTrait for FakePetApi {
     fn list_pets_after_pages(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> Paginator<Pet, String, PetAfterPage> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pets_after_pages( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pets_after_pages( options={})", options.is_some()));
         /* Only a generated method makes a paginator, so the fake asks a real group over a closed
          * client for it: no request is sent, and a read of it fails. */
         let transport = petstore::DefaultApiClient::new(None);
         transport.close();
-        PetApi::new(
-            std::sync::Arc::new(transport),
-            petstore::ConfigurationBuilder::new().build(),
-            None,
-        )
-        .list_pets_after_pages(options)
+        PetApi::new(std::sync::Arc::new(transport), petstore::ConfigurationBuilder::new().build(), None)
+            .list_pets_after_pages(options, )
     }
 
     fn list_pets_after_as_request(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pets_after_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pets_after_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3261,11 +2616,9 @@ impl PetApiTrait for FakePetApi {
     fn list_pets_after_with_streaming_response(
         &self,
         options: Option<&ListPetsAfterOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_pets_after_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_pets_after_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3273,11 +2626,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("post_note( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("post_note( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3286,11 +2637,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "post_note_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("post_note_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3299,11 +2648,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "post_note_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("post_note_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3311,11 +2658,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("post_note_xml( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("post_note_xml( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3324,11 +2669,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "post_note_xml_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("post_note_xml_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3337,11 +2680,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         post_note_request: PostNoteRequest,
         options: Option<&PostNoteXmlOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "post_note_xml_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("post_note_xml_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3349,12 +2690,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "read_pet_as_machine({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("read_pet_as_machine({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3363,12 +2701,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "read_pet_as_machine_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("read_pet_as_machine_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3377,12 +2712,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "read_pet_as_machine_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("read_pet_as_machine_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3391,12 +2723,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&ReadPetAsMachineOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "read_pet_as_machine_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("read_pet_as_machine_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3405,12 +2734,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "record_pet_catalog_entry({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("record_pet_catalog_entry({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3420,12 +2746,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "record_pet_catalog_entry_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("record_pet_catalog_entry_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3435,12 +2758,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
         options: Option<&RecordPetCatalogEntryOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "record_pet_catalog_entry_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("record_pet_catalog_entry_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3448,12 +2768,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "register_pet_webhook({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("register_pet_webhook({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3462,12 +2779,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "register_pet_webhook_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("register_pet_webhook_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3476,12 +2790,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&RegisterPetWebhookOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "register_pet_webhook_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("register_pet_webhook_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3490,12 +2801,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "schedule_pet_reminder({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("schedule_pet_reminder({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3505,12 +2813,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "schedule_pet_reminder_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("schedule_pet_reminder_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3520,23 +2825,18 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_label: Option<PetLabel>,
         options: Option<&SchedulePetReminderOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "schedule_pet_reminder_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("schedule_pet_reminder_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn search_pets_by_owner(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<PetNotePage, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_pets_by_owner( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_pets_by_owner( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3544,11 +2844,9 @@ impl PetApiTrait for FakePetApi {
     fn search_pets_by_owner_with_http_info(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<PetNotePage>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_pets_by_owner_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_pets_by_owner_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3556,31 +2854,23 @@ impl PetApiTrait for FakePetApi {
     fn search_pets_by_owner_pages(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> Paginator<String, String, PetNotePage> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_pets_by_owner_pages( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_pets_by_owner_pages( options={})", options.is_some()));
         /* Only a generated method makes a paginator, so the fake asks a real group over a closed
          * client for it: no request is sent, and a read of it fails. */
         let transport = petstore::DefaultApiClient::new(None);
         transport.close();
-        PetApi::new(
-            std::sync::Arc::new(transport),
-            petstore::ConfigurationBuilder::new().build(),
-            None,
-        )
-        .search_pets_by_owner_pages(options)
+        PetApi::new(std::sync::Arc::new(transport), petstore::ConfigurationBuilder::new().build(), None)
+            .search_pets_by_owner_pages(options, )
     }
 
     fn search_pets_by_owner_as_request(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_pets_by_owner_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_pets_by_owner_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3588,11 +2878,9 @@ impl PetApiTrait for FakePetApi {
     fn search_pets_by_owner_with_streaming_response(
         &self,
         options: Option<&SearchPetsByOwnerOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_pets_by_owner_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_pets_by_owner_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3601,12 +2889,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3616,12 +2901,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3631,12 +2913,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         set_pet_avatar_request: SetPetAvatarRequest,
         options: Option<&SetPetAvatarOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3645,12 +2924,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_jpeg({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_jpeg({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3660,12 +2936,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_jpeg_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_jpeg_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3675,12 +2948,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarJpegOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_jpeg_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_jpeg_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3689,12 +2959,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_png({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_png({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3704,12 +2971,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_png_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_png_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3719,12 +2983,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&SetPetAvatarPngOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_png_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_png_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3733,12 +2994,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_thumbnail({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_thumbnail({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3748,12 +3006,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_thumbnail_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_thumbnail_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3763,12 +3018,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Option<&SetPetAvatarThumbnailOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_avatar_thumbnail_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_avatar_thumbnail_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3776,12 +3028,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_preferences({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_preferences({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3790,12 +3039,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_preferences_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_preferences_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3804,12 +3050,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_preferences_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_preferences_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3818,12 +3061,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&SetPetPreferencesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "set_pet_preferences_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("set_pet_preferences_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3832,12 +3072,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<Pet, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "update_pet({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("update_pet({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3847,12 +3084,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Pet>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "update_pet_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("update_pet_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3862,12 +3096,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "update_pet_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("update_pet_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3877,12 +3108,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet: Pet,
         options: Option<&UpdatePetOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "update_pet_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("update_pet_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3891,12 +3119,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "update_pet_profile({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("update_pet_profile({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3906,12 +3131,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "update_pet_profile_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("update_pet_profile_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3921,12 +3143,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         pet_profile_update: PetProfileUpdate,
         options: Option<&UpdatePetProfileOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "update_pet_profile_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("update_pet_profile_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3934,12 +3153,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_certificate({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_certificate({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3948,12 +3164,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_certificate_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_certificate_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3962,12 +3175,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_certificate_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_certificate_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3976,12 +3186,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&UploadPetCertificateOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_certificate_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_certificate_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -3989,12 +3196,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_document({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_document({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4003,12 +3207,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_document_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_document_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4017,12 +3218,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_document_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_document_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4031,12 +3229,9 @@ impl PetApiTrait for FakePetApi {
         &self,
         pet_id: i64,
         options: Option<&UploadPetDocumentOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_document_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_document_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4045,12 +3240,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_document_octet({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_document_octet({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4060,12 +3252,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_document_octet_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_document_octet_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4075,12 +3264,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_document_octet_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_document_octet_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4090,12 +3276,9 @@ impl PetApiTrait for FakePetApi {
         pet_id: i64,
         body: BodySource,
         options: Option<&UploadPetDocumentOctetOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_document_octet_with_streaming_response({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_document_octet_with_streaming_response({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4107,11 +3290,7 @@ impl PetApiTrait for FakePetApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_scan({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_scan({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4124,11 +3303,7 @@ impl PetApiTrait for FakePetApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<ApiResult<ByteStream>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_scan_with_http_info({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_scan_with_http_info({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4141,11 +3316,7 @@ impl PetApiTrait for FakePetApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "upload_pet_scan_as_request({:?}, options={})",
-            pet_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("upload_pet_scan_as_request({:?}, options={})", pet_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4159,9 +3330,7 @@ struct FakeProblemsApi {
 
 impl FakeProblemsApi {
     fn new() -> Self {
-        Self {
-            calls: std::sync::Mutex::new(Vec::new()),
-        }
+        Self { calls: std::sync::Mutex::new(Vec::new()) }
     }
 
     fn failure(&self) -> petstore::Error {
@@ -4169,18 +3338,9 @@ impl FakeProblemsApi {
     }
 
     fn fresh_failure() -> petstore::Error {
-        let api_error = petstore::errors::api_exception::ApiException::new(
-            404,
-            "missing".to_string(),
-            None,
-            None,
-        );
-        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error)
-            .expect("a 404 is a client error");
-        petstore::Error::from(
-            petstore::errors::not_found_exception::NotFoundException::try_from(client_error)
-                .expect("a 404 is not found"),
-        )
+        let api_error = petstore::errors::api_exception::ApiException::new(404, "missing".to_string(), None, None);
+        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error).expect("a 404 is a client error");
+        petstore::Error::from(petstore::errors::not_found_exception::NotFoundException::try_from(client_error).expect("a 404 is not found"))
     }
 }
 
@@ -4190,12 +3350,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
+
     ) -> impl Future<Output = Result<ModelResult, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_fallback({:?}, options={})",
-            fallback_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_fallback({:?}, options={})", fallback_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4204,12 +3361,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_fallback_with_http_info({:?}, options={})",
-            fallback_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_fallback_with_http_info({:?}, options={})", fallback_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4218,12 +3372,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_fallback_as_request({:?}, options={})",
-            fallback_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_fallback_as_request({:?}, options={})", fallback_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4232,12 +3383,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_fallback_with_streaming_response({:?}, options={})",
-            fallback_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_fallback_with_streaming_response({:?}, options={})", fallback_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4245,12 +3393,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
+
     ) -> impl Future<Output = Result<ModelResult, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_member({:?}, options={})",
-            member_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_member({:?}, options={})", member_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4259,12 +3404,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_member_with_http_info({:?}, options={})",
-            member_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_member_with_http_info({:?}, options={})", member_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4273,12 +3415,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_member_as_request({:?}, options={})",
-            member_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_member_as_request({:?}, options={})", member_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4287,12 +3426,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_member_with_streaming_response({:?}, options={})",
-            member_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_member_with_streaming_response({:?}, options={})", member_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4300,12 +3436,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
+
     ) -> impl Future<Output = Result<ModelResult, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_project({:?}, options={})",
-            project_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_project({:?}, options={})", project_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4314,12 +3447,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_project_with_http_info({:?}, options={})",
-            project_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_project_with_http_info({:?}, options={})", project_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4328,12 +3458,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_project_as_request({:?}, options={})",
-            project_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_project_as_request({:?}, options={})", project_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4342,12 +3469,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_project_with_streaming_response({:?}, options={})",
-            project_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_project_with_streaming_response({:?}, options={})", project_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4355,12 +3479,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
+
     ) -> impl Future<Output = Result<ModelResult, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_range({:?}, options={})",
-            range_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_range({:?}, options={})", range_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4369,12 +3490,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_range_with_http_info({:?}, options={})",
-            range_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_range_with_http_info({:?}, options={})", range_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4383,12 +3501,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_range_as_request({:?}, options={})",
-            range_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_range_as_request({:?}, options={})", range_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4397,12 +3512,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_range_with_streaming_response({:?}, options={})",
-            range_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_range_with_streaming_response({:?}, options={})", range_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4410,12 +3522,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
+
     ) -> impl Future<Output = Result<ModelResult, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_upstream({:?}, options={})",
-            upstream_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_upstream({:?}, options={})", upstream_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4424,12 +3533,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_upstream_with_http_info({:?}, options={})",
-            upstream_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_upstream_with_http_info({:?}, options={})", upstream_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4438,12 +3544,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_upstream_as_request({:?}, options={})",
-            upstream_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_upstream_as_request({:?}, options={})", upstream_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4452,12 +3555,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_upstream_with_streaming_response({:?}, options={})",
-            upstream_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_upstream_with_streaming_response({:?}, options={})", upstream_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4465,12 +3565,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
+
     ) -> impl Future<Output = Result<ModelResult, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "take_lock({:?}, options={})",
-            lock_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("take_lock({:?}, options={})", lock_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4479,12 +3576,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "take_lock_with_http_info({:?}, options={})",
-            lock_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("take_lock_with_http_info({:?}, options={})", lock_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4493,12 +3587,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "take_lock_as_request({:?}, options={})",
-            lock_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("take_lock_as_request({:?}, options={})", lock_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4507,12 +3598,9 @@ impl ProblemsApiTrait for FakeProblemsApi {
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "take_lock_with_streaming_response({:?}, options={})",
-            lock_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("take_lock_with_streaming_response({:?}, options={})", lock_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4526,9 +3614,7 @@ struct FakeStoreApi {
 
 impl FakeStoreApi {
     fn new() -> Self {
-        Self {
-            calls: std::sync::Mutex::new(Vec::new()),
-        }
+        Self { calls: std::sync::Mutex::new(Vec::new()) }
     }
 
     fn failure(&self) -> petstore::Error {
@@ -4536,18 +3622,9 @@ impl FakeStoreApi {
     }
 
     fn fresh_failure() -> petstore::Error {
-        let api_error = petstore::errors::api_exception::ApiException::new(
-            404,
-            "missing".to_string(),
-            None,
-            None,
-        );
-        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error)
-            .expect("a 404 is a client error");
-        petstore::Error::from(
-            petstore::errors::not_found_exception::NotFoundException::try_from(client_error)
-                .expect("a 404 is not found"),
-        )
+        let api_error = petstore::errors::api_exception::ApiException::new(404, "missing".to_string(), None, None);
+        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error).expect("a 404 is a client error");
+        petstore::Error::from(petstore::errors::not_found_exception::NotFoundException::try_from(client_error).expect("a 404 is not found"))
     }
 }
 
@@ -4556,11 +3633,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn audit_shelves(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<AuditShelvesResponse, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("audit_shelves( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("audit_shelves( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4568,11 +3643,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn audit_shelves_with_http_info(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<AuditShelvesResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "audit_shelves_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("audit_shelves_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4580,11 +3653,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn audit_shelves_as_request(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "audit_shelves_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("audit_shelves_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4592,22 +3663,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn audit_shelves_with_streaming_response(
         &self,
         options: Option<&AuditShelvesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "audit_shelves_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("audit_shelves_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn auditr153(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("auditr153( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("auditr153( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4615,11 +3682,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn auditr153_with_http_info(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "auditr153_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("auditr153_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4627,22 +3692,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn auditr153_as_request(
         &self,
         options: Option<&Auditr153Options>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "auditr153_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("auditr153_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn count_shelves(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<CountShelvesResponse, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("count_shelves( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("count_shelves( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4650,11 +3711,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn count_shelves_with_http_info(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<CountShelvesResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "count_shelves_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("count_shelves_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4662,11 +3721,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn count_shelves_as_request(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "count_shelves_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("count_shelves_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4674,11 +3731,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn count_shelves_with_streaming_response(
         &self,
         options: Option<&CountShelvesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "count_shelves_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("count_shelves_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4686,11 +3741,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<Account, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("create_account( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("create_account( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4699,11 +3752,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Account>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "create_account_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("create_account_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4712,11 +3763,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "create_account_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("create_account_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4725,11 +3774,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         account: Account,
         options: Option<&CreateAccountOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "create_account_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("create_account_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4737,12 +3784,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "delete_order({:?}, options={})",
-            order_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("delete_order({:?}, options={})", order_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4751,12 +3795,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "delete_order_with_http_info({:?}, options={})",
-            order_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("delete_order_with_http_info({:?}, options={})", order_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4765,12 +3806,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order_id: i64,
         options: Option<&DeleteOrderOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "delete_order_as_request({:?}, options={})",
-            order_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("delete_order_as_request({:?}, options={})", order_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4780,10 +3818,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<JsonLinesStream<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_order_lines_stream( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_order_lines_stream( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4794,10 +3829,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_order_lines_stream_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_order_lines_stream_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4807,10 +3839,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<JsonLinesStream<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_order_parts_stream( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_order_parts_stream( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4821,10 +3850,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_order_parts_stream_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_order_parts_stream_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4834,10 +3860,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<JsonLinesStream<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_orders_stream( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_orders_stream( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4848,10 +3871,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_orders_stream_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_orders_stream_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4861,10 +3881,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<JsonLinesStream<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_orders_sequence_stream( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_orders_sequence_stream( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4875,21 +3892,16 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_orders_sequence_stream_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_orders_sequence_stream_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn export_shelves(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<ExportShelvesResponse, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("export_shelves( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("export_shelves( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4897,11 +3909,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn export_shelves_with_http_info(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ExportShelvesResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_shelves_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_shelves_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4909,11 +3919,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn export_shelves_as_request(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_shelves_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_shelves_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4921,22 +3929,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn export_shelves_with_streaming_response(
         &self,
         options: Option<&ExportShelvesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "export_shelves_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("export_shelves_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn follow_orders(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<Order, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("follow_orders( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("follow_orders( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4944,11 +3948,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn follow_orders_with_http_info(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "follow_orders_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("follow_orders_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4956,11 +3958,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn follow_orders_as_request(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "follow_orders_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("follow_orders_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4968,11 +3968,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn follow_orders_with_streaming_response(
         &self,
         options: Option<&FollowOrdersOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "follow_orders_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("follow_orders_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4982,10 +3980,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<SseStream<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "follow_orders_stream( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("follow_orders_stream( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -4996,21 +3991,16 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "follow_orders_stream_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("follow_orders_stream_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_audit_trail(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_audit_trail( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_audit_trail( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5018,11 +4008,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_audit_trail_with_http_info(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_audit_trail_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_audit_trail_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5030,11 +4018,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_audit_trail_as_request(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_audit_trail_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_audit_trail_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5042,11 +4028,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_audit_trail_with_streaming_response(
         &self,
         options: Option<&GetAuditTrailOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_audit_trail_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_audit_trail_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5054,12 +4038,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<Category, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_by_swatch({:?}, options={})",
-            path_swatch,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_by_swatch({:?}, options={})", path_swatch, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5068,12 +4049,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Category>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_by_swatch_with_http_info({:?}, options={})",
-            path_swatch,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_by_swatch_with_http_info({:?}, options={})", path_swatch, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5082,12 +4060,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_by_swatch_as_request({:?}, options={})",
-            path_swatch,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_by_swatch_as_request({:?}, options={})", path_swatch, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5096,23 +4071,18 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         path_swatch: Swatch,
         options: Option<&GetBySwatchOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_by_swatch_with_streaming_response({:?}, options={})",
-            path_swatch,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_by_swatch_with_streaming_response({:?}, options={})", path_swatch, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_defaults(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<Defaults, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_defaults( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_defaults( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5120,11 +4090,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_defaults_with_http_info(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Defaults>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_defaults_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_defaults_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5132,11 +4100,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_defaults_as_request(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_defaults_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_defaults_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5144,22 +4110,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_defaults_with_streaming_response(
         &self,
         options: Option<&GetDefaultsOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_defaults_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_defaults_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_department(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<Department, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_department( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_department( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5167,11 +4129,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_department_with_http_info(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Department>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_department_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_department_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5179,11 +4139,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_department_as_request(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_department_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_department_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5191,23 +4149,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_department_with_streaming_response(
         &self,
         options: Option<&GetDepartmentOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_department_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_department_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_grouped_categories(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
-    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Category>>, petstore::Error>>
-    {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_grouped_categories( options={})",
-            options.is_some()
-        ));
+
+    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Category>>, petstore::Error>> {
+        self.calls.lock().expect("calls lock").push(format!("get_grouped_categories( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5215,16 +4168,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_grouped_categories_with_http_info(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
-    ) -> impl Future<
-        Output = Result<
-            ApiResult<Vec<std::collections::HashMap<String, Category>>>,
-            petstore::Error,
-        >,
-    > {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_grouped_categories_with_http_info( options={})",
-            options.is_some()
-        ));
+
+    ) -> impl Future<Output = Result<ApiResult<Vec<std::collections::HashMap<String, Category>>>, petstore::Error>> {
+        self.calls.lock().expect("calls lock").push(format!("get_grouped_categories_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5232,11 +4178,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_grouped_categories_as_request(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_grouped_categories_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_grouped_categories_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5244,22 +4188,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_grouped_categories_with_streaming_response(
         &self,
         options: Option<&GetGroupedCategoriesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_grouped_categories_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_grouped_categories_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_inventory(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<std::collections::HashMap<String, i32>, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_inventory( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_inventory( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5267,12 +4207,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_inventory_with_http_info(
         &self,
         options: Option<&GetInventoryOptions>,
-    ) -> impl Future<Output = Result<ApiResult<std::collections::HashMap<String, i32>>, petstore::Error>>
-    {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_inventory_with_http_info( options={})",
-            options.is_some()
-        ));
+
+    ) -> impl Future<Output = Result<ApiResult<std::collections::HashMap<String, i32>>, petstore::Error>> {
+        self.calls.lock().expect("calls lock").push(format!("get_inventory_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5280,11 +4217,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_inventory_as_request(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_inventory_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_inventory_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5292,11 +4227,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_inventory_with_streaming_response(
         &self,
         options: Option<&GetInventoryOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_inventory_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_inventory_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5305,13 +4238,9 @@ impl StoreApiTrait for FakeStoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<ApiResponse, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_ledger_entry({:?},{:?}, options={})",
-            account_id,
-            path_param,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_ledger_entry({:?},{:?}, options={})", account_id, path_param, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5321,13 +4250,9 @@ impl StoreApiTrait for FakeStoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ApiResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_ledger_entry_with_http_info({:?},{:?}, options={})",
-            account_id,
-            path_param,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_ledger_entry_with_http_info({:?},{:?}, options={})", account_id, path_param, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5337,13 +4262,9 @@ impl StoreApiTrait for FakeStoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_ledger_entry_as_request({:?},{:?}, options={})",
-            account_id,
-            path_param,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_ledger_entry_as_request({:?},{:?}, options={})", account_id, path_param, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5353,24 +4274,18 @@ impl StoreApiTrait for FakeStoreApi {
         account_id: String,
         path_param: String,
         options: Option<&GetLedgerEntryOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_ledger_entry_with_streaming_response({:?},{:?}, options={})",
-            account_id,
-            path_param,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_ledger_entry_with_streaming_response({:?},{:?}, options={})", account_id, path_param, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_matrix(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<Vec<Vec<i32>>, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_matrix( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_matrix( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5378,11 +4293,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_matrix_with_http_info(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Vec<i32>>>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_matrix_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_matrix_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5390,11 +4303,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_matrix_as_request(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_matrix_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_matrix_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5402,11 +4313,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_matrix_with_streaming_response(
         &self,
         options: Option<&GetMatrixOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_matrix_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_matrix_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5415,12 +4324,9 @@ impl StoreApiTrait for FakeStoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<Memo, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_memo({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_memo({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5430,12 +4336,9 @@ impl StoreApiTrait for FakeStoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Memo>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_memo_with_http_info({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_memo_with_http_info({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5445,12 +4348,9 @@ impl StoreApiTrait for FakeStoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_memo_as_request({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_memo_as_request({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5460,23 +4360,18 @@ impl StoreApiTrait for FakeStoreApi {
         memo_id: String,
         server: Option<&dyn GetMemoServer>,
         options: Option<&GetMemoOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_memo_with_streaming_response({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_memo_with_streaming_response({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_native_amount(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<rust_decimal::Decimal, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_native_amount( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_native_amount( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5484,11 +4379,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_native_amount_with_http_info(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<rust_decimal::Decimal>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_native_amount_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_native_amount_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5496,11 +4389,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_native_amount_as_request(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_native_amount_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_native_amount_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5508,22 +4399,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_native_amount_with_streaming_response(
         &self,
         options: Option<&GetNativeAmountOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_native_amount_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_native_amount_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_native_values(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<NativeValues, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_native_values( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_native_values( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5531,11 +4418,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_native_values_with_http_info(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<NativeValues>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_native_values_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_native_values_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5543,11 +4428,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_native_values_as_request(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_native_values_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_native_values_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5555,11 +4438,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_native_values_with_streaming_response(
         &self,
         options: Option<&GetNativeValuesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_native_values_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_native_values_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5567,12 +4448,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<Order, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_order_by_id({:?}, options={})",
-            order_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_order_by_id({:?}, options={})", order_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5581,12 +4459,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_order_by_id_with_http_info({:?}, options={})",
-            order_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_order_by_id_with_http_info({:?}, options={})", order_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5595,12 +4470,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_order_by_id_as_request({:?}, options={})",
-            order_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_order_by_id_as_request({:?}, options={})", order_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5609,12 +4481,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order_id: i64,
         options: Option<&GetOrderByIdOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_order_by_id_with_streaming_response({:?}, options={})",
-            order_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_order_by_id_with_streaming_response({:?}, options={})", order_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5622,12 +4491,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<Order, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_order_by_tracking_id({:?}, options={})",
-            tracking_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_order_by_tracking_id({:?}, options={})", tracking_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5636,12 +4502,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_order_by_tracking_id_with_http_info({:?}, options={})",
-            tracking_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_order_by_tracking_id_with_http_info({:?}, options={})", tracking_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5650,12 +4513,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_order_by_tracking_id_as_request({:?}, options={})",
-            tracking_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_order_by_tracking_id_as_request({:?}, options={})", tracking_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5664,23 +4524,18 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         tracking_id: uuid::Uuid,
         options: Option<&GetOrderByTrackingIdOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_order_by_tracking_id_with_streaming_response({:?}, options={})",
-            tracking_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_order_by_tracking_id_with_streaming_response({:?}, options={})", tracking_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_stock_item(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<StockItem, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_stock_item( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_stock_item( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5688,11 +4543,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_stock_item_with_http_info(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<StockItem>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_stock_item_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_stock_item_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5700,11 +4553,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_stock_item_as_request(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_stock_item_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_stock_item_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5712,22 +4563,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_stock_item_with_streaming_response(
         &self,
         options: Option<&GetStockItemOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_stock_item_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_stock_item_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_swatch(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<Swatch, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_swatch( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_swatch( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5735,11 +4582,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_swatch_with_http_info(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Swatch>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_swatch_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_swatch_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5747,11 +4592,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_swatch_as_request(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_swatch_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_swatch_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5759,23 +4602,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_swatch_with_streaming_response(
         &self,
         options: Option<&GetSwatchOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_swatch_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_swatch_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_swatch_groups(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
-    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Swatch>>, petstore::Error>>
-    {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_swatch_groups( options={})", options.is_some()));
+
+    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, Swatch>>, petstore::Error>> {
+        self.calls.lock().expect("calls lock").push(format!("get_swatch_groups( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5783,13 +4621,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_swatch_groups_with_http_info(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
-    ) -> impl Future<
-        Output = Result<ApiResult<Vec<std::collections::HashMap<String, Swatch>>>, petstore::Error>,
-    > {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_swatch_groups_with_http_info( options={})",
-            options.is_some()
-        ));
+
+    ) -> impl Future<Output = Result<ApiResult<Vec<std::collections::HashMap<String, Swatch>>>, petstore::Error>> {
+        self.calls.lock().expect("calls lock").push(format!("get_swatch_groups_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5797,11 +4631,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_swatch_groups_as_request(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_swatch_groups_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_swatch_groups_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5809,27 +4641,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_swatch_groups_with_streaming_response(
         &self,
         options: Option<&GetSwatchGroupsOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_swatch_groups_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_swatch_groups_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_timestamp_groups(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
-    ) -> impl Future<
-        Output = Result<
-            Vec<std::collections::HashMap<String, crate::date_time::DateTime>>,
-            petstore::Error,
-        >,
-    > {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_timestamp_groups( options={})",
-            options.is_some()
-        ));
+
+    ) -> impl Future<Output = Result<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>, petstore::Error>> {
+        self.calls.lock().expect("calls lock").push(format!("get_timestamp_groups( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5837,16 +4660,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_timestamp_groups_with_http_info(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
-    ) -> impl Future<
-        Output = Result<
-            ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>,
-            petstore::Error,
-        >,
-    > {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_timestamp_groups_with_http_info( options={})",
-            options.is_some()
-        ));
+
+    ) -> impl Future<Output = Result<ApiResult<Vec<std::collections::HashMap<String, crate::date_time::DateTime>>>, petstore::Error>> {
+        self.calls.lock().expect("calls lock").push(format!("get_timestamp_groups_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5854,11 +4670,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_timestamp_groups_as_request(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_timestamp_groups_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_timestamp_groups_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5866,22 +4680,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_timestamp_groups_with_streaming_response(
         &self,
         options: Option<&GetTimestampGroupsOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_timestamp_groups_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_timestamp_groups_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn get_tree(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<TreeNode, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_tree( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_tree( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5889,11 +4699,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_tree_with_http_info(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<TreeNode>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_tree_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_tree_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5901,11 +4709,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_tree_as_request(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_tree_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_tree_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5913,11 +4719,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn get_tree_with_streaming_response(
         &self,
         options: Option<&GetTreeOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_tree_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_tree_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5925,12 +4729,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<Workspace, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_workspace({:?}, options={})",
-            quote,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_workspace({:?}, options={})", quote, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5939,12 +4740,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Workspace>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_workspace_with_http_info({:?}, options={})",
-            quote,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_workspace_with_http_info({:?}, options={})", quote, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5953,12 +4751,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_workspace_as_request({:?}, options={})",
-            quote,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_workspace_as_request({:?}, options={})", quote, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5967,12 +4762,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         quote: String,
         options: Option<&GetWorkspaceOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_workspace_with_streaming_response({:?}, options={})",
-            quote,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_workspace_with_streaming_response({:?}, options={})", quote, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5980,12 +4772,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "head_memo({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("head_memo({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -5994,12 +4783,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "head_memo_with_http_info({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("head_memo_with_http_info({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6008,23 +4794,18 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         memo_id: String,
         options: Option<&HeadMemoOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "head_memo_as_request({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("head_memo_as_request({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn list_native_amounts(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<Vec<rust_decimal::Decimal>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_native_amounts( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_native_amounts( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6032,11 +4813,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn list_native_amounts_with_http_info(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<rust_decimal::Decimal>>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_native_amounts_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_native_amounts_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6044,11 +4823,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn list_native_amounts_as_request(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_native_amounts_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_native_amounts_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6056,22 +4833,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn list_native_amounts_with_streaming_response(
         &self,
         options: Option<&ListNativeAmountsOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "list_native_amounts_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("list_native_amounts_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn lookup_account(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<Account, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("lookup_account( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("lookup_account( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6079,11 +4852,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn lookup_account_with_http_info(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Account>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "lookup_account_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("lookup_account_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6091,11 +4862,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn lookup_account_as_request(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "lookup_account_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("lookup_account_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6103,11 +4872,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn lookup_account_with_streaming_response(
         &self,
         options: Option<&LookupAccountOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "lookup_account_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("lookup_account_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6115,12 +4882,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "options_memo({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("options_memo({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6129,12 +4893,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "options_memo_with_http_info({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("options_memo_with_http_info({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6143,12 +4904,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         memo_id: String,
         options: Option<&OptionsMemoOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "options_memo_as_request({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("options_memo_as_request({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6157,12 +4915,9 @@ impl StoreApiTrait for FakeStoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<Memo, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "patch_memo({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("patch_memo({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6172,12 +4927,9 @@ impl StoreApiTrait for FakeStoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Memo>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "patch_memo_with_http_info({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("patch_memo_with_http_info({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6187,12 +4939,9 @@ impl StoreApiTrait for FakeStoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "patch_memo_as_request({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("patch_memo_as_request({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6202,12 +4951,9 @@ impl StoreApiTrait for FakeStoreApi {
         memo_id: String,
         memo: Memo,
         options: Option<&PatchMemoOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "patch_memo_with_streaming_response({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("patch_memo_with_streaming_response({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6215,11 +4961,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<Order, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("place_order( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("place_order( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6228,11 +4972,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "place_order_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("place_order_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6241,11 +4983,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "place_order_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("place_order_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6254,22 +4994,18 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         order: Option<Order>,
         options: Option<&PlaceOrderOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "place_order_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("place_order_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn plan_shelves(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<File2, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("plan_shelves( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("plan_shelves( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6277,11 +5013,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn plan_shelves_with_http_info(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<File2>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "plan_shelves_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("plan_shelves_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6289,11 +5023,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn plan_shelves_as_request(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "plan_shelves_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("plan_shelves_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6301,22 +5033,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn plan_shelves_with_streaming_response(
         &self,
         options: Option<&PlanShelvesOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "plan_shelves_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("plan_shelves_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn reserve_stock(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<ReserveStockResponse, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("reserve_stock( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("reserve_stock( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6324,11 +5052,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn reserve_stock_with_http_info(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<ReserveStockResponse>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "reserve_stock_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("reserve_stock_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6336,11 +5062,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn reserve_stock_as_request(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "reserve_stock_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("reserve_stock_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6348,22 +5072,18 @@ impl StoreApiTrait for FakeStoreApi {
     fn reserve_stock_with_streaming_response(
         &self,
         options: Option<&ReserveStockOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "reserve_stock_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("reserve_stock_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn search_store(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<Vec<Order>, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("search_store( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("search_store( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6371,11 +5091,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn search_store_with_http_info(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Vec<Order>>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_store_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_store_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6383,11 +5101,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn search_store_as_request(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_store_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_store_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6395,11 +5111,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn search_store_with_streaming_response(
         &self,
         options: Option<&SearchStoreOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "search_store_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("search_store_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6407,11 +5121,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("submit_allowance( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("submit_allowance( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6420,11 +5132,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "submit_allowance_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("submit_allowance_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6433,11 +5143,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         allowance: Allowance,
         options: Option<&SubmitAllowanceOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "submit_allowance_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("submit_allowance_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6445,11 +5153,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<SubmitTicket, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("submit_ticket( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("submit_ticket( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6458,11 +5164,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<SubmitTicket>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "submit_ticket_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("submit_ticket_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6471,11 +5175,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "submit_ticket_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("submit_ticket_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6484,22 +5186,18 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         submit_ticket: SubmitTicket,
         options: Option<&SubmitTicketOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "submit_ticket_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("submit_ticket_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
     fn submit_ticket_0(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("submit_ticket_0( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("submit_ticket_0( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6507,11 +5205,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn submit_ticket_0_with_http_info(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "submit_ticket_0_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("submit_ticket_0_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6519,11 +5215,9 @@ impl StoreApiTrait for FakeStoreApi {
     fn submit_ticket_0_as_request(
         &self,
         options: Option<&SubmitTicket0Options>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "submit_ticket_0_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("submit_ticket_0_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6531,12 +5225,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<TicketSettings, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "tickets_settings({:?}, options={})",
-            ticket_code,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("tickets_settings({:?}, options={})", ticket_code, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6545,12 +5236,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<TicketSettings>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "tickets_settings_with_http_info({:?}, options={})",
-            ticket_code,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("tickets_settings_with_http_info({:?}, options={})", ticket_code, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6559,12 +5247,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "tickets_settings_as_request({:?}, options={})",
-            ticket_code,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("tickets_settings_as_request({:?}, options={})", ticket_code, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6573,12 +5258,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         ticket_code: String,
         options: Option<&TicketsSettingsOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "tickets_settings_with_streaming_response({:?}, options={})",
-            ticket_code,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("tickets_settings_with_streaming_response({:?}, options={})", ticket_code, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6586,12 +5268,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> impl Future<Output = Result<(), petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "trace_memo({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("trace_memo({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6600,12 +5279,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<()>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "trace_memo_with_http_info({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("trace_memo_with_http_info({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6614,12 +5290,9 @@ impl StoreApiTrait for FakeStoreApi {
         &self,
         memo_id: String,
         options: Option<&TraceMemoOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "trace_memo_as_request({:?}, options={})",
-            memo_id,
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("trace_memo_as_request({:?}, options={})", memo_id, options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6629,10 +5302,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<SseStream<String>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "watch_notices_stream( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("watch_notices_stream( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6643,10 +5313,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "watch_notices_stream_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("watch_notices_stream_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6656,10 +5323,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<SseStream<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "watch_order_envelopes_stream( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("watch_order_envelopes_stream( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6670,10 +5334,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "watch_order_envelopes_stream_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("watch_order_envelopes_stream_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6683,10 +5344,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<SseStream<Order>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "watch_orders_stream( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("watch_orders_stream( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6697,10 +5355,7 @@ impl StoreApiTrait for FakeStoreApi {
 
         stream_options: Option<&StreamOptions>,
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "watch_orders_stream_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("watch_orders_stream_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6714,9 +5369,7 @@ struct FakeTasksApi {
 
 impl FakeTasksApi {
     fn new() -> Self {
-        Self {
-            calls: std::sync::Mutex::new(Vec::new()),
-        }
+        Self { calls: std::sync::Mutex::new(Vec::new()) }
     }
 
     fn failure(&self) -> petstore::Error {
@@ -6724,18 +5377,9 @@ impl FakeTasksApi {
     }
 
     fn fresh_failure() -> petstore::Error {
-        let api_error = petstore::errors::api_exception::ApiException::new(
-            404,
-            "missing".to_string(),
-            None,
-            None,
-        );
-        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error)
-            .expect("a 404 is a client error");
-        petstore::Error::from(
-            petstore::errors::not_found_exception::NotFoundException::try_from(client_error)
-                .expect("a 404 is not found"),
-        )
+        let api_error = petstore::errors::api_exception::ApiException::new(404, "missing".to_string(), None, None);
+        let client_error = petstore::errors::client_exception::ClientException::try_from(api_error).expect("a 404 is a client error");
+        petstore::Error::from(petstore::errors::not_found_exception::NotFoundException::try_from(client_error).expect("a 404 is not found"))
     }
 }
 
@@ -6744,11 +5388,9 @@ impl TasksApiTrait for FakeTasksApi {
     fn get_current_task(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<Task, petstore::Error>> {
-        self.calls
-            .lock()
-            .expect("calls lock")
-            .push(format!("get_current_task( options={})", options.is_some()));
+        self.calls.lock().expect("calls lock").push(format!("get_current_task( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6756,11 +5398,9 @@ impl TasksApiTrait for FakeTasksApi {
     fn get_current_task_with_http_info(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<ApiResult<Task>, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_current_task_with_http_info( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_current_task_with_http_info( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6768,11 +5408,9 @@ impl TasksApiTrait for FakeTasksApi {
     fn get_current_task_as_request(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<petstore::BuiltRequest, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_current_task_as_request( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_current_task_as_request( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6780,11 +5418,9 @@ impl TasksApiTrait for FakeTasksApi {
     fn get_current_task_with_streaming_response(
         &self,
         options: Option<&GetCurrentTaskOptions>,
+
     ) -> impl Future<Output = Result<petstore::ByteStream, petstore::Error>> {
-        self.calls.lock().expect("calls lock").push(format!(
-            "get_current_task_with_streaming_response( options={})",
-            options.is_some()
-        ));
+        self.calls.lock().expect("calls lock").push(format!("get_current_task_with_streaming_response( options={})", options.is_some()));
         let failure = self.failure();
         async move { Err(failure) }
     }
@@ -6792,15 +5428,9 @@ impl TasksApiTrait for FakeTasksApi {
 
 /// Reads the interface block (the trait) and the group class of one API source file.
 fn read_group(file: &str, trait_name: &str) -> (Vec<String>, Vec<String>) {
-    let source =
-        std::fs::read_to_string(file).expect("the API source is readable from the crate root");
-    let start = source
-        .find(&format!("pub trait {} {{", trait_name))
-        .expect("the group trait is declared");
-    let end = start
-        + source[start..]
-            .find("\n}\n")
-            .expect("the group trait is closed");
+    let source = std::fs::read_to_string(file).expect("the API source is readable from the crate root");
+    let start = source.find(&format!("pub trait {} {{", trait_name)).expect("the group trait is declared");
+    let end = start + source[start..].find("\n}\n").expect("the group trait is closed");
     let listed = source[start..end]
         .lines()
         .filter_map(|line| line.trim().strip_prefix("fn "))
@@ -6811,10 +5441,8 @@ fn read_group(file: &str, trait_name: &str) -> (Vec<String>, Vec<String>) {
         .lines()
         .filter_map(|line| {
             let line = line.trim();
-            line.strip_prefix("pub async fn ").or_else(|| {
-                line.strip_prefix("pub fn ")
-                    .filter(|rest| rest.contains("_pages("))
-            })
+            line.strip_prefix("pub async fn ")
+                .or_else(|| line.strip_prefix("pub fn ").filter(|rest| rest.contains("_pages(")))
         })
         .filter_map(|rest| rest.split('(').next())
         .map(str::to_string)
@@ -7088,22 +5716,14 @@ fn every_api_group_has_an_interface_listing_its_operations_and_the_with_http_inf
 /* bhv: mocking009 */
 fn the_readme_has_a_testing_your_code_section_that_names_the_interfaces_and_shows_a_fake() {
     let readme = std::fs::read_to_string("README.md").expect("the README");
-    let start = readme
-        .find("\n### Testing your code\n")
-        .expect("the section heading");
+    let start = readme.find("\n### Testing your code\n").expect("the section heading");
     let rest = &readme[start + 1..];
     let section = match rest[4..].find("\n### ") {
         Some(end) => &rest[..end + 4],
         None => rest,
     };
-    assert!(
-        section.contains("AdoptionsApiTrait"),
-        "the section names the group interface"
-    );
-    assert!(
-        section.contains("ClientTrait"),
-        "the section names the client interface"
-    );
+    assert!(section.contains("AdoptionsApiTrait"), "the section names the group interface");
+    assert!(section.contains("ClientTrait"), "the section names the client interface");
 }
 
 #[test]
@@ -7236,8 +5856,7 @@ impl ClientTrait for FakeClient {
     }
 
     fn close(&self) {
-        self.closed
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.closed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }
 
     fn is_closed(&self) -> bool {
@@ -7270,26 +5889,19 @@ fn a_fake_client_built_from_fake_groups_never_opens_a_connection_and_closing_it_
 #[tokio::test]
 /* bhv: hooks023 */
 async fn the_call_hook_reaches_every_api_group_of_the_client() {
-    use petstore::{CallHook, CallInfo, CallObserver};
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
+    use petstore::{CallHook, CallInfo, CallObserver};
 
     struct Counting(Arc<Mutex<Vec<String>>>);
     impl CallHook for Counting {
-        fn start(
-            &self,
-            info: &CallInfo,
-            _headers: &mut HashMap<String, String>,
-        ) -> Option<Box<dyn CallObserver>> {
+        fn start(&self, info: &CallInfo, _headers: &mut HashMap<String, String>) -> Option<Box<dyn CallObserver>> {
             self.0.lock().unwrap().push(info.operation_id.clone());
             None
         }
     }
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let transport = TransportOptionsBuilder::new()
-        .max_retries(0)
-        .build()
-        .expect("valid transport options");
+    let transport = TransportOptionsBuilder::new().max_retries(0).build().expect("valid transport options");
     let refused = RefusedPort::bind();
     let client = Client::new(
         Box::new(BearerAuthenticator::new(&refused.url(""), "token").unwrap()),
@@ -7300,10 +5912,7 @@ async fn the_call_hook_reaches_every_api_group_of_the_client() {
     let _ = client.pet.delete_pet(1, None).await;
     let _ = client.store.delete_order(1, None).await;
 
-    assert_eq!(
-        vec!["deletePet".to_string(), "deleteOrder".to_string()],
-        *seen.lock().unwrap()
-    );
+    assert_eq!(vec!["deletePet".to_string(), "deleteOrder".to_string()], *seen.lock().unwrap());
 }
 
 /* F826: a client built without a host or token takes both from the environment. */
@@ -7344,15 +5953,10 @@ fn answering_server(
     let kept = bodies.clone();
     let server = RawServer::serve(move |conn| {
         let body = conn.read_body();
-        kept.lock()
-            .unwrap()
-            .push(String::from_utf8_lossy(&body).into_owned());
+        kept.lock().unwrap().push(String::from_utf8_lossy(&body).into_owned());
         let type_line = format!("Content-Type: {}", content_type);
         let length_line = format!("Content-Length: {}", answer.len());
-        let _ = conn.head(
-            status,
-            &[type_line.as_str(), length_line.as_str(), "X-Reply: yes"],
-        );
+        let _ = conn.head(status, &[type_line.as_str(), length_line.as_str(), "X-Reply: yes"]);
         let _ = conn.write(answer.as_bytes());
     });
     (server, bodies)
@@ -7365,8 +5969,7 @@ fn client_of(server: &RawServer) -> Client {
         .default_header("X-Default", "from-default")
         .build()
         .expect("valid transport options");
-    Client::with_token(Some(&server.url("")), Some("test-token"), Some(transport))
-        .expect("a client")
+    Client::with_token(Some(&server.url("")), Some("test-token"), Some(transport)).expect("a client")
 }
 
 /// The value of the header `name` in a request head, compared without case.
@@ -7386,10 +5989,8 @@ fn a_pet() -> Pet {
 
 #[tokio::test]
 /* bhv: options802 */
-async fn a_raw_body_on_a_call_with_a_json_object_body_is_merged_after_the_documented_properties_in_the_order_of_the_map_and_a_key_named_like_a_documented_property_replaces_its_value_in_place(
-) {
-    let (server, bodies) =
-        answering_server(200, "application/json", r#"{"name":"Fido","photoUrls":[]}"#);
+async fn a_raw_body_on_a_call_with_a_json_object_body_is_merged_after_the_documented_properties_in_the_order_of_the_map_and_a_key_named_like_a_documented_property_replaces_its_value_in_place() {
+    let (server, bodies) = answering_server(200, "application/json", r#"{"name":"Fido","photoUrls":[]}"#);
     let client = client_of(&server);
     let options = AddPetOptions::new().raw_body(vec![
         ("zeta".to_string(), json("1")),
@@ -7397,11 +5998,7 @@ async fn a_raw_body_on_a_call_with_a_json_object_body_is_merged_after_the_docume
         ("alpha".to_string(), json(r#"{"a":[1,2]}"#)),
     ]);
 
-    client
-        .pet
-        .add_pet(a_pet(), Some(&options))
-        .await
-        .expect("the pet is stored");
+    client.pet.add_pet(a_pet(), Some(&options)).await.expect("the pet is stored");
 
     assert_eq!(
         vec![r#"{"name":"Rex","photoUrls":["http://example.com/fido.jpg"],"zeta":1,"alpha":{"a":[1,2]}}"#.to_string()],
@@ -7411,18 +6008,12 @@ async fn a_raw_body_on_a_call_with_a_json_object_body_is_merged_after_the_docume
 
 #[tokio::test]
 /* bhv: options803 */
-async fn a_raw_body_on_a_call_with_no_request_body_is_the_whole_json_body_with_the_content_type_application_json_and_an_empty_raw_body_adds_nothing_and_creates_no_body(
-) {
+async fn a_raw_body_on_a_call_with_no_request_body_is_the_whole_json_body_with_the_content_type_application_json_and_an_empty_raw_body_adds_nothing_and_creates_no_body() {
     let (server, bodies) = answering_server(204, "application/json", "");
     let client = client_of(&server);
 
-    let options =
-        DeleteOrderOptions::new().raw_body(vec![("reason".to_string(), json("\"gone\""))]);
-    client
-        .store
-        .delete_order(1, Some(&options))
-        .await
-        .expect("the order is deleted");
+    let options = DeleteOrderOptions::new().raw_body(vec![("reason".to_string(), json("\"gone\""))]);
+    client.store.delete_order(1, Some(&options)).await.expect("the order is deleted");
     client
         .store
         .delete_order(1, Some(&DeleteOrderOptions::new().raw_body(Vec::new())))
@@ -7430,77 +6021,46 @@ async fn a_raw_body_on_a_call_with_no_request_body_is_the_whole_json_body_with_t
         .expect("the order is deleted");
 
     let heads = server.heads();
-    assert_eq!(
-        vec![r#"{"reason":"gone"}"#.to_string(), String::new()],
-        *bodies.lock().unwrap()
-    );
-    assert_eq!(
-        Some("application/json".to_string()),
-        header_of(&heads[0], "content-type")
-    );
+    assert_eq!(vec![r#"{"reason":"gone"}"#.to_string(), String::new()], *bodies.lock().unwrap());
+    assert_eq!(Some("application/json".to_string()), header_of(&heads[0], "content-type"));
     assert_eq!(None, header_of(&heads[1], "content-type"));
 }
 
 #[tokio::test]
 /* bhv: options804 */
-async fn a_raw_body_on_a_call_whose_request_body_is_not_a_json_object_is_refused_before_any_request_with_the_canonical_message(
-) {
+async fn a_raw_body_on_a_call_whose_request_body_is_not_a_json_object_is_refused_before_any_request_with_the_canonical_message() {
     let (server, _) = answering_server(200, "application/json", "{}");
     let client = client_of(&server);
     let extra = vec![("a".to_string(), json("1"))];
 
     let form = AddPetLabelFormOptions::new("x".to_string()).raw_body(extra.clone());
-    let form_error = client
-        .pet
-        .add_pet_label_form(1, Some(&form))
-        .await
-        .expect_err("a form body is refused");
+    let form_error = client.pet.add_pet_label_form(1, Some(&form)).await.expect_err("a form body is refused");
     let binary = UploadAdoptionContractOptions::new().raw_body(extra);
     let binary_error = client
         .adoptions
-        .upload_adoption_contract(
-            uuid::Uuid::nil(),
-            petstore::BodySource::from_bytes(vec![1u8, 2, 3]),
-            Some(&binary),
-        )
+        .upload_adoption_contract(uuid::Uuid::nil(), petstore::BodySource::from_bytes(vec![1u8, 2, 3]), Some(&binary))
         .await
         .expect_err("a binary body is refused");
 
     for error in [form_error, binary_error] {
-        assert_eq!(
-            Some(&ConfigurationException::InvalidRawBody),
-            error.downcast_ref::<ConfigurationException>()
-        );
-        assert_eq!(
-            "rawBody can only be added to a JSON object body",
-            error.to_string()
-        );
+        assert_eq!(Some(&ConfigurationException::InvalidRawBody), error.downcast_ref::<ConfigurationException>());
+        assert_eq!("rawBody can only be added to a JSON object body", error.to_string());
     }
     assert_eq!(0, server.hits());
 }
 
 #[tokio::test]
 /* bhv: options805 */
-async fn a_raw_body_value_of_null_is_sent_as_json_null_nested_maps_and_lists_keep_their_shape_and_a_raw_body_given_to_one_call_does_not_change_the_next_call_of_the_client(
-) {
-    let (server, bodies) =
-        answering_server(200, "application/json", r#"{"name":"Fido","photoUrls":[]}"#);
+async fn a_raw_body_value_of_null_is_sent_as_json_null_nested_maps_and_lists_keep_their_shape_and_a_raw_body_given_to_one_call_does_not_change_the_next_call_of_the_client() {
+    let (server, bodies) = answering_server(200, "application/json", r#"{"name":"Fido","photoUrls":[]}"#);
     let client = client_of(&server);
     let options = AddPetOptions::new().raw_body(vec![
         ("note".to_string(), json("null")),
         ("nested".to_string(), json(r#"{"a":[1,{"b":null}],"c":{}}"#)),
     ]);
 
-    client
-        .pet
-        .add_pet(a_pet(), Some(&options))
-        .await
-        .expect("the first pet is stored");
-    client
-        .pet
-        .add_pet(a_pet(), None)
-        .await
-        .expect("the second pet is stored");
+    client.pet.add_pet(a_pet(), Some(&options)).await.expect("the first pet is stored");
+    client.pet.add_pet(a_pet(), None).await.expect("the second pet is stored");
 
     assert_eq!(
         vec![
@@ -7514,16 +6074,12 @@ async fn a_raw_body_value_of_null_is_sent_as_json_null_nested_maps_and_lists_kee
 
 #[tokio::test]
 /* bhv: options806 */
-async fn the_request_method_sends_the_method_the_path_under_the_base_url_and_the_headers_it_was_given_and_returns_the_status_the_headers_the_raw_body_and_the_decoded_json_of_the_response(
-) {
+async fn the_request_method_sends_the_method_the_path_under_the_base_url_and_the_headers_it_was_given_and_returns_the_status_the_headers_the_raw_body_and_the_decoded_json_of_the_response() {
     let (server, _) = answering_server(200, "application/json", r#"{"id":7}"#);
     let client = client_of(&server);
     let headers = std::collections::HashMap::from([("X-Custom".to_string(), "v".to_string())]);
 
-    let result = client
-        .request("get", "/pet/7", None, Some(&headers), None, None)
-        .await
-        .expect("a result");
+    let result = client.request("get", "/pet/7", None, Some(&headers), None, None).await.expect("a result");
 
     let heads = server.heads();
     assert!(heads[0].starts_with("GET /pet/7 HTTP/1.1"), "{}", heads[0]);
@@ -7531,10 +6087,7 @@ async fn the_request_method_sends_the_method_the_path_under_the_base_url_and_the
     assert_eq!(200, result.status_code());
     assert_eq!(Some("yes".to_string()), result.headers().get("x-reply"));
     assert_eq!(r#"{"id":7}"#, result.raw_body());
-    assert_eq!(
-        Some(r#"{"id":7}"#.to_string()),
-        result.data().map(|data| data.to_json_string().unwrap())
-    );
+    assert_eq!(Some(r#"{"id":7}"#.to_string()), result.data().map(|data| data.to_json_string().unwrap()));
 
     let (text_server, _) = answering_server(200, "text/plain", "plain");
     let text_result = client_of(&text_server)
@@ -7547,8 +6100,7 @@ async fn the_request_method_sends_the_method_the_path_under_the_base_url_and_the
 
 #[tokio::test]
 /* bhv: options807 */
-async fn the_request_method_sends_a_body_as_json_with_the_content_type_application_json_repeats_the_key_of_a_list_query_value_leaves_out_a_null_query_value_and_sends_no_body_for_a_null_body(
-) {
+async fn the_request_method_sends_a_body_as_json_with_the_content_type_application_json_repeats_the_key_of_a_list_query_value_leaves_out_a_null_query_value_and_sends_no_body_for_a_null_body() {
     let (server, bodies) = answering_server(200, "application/json", "{}");
     let client = client_of(&server);
     let query = vec![
@@ -7559,14 +6111,7 @@ async fn the_request_method_sends_a_body_as_json_with_the_content_type_applicati
     ];
 
     client
-        .request(
-            "POST",
-            "/things",
-            Some(query.as_slice()),
-            None,
-            Some(&json(r#"{"k":[1]}"#)),
-            None,
-        )
+        .request("POST", "/things", Some(query.as_slice()), None, Some(&json(r#"{"k":[1]}"#)), None)
         .await
         .expect("the first result");
     client
@@ -7575,141 +6120,78 @@ async fn the_request_method_sends_a_body_as_json_with_the_content_type_applicati
         .expect("the second result");
 
     let heads = server.heads();
-    assert!(
-        heads[0].starts_with("POST /things?tag=a&tag=b&n=5&flag=true HTTP/1.1"),
-        "{}",
-        heads[0]
-    );
-    assert_eq!(
-        Some("application/json".to_string()),
-        header_of(&heads[0], "content-type")
-    );
-    assert_eq!(
-        vec![r#"{"k":[1]}"#.to_string(), String::new()],
-        *bodies.lock().unwrap()
-    );
+    assert!(heads[0].starts_with("POST /things?tag=a&tag=b&n=5&flag=true HTTP/1.1"), "{}", heads[0]);
+    assert_eq!(Some("application/json".to_string()), header_of(&heads[0], "content-type"));
+    assert_eq!(vec![r#"{"k":[1]}"#.to_string(), String::new()], *bodies.lock().unwrap());
     assert_eq!(None, header_of(&heads[1], "content-type"));
 }
 
 #[tokio::test]
 /* bhv: options808 */
-async fn the_request_method_applies_the_authenticator_the_default_headers_and_the_retries_of_the_client_as_a_documented_call_does_and_a_header_it_is_given_wins_over_a_default_header(
-) {
+async fn the_request_method_applies_the_authenticator_the_default_headers_and_the_retries_of_the_client_as_a_documented_call_does_and_a_header_it_is_given_wins_over_a_default_header() {
     let server = RawServer::serve(|conn| {
         let _ = conn.read_body();
         if conn.hit == 1 {
             let _ = conn.head(503, &["Retry-After-Ms: 1", "Content-Length: 0"]);
         } else {
-            let _ = conn.head(
-                200,
-                &["Content-Type: application/json", "Content-Length: 2"],
-            );
+            let _ = conn.head(200, &["Content-Type: application/json", "Content-Length: 2"]);
             let _ = conn.write(b"{}");
         }
     });
     let client = client_of(&server);
 
     let retried = client
-        .request(
-            "GET",
-            "/ping",
-            None,
-            None,
-            None,
-            Some(petstore::RequestOptions::new().max_retries(2)),
-        )
+        .request("GET", "/ping", None, None, None, Some(petstore::RequestOptions::new().max_retries(2)))
         .await
         .expect("the retried call succeeds");
     let own = std::collections::HashMap::from([
         ("X-Default".to_string(), "mine".to_string()),
         ("Authorization".to_string(), "Bearer mine".to_string()),
     ]);
-    client
-        .request("GET", "/ping", None, Some(&own), None, None)
-        .await
-        .expect("the own headers call");
+    client.request("GET", "/ping", None, Some(&own), None, None).await.expect("the own headers call");
 
     let heads = server.heads();
     assert_eq!(200, retried.status_code());
     assert_eq!(3, heads.len());
     for head in &heads[..2] {
-        assert_eq!(
-            Some("Bearer test-token".to_string()),
-            header_of(head, "authorization"),
-            "{head}"
-        );
-        assert_eq!(
-            Some("from-default".to_string()),
-            header_of(head, "x-default"),
-            "{head}"
-        );
+        assert_eq!(Some("Bearer test-token".to_string()), header_of(head, "authorization"), "{head}");
+        assert_eq!(Some("from-default".to_string()), header_of(head, "x-default"), "{head}");
     }
-    assert_eq!(
-        Some("Bearer mine".to_string()),
-        header_of(&heads[2], "authorization")
-    );
+    assert_eq!(Some("Bearer mine".to_string()), header_of(&heads[2], "authorization"));
     assert_eq!(Some("mine".to_string()), header_of(&heads[2], "x-default"));
 }
 
 #[tokio::test]
 /* bhv: options809 */
-async fn the_request_method_raises_the_typed_error_of_the_status_for_a_non_2xx_answer_the_same_type_a_documented_call_raises(
-) {
+async fn the_request_method_raises_the_typed_error_of_the_status_for_a_non_2xx_answer_the_same_type_a_documented_call_raises() {
     let (server, _) = answering_server(404, "application/json", r#"{"message":"missing"}"#);
     let client = client_of(&server);
 
-    let requested = client
-        .request("GET", "/missing", None, None, None, None)
-        .await
-        .expect_err("a 404");
+    let requested = client.request("GET", "/missing", None, None, None, None).await.expect_err("a 404");
     let documented = client.pet.delete_pet(1, None).await.expect_err("a 404");
 
-    assert!(
-        matches!(requested, petstore::errors::Error::NotFound(_)),
-        "{requested:?}"
-    );
-    assert!(
-        matches!(documented, petstore::errors::Error::NotFound(_)),
-        "{documented:?}"
-    );
+    assert!(matches!(requested, petstore::errors::Error::NotFound(_)), "{requested:?}");
+    assert!(matches!(documented, petstore::errors::Error::NotFound(_)), "{documented:?}");
 }
 
 #[tokio::test]
 /* bhv: options810 */
-async fn the_request_method_refuses_an_unknown_http_method_and_a_path_that_neither_starts_with_a_slash_nor_is_an_absolute_url_before_any_request_with_the_canonical_message(
-) {
+async fn the_request_method_refuses_an_unknown_http_method_and_a_path_that_neither_starts_with_a_slash_nor_is_an_absolute_url_before_any_request_with_the_canonical_message() {
     let (server, _) = answering_server(200, "application/json", "{}");
     let client = client_of(&server);
 
-    let method = client
-        .request("CONNECT", "/things", None, None, None, None)
-        .await
-        .expect_err("unknown method");
-    let path = client
-        .request("GET", "v1/things", None, None, None, None)
-        .await
-        .expect_err("relative path");
-    let scheme = client
-        .request("GET", "ftp://example.test/a", None, None, None, None)
-        .await
-        .expect_err("ftp path");
+    let method = client.request("CONNECT", "/things", None, None, None, None).await.expect_err("unknown method");
+    let path = client.request("GET", "v1/things", None, None, None, None).await.expect_err("relative path");
+    let scheme = client.request("GET", "ftp://example.test/a", None, None, None, None).await.expect_err("ftp path");
 
     assert_eq!(
-        Some(&ConfigurationException::InvalidRequestMethod(
-            "CONNECT".to_string()
-        )),
+        Some(&ConfigurationException::InvalidRequestMethod("CONNECT".to_string())),
         method.downcast_ref::<ConfigurationException>()
     );
     assert_eq!("Unsupported HTTP method 'CONNECT'", method.to_string());
     for error in [path, scheme] {
-        assert_eq!(
-            Some(&ConfigurationException::InvalidRequestPath),
-            error.downcast_ref::<ConfigurationException>()
-        );
-        assert_eq!(
-            "The path must start with '/' or be an absolute URL",
-            error.to_string()
-        );
+        assert_eq!(Some(&ConfigurationException::InvalidRequestPath), error.downcast_ref::<ConfigurationException>());
+        assert_eq!("The path must start with '/' or be an absolute URL", error.to_string());
     }
     assert_eq!(0, server.hits());
 }
@@ -7718,53 +6200,28 @@ async fn the_request_method_refuses_an_unknown_http_method_and_a_path_that_neith
 /* bhv: options972 */
 async fn the_request_method_sends_the_default_query_parameters_and_lets_its_own_query_win() {
     let (server, _) = answering_server(200, "application/json", "{}");
-    let client = client_of(&server).with_default_query_params(vec![
-        ("tenant".to_string(), json("\"one\"")),
-        ("version".to_string(), json("2")),
-    ]);
+    let client = client_of(&server)
+        .with_default_query_params(vec![("tenant".to_string(), json("\"one\"")), ("version".to_string(), json("2"))]);
 
     let query = vec![("version".to_string(), json("3"))];
-    client
-        .request("GET", "/x", Some(query.as_slice()), None, None, None)
-        .await
-        .expect("a result");
-    client
-        .request("GET", &server.url("/y"), None, None, None, None)
-        .await
-        .expect("a result");
+    client.request("GET", "/x", Some(query.as_slice()), None, None, None).await.expect("a result");
+    client.request("GET", &server.url("/y"), None, None, None, None).await.expect("a result");
 
-    assert!(
-        server.heads()[0].starts_with("GET /x?version=3&tenant=one HTTP/1.1"),
-        "{}",
-        server.heads()[0]
-    );
-    assert!(
-        server.heads()[1].starts_with("GET /y?tenant=one&version=2 HTTP/1.1"),
-        "{}",
-        server.heads()[1]
-    );
+    assert!(server.heads()[0].starts_with("GET /x?version=3&tenant=one HTTP/1.1"), "{}", server.heads()[0]);
+    assert!(server.heads()[1].starts_with("GET /y?tenant=one&version=2 HTTP/1.1"), "{}", server.heads()[1]);
 }
 
 #[tokio::test]
 /* bhv: options811 */
-async fn the_request_method_reports_the_call_to_the_call_hook_with_the_operation_id_request_and_the_path_as_the_url_template(
-) {
-    use petstore::{CallHook, CallInfo, CallObserver};
+async fn the_request_method_reports_the_call_to_the_call_hook_with_the_operation_id_request_and_the_path_as_the_url_template() {
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
+    use petstore::{CallHook, CallInfo, CallObserver};
 
     struct Counting(Arc<Mutex<Vec<(String, String, String)>>>);
     impl CallHook for Counting {
-        fn start(
-            &self,
-            info: &CallInfo,
-            _headers: &mut HashMap<String, String>,
-        ) -> Option<Box<dyn CallObserver>> {
-            self.0.lock().unwrap().push((
-                info.operation_id.clone(),
-                info.url_template.clone(),
-                info.method.clone(),
-            ));
+        fn start(&self, info: &CallInfo, _headers: &mut HashMap<String, String>) -> Option<Box<dyn CallObserver>> {
+            self.0.lock().unwrap().push((info.operation_id.clone(), info.url_template.clone(), info.method.clone()));
             None
         }
     }
@@ -7772,25 +6229,17 @@ async fn the_request_method_reports_the_call_to_the_call_hook_with_the_operation
     let seen = Arc::new(Mutex::new(Vec::new()));
     let client = client_of(&server).with_call_hook(Arc::new(Counting(seen.clone())));
 
-    client
-        .request("put", "/things/7?x=1", None, None, None, None)
-        .await
-        .expect("a result");
+    client.request("put", "/things/7?x=1", None, None, None, None).await.expect("a result");
 
     assert_eq!(
-        vec![(
-            "request".to_string(),
-            "/things/7?x=1".to_string(),
-            "PUT".to_string()
-        )],
+        vec![("request".to_string(), "/things/7?x=1".to_string(), "PUT".to_string())],
         *seen.lock().unwrap()
     );
 }
 
 #[tokio::test]
 /* bhv: options812 */
-async fn the_request_method_ends_a_call_that_was_cancelled_before_or_during_the_request_with_the_cancellation_error_of_the_language_and_a_per_call_timeout_shorter_than_the_answer_raises_the_network_timeout_error(
-) {
+async fn the_request_method_ends_a_call_that_was_cancelled_before_or_during_the_request_with_the_cancellation_error_of_the_language_and_a_per_call_timeout_shorter_than_the_answer_raises_the_network_timeout_error() {
     use petstore::errors::{CancelledException, NetworkTimeoutException};
     use petstore::{CancellationToken, RequestOptions};
 
@@ -7798,14 +6247,7 @@ async fn the_request_method_ends_a_call_that_was_cancelled_before_or_during_the_
     let before = CancellationToken::new();
     before.cancel();
     let error = client_of(&server)
-        .request(
-            "GET",
-            "/slow",
-            None,
-            None,
-            None,
-            Some(RequestOptions::new().cancellation_token(before)),
-        )
+        .request("GET", "/slow", None, None, None, Some(RequestOptions::new().cancellation_token(before)))
         .await
         .expect_err("cancelled before the request");
     assert!(error.is::<CancelledException>(), "{error:?}");
@@ -7821,14 +6263,7 @@ async fn the_request_method_ends_a_call_that_was_cancelled_before_or_during_the_
         cancel.cancel();
     });
     let error = client_of(&stalled)
-        .request(
-            "GET",
-            "/slow",
-            None,
-            None,
-            None,
-            Some(RequestOptions::new().cancellation_token(during)),
-        )
+        .request("GET", "/slow", None, None, None, Some(RequestOptions::new().cancellation_token(during)))
         .await
         .expect_err("cancelled during the request");
     assert!(error.is::<CancelledException>(), "{error:?}");
@@ -7840,11 +6275,7 @@ async fn the_request_method_ends_a_call_that_was_cancelled_before_or_during_the_
             None,
             None,
             None,
-            Some(
-                RequestOptions::new()
-                    .timeout(std::time::Duration::from_millis(200))
-                    .max_retries(0),
-            ),
+            Some(RequestOptions::new().timeout(std::time::Duration::from_millis(200)).max_retries(0)),
         )
         .await
         .expect_err("a timeout");
@@ -7854,67 +6285,36 @@ async fn the_request_method_ends_a_call_that_was_cancelled_before_or_during_the_
 
 #[tokio::test]
 /* bhv: options813 */
-async fn the_request_method_sends_an_absolute_url_as_it_is_and_a_path_with_a_query_keeps_it_and_appends_the_query_it_was_given_with_an_ampersand(
-) {
+async fn the_request_method_sends_an_absolute_url_as_it_is_and_a_path_with_a_query_keeps_it_and_appends_the_query_it_was_given_with_an_ampersand() {
     let (base, _) = answering_server(200, "application/json", "{}");
     let (other, _) = answering_server(200, "application/json", "{}");
     let client = client_of(&base);
     let query = vec![("b".to_string(), json("\"2\""))];
 
     client
-        .request(
-            "GET",
-            &other.url("/abs?x=1"),
-            Some(query.as_slice()),
-            None,
-            None,
-            None,
-        )
+        .request("GET", &other.url("/abs?x=1"), Some(query.as_slice()), None, None, None)
         .await
         .expect("the absolute call");
     client
-        .request(
-            "GET",
-            "/search?a=1",
-            Some(query.as_slice()),
-            None,
-            None,
-            None,
-        )
+        .request("GET", "/search?a=1", Some(query.as_slice()), None, None, None)
         .await
         .expect("the relative call");
 
-    assert!(
-        other.heads()[0].starts_with("GET /abs?x=1&b=2 HTTP/1.1"),
-        "{}",
-        other.heads()[0]
-    );
-    assert!(
-        base.heads()[0].starts_with("GET /search?a=1&b=2 HTTP/1.1"),
-        "{}",
-        base.heads()[0]
-    );
+    assert!(other.heads()[0].starts_with("GET /abs?x=1&b=2 HTTP/1.1"), "{}", other.heads()[0]);
+    assert!(base.heads()[0].starts_with("GET /search?a=1&b=2 HTTP/1.1"), "{}", base.heads()[0]);
     assert_eq!(1, base.hits());
 }
 
 #[tokio::test]
 /* bhv: options950 */
-async fn the_request_method_sends_an_absolute_url_on_another_origin_without_the_credential_of_the_client(
-) {
+async fn the_request_method_sends_an_absolute_url_on_another_origin_without_the_credential_of_the_client() {
     let (base, _) = answering_server(200, "application/json", "{}");
     let (other, _) = answering_server(200, "application/json", "{}");
     let client = client_of(&base);
     let headers = std::collections::HashMap::from([("X-Probe".to_string(), "1".to_string())]);
 
     client
-        .request(
-            "GET",
-            &other.url("/elsewhere"),
-            None,
-            Some(&headers),
-            None,
-            None,
-        )
+        .request("GET", &other.url("/elsewhere"), None, Some(&headers), None, None)
         .await
         .expect("the call to another origin");
     /* A transport may refuse such a URL, so only what arrived is checked. */
@@ -7922,24 +6322,16 @@ async fn the_request_method_sends_an_absolute_url_on_another_origin_without_the_
     let _ = client.request("GET", &hidden, None, None, None, None).await;
 
     assert_eq!(1, other.hits());
-    assert_eq!(
-        Some("1".to_string()),
-        header_of(&other.heads()[0], "x-probe")
-    );
+    assert_eq!(Some("1".to_string()), header_of(&other.heads()[0], "x-probe"));
     assert_eq!(None, header_of(&other.heads()[0], "authorization"));
     for head in base.heads() {
-        assert_ne!(
-            Some("Bearer test-token".to_string()),
-            header_of(&head, "authorization"),
-            "{head}"
-        );
+        assert_ne!(Some("Bearer test-token".to_string()), header_of(&head, "authorization"), "{head}");
     }
 }
 
 #[tokio::test]
 /* bhv: options951 */
-async fn the_request_method_sends_the_credential_of_the_client_to_the_origin_of_the_base_url_and_to_the_origins_the_call_allows(
-) {
+async fn the_request_method_sends_the_credential_of_the_client_to_the_origin_of_the_base_url_and_to_the_origins_the_call_allows() {
     let (base, _) = answering_server(200, "application/json", "{}");
     let (other, _) = answering_server(200, "application/json", "{}");
     let client = client_of(&base);
@@ -7951,14 +6343,7 @@ async fn the_request_method_sends_the_credential_of_the_client_to_the_origin_of_
     for origin in [other.url(""), "https://files.example.com".to_string()] {
         let options = petstore::RequestOptions::new().credential_origins([origin]);
         client
-            .request(
-                "GET",
-                &other.url("/elsewhere"),
-                None,
-                None,
-                None,
-                Some(options),
-            )
+            .request("GET", &other.url("/elsewhere"), None, None, None, Some(options))
             .await
             .expect("the call to another origin");
     }

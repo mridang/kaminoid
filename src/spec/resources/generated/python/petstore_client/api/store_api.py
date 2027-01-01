@@ -10,9 +10,11 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from enum import Enum
 from typing import Any, Dict, List, Mapping, Optional, Protocol
-from pydantic import AwareDatetime, StrictStr
+from pydantic import AwareDatetime, StrictBool, StrictFloat, StrictStr
 
+from petstore_client.models.access_refusal import AccessRefusal
 from petstore_client.models.account import Account
 from petstore_client.models.allowance import Allowance
 from petstore_client.models.api_response import ApiResponse
@@ -23,18 +25,27 @@ from petstore_client.models.defaults import Defaults
 from petstore_client.models.department import Department
 from petstore_client.models.export_shelves_response import ExportShelvesResponse
 from petstore_client.models.file2 import File2
+from petstore_client.models.get_workspace_window_parameter import GetWorkspaceWindowParameter
 from petstore_client.models.memo import Memo
 from petstore_client.models.native_values import NativeValues
+from petstore_client.models.not_implemented import NotImplemented
 from petstore_client.models.order import Order
+from petstore_client.models.photo_metadata import PhotoMetadata
 from petstore_client.models.reserve_stock_response import ReserveStockResponse
+from petstore_client.models.response_too_large import ResponseTooLarge
+from petstore_client.models.shelf_label import ShelfLabel
+from petstore_client.models.shelf_slot import ShelfSlot
 from petstore_client.models.stock_item import StockItem
 from petstore_client.models.submit_ticket import SubmitTicket
 from petstore_client.models.swatch import Swatch
 from petstore_client.models.ticket_settings import TicketSettings
 from petstore_client.models.tree_node import TreeNode
 from petstore_client.models.workspace import Workspace
+from petstore_client._duration import ProtobufDuration
 from petstore_client._types import Int32
 from petstore_client._types import Int64
+from petstore_client._types import Ipv4Address
+from petstore_client._types import Ipv6Address
 from petstore_client._types import JsonNumber
 from petstore_client.byte_stream import ByteStream
 from petstore_client.json_lines_stream import JsonLinesStream
@@ -44,21 +55,21 @@ from petstore_client.models.memo import MemoDict
 from petstore_client.models.order import OrderDict
 from petstore_client.models.submit_ticket import SubmitTicketDict
 from petstore_client.object_serializer import as_model
+from petstore_client.secret_string import SecretString
 from petstore_client.sse_stream import SseStream
 from petstore_client.stream_options import StreamOptions
+from typing import Set
 from typing import Union
+import datetime
+import typing
 import uuid
 
 from ..api_client import ApiClient
 from ..api_result import ApiResult
-from ..operation_metadata import (
-    OperationMetadata,
-    SecurityRequirement,
-    operation_details as _operation_details,
-)
+from ..operation_metadata import OperationMetadata, SecurityRequirement, operation_details as _operation_details
 from ..configuration import Configuration
 from ..built_request import BuiltRequest
-from .base_api import BaseApi, _ApiCall
+from .base_api import BaseApi, _ApiCall, _is_valid_cookie_value
 from .base_api import NO_AUTH
 from ..value_serializer import ValueSerializer
 from ..auth.authenticator import Authenticator
@@ -111,7 +122,6 @@ from .options.watch_notices_options import WatchNoticesOptions
 from .options.watch_order_envelopes_options import WatchOrderEnvelopesOptions
 from .options.watch_orders_options import WatchOrdersOptions
 
-
 class GetMemoServer(ABC):
     """Server type for the get_memo operation."""
 
@@ -120,7 +130,6 @@ class GetMemoServer(ABC):
         """Returns the server URL."""
         ...
 
-
 class GetMemoServerMemos(GetMemoServer):
     """Memos"""
 
@@ -128,9 +137,8 @@ class GetMemoServerMemos(GetMemoServer):
         pass
 
     def get_url(self) -> str:
-        url = "https://memos.example.com/v1"
+        url = 'https://memos.example.com/v1'
         return url
-
 
 class StoreApiProtocol(Protocol):
     """The contract of :class:`StoreApi`: every operation of the Store API group and its
@@ -150,7 +158,7 @@ class StoreApiProtocol(Protocol):
     async def audit_shelves_with_http_info(
         self,
         options: Optional[AuditShelvesOptions] = None,
-    ) -> "ApiResult[AuditShelvesResponse]":
+    ) -> 'ApiResult[AuditShelvesResponse]':
         """The ``audit_shelves`` operation with its status code, headers and body.
         Tags: store
         """
@@ -186,7 +194,7 @@ class StoreApiProtocol(Protocol):
     async def auditr153_with_http_info(
         self,
         options: Optional[Auditr153Options] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """The ``auditr153`` operation with its status code, headers and body.
         Tags: store
         """
@@ -213,7 +221,7 @@ class StoreApiProtocol(Protocol):
     async def count_shelves_with_http_info(
         self,
         options: Optional[CountShelvesOptions] = None,
-    ) -> "ApiResult[CountShelvesResponse]":
+    ) -> 'ApiResult[CountShelvesResponse]':
         """The ``count_shelves`` operation with its status code, headers and body.
         Tags: store
         """
@@ -252,7 +260,7 @@ class StoreApiProtocol(Protocol):
         self,
         account: Union[Account, AccountDict],
         options: Optional[CreateAccountOptions] = None,
-    ) -> "ApiResult[Account]":
+    ) -> 'ApiResult[Account]':
         """The ``create_account`` operation with its status code, headers and body.
         Tags: store
         Extensions: x-fern-retries={"disabled":true}
@@ -296,7 +304,7 @@ class StoreApiProtocol(Protocol):
         self,
         order_id: Int64,
         options: Optional[DeleteOrderOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """The ``delete_order`` operation with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -406,7 +414,7 @@ class StoreApiProtocol(Protocol):
     async def export_shelves_with_http_info(
         self,
         options: Optional[ExportShelvesOptions] = None,
-    ) -> "ApiResult[ExportShelvesResponse]":
+    ) -> 'ApiResult[ExportShelvesResponse]':
         """The ``export_shelves`` operation with its status code, headers and body.
         Tags: store
         """
@@ -442,7 +450,7 @@ class StoreApiProtocol(Protocol):
     async def follow_orders_with_http_info(
         self,
         options: Optional[FollowOrdersOptions] = None,
-    ) -> "ApiResult[Order]":
+    ) -> 'ApiResult[Order]':
         """The ``follow_orders`` operation with its status code, headers and body.
         Tags: store
         """
@@ -499,7 +507,7 @@ class StoreApiProtocol(Protocol):
     async def get_audit_trail_with_http_info(
         self,
         options: Optional[GetAuditTrailOptions] = None,
-    ) -> "ApiResult[ApiResponse]":
+    ) -> 'ApiResult[ApiResponse]':
         """The ``get_audit_trail`` operation with its status code, headers and body.
         Tags: store
         Security: petStoreBearer and apiKeyHeader
@@ -540,7 +548,7 @@ class StoreApiProtocol(Protocol):
         self,
         path_swatch: Swatch,
         options: Optional[GetBySwatchOptions] = None,
-    ) -> "ApiResult[Category]":
+    ) -> 'ApiResult[Category]':
         """The ``get_by_swatch`` operation with its status code, headers and body.
         Tags: store
         """
@@ -578,7 +586,7 @@ class StoreApiProtocol(Protocol):
     async def get_defaults_with_http_info(
         self,
         options: Optional[GetDefaultsOptions] = None,
-    ) -> "ApiResult[Defaults]":
+    ) -> 'ApiResult[Defaults]':
         """The ``get_defaults`` operation with its status code, headers and body.
         Tags: store
         """
@@ -614,7 +622,7 @@ class StoreApiProtocol(Protocol):
     async def get_department_with_http_info(
         self,
         options: Optional[GetDepartmentOptions] = None,
-    ) -> "ApiResult[Department]":
+    ) -> 'ApiResult[Department]':
         """The ``get_department`` operation with its status code, headers and body.
         Tags: store
         """
@@ -650,7 +658,7 @@ class StoreApiProtocol(Protocol):
     async def get_grouped_categories_with_http_info(
         self,
         options: Optional[GetGroupedCategoriesOptions] = None,
-    ) -> "ApiResult[List[Dict[str, Category]]]":
+    ) -> 'ApiResult[List[Dict[str, Category]]]':
         """The ``get_grouped_categories`` operation with its status code, headers and body.
         Tags: store
         """
@@ -686,7 +694,7 @@ class StoreApiProtocol(Protocol):
     async def get_inventory_with_http_info(
         self,
         options: Optional[GetInventoryOptions] = None,
-    ) -> "ApiResult[Dict[str, Int32]]":
+    ) -> 'ApiResult[Dict[str, Int32]]':
         """The ``get_inventory`` operation with its status code, headers and body.
         Tags: store
         """
@@ -727,7 +735,7 @@ class StoreApiProtocol(Protocol):
         account_id: StrictStr,
         path_param: StrictStr,
         options: Optional[GetLedgerEntryOptions] = None,
-    ) -> "ApiResult[ApiResponse]":
+    ) -> 'ApiResult[ApiResponse]':
         """The ``get_ledger_entry`` operation with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -770,7 +778,7 @@ class StoreApiProtocol(Protocol):
     async def get_matrix_with_http_info(
         self,
         options: Optional[GetMatrixOptions] = None,
-    ) -> "ApiResult[List[List[Int32]]]":
+    ) -> 'ApiResult[List[List[Int32]]]':
         """The ``get_matrix`` operation with its status code, headers and body.
         Tags: store
         """
@@ -797,7 +805,7 @@ class StoreApiProtocol(Protocol):
     async def get_memo(
         self,
         memo_id: StrictStr,
-        server: Optional["GetMemoServer"] = None,
+        server: Optional['GetMemoServer'] = None,
         options: Optional[GetMemoOptions] = None,
     ) -> Memo:
         """The ``get_memo`` operation.
@@ -808,9 +816,9 @@ class StoreApiProtocol(Protocol):
     async def get_memo_with_http_info(
         self,
         memo_id: StrictStr,
-        server: Optional["GetMemoServer"] = None,
+        server: Optional['GetMemoServer'] = None,
         options: Optional[GetMemoOptions] = None,
-    ) -> "ApiResult[Memo]":
+    ) -> 'ApiResult[Memo]':
         """The ``get_memo`` operation with its status code, headers and body.
         Tags: store
         """
@@ -819,7 +827,7 @@ class StoreApiProtocol(Protocol):
     async def get_memo_as_request(
         self,
         memo_id: StrictStr,
-        server: Optional["GetMemoServer"] = None,
+        server: Optional['GetMemoServer'] = None,
         options: Optional[GetMemoOptions] = None,
     ) -> BuiltRequest:
         """The finished request of the ``get_memo`` operation, not sent.
@@ -830,7 +838,7 @@ class StoreApiProtocol(Protocol):
     async def get_memo_with_streaming_response(
         self,
         memo_id: StrictStr,
-        server: Optional["GetMemoServer"] = None,
+        server: Optional['GetMemoServer'] = None,
         options: Optional[GetMemoOptions] = None,
     ) -> ByteStream:
         """The ``get_memo`` operation with its unread response body.
@@ -850,7 +858,7 @@ class StoreApiProtocol(Protocol):
     async def get_native_amount_with_http_info(
         self,
         options: Optional[GetNativeAmountOptions] = None,
-    ) -> "ApiResult[JsonNumber]":
+    ) -> 'ApiResult[JsonNumber]':
         """The ``get_native_amount`` operation with its status code, headers and body.
         Tags: store
         """
@@ -886,7 +894,7 @@ class StoreApiProtocol(Protocol):
     async def get_native_values_with_http_info(
         self,
         options: Optional[GetNativeValuesOptions] = None,
-    ) -> "ApiResult[NativeValues]":
+    ) -> 'ApiResult[NativeValues]':
         """The ``get_native_values`` operation with its status code, headers and body.
         Tags: store
         """
@@ -925,7 +933,7 @@ class StoreApiProtocol(Protocol):
         self,
         order_id: Int64,
         options: Optional[GetOrderByIdOptions] = None,
-    ) -> "ApiResult[Order]":
+    ) -> 'ApiResult[Order]':
         """The ``get_order_by_id`` operation with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -968,7 +976,7 @@ class StoreApiProtocol(Protocol):
         self,
         tracking_id: uuid.UUID,
         options: GetOrderByTrackingIdOptions,
-    ) -> "ApiResult[Order]":
+    ) -> 'ApiResult[Order]':
         """The ``get_order_by_tracking_id`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1006,7 +1014,7 @@ class StoreApiProtocol(Protocol):
     async def get_stock_item_with_http_info(
         self,
         options: Optional[GetStockItemOptions] = None,
-    ) -> "ApiResult[StockItem]":
+    ) -> 'ApiResult[StockItem]':
         """The ``get_stock_item`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1042,7 +1050,7 @@ class StoreApiProtocol(Protocol):
     async def get_swatch_with_http_info(
         self,
         options: Optional[GetSwatchOptions] = None,
-    ) -> "ApiResult[Swatch]":
+    ) -> 'ApiResult[Swatch]':
         """The ``get_swatch`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1078,7 +1086,7 @@ class StoreApiProtocol(Protocol):
     async def get_swatch_groups_with_http_info(
         self,
         options: Optional[GetSwatchGroupsOptions] = None,
-    ) -> "ApiResult[List[Dict[str, Swatch]]]":
+    ) -> 'ApiResult[List[Dict[str, Swatch]]]':
         """The ``get_swatch_groups`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1114,7 +1122,7 @@ class StoreApiProtocol(Protocol):
     async def get_timestamp_groups_with_http_info(
         self,
         options: Optional[GetTimestampGroupsOptions] = None,
-    ) -> "ApiResult[List[Dict[str, AwareDatetime]]]":
+    ) -> 'ApiResult[List[Dict[str, AwareDatetime]]]':
         """The ``get_timestamp_groups`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1150,7 +1158,7 @@ class StoreApiProtocol(Protocol):
     async def get_tree_with_http_info(
         self,
         options: Optional[GetTreeOptions] = None,
-    ) -> "ApiResult[TreeNode]":
+    ) -> 'ApiResult[TreeNode]':
         """The ``get_tree`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1188,7 +1196,7 @@ class StoreApiProtocol(Protocol):
         self,
         quote: StrictStr,
         options: GetWorkspaceOptions,
-    ) -> "ApiResult[Workspace]":
+    ) -> 'ApiResult[Workspace]':
         """The ``get_workspace`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1228,7 +1236,7 @@ class StoreApiProtocol(Protocol):
         self,
         memo_id: StrictStr,
         options: Optional[HeadMemoOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """The ``head_memo`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1256,7 +1264,7 @@ class StoreApiProtocol(Protocol):
     async def list_native_amounts_with_http_info(
         self,
         options: Optional[ListNativeAmountsOptions] = None,
-    ) -> "ApiResult[List[JsonNumber]]":
+    ) -> 'ApiResult[List[JsonNumber]]':
         """The ``list_native_amounts`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1292,7 +1300,7 @@ class StoreApiProtocol(Protocol):
     async def lookup_account_with_http_info(
         self,
         options: LookupAccountOptions,
-    ) -> "ApiResult[Account]":
+    ) -> 'ApiResult[Account]':
         """The ``lookup_account`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1330,7 +1338,7 @@ class StoreApiProtocol(Protocol):
         self,
         memo_id: StrictStr,
         options: Optional[OptionsMemoOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """The ``options_memo`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1362,7 +1370,7 @@ class StoreApiProtocol(Protocol):
         memo_id: StrictStr,
         memo: Union[Memo, MemoDict],
         options: Optional[PatchMemoOptions] = None,
-    ) -> "ApiResult[Memo]":
+    ) -> 'ApiResult[Memo]':
         """The ``patch_memo`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1405,7 +1413,7 @@ class StoreApiProtocol(Protocol):
         self,
         order: Optional[Union[Order, OrderDict]] = None,
         options: Optional[PlaceOrderOptions] = None,
-    ) -> "ApiResult[Order]":
+    ) -> 'ApiResult[Order]':
         """The ``place_order`` operation with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -1446,7 +1454,7 @@ class StoreApiProtocol(Protocol):
     async def plan_shelves_with_http_info(
         self,
         options: PlanShelvesOptions,
-    ) -> "ApiResult[File2]":
+    ) -> 'ApiResult[File2]':
         """The ``plan_shelves`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1482,7 +1490,7 @@ class StoreApiProtocol(Protocol):
     async def reserve_stock_with_http_info(
         self,
         options: Optional[ReserveStockOptions] = None,
-    ) -> "ApiResult[ReserveStockResponse]":
+    ) -> 'ApiResult[ReserveStockResponse]':
         """The ``reserve_stock`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1518,7 +1526,7 @@ class StoreApiProtocol(Protocol):
     async def search_store_with_http_info(
         self,
         options: Optional[SearchStoreOptions] = None,
-    ) -> "ApiResult[List[Order]]":
+    ) -> 'ApiResult[List[Order]]':
         """The ``search_store`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1557,7 +1565,7 @@ class StoreApiProtocol(Protocol):
         self,
         allowance: Union[Allowance, AllowanceDict],
         options: Optional[SubmitAllowanceOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """The ``submit_allowance`` operation with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -1589,7 +1597,7 @@ class StoreApiProtocol(Protocol):
         self,
         submit_ticket: Union[SubmitTicket, SubmitTicketDict],
         options: Optional[SubmitTicketOptions] = None,
-    ) -> "ApiResult[SubmitTicket]":
+    ) -> 'ApiResult[SubmitTicket]':
         """The ``submit_ticket`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1627,7 +1635,7 @@ class StoreApiProtocol(Protocol):
     async def submit_ticket_0_with_http_info(
         self,
         options: Optional[SubmitTicket0Options] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """The ``submit_ticket_0`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1656,7 +1664,7 @@ class StoreApiProtocol(Protocol):
         self,
         ticket_code: StrictStr,
         options: Optional[TicketsSettingsOptions] = None,
-    ) -> "ApiResult[TicketSettings]":
+    ) -> 'ApiResult[TicketSettings]':
         """The ``tickets_settings`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1696,7 +1704,7 @@ class StoreApiProtocol(Protocol):
         self,
         memo_id: StrictStr,
         options: Optional[TraceMemoOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """The ``trace_memo`` operation with its status code, headers and body.
         Tags: store
         """
@@ -1772,7 +1780,6 @@ class StoreApiProtocol(Protocol):
         """
         ...
 
-
 class StoreApi(BaseApi):
     r"""StoreApi provides methods for the Store API group.
     Access to Petstore orders
@@ -1795,7 +1802,7 @@ class StoreApi(BaseApi):
         summary="Audit the shelves, answering with the slots or with a task that was accepted",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_audit_shelves_operation)
@@ -1820,7 +1827,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for audit_shelves but received none",
+                message='Expected a response body for audit_shelves but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -1830,7 +1837,7 @@ class StoreApi(BaseApi):
     async def audit_shelves_with_http_info(
         self,
         options: Optional[AuditShelvesOptions] = None,
-    ) -> "ApiResult[AuditShelvesResponse]":
+    ) -> 'ApiResult[AuditShelvesResponse]':
         """Audit the shelves, answering with the slots or with a task that was accepted, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1847,34 +1854,29 @@ class StoreApi(BaseApi):
         options: Optional[AuditShelvesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``audit_shelves`` and describe its call."""
-        path = "/store/shelf-audit"
+        path = '/store/shelf-audit'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
-
         def decode_success(status_code: int, body: str) -> Any:
             """Decode the body by the status code the server answered with."""
             if status_code == 200:
-                return AuditShelvesResponse(
-                    self._object_serializer.deserialize(body, "List[ShelfSlot]")
-                )
+                return AuditShelvesResponse(self._object_serializer.deserialize(body, 'List[ShelfSlot]'))
             if status_code == 202:
-                return AuditShelvesResponse(
-                    self._object_serializer.deserialize(body, "Dict[str, object]")
-                )
-            return self._object_serializer.deserialize(body, "AuditShelvesResponse")
+                return AuditShelvesResponse(self._object_serializer.deserialize(body, 'Dict[str, object]'))
+            return self._object_serializer.deserialize(body, 'AuditShelvesResponse')
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "AuditShelvesResponse",
+            ['application/json'],
+            'application/json',
+            'AuditShelvesResponse',
             auth=NO_AUTH,
-            operation_name="audit_shelves",
+            operation_name='audit_shelves',
             metadata=self._audit_shelves_operation,
             request_options=options,
             decode_success=decode_success,
@@ -1926,7 +1928,7 @@ class StoreApi(BaseApi):
         summary="Checks the ticket audit log",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_auditr153_operation)
@@ -1949,7 +1951,7 @@ class StoreApi(BaseApi):
     async def auditr153_with_http_info(
         self,
         options: Optional[Auditr153Options] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """Checks the ticket audit log, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1966,21 +1968,21 @@ class StoreApi(BaseApi):
         options: Optional[Auditr153Options] = None,
     ) -> _ApiCall:
         """Check the arguments of ``auditr153`` and describe its call."""
-        path = "/store/tickets/audits"
+        path = '/store/tickets/audits'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
             [],
-            "application/json",
+            'application/json',
             None,
             auth=NO_AUTH,
-            operation_name="auditr153",
+            operation_name='auditr153',
             metadata=self._auditr153_operation,
             request_options=options,
         )
@@ -2012,7 +2014,7 @@ class StoreApi(BaseApi):
         summary="Count the shelves, answering with the counts or with a task that was accepted",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_count_shelves_operation)
@@ -2037,7 +2039,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for count_shelves but received none",
+                message='Expected a response body for count_shelves but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -2047,7 +2049,7 @@ class StoreApi(BaseApi):
     async def count_shelves_with_http_info(
         self,
         options: Optional[CountShelvesOptions] = None,
-    ) -> "ApiResult[CountShelvesResponse]":
+    ) -> 'ApiResult[CountShelvesResponse]':
         """Count the shelves, answering with the counts or with a task that was accepted, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -2064,34 +2066,29 @@ class StoreApi(BaseApi):
         options: Optional[CountShelvesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``count_shelves`` and describe its call."""
-        path = "/store/shelf-count"
+        path = '/store/shelf-count'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
-
         def decode_success(status_code: int, body: str) -> Any:
             """Decode the body by the status code the server answered with."""
             if status_code == 200:
-                return CountShelvesResponse(
-                    self._object_serializer.deserialize(body, "ShelfCounts")
-                )
+                return CountShelvesResponse(self._object_serializer.deserialize(body, 'ShelfCounts'))
             if status_code == 203:
-                return CountShelvesResponse(
-                    self._object_serializer.deserialize(body, "Dict[str, ShelfSlot]")
-                )
-            return self._object_serializer.deserialize(body, "CountShelvesResponse")
+                return CountShelvesResponse(self._object_serializer.deserialize(body, 'Dict[str, ShelfSlot]'))
+            return self._object_serializer.deserialize(body, 'CountShelvesResponse')
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "CountShelvesResponse",
+            ['application/json'],
+            'application/json',
+            'CountShelvesResponse',
             auth=NO_AUTH,
-            operation_name="count_shelves",
+            operation_name='count_shelves',
             metadata=self._count_shelves_operation,
             request_options=options,
             decode_success=decode_success,
@@ -2143,7 +2140,7 @@ class StoreApi(BaseApi):
         summary="Create an account",
         deprecated=False,
         security=[],
-        extensions={"x-fern-retries": '{"disabled":true}'},
+        extensions={ "x-fern-retries": "{\"disabled\":true}" },
     )
 
     @_operation_details(_create_account_operation)
@@ -2172,7 +2169,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for create_account but received none",
+                message='Expected a response body for create_account but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -2183,7 +2180,7 @@ class StoreApi(BaseApi):
         self,
         account: Union[Account, AccountDict],
         options: Optional[CreateAccountOptions] = None,
-    ) -> "ApiResult[Account]":
+    ) -> 'ApiResult[Account]':
         """Create an account, with its status code, headers and body.
         Tags: store
         Extensions: x-fern-retries={"disabled":true}
@@ -2205,26 +2202,24 @@ class StoreApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``create_account`` and describe its call."""
         if account is None:
-            raise ValueError(
-                "Missing the required parameter 'account' when calling StoreApi.create_account"
-            )
+            raise ValueError("Missing the required parameter 'account' when calling StoreApi.create_account")
 
         account = as_model(Account, account)
-        path = "/store/account"
+        path = '/store/account'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = account
         return _ApiCall(
-            "POST",
+            'POST',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Account",
+            ['application/json'],
+            'application/json',
+            'Account',
             auth=NO_AUTH,
-            operation_name="create_account",
+            operation_name='create_account',
             metadata=self._create_account_operation,
             request_options=options,
             max_retries=0,
@@ -2281,11 +2276,8 @@ class StoreApi(BaseApi):
         tags=["store"],
         summary="Delete purchase order by ID",
         deprecated=False,
-        security=[
-            [SecurityRequirement("petStoreBasic", [])],
-            [SecurityRequirement("petStoreBearer", [])],
-        ],
-        extensions={},
+        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
+        extensions={  },
     )
 
     @_operation_details(_delete_order_operation)
@@ -2315,7 +2307,7 @@ class StoreApi(BaseApi):
         self,
         order_id: Int64,
         options: Optional[DeleteOrderOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """Delete purchase order by ID, with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -2339,40 +2331,31 @@ class StoreApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``delete_order`` and describe its call."""
         if order_id is None:
-            raise ValueError(
-                "Missing the required parameter 'orderId' when calling StoreApi.delete_order"
-            )
+            raise ValueError("Missing the required parameter 'orderId' when calling StoreApi.delete_order")
 
-        path = "/store/order/{orderId}"
-        path = path.replace(
-            "{" + "orderId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "orderId", order_id, "path", "integer", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/order/{orderId}'
+        path = path.replace('{' + 'orderId' + '}', str(ValueSerializer.serialize_styled('orderId', order_id, 'path', 'integer', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            "DELETE",
+            'DELETE',
             path,
             query_params,
             header_params,
             body,
             [],
-            "application/json",
+            'application/json',
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name="delete_order",
+            operation_name='delete_order',
             metadata=self._delete_order_operation,
             request_options=options,
             error_schemas={
-                "400": _errors.ApiException._described_factory("Invalid ID supplied"),
-                "404": _errors.ApiException._described_factory("Order not found"),
+                '400': _errors.ApiException._described_factory('Invalid ID supplied'),
+                '404': _errors.ApiException._described_factory('Order not found'),
             },
         )
 
@@ -2406,7 +2389,7 @@ class StoreApi(BaseApi):
         summary="Exports every order as JSON Lines, with an item schema beside the array schema",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_export_order_lines_operation)
@@ -2427,7 +2410,7 @@ class StoreApi(BaseApi):
         )
         return await self._invoke_api_for_json_lines(
             call,
-            item_type="Order",
+            item_type='Order',
             stream_options=stream_options,
         )
 
@@ -2436,21 +2419,21 @@ class StoreApi(BaseApi):
         options: Optional[ExportOrderLinesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``export_order_lines`` and describe its call."""
-        path = "/store/orders/lines"
+        path = '/store/orders/lines'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/x-ndjson"],
-            "application/json",
-            "JsonLinesStream[Order]",
+            ['application/x-ndjson'],
+            'application/json',
+            'JsonLinesStream[Order]',
             auth=NO_AUTH,
-            operation_name="export_order_lines",
+            operation_name='export_order_lines',
             metadata=self._export_order_lines_operation,
             request_options=options,
         )
@@ -2483,7 +2466,7 @@ class StoreApi(BaseApi):
         summary="Exports every order as a multipart/mixed body, one order per part",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_export_order_parts_operation)
@@ -2504,7 +2487,7 @@ class StoreApi(BaseApi):
         )
         return await self._invoke_api_for_json_lines(
             call,
-            item_type="Order",
+            item_type='Order',
             stream_options=stream_options,
         )
 
@@ -2513,21 +2496,21 @@ class StoreApi(BaseApi):
         options: Optional[ExportOrderPartsOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``export_order_parts`` and describe its call."""
-        path = "/store/orders/parts"
+        path = '/store/orders/parts'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["multipart/mixed"],
-            "application/json",
-            "JsonLinesStream[Order]",
+            ['multipart/mixed'],
+            'application/json',
+            'JsonLinesStream[Order]',
             auth=NO_AUTH,
-            operation_name="export_order_parts",
+            operation_name='export_order_parts',
             metadata=self._export_order_parts_operation,
             request_options=options,
         )
@@ -2560,7 +2543,7 @@ class StoreApi(BaseApi):
         summary="Exports every order as JSON Lines",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_export_orders_operation)
@@ -2581,7 +2564,7 @@ class StoreApi(BaseApi):
         )
         return await self._invoke_api_for_json_lines(
             call,
-            item_type="Order",
+            item_type='Order',
             stream_options=stream_options,
         )
 
@@ -2590,21 +2573,21 @@ class StoreApi(BaseApi):
         options: Optional[ExportOrdersOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``export_orders`` and describe its call."""
-        path = "/store/orders/export"
+        path = '/store/orders/export'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/x-ndjson"],
-            "application/json",
-            "JsonLinesStream[Order]",
+            ['application/x-ndjson'],
+            'application/json',
+            'JsonLinesStream[Order]',
             auth=NO_AUTH,
-            operation_name="export_orders",
+            operation_name='export_orders',
             metadata=self._export_orders_operation,
             request_options=options,
         )
@@ -2637,7 +2620,7 @@ class StoreApi(BaseApi):
         summary="Exports every order as a JSON text sequence",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_export_orders_sequence_operation)
@@ -2658,7 +2641,7 @@ class StoreApi(BaseApi):
         )
         return await self._invoke_api_for_json_lines(
             call,
-            item_type="Order",
+            item_type='Order',
             record_separated=True,
             stream_options=stream_options,
         )
@@ -2668,21 +2651,21 @@ class StoreApi(BaseApi):
         options: Optional[ExportOrdersSequenceOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``export_orders_sequence`` and describe its call."""
-        path = "/store/orders/sequence"
+        path = '/store/orders/sequence'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json-seq"],
-            "application/json",
-            "JsonLinesStream[Order]",
+            ['application/json-seq'],
+            'application/json',
+            'JsonLinesStream[Order]',
             auth=NO_AUTH,
-            operation_name="export_orders_sequence",
+            operation_name='export_orders_sequence',
             metadata=self._export_orders_sequence_operation,
             request_options=options,
         )
@@ -2715,7 +2698,7 @@ class StoreApi(BaseApi):
         summary="Export the shelves, answering with the file or with the receipt of an export that was accepted",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_export_shelves_operation)
@@ -2740,7 +2723,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for export_shelves but received none",
+                message='Expected a response body for export_shelves but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -2750,7 +2733,7 @@ class StoreApi(BaseApi):
     async def export_shelves_with_http_info(
         self,
         options: Optional[ExportShelvesOptions] = None,
-    ) -> "ApiResult[ExportShelvesResponse]":
+    ) -> 'ApiResult[ExportShelvesResponse]':
         """Export the shelves, answering with the file or with the receipt of an export that was accepted, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -2767,34 +2750,29 @@ class StoreApi(BaseApi):
         options: Optional[ExportShelvesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``export_shelves`` and describe its call."""
-        path = "/store/shelf-export"
+        path = '/store/shelf-export'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
-
         def decode_success(status_code: int, body: str) -> Any:
             """Decode the body by the status code the server answered with."""
             if status_code == 200:
-                return ExportShelvesResponse(
-                    self._object_serializer.deserialize(body, "bytes")
-                )
+                return ExportShelvesResponse(self._object_serializer.deserialize(body, 'bytes'))
             if status_code == 202:
-                return ExportShelvesResponse(
-                    self._object_serializer.deserialize(body, "ReservationReceipt")
-                )
-            return self._object_serializer.deserialize(body, "ExportShelvesResponse")
+                return ExportShelvesResponse(self._object_serializer.deserialize(body, 'ReservationReceipt'))
+            return self._object_serializer.deserialize(body, 'ExportShelvesResponse')
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/octet-stream", "application/json"],
-            "application/json",
-            "ExportShelvesResponse",
+            ['application/octet-stream', 'application/json'],
+            'application/json',
+            'ExportShelvesResponse',
             auth=NO_AUTH,
-            operation_name="export_shelves",
+            operation_name='export_shelves',
             metadata=self._export_shelves_operation,
             request_options=options,
             decode_success=decode_success,
@@ -2846,7 +2824,7 @@ class StoreApi(BaseApi):
         summary="Returns the latest order change, or streams the changes as server-sent events",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_follow_orders_operation)
@@ -2871,7 +2849,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for follow_orders but received none",
+                message='Expected a response body for follow_orders but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -2881,7 +2859,7 @@ class StoreApi(BaseApi):
     async def follow_orders_with_http_info(
         self,
         options: Optional[FollowOrdersOptions] = None,
-    ) -> "ApiResult[Order]":
+    ) -> 'ApiResult[Order]':
         """Returns the latest order change, or streams the changes as server-sent events, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -2898,21 +2876,21 @@ class StoreApi(BaseApi):
         options: Optional[FollowOrdersOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``follow_orders`` and describe its call."""
-        path = "/store/orders/feed"
+        path = '/store/orders/feed'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Order",
+            ['application/json'],
+            'application/json',
+            'Order',
             auth=NO_AUTH,
-            operation_name="follow_orders",
+            operation_name='follow_orders',
             metadata=self._follow_orders_operation,
             request_options=options,
         )
@@ -2973,7 +2951,7 @@ class StoreApi(BaseApi):
         )
         return await self._invoke_api_for_sse(
             call,
-            item_type="Order",
+            item_type='Order',
             stream_options=stream_options,
         )
 
@@ -2982,21 +2960,21 @@ class StoreApi(BaseApi):
         options: Optional[FollowOrdersOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``follow_orders_stream`` and describe its call."""
-        path = "/store/orders/feed"
+        path = '/store/orders/feed'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["text/event-stream"],
-            "application/json",
-            "SseStream[Order]",
+            ['text/event-stream'],
+            'application/json',
+            'SseStream[Order]',
             auth=NO_AUTH,
-            operation_name="follow_orders",
+            operation_name='follow_orders',
             metadata=self._follow_orders_operation,
             request_options=options,
         )
@@ -3028,13 +3006,8 @@ class StoreApi(BaseApi):
         tags=["store"],
         summary="Read the audit trail, which needs a bearer token and an API key together",
         deprecated=False,
-        security=[
-            [
-                SecurityRequirement("petStoreBearer", []),
-                SecurityRequirement("apiKeyHeader", []),
-            ]
-        ],
-        extensions={},
+        security=[[SecurityRequirement("petStoreBearer", []), SecurityRequirement("apiKeyHeader", [])]],
+        extensions={  },
     )
 
     @_operation_details(_get_audit_trail_operation)
@@ -3061,7 +3034,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_audit_trail but received none",
+                message='Expected a response body for get_audit_trail but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3071,7 +3044,7 @@ class StoreApi(BaseApi):
     async def get_audit_trail_with_http_info(
         self,
         options: Optional[GetAuditTrailOptions] = None,
-    ) -> "ApiResult[ApiResponse]":
+    ) -> 'ApiResult[ApiResponse]':
         """Read the audit trail, which needs a bearer token and an API key together, with its status code, headers and body.
         Tags: store
         Security: petStoreBearer and apiKeyHeader
@@ -3090,26 +3063,21 @@ class StoreApi(BaseApi):
         options: Optional[GetAuditTrailOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_audit_trail`` and describe its call."""
-        path = "/store/audit"
+        path = '/store/audit'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "ApiResponse",
-            auth=self._requirement_authenticator(
-                (
-                    "petStoreBearer",
-                    "apiKeyHeader",
-                )
-            ),
-            operation_name="get_audit_trail",
+            ['application/json'],
+            'application/json',
+            'ApiResponse',
+            auth=self._requirement_authenticator(("petStoreBearer", "apiKeyHeader",)),
+            operation_name='get_audit_trail',
             metadata=self._get_audit_trail_operation,
             request_options=options,
         )
@@ -3162,7 +3130,7 @@ class StoreApi(BaseApi):
         summary="Echoes a swatch supplied via path, query and header parameters.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_by_swatch_operation)
@@ -3190,7 +3158,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_by_swatch but received none",
+                message='Expected a response body for get_by_swatch but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3201,7 +3169,7 @@ class StoreApi(BaseApi):
         self,
         path_swatch: Swatch,
         options: Optional[GetBySwatchOptions] = None,
-    ) -> "ApiResult[Category]":
+    ) -> 'ApiResult[Category]':
         """Echoes a swatch supplied via path, query and header parameters, with its status code, headers and body.
         Tags: store
         :param path_swatch:  (required)
@@ -3222,63 +3190,28 @@ class StoreApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_by_swatch`` and describe its call."""
         if path_swatch is None:
-            raise ValueError(
-                "Missing the required parameter 'pathSwatch' when calling StoreApi.get_by_swatch"
-            )
+            raise ValueError("Missing the required parameter 'pathSwatch' when calling StoreApi.get_by_swatch")
 
-        path = "/store/by-swatch/{pathSwatch}"
-        path = path.replace(
-            "{" + "pathSwatch" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "pathSwatch", path_swatch, "path", "Swatch", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/by-swatch/{pathSwatch}'
+        path = path.replace('{' + 'pathSwatch' + '}', str(ValueSerializer.serialize_styled('pathSwatch', path_swatch, 'path', 'Swatch', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         if options is not None and options.query_swatch is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "querySwatch",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "querySwatch",
-                            options.query_swatch,
-                            "query",
-                            "Swatch",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('querySwatch', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('querySwatch', options.query_swatch, 'query', 'Swatch', None, 'form', True), False)))
         header_params: Dict[str, str] = {}
         if options is not None and options.preferred_swatch is not None:
-            header_params["Preferred-Swatch"] = str(
-                ValueSerializer.serialize_styled(
-                    "Preferred-Swatch",
-                    options.preferred_swatch,
-                    "header",
-                    "Swatch",
-                    None,
-                    "simple",
-                    False,
-                )
-            )
+            header_params['Preferred-Swatch'] = str(ValueSerializer.serialize_styled('Preferred-Swatch', options.preferred_swatch, 'header', 'Swatch', None, 'simple', False))
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Category",
+            ['application/json'],
+            'application/json',
+            'Category',
             auth=NO_AUTH,
-            operation_name="get_by_swatch",
+            operation_name='get_by_swatch',
             metadata=self._get_by_swatch_operation,
             request_options=options,
         )
@@ -3333,7 +3266,7 @@ class StoreApi(BaseApi):
         summary="Returns a model exercising schema defaults on deserialize.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_defaults_operation)
@@ -3358,7 +3291,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_defaults but received none",
+                message='Expected a response body for get_defaults but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3368,7 +3301,7 @@ class StoreApi(BaseApi):
     async def get_defaults_with_http_info(
         self,
         options: Optional[GetDefaultsOptions] = None,
-    ) -> "ApiResult[Defaults]":
+    ) -> 'ApiResult[Defaults]':
         """Returns a model exercising schema defaults on deserialize, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -3385,21 +3318,21 @@ class StoreApi(BaseApi):
         options: Optional[GetDefaultsOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_defaults`` and describe its call."""
-        path = "/store/defaults"
+        path = '/store/defaults'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Defaults",
+            ['application/json'],
+            'application/json',
+            'Defaults',
             auth=NO_AUTH,
-            operation_name="get_defaults",
+            operation_name='get_defaults',
             metadata=self._get_defaults_operation,
             request_options=options,
         )
@@ -3450,7 +3383,7 @@ class StoreApi(BaseApi):
         summary="Returns a department (mutual-recursion codegen fixture).",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_department_operation)
@@ -3475,7 +3408,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_department but received none",
+                message='Expected a response body for get_department but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3485,7 +3418,7 @@ class StoreApi(BaseApi):
     async def get_department_with_http_info(
         self,
         options: Optional[GetDepartmentOptions] = None,
-    ) -> "ApiResult[Department]":
+    ) -> 'ApiResult[Department]':
         """Returns a department (mutual-recursion codegen fixture), with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -3502,21 +3435,21 @@ class StoreApi(BaseApi):
         options: Optional[GetDepartmentOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_department`` and describe its call."""
-        path = "/store/department"
+        path = '/store/department'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Department",
+            ['application/json'],
+            'application/json',
+            'Department',
             auth=NO_AUTH,
-            operation_name="get_department",
+            operation_name='get_department',
             metadata=self._get_department_operation,
             request_options=options,
         )
@@ -3567,7 +3500,7 @@ class StoreApi(BaseApi):
         summary="Returns categories grouped into an array of string-keyed maps.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_grouped_categories_operation)
@@ -3592,7 +3525,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_grouped_categories but received none",
+                message='Expected a response body for get_grouped_categories but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3602,7 +3535,7 @@ class StoreApi(BaseApi):
     async def get_grouped_categories_with_http_info(
         self,
         options: Optional[GetGroupedCategoriesOptions] = None,
-    ) -> "ApiResult[List[Dict[str, Category]]]":
+    ) -> 'ApiResult[List[Dict[str, Category]]]':
         """Returns categories grouped into an array of string-keyed maps, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -3619,21 +3552,21 @@ class StoreApi(BaseApi):
         options: Optional[GetGroupedCategoriesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_grouped_categories`` and describe its call."""
-        path = "/store/grouped-categories"
+        path = '/store/grouped-categories'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "List[Dict[str, Category]]",
+            ['application/json'],
+            'application/json',
+            'List[Dict[str, Category]]',
             auth=NO_AUTH,
-            operation_name="get_grouped_categories",
+            operation_name='get_grouped_categories',
             metadata=self._get_grouped_categories_operation,
             request_options=options,
         )
@@ -3684,7 +3617,7 @@ class StoreApi(BaseApi):
         summary="Returns pet inventories by status",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_inventory_operation)
@@ -3709,7 +3642,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_inventory but received none",
+                message='Expected a response body for get_inventory but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3719,7 +3652,7 @@ class StoreApi(BaseApi):
     async def get_inventory_with_http_info(
         self,
         options: Optional[GetInventoryOptions] = None,
-    ) -> "ApiResult[Dict[str, Int32]]":
+    ) -> 'ApiResult[Dict[str, Int32]]':
         """Returns pet inventories by status, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -3736,21 +3669,21 @@ class StoreApi(BaseApi):
         options: Optional[GetInventoryOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_inventory`` and describe its call."""
-        path = "/store/inventory"
+        path = '/store/inventory'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Dict[str, Int32]",
+            ['application/json'],
+            'application/json',
+            'Dict[str, Int32]',
             auth=NO_AUTH,
-            operation_name="get_inventory",
+            operation_name='get_inventory',
             metadata=self._get_inventory_operation,
             request_options=options,
         )
@@ -3800,11 +3733,8 @@ class StoreApi(BaseApi):
         tags=["store"],
         summary="Read a ledger entry, whose path parameter is named like a local of the generated method",
         deprecated=False,
-        security=[
-            [SecurityRequirement("petStoreBasic", [])],
-            [SecurityRequirement("petStoreBearer", [])],
-        ],
-        extensions={},
+        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
+        extensions={  },
     )
 
     @_operation_details(_get_ledger_entry_operation)
@@ -3837,7 +3767,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_ledger_entry but received none",
+                message='Expected a response body for get_ledger_entry but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3849,7 +3779,7 @@ class StoreApi(BaseApi):
         account_id: StrictStr,
         path_param: StrictStr,
         options: Optional[GetLedgerEntryOptions] = None,
-    ) -> "ApiResult[ApiResponse]":
+    ) -> 'ApiResult[ApiResponse]':
         """Read a ledger entry, whose path parameter is named like a local of the generated method, with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -3874,65 +3804,31 @@ class StoreApi(BaseApi):
         options: Optional[GetLedgerEntryOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_ledger_entry`` and describe its call."""
-        if account_id is None or account_id == "":
-            raise ValueError(
-                "Missing the required parameter 'accountId' when calling StoreApi.get_ledger_entry"
-            )
+        if account_id is None or account_id == '':
+            raise ValueError("Missing the required parameter 'accountId' when calling StoreApi.get_ledger_entry")
 
-        if path_param is None or path_param == "":
-            raise ValueError(
-                "Missing the required parameter 'path' when calling StoreApi.get_ledger_entry"
-            )
+        if path_param is None or path_param == '':
+            raise ValueError("Missing the required parameter 'path' when calling StoreApi.get_ledger_entry")
 
-        path = "/store/ledgers/{accountId}/{path}"
-        path = path.replace(
-            "{" + "accountId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "accountId", account_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
-        path = path.replace(
-            "{" + "path" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "path", path_param, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/ledgers/{accountId}/{path}'
+        path = path.replace('{' + 'accountId' + '}', str(ValueSerializer.serialize_styled('accountId', account_id, 'path', 'string', None, 'simple', False)))
+        path = path.replace('{' + 'path' + '}', str(ValueSerializer.serialize_styled('path', path_param, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         if options is not None and options.account_id2 is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "accountId",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "accountId",
-                            options.account_id2,
-                            "query",
-                            "string",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('accountId', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('accountId', options.account_id2, 'query', 'string', None, 'form', True), False)))
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "ApiResponse",
+            ['application/json'],
+            'application/json',
+            'ApiResponse',
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name="get_ledger_entry",
+            operation_name='get_ledger_entry',
             metadata=self._get_ledger_entry_operation,
             request_options=options,
         )
@@ -3993,7 +3889,7 @@ class StoreApi(BaseApi):
         summary="Returns a matrix as an array of integer arrays.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_matrix_operation)
@@ -4018,7 +3914,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_matrix but received none",
+                message='Expected a response body for get_matrix but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4028,7 +3924,7 @@ class StoreApi(BaseApi):
     async def get_matrix_with_http_info(
         self,
         options: Optional[GetMatrixOptions] = None,
-    ) -> "ApiResult[List[List[Int32]]]":
+    ) -> 'ApiResult[List[List[Int32]]]':
         """Returns a matrix as an array of integer arrays, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -4045,21 +3941,21 @@ class StoreApi(BaseApi):
         options: Optional[GetMatrixOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_matrix`` and describe its call."""
-        path = "/store/matrix"
+        path = '/store/matrix'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "List[List[Int32]]",
+            ['application/json'],
+            'application/json',
+            'List[List[Int32]]',
             auth=NO_AUTH,
-            operation_name="get_matrix",
+            operation_name='get_matrix',
             metadata=self._get_matrix_operation,
             request_options=options,
         )
@@ -4110,21 +4006,21 @@ class StoreApi(BaseApi):
         summary="Reads a memo from the server its path declares",
         deprecated=False,
         security=[],
-        extensions={"x-audience": '"internal-tools"'},
+        extensions={ "x-audience": "\"internal-tools\"" },
     )
 
     @_operation_details(_get_memo_operation)
     async def get_memo(
         self,
         memo_id: StrictStr,
-        server: Optional["GetMemoServer"] = None,
+        server: Optional['GetMemoServer'] = None,
         options: Optional[GetMemoOptions] = None,
     ) -> Memo:
         """Reads a memo from the server its path declares
         Tags: store
         :param memo_id: The memo to address (required)
         # Example
-        #
+        # 
         # >>> m1
         :param server: The server to send the request to, or None for the default.
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -4151,7 +4047,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_memo but received none",
+                message='Expected a response body for get_memo but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4161,9 +4057,9 @@ class StoreApi(BaseApi):
     async def get_memo_with_http_info(
         self,
         memo_id: StrictStr,
-        server: Optional["GetMemoServer"] = None,
+        server: Optional['GetMemoServer'] = None,
         options: Optional[GetMemoOptions] = None,
-    ) -> "ApiResult[Memo]":
+    ) -> 'ApiResult[Memo]':
         """Reads a memo from the server its path declares, with its status code, headers and body.
         Tags: store
         :param memo_id: The memo to address (required)
@@ -4184,27 +4080,18 @@ class StoreApi(BaseApi):
     def _get_memo_call(
         self,
         memo_id: StrictStr,
-        server: Optional["GetMemoServer"] = None,
+        server: Optional['GetMemoServer'] = None,
         options: Optional[GetMemoOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_memo`` and describe its call."""
-        if memo_id is None or memo_id == "":
-            raise ValueError(
-                "Missing the required parameter 'memoId' when calling StoreApi.get_memo"
-            )
+        if memo_id is None or memo_id == '':
+            raise ValueError("Missing the required parameter 'memoId' when calling StoreApi.get_memo")
 
-        path = "/store/memos/{memoId}"
-        path = path.replace(
-            "{" + "memoId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "memoId", memo_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/memos/{memoId}'
+        path = path.replace('{' + 'memoId' + '}', str(ValueSerializer.serialize_styled('memoId', memo_id, 'path', 'string', None, 'simple', False)))
         if server is not None:
             _server_url = server.get_url()
-            if _server_url.startswith("http://") or _server_url.startswith("https://"):
+            if _server_url.startswith('http://') or _server_url.startswith('https://'):
                 path = _server_url + path
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
@@ -4212,23 +4099,21 @@ class StoreApi(BaseApi):
         from .. import errors as _errors
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Memo",
+            ['application/json'],
+            'application/json',
+            'Memo',
             auth=NO_AUTH,
-            operation_name="get_memo",
+            operation_name='get_memo',
             metadata=self._get_memo_operation,
             request_options=options,
             error_schemas={
-                "404": _errors.ApiException._described_factory(
-                    "The memo does not exist"
-                ),
-                "5XX": _errors.ApiException._described_factory("The server failed"),
+                '404': _errors.ApiException._described_factory('The memo does not exist'),
+                '5XX': _errors.ApiException._described_factory('The server failed'),
             },
         )
 
@@ -4236,7 +4121,7 @@ class StoreApi(BaseApi):
     async def get_memo_as_request(
         self,
         memo_id: StrictStr,
-        server: Optional["GetMemoServer"] = None,
+        server: Optional['GetMemoServer'] = None,
         options: Optional[GetMemoOptions] = None,
     ) -> BuiltRequest:
         """Build the request of ``get_memo`` and return it without sending it.
@@ -4259,7 +4144,7 @@ class StoreApi(BaseApi):
     async def get_memo_with_streaming_response(
         self,
         memo_id: StrictStr,
-        server: Optional["GetMemoServer"] = None,
+        server: Optional['GetMemoServer'] = None,
         options: Optional[GetMemoOptions] = None,
     ) -> ByteStream:
         """Perform the ``get_memo`` operation and return once the response headers arrive.
@@ -4286,7 +4171,7 @@ class StoreApi(BaseApi):
         summary="Reads one exact decimal as the whole response body.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_native_amount_operation)
@@ -4311,7 +4196,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_native_amount but received none",
+                message='Expected a response body for get_native_amount but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4321,7 +4206,7 @@ class StoreApi(BaseApi):
     async def get_native_amount_with_http_info(
         self,
         options: Optional[GetNativeAmountOptions] = None,
-    ) -> "ApiResult[JsonNumber]":
+    ) -> 'ApiResult[JsonNumber]':
         """Reads one exact decimal as the whole response body, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -4338,21 +4223,21 @@ class StoreApi(BaseApi):
         options: Optional[GetNativeAmountOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_native_amount`` and describe its call."""
-        path = "/store/native-values/amount"
+        path = '/store/native-values/amount'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "JsonNumber",
+            ['application/json'],
+            'application/json',
+            'JsonNumber',
             auth=NO_AUTH,
-            operation_name="get_native_amount",
+            operation_name='get_native_amount',
             metadata=self._get_native_amount_operation,
             request_options=options,
         )
@@ -4403,7 +4288,7 @@ class StoreApi(BaseApi):
         summary="Reads values of the formats the SDKs type natively.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_native_values_operation)
@@ -4428,7 +4313,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_native_values but received none",
+                message='Expected a response body for get_native_values but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4438,7 +4323,7 @@ class StoreApi(BaseApi):
     async def get_native_values_with_http_info(
         self,
         options: Optional[GetNativeValuesOptions] = None,
-    ) -> "ApiResult[NativeValues]":
+    ) -> 'ApiResult[NativeValues]':
         """Reads values of the formats the SDKs type natively, with its status code, headers and body.
         Tags: store
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -4455,117 +4340,33 @@ class StoreApi(BaseApi):
         options: Optional[GetNativeValuesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_native_values`` and describe its call."""
-        path = "/store/native-values"
+        path = '/store/native-values'
         query_params: Dict[str, Any] = {}
         if options is not None and options.address4 is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "address4",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "address4",
-                            options.address4,
-                            "query",
-                            "string",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('address4', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('address4', options.address4, 'query', 'string', None, 'form', True), False)))
         if options is not None and options.delay is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "delay",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "delay",
-                            options.delay,
-                            "query",
-                            "string",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('delay', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('delay', options.delay, 'query', 'string', None, 'form', True), False)))
         if options is not None and options.amount is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "amount",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "amount",
-                            options.amount,
-                            "query",
-                            "number",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('amount', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('amount', options.amount, 'query', 'number', None, 'form', True), False)))
         if options is not None and options.wait is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "wait",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "wait", options.wait, "query", "boolean", None, "form", True
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('wait', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('wait', options.wait, 'query', 'boolean', None, 'form', True), False)))
         if options is not None and options.to_string is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "toString",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "toString",
-                            options.to_string,
-                            "query",
-                            "boolean",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('toString', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('toString', options.to_string, 'query', 'boolean', None, 'form', True), False)))
         header_params: Dict[str, str] = {}
         if options is not None and options.x_address6 is not None:
-            header_params["X-Address6"] = str(
-                ValueSerializer.serialize_styled(
-                    "X-Address6",
-                    options.x_address6,
-                    "header",
-                    "string",
-                    None,
-                    "simple",
-                    False,
-                )
-            )
+            header_params['X-Address6'] = str(ValueSerializer.serialize_styled('X-Address6', options.x_address6, 'header', 'string', None, 'simple', False))
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "NativeValues",
+            ['application/json'],
+            'application/json',
+            'NativeValues',
             auth=NO_AUTH,
-            operation_name="get_native_values",
+            operation_name='get_native_values',
             metadata=self._get_native_values_operation,
             request_options=options,
         )
@@ -4615,11 +4416,8 @@ class StoreApi(BaseApi):
         tags=["store"],
         summary="Find purchase order by ID",
         deprecated=False,
-        security=[
-            [SecurityRequirement("petStoreBasic", [])],
-            [SecurityRequirement("petStoreBearer", [])],
-        ],
-        extensions={},
+        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
+        extensions={  },
     )
 
     @_operation_details(_get_order_by_id_operation)
@@ -4650,7 +4448,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_order_by_id but received none",
+                message='Expected a response body for get_order_by_id but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4661,7 +4459,7 @@ class StoreApi(BaseApi):
         self,
         order_id: Int64,
         options: Optional[GetOrderByIdOptions] = None,
-    ) -> "ApiResult[Order]":
+    ) -> 'ApiResult[Order]':
         """Find purchase order by ID, with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -4685,40 +4483,31 @@ class StoreApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_order_by_id`` and describe its call."""
         if order_id is None:
-            raise ValueError(
-                "Missing the required parameter 'orderId' when calling StoreApi.get_order_by_id"
-            )
+            raise ValueError("Missing the required parameter 'orderId' when calling StoreApi.get_order_by_id")
 
-        path = "/store/order/{orderId}"
-        path = path.replace(
-            "{" + "orderId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "orderId", order_id, "path", "integer", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/order/{orderId}'
+        path = path.replace('{' + 'orderId' + '}', str(ValueSerializer.serialize_styled('orderId', order_id, 'path', 'integer', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Order",
+            ['application/json'],
+            'application/json',
+            'Order',
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name="get_order_by_id",
+            operation_name='get_order_by_id',
             metadata=self._get_order_by_id_operation,
             request_options=options,
             error_schemas={
-                "400": _errors.ApiException._described_factory("Invalid ID supplied"),
-                "404": _errors.ApiException._described_factory("Order not found"),
+                '400': _errors.ApiException._described_factory('Invalid ID supplied'),
+                '404': _errors.ApiException._described_factory('Order not found'),
             },
         )
 
@@ -4774,7 +4563,7 @@ class StoreApi(BaseApi):
         summary="Find purchase order by tracking id",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_order_by_tracking_id_operation)
@@ -4802,7 +4591,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_order_by_tracking_id but received none",
+                message='Expected a response body for get_order_by_tracking_id but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4813,7 +4602,7 @@ class StoreApi(BaseApi):
         self,
         tracking_id: uuid.UUID,
         options: GetOrderByTrackingIdOptions,
-    ) -> "ApiResult[Order]":
+    ) -> 'ApiResult[Order]':
         """Find purchase order by tracking id, with its status code, headers and body.
         Tags: store
         :param tracking_id:  (required)
@@ -4833,80 +4622,35 @@ class StoreApi(BaseApi):
         options: GetOrderByTrackingIdOptions,
     ) -> _ApiCall:
         """Check the arguments of ``get_order_by_tracking_id`` and describe its call."""
-        if tracking_id is None or tracking_id == "":
-            raise ValueError(
-                "Missing the required parameter 'trackingId' when calling StoreApi.get_order_by_tracking_id"
-            )
+        if tracking_id is None or tracking_id == '':
+            raise ValueError("Missing the required parameter 'trackingId' when calling StoreApi.get_order_by_tracking_id")
 
-        if options is None or options.session_id is None or options.session_id == "":
-            raise ValueError(
-                "Missing the required parameter 'sessionId' when calling StoreApi.get_order_by_tracking_id"
-            )
+        if options is None or options.session_id is None or options.session_id == '':
+            raise ValueError("Missing the required parameter 'sessionId' when calling StoreApi.get_order_by_tracking_id")
 
         if options is None or options.since is None:
-            raise ValueError(
-                "Missing the required parameter 'since' when calling StoreApi.get_order_by_tracking_id"
-            )
+            raise ValueError("Missing the required parameter 'since' when calling StoreApi.get_order_by_tracking_id")
 
-        path = "/store/order/by-tracking/{trackingId}"
-        path = path.replace(
-            "{" + "trackingId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "trackingId", tracking_id, "path", "uuid", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/order/by-tracking/{trackingId}'
+        path = path.replace('{' + 'trackingId' + '}', str(ValueSerializer.serialize_styled('trackingId', tracking_id, 'path', 'uuid', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         if options is not None and options.session_id is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "sessionId",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "sessionId",
-                            options.session_id,
-                            "query",
-                            "uuid",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('sessionId', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('sessionId', options.session_id, 'query', 'uuid', None, 'form', True), False)))
         if options is not None and options.since is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "since",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "since",
-                            options.since,
-                            "query",
-                            "string",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('since', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('since', options.since, 'query', 'string', None, 'form', True), False)))
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Order",
+            ['application/json'],
+            'application/json',
+            'Order',
             auth=NO_AUTH,
-            operation_name="get_order_by_tracking_id",
+            operation_name='get_order_by_tracking_id',
             metadata=self._get_order_by_tracking_id_operation,
             request_options=options,
         )
@@ -4961,7 +4705,7 @@ class StoreApi(BaseApi):
         summary="Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_stock_item_operation)
@@ -4986,7 +4730,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_stock_item but received none",
+                message='Expected a response body for get_stock_item but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4996,7 +4740,7 @@ class StoreApi(BaseApi):
     async def get_stock_item_with_http_info(
         self,
         options: Optional[GetStockItemOptions] = None,
-    ) -> "ApiResult[StockItem]":
+    ) -> 'ApiResult[StockItem]':
         """Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields, with its status code, headers and body.
         Tags: store
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5013,33 +4757,23 @@ class StoreApi(BaseApi):
         options: Optional[GetStockItemOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_stock_item`` and describe its call."""
-        path = "/store/stock-item"
+        path = '/store/stock-item'
         query_params: Dict[str, Any] = {}
         if options is not None and options.as_of is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "asOf",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "asOf", options.as_of, "query", "string", None, "form", True
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('asOf', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('asOf', options.as_of, 'query', 'string', None, 'form', True), False)))
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "StockItem",
+            ['application/json'],
+            'application/json',
+            'StockItem',
             auth=NO_AUTH,
-            operation_name="get_stock_item",
+            operation_name='get_stock_item',
             metadata=self._get_stock_item_operation,
             request_options=options,
         )
@@ -5090,7 +4824,7 @@ class StoreApi(BaseApi):
         summary="Returns a bare enum (value-type response codegen fixture).",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_swatch_operation)
@@ -5115,7 +4849,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_swatch but received none",
+                message='Expected a response body for get_swatch but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5125,7 +4859,7 @@ class StoreApi(BaseApi):
     async def get_swatch_with_http_info(
         self,
         options: Optional[GetSwatchOptions] = None,
-    ) -> "ApiResult[Swatch]":
+    ) -> 'ApiResult[Swatch]':
         """Returns a bare enum (value-type response codegen fixture), with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5142,21 +4876,21 @@ class StoreApi(BaseApi):
         options: Optional[GetSwatchOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_swatch`` and describe its call."""
-        path = "/store/swatch"
+        path = '/store/swatch'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Swatch",
+            ['application/json'],
+            'application/json',
+            'Swatch',
             auth=NO_AUTH,
-            operation_name="get_swatch",
+            operation_name='get_swatch',
             metadata=self._get_swatch_operation,
             request_options=options,
         )
@@ -5207,7 +4941,7 @@ class StoreApi(BaseApi):
         summary="Returns swatches grouped as an array of string-keyed enum maps.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_swatch_groups_operation)
@@ -5232,7 +4966,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_swatch_groups but received none",
+                message='Expected a response body for get_swatch_groups but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5242,7 +4976,7 @@ class StoreApi(BaseApi):
     async def get_swatch_groups_with_http_info(
         self,
         options: Optional[GetSwatchGroupsOptions] = None,
-    ) -> "ApiResult[List[Dict[str, Swatch]]]":
+    ) -> 'ApiResult[List[Dict[str, Swatch]]]':
         """Returns swatches grouped as an array of string-keyed enum maps, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5259,21 +4993,21 @@ class StoreApi(BaseApi):
         options: Optional[GetSwatchGroupsOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_swatch_groups`` and describe its call."""
-        path = "/store/swatch-groups"
+        path = '/store/swatch-groups'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "List[Dict[str, Swatch]]",
+            ['application/json'],
+            'application/json',
+            'List[Dict[str, Swatch]]',
             auth=NO_AUTH,
-            operation_name="get_swatch_groups",
+            operation_name='get_swatch_groups',
             metadata=self._get_swatch_groups_operation,
             request_options=options,
         )
@@ -5324,7 +5058,7 @@ class StoreApi(BaseApi):
         summary="Returns timestamps grouped as an array of string-keyed maps.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_timestamp_groups_operation)
@@ -5349,7 +5083,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_timestamp_groups but received none",
+                message='Expected a response body for get_timestamp_groups but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5359,7 +5093,7 @@ class StoreApi(BaseApi):
     async def get_timestamp_groups_with_http_info(
         self,
         options: Optional[GetTimestampGroupsOptions] = None,
-    ) -> "ApiResult[List[Dict[str, AwareDatetime]]]":
+    ) -> 'ApiResult[List[Dict[str, AwareDatetime]]]':
         """Returns timestamps grouped as an array of string-keyed maps, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5376,21 +5110,21 @@ class StoreApi(BaseApi):
         options: Optional[GetTimestampGroupsOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_timestamp_groups`` and describe its call."""
-        path = "/store/timestamp-groups"
+        path = '/store/timestamp-groups'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "List[Dict[str, AwareDatetime]]",
+            ['application/json'],
+            'application/json',
+            'List[Dict[str, AwareDatetime]]',
             auth=NO_AUTH,
-            operation_name="get_timestamp_groups",
+            operation_name='get_timestamp_groups',
             metadata=self._get_timestamp_groups_operation,
             request_options=options,
         )
@@ -5441,7 +5175,7 @@ class StoreApi(BaseApi):
         summary="Returns a self-referential tree (recursive-type codegen fixture)",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_tree_operation)
@@ -5466,7 +5200,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_tree but received none",
+                message='Expected a response body for get_tree but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5476,7 +5210,7 @@ class StoreApi(BaseApi):
     async def get_tree_with_http_info(
         self,
         options: Optional[GetTreeOptions] = None,
-    ) -> "ApiResult[TreeNode]":
+    ) -> 'ApiResult[TreeNode]':
         """Returns a self-referential tree (recursive-type codegen fixture), with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5493,21 +5227,21 @@ class StoreApi(BaseApi):
         options: Optional[GetTreeOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_tree`` and describe its call."""
-        path = "/store/tree"
+        path = '/store/tree'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "TreeNode",
+            ['application/json'],
+            'application/json',
+            'TreeNode',
             auth=NO_AUTH,
-            operation_name="get_tree",
+            operation_name='get_tree',
             metadata=self._get_tree_operation,
             request_options=options,
         )
@@ -5558,7 +5292,7 @@ class StoreApi(BaseApi):
         summary="Reads a workspace",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_workspace_operation)
@@ -5589,7 +5323,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_workspace but received none",
+                message='Expected a response body for get_workspace but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5600,7 +5334,7 @@ class StoreApi(BaseApi):
         self,
         quote: StrictStr,
         options: GetWorkspaceOptions,
-    ) -> "ApiResult[Workspace]":
+    ) -> 'ApiResult[Workspace]':
         """Reads a workspace, with its status code, headers and body.
         Tags: store
         :param quote:  (required)
@@ -5620,47 +5354,32 @@ class StoreApi(BaseApi):
         options: GetWorkspaceOptions,
     ) -> _ApiCall:
         """Check the arguments of ``get_workspace`` and describe its call."""
-        if quote is None or quote == "":
-            raise ValueError(
-                "Missing the required parameter 'quote' when calling StoreApi.get_workspace"
-            )
+        if quote is None or quote == '':
+            raise ValueError("Missing the required parameter 'quote' when calling StoreApi.get_workspace")
 
         if options is None or options.window is None:
-            raise ValueError(
-                "Missing the required parameter 'window' when calling StoreApi.get_workspace"
-            )
+            raise ValueError("Missing the required parameter 'window' when calling StoreApi.get_workspace")
 
-        path = "/store/workspaces/{quote}"
-        path = path.replace(
-            "{" + "quote" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "quote", quote, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/workspaces/{quote}'
+        path = path.replace('{' + 'quote' + '}', str(ValueSerializer.serialize_styled('quote', quote, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         if options is not None and options.window is not None:
-            query_params.update(
-                ValueSerializer.serialize_deep_object("window", options.window)
-            )
+            query_params.update(ValueSerializer.serialize_deep_object('window', options.window))
         if options is not None and options.expand is not None:
-            query_params.update(
-                ValueSerializer.serialize_deep_object("expand", options.expand)
-            )
+            query_params.update(ValueSerializer.serialize_deep_object('expand', options.expand))
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Workspace",
+            ['application/json'],
+            'application/json',
+            'Workspace',
             auth=NO_AUTH,
-            operation_name="get_workspace",
+            operation_name='get_workspace',
             metadata=self._get_workspace_operation,
             request_options=options,
         )
@@ -5715,7 +5434,7 @@ class StoreApi(BaseApi):
         summary="Checks that a memo exists with a HEAD request",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_head_memo_operation)
@@ -5729,7 +5448,7 @@ class StoreApi(BaseApi):
         Revisions of one memo, read and changed with the less common HTTP methods.
         :param memo_id: The memo whose revisions are read or changed (required)
         # Example
-        #
+        # 
         # >>> m1
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
@@ -5746,7 +5465,7 @@ class StoreApi(BaseApi):
         self,
         memo_id: StrictStr,
         options: Optional[HeadMemoOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """Checks that a memo exists with a HEAD request, with its status code, headers and body.
         Tags: store
         Revisions of one memo, read and changed with the less common HTTP methods.
@@ -5767,34 +5486,25 @@ class StoreApi(BaseApi):
         options: Optional[HeadMemoOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``head_memo`` and describe its call."""
-        if memo_id is None or memo_id == "":
-            raise ValueError(
-                "Missing the required parameter 'memoId' when calling StoreApi.head_memo"
-            )
+        if memo_id is None or memo_id == '':
+            raise ValueError("Missing the required parameter 'memoId' when calling StoreApi.head_memo")
 
-        path = "/store/memos/{memoId}/revisions"
-        path = path.replace(
-            "{" + "memoId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "memoId", memo_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/memos/{memoId}/revisions'
+        path = path.replace('{' + 'memoId' + '}', str(ValueSerializer.serialize_styled('memoId', memo_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "HEAD",
+            'HEAD',
             path,
             query_params,
             header_params,
             body,
             [],
-            "application/json",
+            'application/json',
             None,
             auth=NO_AUTH,
-            operation_name="head_memo",
+            operation_name='head_memo',
             metadata=self._head_memo_operation,
             request_options=options,
         )
@@ -5828,7 +5538,7 @@ class StoreApi(BaseApi):
         summary="Reads a list of exact decimals as the whole response body.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_list_native_amounts_operation)
@@ -5853,7 +5563,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for list_native_amounts but received none",
+                message='Expected a response body for list_native_amounts but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5863,7 +5573,7 @@ class StoreApi(BaseApi):
     async def list_native_amounts_with_http_info(
         self,
         options: Optional[ListNativeAmountsOptions] = None,
-    ) -> "ApiResult[List[JsonNumber]]":
+    ) -> 'ApiResult[List[JsonNumber]]':
         """Reads a list of exact decimals as the whole response body, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5880,21 +5590,21 @@ class StoreApi(BaseApi):
         options: Optional[ListNativeAmountsOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_native_amounts`` and describe its call."""
-        path = "/store/native-values/amounts"
+        path = '/store/native-values/amounts'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "List[JsonNumber]",
+            ['application/json'],
+            'application/json',
+            'List[JsonNumber]',
             auth=NO_AUTH,
-            operation_name="list_native_amounts",
+            operation_name='list_native_amounts',
             metadata=self._list_native_amounts_operation,
             request_options=options,
         )
@@ -5945,7 +5655,7 @@ class StoreApi(BaseApi):
         summary="Looks an account up by a password-formatted query and header value",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_lookup_account_operation)
@@ -5970,7 +5680,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for lookup_account but received none",
+                message='Expected a response body for lookup_account but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5980,7 +5690,7 @@ class StoreApi(BaseApi):
     async def lookup_account_with_http_info(
         self,
         options: LookupAccountOptions,
-    ) -> "ApiResult[Account]":
+    ) -> 'ApiResult[Account]':
         """Looks an account up by a password-formatted query and header value, with its status code, headers and body.
         Tags: store
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5997,56 +5707,28 @@ class StoreApi(BaseApi):
         options: LookupAccountOptions,
     ) -> _ApiCall:
         """Check the arguments of ``lookup_account`` and describe its call."""
-        if options is None or options.passphrase is None or options.passphrase == "":
-            raise ValueError(
-                "Missing the required parameter 'passphrase' when calling StoreApi.lookup_account"
-            )
+        if options is None or options.passphrase is None or options.passphrase == '':
+            raise ValueError("Missing the required parameter 'passphrase' when calling StoreApi.lookup_account")
 
-        path = "/store/account/lookup"
+        path = '/store/account/lookup'
         query_params: Dict[str, Any] = {}
         if options is not None and options.passphrase is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "passphrase",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "passphrase",
-                            options.passphrase,
-                            "query",
-                            "string",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('passphrase', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('passphrase', options.passphrase, 'query', 'string', None, 'form', True), False)))
         header_params: Dict[str, str] = {}
         if options is not None and options.x_account_pin is not None:
-            header_params["X-Account-Pin"] = str(
-                ValueSerializer.serialize_styled(
-                    "X-Account-Pin",
-                    options.x_account_pin,
-                    "header",
-                    "string",
-                    None,
-                    "simple",
-                    False,
-                )
-            )
+            header_params['X-Account-Pin'] = str(ValueSerializer.serialize_styled('X-Account-Pin', options.x_account_pin, 'header', 'string', None, 'simple', False))
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Account",
+            ['application/json'],
+            'application/json',
+            'Account',
             auth=NO_AUTH,
-            operation_name="lookup_account",
+            operation_name='lookup_account',
             metadata=self._lookup_account_operation,
             request_options=options,
         )
@@ -6097,7 +5779,7 @@ class StoreApi(BaseApi):
         summary="Lists the methods a memo accepts with an OPTIONS request",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_options_memo_operation)
@@ -6111,7 +5793,7 @@ class StoreApi(BaseApi):
         Revisions of one memo, read and changed with the less common HTTP methods.
         :param memo_id: The memo whose revisions are read or changed (required)
         # Example
-        #
+        # 
         # >>> m1
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
@@ -6128,7 +5810,7 @@ class StoreApi(BaseApi):
         self,
         memo_id: StrictStr,
         options: Optional[OptionsMemoOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """Lists the methods a memo accepts with an OPTIONS request, with its status code, headers and body.
         Tags: store
         Revisions of one memo, read and changed with the less common HTTP methods.
@@ -6149,34 +5831,25 @@ class StoreApi(BaseApi):
         options: Optional[OptionsMemoOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``options_memo`` and describe its call."""
-        if memo_id is None or memo_id == "":
-            raise ValueError(
-                "Missing the required parameter 'memoId' when calling StoreApi.options_memo"
-            )
+        if memo_id is None or memo_id == '':
+            raise ValueError("Missing the required parameter 'memoId' when calling StoreApi.options_memo")
 
-        path = "/store/memos/{memoId}/revisions"
-        path = path.replace(
-            "{" + "memoId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "memoId", memo_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/memos/{memoId}/revisions'
+        path = path.replace('{' + 'memoId' + '}', str(ValueSerializer.serialize_styled('memoId', memo_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "OPTIONS",
+            'OPTIONS',
             path,
             query_params,
             header_params,
             body,
             [],
-            "application/json",
+            'application/json',
             None,
             auth=NO_AUTH,
-            operation_name="options_memo",
+            operation_name='options_memo',
             metadata=self._options_memo_operation,
             request_options=options,
         )
@@ -6210,7 +5883,7 @@ class StoreApi(BaseApi):
         summary="Changes a memo with a PATCH request",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_patch_memo_operation)
@@ -6225,7 +5898,7 @@ class StoreApi(BaseApi):
         Revisions of one memo, read and changed with the less common HTTP methods.
         :param memo_id: The memo whose revisions are read or changed (required)
         # Example
-        #
+        # 
         # >>> m1
         :param memo: The fields of the memo to change (required)
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -6254,7 +5927,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for patch_memo but received none",
+                message='Expected a response body for patch_memo but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6266,7 +5939,7 @@ class StoreApi(BaseApi):
         memo_id: StrictStr,
         memo: Union[Memo, MemoDict],
         options: Optional[PatchMemoOptions] = None,
-    ) -> "ApiResult[Memo]":
+    ) -> 'ApiResult[Memo]':
         """Changes a memo with a PATCH request, with its status code, headers and body.
         Tags: store
         Revisions of one memo, read and changed with the less common HTTP methods.
@@ -6290,40 +5963,29 @@ class StoreApi(BaseApi):
         options: Optional[PatchMemoOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``patch_memo`` and describe its call."""
-        if memo_id is None or memo_id == "":
-            raise ValueError(
-                "Missing the required parameter 'memoId' when calling StoreApi.patch_memo"
-            )
+        if memo_id is None or memo_id == '':
+            raise ValueError("Missing the required parameter 'memoId' when calling StoreApi.patch_memo")
 
         if memo is None:
-            raise ValueError(
-                "Missing the required parameter 'memo' when calling StoreApi.patch_memo"
-            )
+            raise ValueError("Missing the required parameter 'memo' when calling StoreApi.patch_memo")
 
         memo = as_model(Memo, memo)
-        path = "/store/memos/{memoId}/revisions"
-        path = path.replace(
-            "{" + "memoId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "memoId", memo_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/memos/{memoId}/revisions'
+        path = path.replace('{' + 'memoId' + '}', str(ValueSerializer.serialize_styled('memoId', memo_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = memo
         return _ApiCall(
-            "PATCH",
+            'PATCH',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Memo",
+            ['application/json'],
+            'application/json',
+            'Memo',
             auth=NO_AUTH,
-            operation_name="patch_memo",
+            operation_name='patch_memo',
             metadata=self._patch_memo_operation,
             request_options=options,
         )
@@ -6381,11 +6043,8 @@ class StoreApi(BaseApi):
         tags=["store"],
         summary="Place an order for a pet",
         deprecated=False,
-        security=[
-            [SecurityRequirement("petStoreBasic", [])],
-            [SecurityRequirement("petStoreBearer", [])],
-        ],
-        extensions={},
+        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
+        extensions={  },
     )
 
     @_operation_details(_place_order_operation)
@@ -6415,7 +6074,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for place_order but received none",
+                message='Expected a response body for place_order but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6426,7 +6085,7 @@ class StoreApi(BaseApi):
         self,
         order: Optional[Union[Order, OrderDict]] = None,
         options: Optional[PlaceOrderOptions] = None,
-    ) -> "ApiResult[Order]":
+    ) -> 'ApiResult[Order]':
         """Place an order for a pet, with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -6449,27 +6108,27 @@ class StoreApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``place_order`` and describe its call."""
         order = as_model(Order, order)
-        path = "/store/order"
+        path = '/store/order'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = order
         from .. import errors as _errors
 
         return _ApiCall(
-            "POST",
+            'POST',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Order",
+            ['application/json'],
+            'application/json',
+            'Order',
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name="place_order",
+            operation_name='place_order',
             metadata=self._place_order_operation,
             request_options=options,
             error_schemas={
-                "400": _errors.ApiException._described_factory("Invalid Order"),
+                '400': _errors.ApiException._described_factory('Invalid Order'),
             },
         )
 
@@ -6525,7 +6184,7 @@ class StoreApi(BaseApi):
         summary="Plan the shelves",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_plan_shelves_operation)
@@ -6550,7 +6209,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for plan_shelves but received none",
+                message='Expected a response body for plan_shelves but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6560,7 +6219,7 @@ class StoreApi(BaseApi):
     async def plan_shelves_with_http_info(
         self,
         options: PlanShelvesOptions,
-    ) -> "ApiResult[File2]":
+    ) -> 'ApiResult[File2]':
         """Plan the shelves, with its status code, headers and body.
         Tags: store
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -6578,31 +6237,27 @@ class StoreApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``plan_shelves`` and describe its call."""
         if options is None or options.slots is None:
-            raise ValueError(
-                "Missing the required parameter 'slots' when calling StoreApi.plan_shelves"
-            )
+            raise ValueError("Missing the required parameter 'slots' when calling StoreApi.plan_shelves")
 
-        path = "/store/shelf-plan"
+        path = '/store/shelf-plan'
         query_params: Dict[str, Any] = {}
         if options is not None and options.labels is not None:
-            query_params["labels"] = ValueSerializer.encode_content(
-                "labels", self._object_serializer.serialize(options.labels), "query"
-            )
+            query_params['labels'] = ValueSerializer.encode_content('labels', self._object_serializer.serialize(options.labels), 'query')
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None:
-            body["slots"] = options.slots
+            body['slots'] = options.slots
         return _ApiCall(
-            "POST",
+            'POST',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/x-www-form-urlencoded",
-            "File2",
+            ['application/json'],
+            'application/x-www-form-urlencoded',
+            'File2',
             auth=NO_AUTH,
-            operation_name="plan_shelves",
+            operation_name='plan_shelves',
             metadata=self._plan_shelves_operation,
             request_options=options,
         )
@@ -6653,7 +6308,7 @@ class StoreApi(BaseApi):
         summary="Reserve stock, answering with the existing or a new reservation",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_reserve_stock_operation)
@@ -6680,7 +6335,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for reserve_stock but received none",
+                message='Expected a response body for reserve_stock but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6690,7 +6345,7 @@ class StoreApi(BaseApi):
     async def reserve_stock_with_http_info(
         self,
         options: Optional[ReserveStockOptions] = None,
-    ) -> "ApiResult[ReserveStockResponse]":
+    ) -> 'ApiResult[ReserveStockResponse]':
         """Reserve stock, answering with the existing or a new reservation, with its status code, headers and body.
         Tags: store
         Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for a newly created one; the two success bodies have different schemas.
@@ -6709,41 +6364,36 @@ class StoreApi(BaseApi):
         options: Optional[ReserveStockOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``reserve_stock`` and describe its call."""
-        path = "/store/reservation"
+        path = '/store/reservation'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
-
         def decode_success(status_code: int, body: str) -> Any:
             """Decode the body by the status code the server answered with."""
             if status_code == 200:
-                return ReserveStockResponse(
-                    self._object_serializer.deserialize(body, "Reservation")
-                )
+                return ReserveStockResponse(self._object_serializer.deserialize(body, 'Reservation'))
             if status_code == 201:
-                return ReserveStockResponse(
-                    self._object_serializer.deserialize(body, "ReservationReceipt")
-                )
-            return self._object_serializer.deserialize(body, "ReserveStockResponse")
+                return ReserveStockResponse(self._object_serializer.deserialize(body, 'ReservationReceipt'))
+            return self._object_serializer.deserialize(body, 'ReserveStockResponse')
 
         from .. import errors as _errors
 
         return _ApiCall(
-            "POST",
+            'POST',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "ReserveStockResponse",
+            ['application/json'],
+            'application/json',
+            'ReserveStockResponse',
             auth=NO_AUTH,
-            operation_name="reserve_stock",
+            operation_name='reserve_stock',
             metadata=self._reserve_stock_operation,
             request_options=options,
             decode_success=decode_success,
             error_schemas={
-                "400": _errors.ApiException._described_factory("Invalid reservation"),
+                '400': _errors.ApiException._described_factory('Invalid reservation'),
             },
         )
 
@@ -6793,7 +6443,7 @@ class StoreApi(BaseApi):
         summary="Searches the store; exercises content-encoded, Set and time-of-day parameters.",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_search_store_operation)
@@ -6818,7 +6468,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for search_store but received none",
+                message='Expected a response body for search_store but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6828,7 +6478,7 @@ class StoreApi(BaseApi):
     async def search_store_with_http_info(
         self,
         options: Optional[SearchStoreOptions] = None,
-    ) -> "ApiResult[List[Order]]":
+    ) -> 'ApiResult[List[Order]]':
         """Searches the store; exercises content-encoded, Set and time-of-day parameters, with its status code, headers and body.
         Tags: store
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -6845,61 +6495,29 @@ class StoreApi(BaseApi):
         options: Optional[SearchStoreOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``search_store`` and describe its call."""
-        path = "/store/search"
+        path = '/store/search'
         query_params: Dict[str, Any] = {}
         if options is not None and options.q is not None:
-            query_params["q"] = ValueSerializer.encode_content(
-                "q", self._object_serializer.serialize(options.q), "query"
-            )
+            query_params['q'] = ValueSerializer.encode_content('q', self._object_serializer.serialize(options.q), 'query')
         if options is not None and options.labels is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "labels",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "labels",
-                            options.labels,
-                            "query",
-                            "array",
-                            "multi",
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('labels', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('labels', options.labels, 'query', 'array', 'multi', 'form', True), False)))
         if options is not None and options.at is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "at",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "at", options.at, "query", "time", None, "form", True
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('at', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('at', options.at, 'query', 'time', None, 'form', True), False)))
         header_params: Dict[str, str] = {}
         if options is not None and options.x_filter is not None:
-            header_params["X-Filter"] = ValueSerializer.encode_content(
-                "X-Filter",
-                self._object_serializer.serialize(options.x_filter),
-                "header",
-            )
+            header_params['X-Filter'] = ValueSerializer.encode_content('X-Filter', self._object_serializer.serialize(options.x_filter), 'header')
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "List[Order]",
+            ['application/json'],
+            'application/json',
+            'List[Order]',
             auth=NO_AUTH,
-            operation_name="search_store",
+            operation_name='search_store',
             metadata=self._search_store_operation,
             request_options=options,
         )
@@ -6949,11 +6567,8 @@ class StoreApi(BaseApi):
         tags=["store"],
         summary="Submit an allowance whose schema uses every validation keyword",
         deprecated=False,
-        security=[
-            [SecurityRequirement("petStoreBasic", [])],
-            [SecurityRequirement("petStoreBearer", [])],
-        ],
-        extensions={},
+        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
+        extensions={  },
     )
 
     @_operation_details(_submit_allowance_operation)
@@ -6981,7 +6596,7 @@ class StoreApi(BaseApi):
         self,
         allowance: Union[Allowance, AllowanceDict],
         options: Optional[SubmitAllowanceOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """Submit an allowance whose schema uses every validation keyword, with its status code, headers and body.
         Tags: store
         Security: petStoreBasic or petStoreBearer
@@ -7003,26 +6618,24 @@ class StoreApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``submit_allowance`` and describe its call."""
         if allowance is None:
-            raise ValueError(
-                "Missing the required parameter 'allowance' when calling StoreApi.submit_allowance"
-            )
+            raise ValueError("Missing the required parameter 'allowance' when calling StoreApi.submit_allowance")
 
         allowance = as_model(Allowance, allowance)
-        path = "/store/allowance"
+        path = '/store/allowance'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = allowance
         return _ApiCall(
-            "POST",
+            'POST',
             path,
             query_params,
             header_params,
             body,
             [],
-            "application/json",
+            'application/json',
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name="submit_allowance",
+            operation_name='submit_allowance',
             metadata=self._submit_allowance_operation,
             request_options=options,
         )
@@ -7057,7 +6670,7 @@ class StoreApi(BaseApi):
         summary="Submits a support ticket",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_submit_ticket_operation)
@@ -7092,7 +6705,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for submit_ticket but received none",
+                message='Expected a response body for submit_ticket but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -7103,7 +6716,7 @@ class StoreApi(BaseApi):
         self,
         submit_ticket: Union[SubmitTicket, SubmitTicketDict],
         options: Optional[SubmitTicketOptions] = None,
-    ) -> "ApiResult[SubmitTicket]":
+    ) -> 'ApiResult[SubmitTicket]':
         """Submits a support ticket, with its status code, headers and body.
         Tags: store
         :param submit_ticket:  (required)
@@ -7127,52 +6740,34 @@ class StoreApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``submit_ticket`` and describe its call."""
         if submit_ticket is None:
-            raise ValueError(
-                "Missing the required parameter 'submit_ticket' when calling StoreApi.submit_ticket"
-            )
+            raise ValueError("Missing the required parameter 'submit_ticket' when calling StoreApi.submit_ticket")
 
         submit_ticket = as_model(SubmitTicket, submit_ticket)
-        path = "/store/tickets"
+        path = '/store/tickets'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         if options is not None and options.x_ticket_channel is not None:
-            header_params["X-Ticket-Channel"] = str(
-                ValueSerializer.serialize_styled(
-                    "X-Ticket-Channel",
-                    options.x_ticket_channel,
-                    "header",
-                    "string",
-                    None,
-                    "simple",
-                    False,
-                )
-            )
+            header_params['X-Ticket-Channel'] = str(ValueSerializer.serialize_styled('X-Ticket-Channel', options.x_ticket_channel, 'header', 'string', None, 'simple', False))
         body = submit_ticket
         from .. import errors as _errors
 
         return _ApiCall(
-            "POST",
+            'POST',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "SubmitTicket",
+            ['application/json'],
+            'application/json',
+            'SubmitTicket',
             auth=NO_AUTH,
-            operation_name="submit_ticket",
+            operation_name='submit_ticket',
             metadata=self._submit_ticket_operation,
             request_options=options,
             error_schemas={
-                "403": _errors.AccessRefusalException._described_factory(
-                    "The caller may not submit tickets"
-                ),
-                "501": _errors.NotImplementedModelException._described_factory(
-                    "Tickets are not supported here"
-                ),
-                "503": _errors.ResponseTooLargeModelException._described_factory(
-                    "The answer of the ticket system is too large"
-                ),
+                '403': _errors.AccessRefusalException._described_factory('The caller may not submit tickets'),
+                '501': _errors.NotImplementedModelException._described_factory('Tickets are not supported here'),
+                '503': _errors.ResponseTooLargeModelException._described_factory('The answer of the ticket system is too large'),
             },
         )
 
@@ -7226,7 +6821,7 @@ class StoreApi(BaseApi):
         summary="Submits the last ticket again",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_submit_ticket_0_operation)
@@ -7249,7 +6844,7 @@ class StoreApi(BaseApi):
     async def submit_ticket_0_with_http_info(
         self,
         options: Optional[SubmitTicket0Options] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """Submits the last ticket again, with its status code, headers and body.
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -7266,21 +6861,21 @@ class StoreApi(BaseApi):
         options: Optional[SubmitTicket0Options] = None,
     ) -> _ApiCall:
         """Check the arguments of ``submit_ticket_0`` and describe its call."""
-        path = "/store/tickets/resubmissions"
+        path = '/store/tickets/resubmissions'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "POST",
+            'POST',
             path,
             query_params,
             header_params,
             body,
             [],
-            "application/json",
+            'application/json',
             None,
             auth=NO_AUTH,
-            operation_name="submit_ticket_0",
+            operation_name='submit_ticket_0',
             metadata=self._submit_ticket_0_operation,
             request_options=options,
         )
@@ -7312,7 +6907,7 @@ class StoreApi(BaseApi):
         summary="Reads the settings of a ticket",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_tickets_settings_operation)
@@ -7340,7 +6935,7 @@ class StoreApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for tickets_settings but received none",
+                message='Expected a response body for tickets_settings but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -7351,7 +6946,7 @@ class StoreApi(BaseApi):
         self,
         ticket_code: StrictStr,
         options: Optional[TicketsSettingsOptions] = None,
-    ) -> "ApiResult[TicketSettings]":
+    ) -> 'ApiResult[TicketSettings]':
         """Reads the settings of a ticket, with its status code, headers and body.
         Tags: store
         :param ticket_code:  (required)
@@ -7371,34 +6966,25 @@ class StoreApi(BaseApi):
         options: Optional[TicketsSettingsOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``tickets_settings`` and describe its call."""
-        if ticket_code is None or ticket_code == "":
-            raise ValueError(
-                "Missing the required parameter 'ticketCode' when calling StoreApi.tickets_settings"
-            )
+        if ticket_code is None or ticket_code == '':
+            raise ValueError("Missing the required parameter 'ticketCode' when calling StoreApi.tickets_settings")
 
-        path = "/store/tickets/settings/{ticketCode}"
-        path = path.replace(
-            "{" + "ticketCode" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "ticketCode", ticket_code, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/tickets/settings/{ticketCode}'
+        path = path.replace('{' + 'ticketCode' + '}', str(ValueSerializer.serialize_styled('ticketCode', ticket_code, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "TicketSettings",
+            ['application/json'],
+            'application/json',
+            'TicketSettings',
             auth=NO_AUTH,
-            operation_name="tickets_settings",
+            operation_name='tickets_settings',
             metadata=self._tickets_settings_operation,
             request_options=options,
         )
@@ -7453,7 +7039,7 @@ class StoreApi(BaseApi):
         summary="Echoes a memo request with a TRACE request",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_trace_memo_operation)
@@ -7467,7 +7053,7 @@ class StoreApi(BaseApi):
         Revisions of one memo, read and changed with the less common HTTP methods.
         :param memo_id: The memo whose revisions are read or changed (required)
         # Example
-        #
+        # 
         # >>> m1
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
@@ -7484,7 +7070,7 @@ class StoreApi(BaseApi):
         self,
         memo_id: StrictStr,
         options: Optional[TraceMemoOptions] = None,
-    ) -> "ApiResult[None]":
+    ) -> 'ApiResult[None]':
         """Echoes a memo request with a TRACE request, with its status code, headers and body.
         Tags: store
         Revisions of one memo, read and changed with the less common HTTP methods.
@@ -7505,34 +7091,25 @@ class StoreApi(BaseApi):
         options: Optional[TraceMemoOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``trace_memo`` and describe its call."""
-        if memo_id is None or memo_id == "":
-            raise ValueError(
-                "Missing the required parameter 'memoId' when calling StoreApi.trace_memo"
-            )
+        if memo_id is None or memo_id == '':
+            raise ValueError("Missing the required parameter 'memoId' when calling StoreApi.trace_memo")
 
-        path = "/store/memos/{memoId}/revisions"
-        path = path.replace(
-            "{" + "memoId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "memoId", memo_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/store/memos/{memoId}/revisions'
+        path = path.replace('{' + 'memoId' + '}', str(ValueSerializer.serialize_styled('memoId', memo_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "TRACE",
+            'TRACE',
             path,
             query_params,
             header_params,
             body,
             [],
-            "application/json",
+            'application/json',
             None,
             auth=NO_AUTH,
-            operation_name="trace_memo",
+            operation_name='trace_memo',
             metadata=self._trace_memo_operation,
             request_options=options,
         )
@@ -7566,7 +7143,7 @@ class StoreApi(BaseApi):
         summary="Streams plain text notices as server-sent events",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_watch_notices_operation)
@@ -7595,21 +7172,21 @@ class StoreApi(BaseApi):
         options: Optional[WatchNoticesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``watch_notices`` and describe its call."""
-        path = "/store/notices"
+        path = '/store/notices'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["text/event-stream"],
-            "application/json",
-            "SseStream[str]",
+            ['text/event-stream'],
+            'application/json',
+            'SseStream[str]',
             auth=NO_AUTH,
-            operation_name="watch_notices",
+            operation_name='watch_notices',
             metadata=self._watch_notices_operation,
             request_options=options,
         )
@@ -7642,7 +7219,7 @@ class StoreApi(BaseApi):
         summary="Streams order changes as server-sent events whose data is JSON",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_watch_order_envelopes_operation)
@@ -7663,7 +7240,7 @@ class StoreApi(BaseApi):
         )
         return await self._invoke_api_for_sse(
             call,
-            item_type="Order",
+            item_type='Order',
             stream_options=stream_options,
         )
 
@@ -7672,21 +7249,21 @@ class StoreApi(BaseApi):
         options: Optional[WatchOrderEnvelopesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``watch_order_envelopes`` and describe its call."""
-        path = "/store/orders/envelopes"
+        path = '/store/orders/envelopes'
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["text/event-stream"],
-            "application/json",
-            "SseStream[Order]",
+            ['text/event-stream'],
+            'application/json',
+            'SseStream[Order]',
             auth=NO_AUTH,
-            operation_name="watch_order_envelopes",
+            operation_name='watch_order_envelopes',
             metadata=self._watch_order_envelopes_operation,
             request_options=options,
         )
@@ -7719,7 +7296,7 @@ class StoreApi(BaseApi):
         summary="Streams order changes as server-sent events",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_watch_orders_operation)
@@ -7740,7 +7317,7 @@ class StoreApi(BaseApi):
         )
         return await self._invoke_api_for_sse(
             call,
-            item_type="Order",
+            item_type='Order',
             stream_options=stream_options,
         )
 
@@ -7749,39 +7326,23 @@ class StoreApi(BaseApi):
         options: Optional[WatchOrdersOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``watch_orders`` and describe its call."""
-        path = "/store/orders/events"
+        path = '/store/orders/events'
         query_params: Dict[str, Any] = {}
         if options is not None and options.status is not None:
-            query_params.update(
-                ValueSerializer.query_entries(
-                    "status",
-                    ValueSerializer.maybe_allow_reserved(
-                        ValueSerializer.serialize_styled(
-                            "status",
-                            options.status,
-                            "query",
-                            "string",
-                            None,
-                            "form",
-                            True,
-                        ),
-                        False,
-                    ),
-                )
-            )
+            query_params.update(ValueSerializer.query_entries('status', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('status', options.status, 'query', 'string', None, 'form', True), False)))
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["text/event-stream"],
-            "application/json",
-            "SseStream[Order]",
+            ['text/event-stream'],
+            'application/json',
+            'SseStream[Order]',
             auth=NO_AUTH,
-            operation_name="watch_orders",
+            operation_name='watch_orders',
             metadata=self._watch_orders_operation,
             request_options=options,
         )

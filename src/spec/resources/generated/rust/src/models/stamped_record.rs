@@ -34,9 +34,7 @@ impl<'de> serde::Deserialize<'de> for StampedRecordObjectEnum {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         match value.as_str() {
             "stamp" => Ok(StampedRecordObjectEnum::Stamp),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum StampedRecordObjectEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum StampedRecordObjectEnum"))),
         }
     }
 }
@@ -53,8 +51,11 @@ pub struct StampedRecord {
 
 impl StampedRecord {
     /// Creates a new StampedRecord instance with required parameters.
-    pub fn new(object: StampedRecordObjectEnum) -> Self {
-        Self { object, id: None }
+    pub fn new(object: StampedRecordObjectEnum, ) -> Self {
+        Self {
+            object,
+            id: None,
+        }
     }
 
     /// Returns this value with `id` replaced, every other field kept.

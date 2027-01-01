@@ -1,5 +1,5 @@
-import type { Swatch } from "../../models/index.js";
-import type { BodySource } from "../../body-source.js";
+import type { Swatch } from '../../models/index.js';
+import type { BodySource } from '../../body-source.js';
 
 /**
  * Options for the uploadPetDocument operation.

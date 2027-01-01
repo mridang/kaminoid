@@ -13,30 +13,35 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class TicketSettings(
-    /**
-     * The `options` property.
-     */
-    @SerialName("options")
-    val options: SubmitTicketOptionsModel? = null,
-    /**
-     * The `server` property.
-     */
-    @SerialName("server")
-    val server: GetStagingPetInfoServerModel? = null,
-    /**
-     * The `pace` property.
-     */
-    @SerialName("pace")
-    val pace: TicketSettingsPace? = TicketSettingsPace.fromTicketMood(TicketMood.CALM),
-    /**
-     * The `proof` property.
-     */
-    @SerialName("proof")
-    val proof: TicketProof? = null,
-)
+  /**
+   * The `options` property.
+   */
+  @SerialName("options")
+  val options: SubmitTicketOptionsModel? = null,
+  /**
+   * The `server` property.
+   */
+  @SerialName("server")
+  val server: GetStagingPetInfoServerModel? = null,
+  /**
+   * The `pace` property.
+   */
+  @SerialName("pace")
+  val pace: TicketSettingsPace? = TicketSettingsPace.fromTicketMood(TicketMood.CALM),
+  /**
+   * The `proof` property.
+   */
+  @SerialName("proof")
+  val proof: TicketProof? = null,
+) {
+}

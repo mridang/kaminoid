@@ -98,4 +98,5 @@ defmodule PetstoreClient.Models.CatalogEntryBase do
       legacy_code: "String.t()"
     }
   end
+
 end

@@ -27,8 +27,7 @@ class ExportShelvesResponse {
   Object? get actualInstance => _value;
 
   /// Wraps a [ReservationReceipt] as this union.
-  const ExportShelvesResponse.reservationReceipt(ReservationReceipt value)
-    : _value = value;
+  const ExportShelvesResponse.reservationReceipt(ReservationReceipt value) : _value = value;
 
   /// Whether this union holds a [ReservationReceipt].
   bool get isReservationReceipt => _value is ReservationReceipt;
@@ -44,9 +43,7 @@ class ExportShelvesResponse {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize ExportShelvesResponse: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize ExportShelvesResponse: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is Uint8List || v is ReservationReceipt || false)) {
@@ -64,14 +61,10 @@ class ExportShelvesResponse {
   /// Creates a [ExportShelvesResponse] from a JSON value.
   factory ExportShelvesResponse.fromJson(Object? json) {
     try {
-      return ExportShelvesResponse(
-        ((Object? e) => decodeBase64(e as String))(json),
-      );
+      return ExportShelvesResponse(((Object? e) => decodeBase64(e as String))(json));
     } catch (_) {}
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for ExportShelvesResponse',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for ExportShelvesResponse');
     }
     try {
       return ExportShelvesResponse(ReservationReceipt.fromJson(json));
@@ -80,9 +73,7 @@ class ExportShelvesResponse {
        matched the wire shape. Throw a SerializationException (the same family
        as the discriminator no-match above) so the caller sees a wire-shape
        failure instead of a silently-empty union. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for ExportShelvesResponse',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for ExportShelvesResponse');
   }
 
   /// Value equality on the held variant, element-wise for lists and bytes, so

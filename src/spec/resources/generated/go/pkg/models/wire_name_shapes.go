@@ -93,7 +93,8 @@ func (o WireNameShapes) WithoutCode() WireNameShapes {
 
 // NewWireNameShapes creates a new WireNameShapes instance.
 func NewWireNameShapes() *WireNameShapes {
-	return &WireNameShapes{}
+	return &WireNameShapes{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

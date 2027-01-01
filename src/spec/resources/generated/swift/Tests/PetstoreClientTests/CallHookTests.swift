@@ -10,290 +10,266 @@
 import Foundation
 import Logging
 import Testing
-
 @testable import PetstoreClient
 
 @Suite final class CallHookTests {
 
-  /// Writes its name into the shared log when it starts and when its observer finishes.
-  private final class LoggingHook: CallHook, @unchecked Sendable {
-    let name: String
-    let log: Log
-    let observes: Bool
-    var startError: (any Error)?
-    var finishError: (any Error)?
+    /// Writes its name into the shared log when it starts and when its observer finishes.
+    private final class LoggingHook: CallHook, @unchecked Sendable {
+        let name: String
+        let log: Log
+        let observes: Bool
+        var startError: (any Error)?
+        var finishError: (any Error)?
 
-    init(_ name: String, log: Log, observes: Bool = true) {
-      self.name = name
-      self.log = log
-      self.observes = observes
-    }
-
-    func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? {
-      log.add("\(name).start")
-      if let startError = startError {
-        throw startError
-      }
-      headers["X-Order"] = (headers["X-Order"] ?? "") + name
-      return observes ? Watcher(hook: self) : nil
-    }
-
-    private struct Watcher: CallObserver {
-      let hook: LoggingHook
-
-      func finish(_ outcome: CallOutcome) throws {
-        hook.log.add("\(hook.name).finish")
-        hook.log.add(outcome)
-        if let failure = hook.finishError {
-          throw failure
+        init(_ name: String, log: Log, observes: Bool = true) {
+            self.name = name
+            self.log = log
+            self.observes = observes
         }
-      }
-    }
-  }
 
-  private final class Log: @unchecked Sendable {
-    private let lock = NSLock()
-    private var lines: [String] = []
-    private var told: [CallOutcome] = []
+        func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? {
+            log.add("\(name).start")
+            if let startError = startError {
+                throw startError
+            }
+            headers["X-Order"] = (headers["X-Order"] ?? "") + name
+            return observes ? Watcher(hook: self) : nil
+        }
 
-    func add(_ outcome: CallOutcome) { lock.withLock { told.append(outcome) } }
-    var outcomes: [CallOutcome] { lock.withLock { told } }
-    func add(_ line: String) { lock.withLock { lines.append(line) } }
-    var entries: [String] { lock.withLock { lines } }
-  }
+        private struct Watcher: CallObserver {
+            let hook: LoggingHook
 
-  private enum Refusal: Error, Equatable {
-    case refused
-    case failed
-  }
-
-  private let info = CallInfo(
-    operationId: "listItems", method: "GET", urlTemplate: "/items",
-    url: "https://example.com/items",
-    serverAddress: "example.com", clock: ManualClock())
-  private let outcome = CallOutcome(statusCode: 200, headers: [:], error: nil)
-
-  // bhv: hooks020
-  @Test("chained hooks start in order finish their observers in reverse and skip a no op hook")
-  func testChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() throws {
-    do {
-      let log = Log()
-      let hook = CallHooks.chain(
-        LoggingHook("a", log: log), LoggingHook("b", log: log), LoggingHook("c", log: log))
-      var headers: [String: String] = [:]
-
-      let observer = try #require(try hook.start(info: info, headers: &headers))
-      try observer.finish(outcome)
-
-      #expect(log.entries == ["a.start", "b.start", "c.start", "c.finish", "b.finish", "a.finish"])
-      #expect(headers["X-Order"] == "abc")
-    }
-    do {
-      let log = Log()
-      var headers: [String: String] = [:]
-
-      let some = CallHooks.chain([
-        LoggingHook("a", log: log), LoggingHook("quiet", log: log, observes: false),
-      ])
-      let observer = try #require(try some.start(info: info, headers: &headers))
-      try observer.finish(outcome)
-      #expect(log.entries == ["a.start", "quiet.start", "a.finish"])
-
-      let none = CallHooks.chain([LoggingHook("quiet", log: log, observes: false)])
-      #expect(try none.start(info: info, headers: &headers) == nil)
-      #expect(try CallHooks.chain([]).start(info: info, headers: &headers) == nil)
-    }
-  }
-
-  /// Keeps the headers it was started with.
-  private final class ReadingHook: CallHook, @unchecked Sendable {
-    var seen: [String: String] = [:]
-
-    func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? {
-      seen = headers
-      return nil
-    }
-  }
-
-  // bhv: hooks024
-  @Test("a hook sees the headers as edited by the hooks before it")
-  func testAHookSeesTheHeadersAsEditedByTheHooksBeforeIt() throws {
-    let reader = ReadingHook()
-    var headers: [String: String] = [:]
-
-    _ = try CallHooks.chain(LoggingHook("a", log: Log()), reader).start(
-      info: info, headers: &headers)
-
-    #expect(reader.seen == ["X-Order": "a"])
-  }
-
-  // bhv: hooks025
-  @Test(
-    "a later hook that refuses the call finishes the observers already started and the caller gets its error"
-  )
-  func testALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError()
-    throws
-  {
-    let log = Log()
-    let refusing = LoggingHook("b", log: log)
-    refusing.startError = Refusal.refused
-    let hook = CallHooks.chain(LoggingHook("a", log: log), refusing, LoggingHook("c", log: log))
-    var headers: [String: String] = [:]
-
-    #expect(throws: Refusal.refused) {
-      _ = try hook.start(info: info, headers: &headers)
+            func finish(_ outcome: CallOutcome) throws {
+                hook.log.add("\(hook.name).finish")
+                hook.log.add(outcome)
+                if let failure = hook.finishError {
+                    throw failure
+                }
+            }
+        }
     }
 
-    #expect(log.entries == ["a.start", "b.start", "a.finish"])
-    let told = try #require(log.outcomes.first)
-    #expect(told.statusCode == 0 && told.headers == nil && told.duration == .zero)
-    #expect(told.error as? Refusal == .refused)
-  }
+    private final class Log: @unchecked Sendable {
+        private let lock = NSLock()
+        private var lines: [String] = []
+        private var told: [CallOutcome] = []
 
-  // bhv: langswift080
-  @Test("a call hook chain finishes every observer even when one raises and raises the first error")
-  func testACallHookChainFinishesEveryObserverEvenWhenOneThrowsAndThrowsTheFirstError() throws {
-    let log = Log()
-    let failing = LoggingHook("b", log: log)
-    failing.finishError = Refusal.failed
-    let hook = CallHooks.chain(LoggingHook("a", log: log), failing, LoggingHook("c", log: log))
-    var headers: [String: String] = [:]
-    let observer = try #require(try hook.start(info: info, headers: &headers))
-
-    #expect(throws: Refusal.self) {
-      try observer.finish(outcome)
+        func add(_ outcome: CallOutcome) { lock.withLock { told.append(outcome) } }
+        var outcomes: [CallOutcome] { lock.withLock { told } }
+        func add(_ line: String) { lock.withLock { lines.append(line) } }
+        var entries: [String] { lock.withLock { lines } }
     }
 
-    #expect(log.entries.suffix(3) == ["c.finish", "b.finish", "a.finish"])
-  }
-
-  // bhv: langswift081
-  @Test("call info cuts the query string and the fragment from the URL and reads the host")
-  func testCallInfoCutsTheQueryStringAndTheFragmentFromTheURLAndReadsTheHost() {
-    let built = CallInfo(
-      operationId: "listItems", method: "get", urlTemplate: "/items/{id}",
-      target: "https://Example.com:8443/items/7?key=secret#top", clock: ManualClock())
-
-    #expect(built.url == "https://Example.com:8443/items/7")
-    #expect(built.method == "GET")
-    #expect(built.serverAddress == "example.com")
-  }
-
-  @Test(arguments: [
-    ("https://example.com/a", "example.com"),
-    ("https://API.Example.COM:8443/a", "api.example.com"),
-    ("http://[::1]:8080/a", "::1"),
-    ("http://[2001:DB8::1]/a", "2001:db8::1"),
-    ("http://user:pw@host.example:9/a", "host.example"),
-    ("/relative/only", ""),
-  ])
-  // bhv: langswift082
-  func testCallInfoReadsTheLowerCaseHostWithoutPortUserinfoOrBrackets(target: String, host: String)
-  {
-    let built = CallInfo(
-      operationId: "o", method: "GET", urlTemplate: "/t", target: target, clock: ManualClock())
-
-    #expect(built.serverAddress == host)
-  }
-
-  /// The records a log handler was given, down to its level.
-  private final class Records: @unchecked Sendable {
-    private let lock = NSLock()
-    private var kept: [(level: Logger.Level, metadata: Logger.Metadata)] = []
-
-    func add(_ level: Logger.Level, _ metadata: Logger.Metadata) {
-      lock.withLock { kept.append((level, metadata)) }
-    }
-    var all: [(level: Logger.Level, metadata: Logger.Metadata)] { lock.withLock { kept } }
-  }
-
-  /// A swift-log handler that keeps each record.
-  private struct RecordingHandler: LogHandler {
-    let records: Records
-    var metadata: Logger.Metadata = [:]
-    var logLevel: Logger.Level
-
-    subscript(metadataKey key: String) -> Logger.Metadata.Value? {
-      get { metadata[key] }
-      set { metadata[key] = newValue }
+    private enum Refusal: Error, Equatable {
+        case refused
+        case failed
     }
 
-    func log(
-      level: Logger.Level, message: Logger.Message, metadata: Logger.Metadata?, source: String,
-      file: String,
-      function: String, line: UInt
-    ) {
-      records.add(level, metadata ?? [:])
+    private let info = CallInfo(
+        operationId: "listItems", method: "GET", urlTemplate: "/items", url: "https://example.com/items",
+        serverAddress: "example.com", clock: ManualClock())
+    private let outcome = CallOutcome(statusCode: 200, headers: [:], error: nil)
+
+    // bhv: hooks020
+    @Test("chained hooks start in order finish their observers in reverse and skip a no op hook")
+    func testChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() throws {
+        do {
+            let log = Log()
+            let hook = CallHooks.chain(
+                LoggingHook("a", log: log), LoggingHook("b", log: log), LoggingHook("c", log: log))
+            var headers: [String: String] = [:]
+
+            let observer = try #require(try hook.start(info: info, headers: &headers))
+            try observer.finish(outcome)
+
+            #expect(log.entries == ["a.start", "b.start", "c.start", "c.finish", "b.finish", "a.finish"])
+            #expect(headers["X-Order"] == "abc")
+        }
+        do {
+            let log = Log()
+            var headers: [String: String] = [:]
+
+            let some = CallHooks.chain([LoggingHook("a", log: log), LoggingHook("quiet", log: log, observes: false)])
+            let observer = try #require(try some.start(info: info, headers: &headers))
+            try observer.finish(outcome)
+            #expect(log.entries == ["a.start", "quiet.start", "a.finish"])
+
+            let none = CallHooks.chain([LoggingHook("quiet", log: log, observes: false)])
+            #expect(try none.start(info: info, headers: &headers) == nil)
+            #expect(try CallHooks.chain([]).start(info: info, headers: &headers) == nil)
+        }
     }
-  }
 
-  private func recordingLogger(_ lowest: Logger.Level) -> (Logger, Records) {
-    let records = Records()
-    return (
-      Logger(label: "recording") { _ in RecordingHandler(records: records, logLevel: lowest) },
-      records
-    )
-  }
+    /// Keeps the headers it was started with.
+    private final class ReadingHook: CallHook, @unchecked Sendable {
+        var seen: [String: String] = [:]
 
-  /// The records of the logging hook around a failed call with a query string, a credential and a cookie.
-  private func logged(_ lowest: Logger.Level) throws -> [(
-    level: Logger.Level, metadata: Logger.Metadata
-  )] {
-    let (logger, records) = recordingLogger(lowest)
-    let call = CallInfo(
-      operationId: "getItem", method: "GET", urlTemplate: "/items/{id}",
-      url: "https://example.com/items/7?key=hidden-value", serverAddress: "example.com",
-      clock: ManualClock(),
-      tags: ["items"])
-    var headers = [
-      "Authorization": "Bearer hidden-value",
-      "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
-    ]
-    let observer = try #require(
-      try LoggingCallHook(logger: logger).start(info: call, headers: &headers))
-    try observer.finish(
-      CallOutcome(
-        statusCode: 404,
-        headers: [
-          "Content-Type": "application/json; charset=utf-8", "Content-Length": "12",
-          "X-Request-Id": "req-1", "Set-Cookie": "session=hidden-value",
-        ],
-        error: Refusal.failed, duration: .milliseconds(250), requestBodySize: 9))
-    return records.all
-  }
+        func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? {
+            seen = headers
+            return nil
+        }
+    }
 
-  // bhv: logging001
-  @Test("the logging hook writes one debug record with the agreed fields")
-  func testTheLoggingHookWritesOneDebugRecordWithTheAgreedFields() throws {
-    let records = try logged(.debug)
+    // bhv: hooks024
+    @Test("a hook sees the headers as edited by the hooks before it")
+    func testAHookSeesTheHeadersAsEditedByTheHooksBeforeIt() throws {
+        let reader = ReadingHook()
+        var headers: [String: String] = [:]
 
-    #expect(records.map(\.level) == [.debug])
-    #expect(
-      records.first?.metadata.keys.sorted()
-        == "operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id"
-        .split(separator: ",").map(String.init).sorted())
-  }
+        _ = try CallHooks.chain(LoggingHook("a", log: Log()), reader).start(info: info, headers: &headers)
 
-  // bhv: logging002
-  @Test("no record of the logging hook holds a query string a header value or a credential")
-  func testNoRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential() throws {
-    #expect(try !"\(logged(.trace))".contains("hidden-value"))
-  }
+        #expect(reader.seen == ["X-Order": "a"])
+    }
 
-  // bhv: logging003
-  @Test("the logging hook writes one warning record for a retry")
-  func testTheLoggingHookWritesOneWarningRecordForARetry() throws {
-    let (logger, records) = recordingLogger(.debug)
-    var headers: [String: String] = [:]
-    let observer = try #require(
-      try LoggingCallHook(logger: logger).start(info: info, headers: &headers))
+    // bhv: hooks025
+    @Test("a later hook that refuses the call finishes the observers already started and the caller gets its error")
+    func testALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError() throws {
+        let log = Log()
+        let refusing = LoggingHook("b", log: log)
+        refusing.startError = Refusal.refused
+        let hook = CallHooks.chain(LoggingHook("a", log: log), refusing, LoggingHook("c", log: log))
+        var headers: [String: String] = [:]
 
-    try observer.retry(
-      RetryInfo(attempt: 1, delay: .milliseconds(500), statusCode: 429, error: nil))
+        #expect(throws: Refusal.refused) {
+            _ = try hook.start(info: info, headers: &headers)
+        }
 
-    let record = try #require(records.all.first)
-    #expect(record.level == .warning)
-    let names = ["retry.reason", "retry.attempt", "retry.delay"]
-    #expect(names.map { record.metadata[$0]?.description } == ["rate_limit", "1", "0.5"])
-  }
+        #expect(log.entries == ["a.start", "b.start", "a.finish"])
+        let told = try #require(log.outcomes.first)
+        #expect(told.statusCode == 0 && told.headers == nil && told.duration == .zero)
+        #expect(told.error as? Refusal == .refused)
+    }
+
+    // bhv: langswift080
+    @Test("a call hook chain finishes every observer even when one raises and raises the first error")
+    func testACallHookChainFinishesEveryObserverEvenWhenOneThrowsAndThrowsTheFirstError() throws {
+        let log = Log()
+        let failing = LoggingHook("b", log: log)
+        failing.finishError = Refusal.failed
+        let hook = CallHooks.chain(LoggingHook("a", log: log), failing, LoggingHook("c", log: log))
+        var headers: [String: String] = [:]
+        let observer = try #require(try hook.start(info: info, headers: &headers))
+
+        #expect(throws: Refusal.self) {
+            try observer.finish(outcome)
+        }
+
+        #expect(log.entries.suffix(3) == ["c.finish", "b.finish", "a.finish"])
+    }
+
+    // bhv: langswift081
+    @Test("call info cuts the query string and the fragment from the URL and reads the host")
+    func testCallInfoCutsTheQueryStringAndTheFragmentFromTheURLAndReadsTheHost() {
+        let built = CallInfo(
+            operationId: "listItems", method: "get", urlTemplate: "/items/{id}",
+            target: "https://Example.com:8443/items/7?key=secret#top", clock: ManualClock())
+
+        #expect(built.url == "https://Example.com:8443/items/7")
+        #expect(built.method == "GET")
+        #expect(built.serverAddress == "example.com")
+    }
+
+    @Test(arguments: [
+        ("https://example.com/a", "example.com"),
+        ("https://API.Example.COM:8443/a", "api.example.com"),
+        ("http://[::1]:8080/a", "::1"),
+        ("http://[2001:DB8::1]/a", "2001:db8::1"),
+        ("http://user:pw@host.example:9/a", "host.example"),
+        ("/relative/only", "")
+    ])
+    // bhv: langswift082
+    func testCallInfoReadsTheLowerCaseHostWithoutPortUserinfoOrBrackets(target: String, host: String) {
+        let built = CallInfo(operationId: "o", method: "GET", urlTemplate: "/t", target: target, clock: ManualClock())
+
+        #expect(built.serverAddress == host)
+    }
+
+    /// The records a log handler was given, down to its level.
+    private final class Records: @unchecked Sendable {
+        private let lock = NSLock()
+        private var kept: [(level: Logger.Level, metadata: Logger.Metadata)] = []
+
+        func add(_ level: Logger.Level, _ metadata: Logger.Metadata) { lock.withLock { kept.append((level, metadata)) } }
+        var all: [(level: Logger.Level, metadata: Logger.Metadata)] { lock.withLock { kept } }
+    }
+
+    /// A swift-log handler that keeps each record.
+    private struct RecordingHandler: LogHandler {
+        let records: Records
+        var metadata: Logger.Metadata = [:]
+        var logLevel: Logger.Level
+
+        subscript(metadataKey key: String) -> Logger.Metadata.Value? {
+            get { metadata[key] }
+            set { metadata[key] = newValue }
+        }
+
+        func log(
+            level: Logger.Level, message: Logger.Message, metadata: Logger.Metadata?, source: String, file: String,
+            function: String, line: UInt
+        ) {
+            records.add(level, metadata ?? [:])
+        }
+    }
+
+    private func recordingLogger(_ lowest: Logger.Level) -> (Logger, Records) {
+        let records = Records()
+        return (Logger(label: "recording") { _ in RecordingHandler(records: records, logLevel: lowest) }, records)
+    }
+
+    /// The records of the logging hook around a failed call with a query string, a credential and a cookie.
+    private func logged(_ lowest: Logger.Level) throws -> [(level: Logger.Level, metadata: Logger.Metadata)] {
+        let (logger, records) = recordingLogger(lowest)
+        let call = CallInfo(
+            operationId: "getItem", method: "GET", urlTemplate: "/items/{id}",
+            url: "https://example.com/items/7?key=hidden-value", serverAddress: "example.com", clock: ManualClock(),
+            tags: ["items"])
+        var headers = [
+            "Authorization": "Bearer hidden-value",
+            "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+        ]
+        let observer = try #require(try LoggingCallHook(logger: logger).start(info: call, headers: &headers))
+        try observer.finish(
+            CallOutcome(
+                statusCode: 404,
+                headers: [
+                    "Content-Type": "application/json; charset=utf-8", "Content-Length": "12",
+                    "X-Request-Id": "req-1", "Set-Cookie": "session=hidden-value"
+                ],
+                error: Refusal.failed, duration: .milliseconds(250), requestBodySize: 9))
+        return records.all
+    }
+
+    // bhv: logging001
+    @Test("the logging hook writes one debug record with the agreed fields")
+    func testTheLoggingHookWritesOneDebugRecordWithTheAgreedFields() throws {
+        let records = try logged(.debug)
+
+        #expect(records.map(\.level) == [.debug])
+        #expect(
+            records.first?.metadata.keys.sorted()
+                == "operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id".split(separator: ",").map(String.init).sorted())
+    }
+
+    // bhv: logging002
+    @Test("no record of the logging hook holds a query string a header value or a credential")
+    func testNoRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential() throws {
+        #expect(try !"\(logged(.trace))".contains("hidden-value"))
+    }
+
+    // bhv: logging003
+    @Test("the logging hook writes one warning record for a retry")
+    func testTheLoggingHookWritesOneWarningRecordForARetry() throws {
+        let (logger, records) = recordingLogger(.debug)
+        var headers: [String: String] = [:]
+        let observer = try #require(try LoggingCallHook(logger: logger).start(info: info, headers: &headers))
+
+        try observer.retry(RetryInfo(attempt: 1, delay: .milliseconds(500), statusCode: 429, error: nil))
+
+        let record = try #require(records.all.first)
+        #expect(record.level == .warning)
+        let names = ["retry.reason", "retry.attempt", "retry.delay"]
+        #expect(names.map { record.metadata[$0]?.description } == ["rate_limit", "1", "0.5"])
+    }
 }

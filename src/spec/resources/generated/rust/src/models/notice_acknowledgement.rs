@@ -21,8 +21,11 @@ pub struct NoticeAcknowledgement {
 
 impl NoticeAcknowledgement {
     /// Creates a new NoticeAcknowledgement instance with required parameters.
-    pub fn new(ok: bool) -> Self {
-        Self { ok, hosts: None }
+    pub fn new(ok: bool, ) -> Self {
+        Self {
+            ok,
+            hosts: None,
+        }
     }
 
     /// Returns this value with `ok` replaced, every other field kept.

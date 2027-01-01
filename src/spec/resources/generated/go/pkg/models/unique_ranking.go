@@ -14,7 +14,7 @@ package models
 // UniqueRanking is a model class generated from the OpenAPI schema.
 type UniqueRanking struct {
 	Measurements *Set[Measurement] `json:"measurements,omitempty"`
-	Labels       *Set[Label]       `json:"labels,omitempty"`
+	Labels *Set[Label] `json:"labels,omitempty"`
 }
 
 // Equal reports whether this UniqueRanking is value-equal to other.
@@ -62,7 +62,8 @@ func (o UniqueRanking) WithoutLabels() UniqueRanking {
 
 // NewUniqueRanking creates a new UniqueRanking instance.
 func NewUniqueRanking() *UniqueRanking {
-	return &UniqueRanking{}
+	return &UniqueRanking{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

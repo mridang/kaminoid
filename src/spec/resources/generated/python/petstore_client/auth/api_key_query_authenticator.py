@@ -14,7 +14,6 @@ from .api_key_location import ApiKeyLocation
 from petstore_client.auth._credentials import resolve_credential
 from petstore_client.secret_string import SecretString
 
-
 class ApiKeyQueryAuthenticator(ApiKeyAuthenticator):
     """Scheme-specific authenticator for the apiKeyQuery security scheme.
 
@@ -38,16 +37,8 @@ class ApiKeyQueryAuthenticator(ApiKeyAuthenticator):
     ) -> None:
         if api_key_provider is not None:
             if api_key is not None:
-                raise ValueError("Pass either api_key or api_key_provider, not both")
-            super().__init__(
-                host,
-                "api_key",
-                api_key,
-                ApiKeyLocation.QUERY,
-                api_key_provider=api_key_provider,
-            )
+                raise ValueError('Pass either api_key or api_key_provider, not both')
+            super().__init__(host, "api_key", api_key, ApiKeyLocation.QUERY, api_key_provider=api_key_provider)
             return
-        api_key = resolve_credential(
-            api_key, "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY", "api_key"
-        )
+        api_key = resolve_credential(api_key, 'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY', 'api_key')
         super().__init__(host, "api_key", api_key, ApiKeyLocation.QUERY)

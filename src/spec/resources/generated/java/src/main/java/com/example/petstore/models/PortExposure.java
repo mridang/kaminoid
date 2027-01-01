@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,15 +14,20 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** PortExposure. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PortExposure.Builder.class)
 public class PortExposure {
 
-  /** The {@code exposedPorts} property. */
+  /**
+   * The {@code exposedPorts} property.
+   */
   @JsonProperty("exposedPorts")
   @Nullable
   public final Map<String, Object> exposedPorts;
 
-  /** The {@code marker} property. */
+  /**
+   * The {@code marker} property.
+   */
   @JsonProperty("marker")
   @Nullable
   public final Object marker;
@@ -39,11 +43,9 @@ public class PortExposure {
   private PortExposure(Builder builder) {
     builder.requireNullableProperties();
     this.exposedPorts =
-        builder.exposedPorts == null
-            ? null
-            : java.util.Collections.unmodifiableMap(
-                new java.util.LinkedHashMap<>(builder.exposedPorts));
-    this.marker = builder.marker;
+        builder.exposedPorts == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.exposedPorts));
+    this.marker =
+        builder.marker;
   }
 
   /**
@@ -56,8 +58,8 @@ public class PortExposure {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -90,10 +92,7 @@ public class PortExposure {
      */
     @JsonProperty("exposedPorts")
     public Builder exposedPorts(@Nullable Map<String, Object> exposedPorts) {
-      this.exposedPorts =
-          exposedPorts == null
-              ? null
-              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(exposedPorts));
+      this.exposedPorts = exposedPorts == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(exposedPorts));
       return this;
     }
 
@@ -110,7 +109,8 @@ public class PortExposure {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -137,23 +137,19 @@ public class PortExposure {
     if (!(o instanceof PortExposure other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(
-            this.exposedPorts, other.exposedPorts)
-        && java.util.Objects.equals(this.marker, other.marker);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.exposedPorts, other.exposedPorts) && java.util.Objects.equals(this.marker, other.marker);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        com.example.petstore.ObjectSerializer.structuralHashCode(exposedPorts), marker);
+    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(exposedPorts), marker);
   }
 
   @Override
   public String toString() {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
-    sb.append("exposedPorts=")
-        .append(com.example.petstore.ObjectSerializer.structuralToString(exposedPorts));
+    sb.append("exposedPorts=").append(com.example.petstore.ObjectSerializer.structuralToString(exposedPorts));
     sb.append(", marker=").append(marker);
     sb.append("}");
     return sb.toString();

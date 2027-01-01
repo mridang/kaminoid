@@ -9,120 +9,77 @@
 
 from __future__ import annotations
 
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import CalendarDate
+from petstore_client._types import Int32
+from petstore_client._types import Int64
+from petstore_client._types import JsonNumber
+from petstore_client._types import LaxFloat
+from petstore_client._types import OffsetDateTime
+from pydantic import StrictBool
+from pydantic import StrictStr
+from typing import Dict
+from typing import List
+from typing import Optional
 import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional, Union
-
-from pydantic import (
-    ConfigDict,
-    Field,
-    SerializationInfo,
-    StrictBool,
-    StrictStr,
-    model_serializer,
-)
-
-from petstore_client._types import (
-    ApiModel,
-    CalendarDate,
-    Int32,
-    Int64,
-    JsonNumber,
-    LaxFloat,
-    OffsetDateTime,
-    hash_model,
-)
-
 
 class DefaultsModeEnum(str, Enum):
     """Defaults - mode"""
 
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
+    LOW = 'low'
+    MEDIUM = 'medium'
+    HIGH = 'high'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class DefaultsModesEnum(str, Enum):
     """Defaults - modes"""
 
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
+    LOW = 'low'
+    MEDIUM = 'medium'
+    HIGH = 'high'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class Defaults(ApiModel):
     """
     Defaults
     """
 
-    retries: Optional[Int32] = Field(default=3, alias="retries")
-    mode: Optional[DefaultsModeEnum] = Field(
-        default=DefaultsModeEnum.MEDIUM, alias="mode"
-    )
-    label: Optional[StrictStr] = Field(default="untitled", alias="label")
-    greeting: Optional[StrictStr] = Field(
-        default='it\'s "quoted" \\ back\tslash\nnext $USD #{x} a*/b', alias="greeting"
-    )
-    swatch: Optional[Swatch] = Field(
-        default_factory=lambda: Swatch.GREEN, alias="swatch"
-    )
-    ratio: Optional[JsonNumber] = Field(default=Decimal("1.5"), alias="ratio")
-    scale: Optional[LaxFloat] = Field(default=0.25, alias="scale")
-    weight: Optional[LaxFloat] = Field(default=2, alias="weight")
-    ceiling: Optional[Int64] = Field(default=9000000000, alias="ceiling")
-    enabled: Optional[StrictBool] = Field(default=True, alias="enabled")
-    tags: Optional[List[StrictStr]] = Field(
-        default_factory=lambda: ["alpha", "beta"], alias="tags"
-    )
-    limits: Optional[Dict[str, Int32]] = Field(
-        default_factory=lambda: {"low": 1, "high": 9}, alias="limits"
-    )
-    since: Optional[CalendarDate] = Field(
-        default_factory=lambda: datetime.date.fromisoformat("2024-01-02"), alias="since"
-    )
-    swatches: Optional[List[Swatch]] = Field(
-        default_factory=lambda: [Swatch.RED, Swatch.BLUE], alias="swatches"
-    )
-    dates: Optional[List[CalendarDate]] = Field(
-        default_factory=lambda: [
-            datetime.date.fromisoformat("2024-01-02"),
-            datetime.date.fromisoformat("2024-03-04"),
-        ],
-        alias="dates",
-    )
-    stamps: Optional[List[OffsetDateTime]] = Field(
-        default_factory=lambda: [
-            datetime.datetime.fromisoformat("2024-01-02T03:04:05.000+00:00")
-        ],
-        alias="stamps",
-    )
-    categories: Optional[List[Category]] = Field(
-        default_factory=lambda: [Category(id=1, name="first")], alias="categories"
-    )
-    modes: Optional[List[DefaultsModesEnum]] = Field(
-        default_factory=lambda: [DefaultsModesEnum.LOW, DefaultsModesEnum.HIGH],
-        alias="modes",
-    )
-    amounts: Optional[List[JsonNumber]] = Field(
-        default_factory=lambda: [Decimal("1.5"), Decimal("2.25")], alias="amounts"
-    )
-    measure: Optional[DefaultsMeasure] = Field(
-        default_factory=lambda: DefaultsMeasure(7), alias="measure"
-    )
-    readings: Optional[List[ReadingLevel]] = Field(
-        default_factory=lambda: [ReadingLevel("high")], alias="readings"
-    )
+    retries: Optional[Int32] = Field(default=3, alias='retries')
+    mode: Optional[DefaultsModeEnum] = Field(default=DefaultsModeEnum.MEDIUM, alias='mode')
+    label: Optional[StrictStr] = Field(default='untitled', alias='label')
+    greeting: Optional[StrictStr] = Field(default='it\'s "quoted" \\ back\tslash\nnext $USD #{x} a*/b', alias='greeting')
+    swatch: Optional[Swatch] = Field(default_factory=lambda: Swatch.GREEN, alias='swatch')
+    ratio: Optional[JsonNumber] = Field(default=Decimal("1.5"), alias='ratio')
+    scale: Optional[LaxFloat] = Field(default=0.25, alias='scale')
+    weight: Optional[LaxFloat] = Field(default=2, alias='weight')
+    ceiling: Optional[Int64] = Field(default=9000000000, alias='ceiling')
+    enabled: Optional[StrictBool] = Field(default=True, alias='enabled')
+    tags: Optional[List[StrictStr]] = Field(default_factory=lambda: ['alpha', 'beta'], alias='tags')
+    limits: Optional[Dict[str, Int32]] = Field(default_factory=lambda: {'low': 1, 'high': 9}, alias='limits')
+    since: Optional[CalendarDate] = Field(default_factory=lambda: datetime.date.fromisoformat("2024-01-02"), alias='since')
+    swatches: Optional[List[Swatch]] = Field(default_factory=lambda: [Swatch.RED, Swatch.BLUE], alias='swatches')
+    dates: Optional[List[CalendarDate]] = Field(default_factory=lambda: [datetime.date.fromisoformat("2024-01-02"), datetime.date.fromisoformat("2024-03-04")], alias='dates')
+    stamps: Optional[List[OffsetDateTime]] = Field(default_factory=lambda: [datetime.datetime.fromisoformat("2024-01-02T03:04:05.000+00:00")], alias='stamps')
+    categories: Optional[List[Category]] = Field(default_factory=lambda: [Category(id=1, name='first')], alias='categories')
+    modes: Optional[List[DefaultsModesEnum]] = Field(default_factory=lambda: [DefaultsModesEnum.LOW, DefaultsModesEnum.HIGH], alias='modes')
+    amounts: Optional[List[JsonNumber]] = Field(default_factory=lambda: [Decimal("1.5"), Decimal("2.25")], alias='amounts')
+    measure: Optional[DefaultsMeasure] = Field(default_factory=lambda: DefaultsMeasure(7), alias='measure')
+    readings: Optional[List[ReadingLevel]] = Field(default_factory=lambda: [ReadingLevel('high')], alias='readings')
 
-    @model_serializer(mode="wrap")
+    @model_serializer(mode='wrap')
     def _write_required_nullable(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -133,7 +90,7 @@ class Defaults(ApiModel):
         (D222), must stay on the wire as an explicit null.
         """
         data = handler(self)
-        data.setdefault("label" if info.by_alias else "label", None)
+        data.setdefault('label' if info.by_alias else 'label', None)
         return data
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
@@ -149,36 +106,35 @@ class Defaults(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.category import CategoryDict
 
 DefaultsDict = typing.TypedDict(
-    "DefaultsDict",
+    'DefaultsDict',
     {
-        "retries": "Optional[Int32]",
-        "mode": "Optional[DefaultsModeEnum]",
-        "label": "Optional[StrictStr]",
-        "greeting": "Optional[StrictStr]",
-        "swatch": "Optional[Swatch]",
-        "ratio": "Optional[JsonNumber]",
-        "scale": "Optional[LaxFloat]",
-        "weight": "Optional[LaxFloat]",
-        "ceiling": "Optional[Int64]",
-        "enabled": "Optional[StrictBool]",
-        "tags": "Optional[List[StrictStr]]",
-        "limits": "Optional[Dict[str, Int32]]",
-        "since": "Optional[CalendarDate]",
-        "swatches": "Optional[List[Swatch]]",
-        "dates": "Optional[List[CalendarDate]]",
-        "stamps": "Optional[List[OffsetDateTime]]",
-        "categories": "Optional[typing.Sequence[Union[Category, CategoryDict]]]",
-        "modes": "Optional[List[DefaultsModesEnum]]",
-        "amounts": "Optional[List[JsonNumber]]",
-        "measure": "Optional[DefaultsMeasure]",
-        "readings": "Optional[List[ReadingLevel]]",
+        'retries': 'Optional[Int32]',
+        'mode': 'Optional[DefaultsModeEnum]',
+        'label': 'Optional[StrictStr]',
+        'greeting': 'Optional[StrictStr]',
+        'swatch': 'Optional[Swatch]',
+        'ratio': 'Optional[JsonNumber]',
+        'scale': 'Optional[LaxFloat]',
+        'weight': 'Optional[LaxFloat]',
+        'ceiling': 'Optional[Int64]',
+        'enabled': 'Optional[StrictBool]',
+        'tags': 'Optional[List[StrictStr]]',
+        'limits': 'Optional[Dict[str, Int32]]',
+        'since': 'Optional[CalendarDate]',
+        'swatches': 'Optional[List[Swatch]]',
+        'dates': 'Optional[List[CalendarDate]]',
+        'stamps': 'Optional[List[OffsetDateTime]]',
+        'categories': 'Optional[typing.Sequence[Union[Category, CategoryDict]]]',
+        'modes': 'Optional[List[DefaultsModesEnum]]',
+        'amounts': 'Optional[List[JsonNumber]]',
+        'measure': 'Optional[DefaultsMeasure]',
+        'readings': 'Optional[List[ReadingLevel]]',
     },
     total=False,
 )

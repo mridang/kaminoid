@@ -9,40 +9,35 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import List, Optional
-
-from pydantic import ConfigDict, Field
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class DossierLifetimeChannelsEnum(str, Enum):
     """DossierLifetime - channels"""
 
-    PORTAL = "portal"
-    EVENT = "event"
-    COURIER = "courier"
+    PORTAL = 'portal'
+    EVENT = 'event'
+    COURIER = 'courier'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class DossierLifetime(ApiModel):
     """
     DossierLifetime
     """
 
-    seconds: Optional[DossierSeconds] = Field(default=None, alias="seconds")
-    channels: Optional[List[DossierLifetimeChannelsEnum]] = Field(
-        default_factory=lambda: [
-            DossierLifetimeChannelsEnum.PORTAL,
-            DossierLifetimeChannelsEnum.EVENT,
-            DossierLifetimeChannelsEnum.COURIER,
-        ],
-        alias="channels",
-    )
+    seconds: Optional[DossierSeconds] = Field(default=None, alias='seconds')
+    channels: Optional[List[DossierLifetimeChannelsEnum]] = Field(default_factory=lambda: [DossierLifetimeChannelsEnum.PORTAL, DossierLifetimeChannelsEnum.EVENT, DossierLifetimeChannelsEnum.COURIER], alias='channels')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -57,14 +52,13 @@ class DossierLifetime(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 DossierLifetimeDict = typing.TypedDict(
-    "DossierLifetimeDict",
+    'DossierLifetimeDict',
     {
-        "seconds": "Optional[DossierSeconds]",
-        "channels": "Optional[List[DossierLifetimeChannelsEnum]]",
+        'seconds': 'Optional[DossierSeconds]',
+        'channels': 'Optional[List[DossierLifetimeChannelsEnum]]',
     },
     total=False,
 )

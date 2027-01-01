@@ -27,7 +27,7 @@ fn serialize_additional_properties<S: serde::Serializer>(
     value: &std::collections::HashMap<String, crate::json_value::JsonValue>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    const DECLARED: &[&str] = &["label"];
+    const DECLARED: &[&str] = &["label", ];
     crate::object_serializer::serialize_extras(value, DECLARED, serializer)
 }
 
@@ -49,10 +49,7 @@ impl Freeform {
     }
 
     /// Returns this value with its additional properties replaced.
-    pub fn with_additional_properties(
-        mut self,
-        additional_properties: std::collections::HashMap<String, crate::json_value::JsonValue>,
-    ) -> Self {
+    pub fn with_additional_properties(mut self, additional_properties: std::collections::HashMap<String, crate::json_value::JsonValue>) -> Self {
         self.additional_properties = additional_properties;
         self
     }

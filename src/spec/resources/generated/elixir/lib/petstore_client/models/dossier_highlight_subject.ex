@@ -19,8 +19,8 @@ defmodule PetstoreClient.Models.DossierHighlightSubject do
   @spec openapi_one_of() :: [atom(), ...]
   def openapi_one_of do
     [
-      :DossierLetter,
-      :DossierParcel
+      :"DossierLetter",
+      :"DossierParcel"
     ]
   end
 
@@ -28,8 +28,7 @@ defmodule PetstoreClient.Models.DossierHighlightSubject do
   Wraps a `DossierLetter` as a `DossierHighlightSubject`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_dossier_letter(PetstoreClient.Models.DossierLetter.t()) ::
-          PetstoreClient.Models.DossierLetter.t()
+  @spec from_dossier_letter(PetstoreClient.Models.DossierLetter.t()) :: PetstoreClient.Models.DossierLetter.t()
   def from_dossier_letter(%{__struct__: PetstoreClient.Models.DossierLetter} = value), do: value
 
   def from_dossier_letter(value) do
@@ -54,8 +53,7 @@ defmodule PetstoreClient.Models.DossierHighlightSubject do
   Wraps a `DossierParcel` as a `DossierHighlightSubject`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_dossier_parcel(PetstoreClient.Models.DossierParcel.t()) ::
-          PetstoreClient.Models.DossierParcel.t()
+  @spec from_dossier_parcel(PetstoreClient.Models.DossierParcel.t()) :: PetstoreClient.Models.DossierParcel.t()
   def from_dossier_parcel(%{__struct__: PetstoreClient.Models.DossierParcel} = value), do: value
 
   def from_dossier_parcel(value) do
@@ -94,16 +92,12 @@ defmodule PetstoreClient.Models.DossierHighlightSubject do
       end)
 
     cond do
-      not is_nil(result) ->
-        result
-
-      :AnyType in openapi_one_of() ->
-        data
-
+      not is_nil(result) -> result
+      :AnyType in openapi_one_of() -> data
       true ->
         # Raise on union no-match (see comment above).
         raise PetstoreClient.Errors.SerializationException,
-          message: "JSON did not match any schema in the DossierHighlightSubject oneOf union"
+              message: "JSON did not match any schema in the DossierHighlightSubject oneOf union"
     end
   end
 
@@ -146,4 +140,5 @@ defmodule PetstoreClient.Models.DossierHighlightSubject do
 
   defp encode_byte_variant(value),
     do: PetstoreClient.ObjectSerializer.sanitize_for_serialization(value)
+
 end

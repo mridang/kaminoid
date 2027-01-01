@@ -14,7 +14,6 @@ from typing import List, Protocol, runtime_checkable
 
 from petstore_client.api_http_response import ApiHttpResponse, ResponseHeaders
 
-
 class StreamBody(Protocol):
     """The open body of a streamed response, read on a worker thread.
 
@@ -28,13 +27,11 @@ class StreamBody(Protocol):
 
     def close(self) -> None: ...
 
-
 @runtime_checkable
 class _AsyncStreamBody(StreamBody, Protocol):
     """A :class:`StreamBody` that is also read on the event loop, with no worker thread."""
 
     async def _read_async(self, size: int = -1) -> bytes: ...
-
 
 @dataclass(frozen=True)
 class ApiStreamResponse:
@@ -78,7 +75,7 @@ class ApiStreamResponse:
             pass
         finally:
             self.body.close()
-        return self._buffered(b"".join(chunks))
+        return self._buffered(b''.join(chunks))
 
     async def _read_bounded_async(self, max_bytes: int) -> ApiHttpResponse:
         """:meth:`read_bounded` for the event loop: on a worker thread, unless the body reads natively."""
@@ -98,25 +95,20 @@ class ApiStreamResponse:
             pass
         finally:
             self.body.close()
-        return self._buffered(b"".join(chunks))
+        return self._buffered(b''.join(chunks))
 
     def _buffered(self, raw: bytes) -> ApiHttpResponse:
         # Imported here because the default client imports this module.
-        from petstore_client.default_api_client import (
-            _decode_with_charset,
-            _is_text_content_type,
-        )
+        from petstore_client.default_api_client import _decode_with_charset, _is_text_content_type
 
-        content_type = self.headers.get("content-type") or ""
+        content_type = self.headers.get('content-type') or ''
         text = (
             _decode_with_charset(raw, content_type)
             if _is_text_content_type(content_type)
-            else base64.b64encode(raw).decode("ascii")
+            else base64.b64encode(raw).decode('ascii')
         )
-        return ApiHttpResponse(
-            status_code=self.status_code, body=text, headers=self.headers
-        )
+        return ApiHttpResponse(status_code=self.status_code, body=text, headers=self.headers)
 
     def __repr__(self) -> str:
         """Shows the status code only; the headers and the body are never shown."""
-        return f"ApiStreamResponse(status_code={self.status_code})"
+        return f'ApiStreamResponse(status_code={self.status_code})'

@@ -14,67 +14,57 @@ import pytest
 from petstore_client.auth.api_key_authenticator import ApiKeyAuthenticator
 from petstore_client.auth.api_key_location import ApiKeyLocation
 
-
 class TestApiKeyAuthenticator:
+
     @pytest.mark.bhv("auth031")
-    def test_an_api_key_sender_puts_its_key_in_the_fixed_header_name_and_value_exactly_on_the_wire(
-        self,
-    ) -> None:
+    def test_an_api_key_sender_puts_its_key_in_the_fixed_header_name_and_value_exactly_on_the_wire(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="X-API-Key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='X-API-Key',
+            api_key='abc123',
             location=ApiKeyLocation.HEADER,
         )
-        assert auth.get_auth_headers() == {"X-API-Key": "abc123"}
+        assert auth.get_auth_headers() == {'X-API-Key': 'abc123'}
 
     @pytest.mark.bhv("misc057")
-    def test_an_api_key_configured_for_one_location_is_never_sent_at_another_location(
-        self,
-    ) -> None:
+    def test_an_api_key_configured_for_one_location_is_never_sent_at_another_location(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="X-API-Key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='X-API-Key',
+            api_key='abc123',
             location=ApiKeyLocation.HEADER,
         )
         assert auth.get_query_params() == {}
         assert auth.get_cookie_params() == {}
 
     @pytest.mark.bhv("auth032")
-    def test_the_session_cookie_authenticator_sends_the_session_id_cookie_with_exact_name_and_value(
-        self,
-    ) -> None:
+    def test_the_session_cookie_authenticator_sends_the_session_id_cookie_with_exact_name_and_value(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="SESSION_ID",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='SESSION_ID',
+            api_key='abc123',
             location=ApiKeyLocation.COOKIE,
         )
-        assert auth.get_cookie_params() == {"SESSION_ID": "abc123"}
+        assert auth.get_cookie_params() == {'SESSION_ID': 'abc123'}
 
-    @pytest.mark.parametrize("blank", ["", " ", "\t"])
+    @pytest.mark.parametrize('blank', ['', ' ', '\t'])
     @pytest.mark.bhv("auth034")
-    def test_an_api_key_authenticator_rejects_an_empty_or_blank_key_at_construction(
-        self, blank: str
-    ) -> None:
+    def test_an_api_key_authenticator_rejects_an_empty_or_blank_key_at_construction(self, blank: str) -> None:
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="X-API-Key",
+                host='https://api.example.com',
+                key_param_name='X-API-Key',
                 api_key=blank,
                 location=ApiKeyLocation.HEADER,
             )
 
-    @pytest.mark.parametrize("bad", ["abc\x00", "ab\x01c", "\u00f1"])
+    @pytest.mark.parametrize('bad', ['abc\x00', 'ab\x01c', '\u00f1'])
     @pytest.mark.bhv("auth035")
-    def test_a_header_value_with_a_control_or_non_ascii_character_is_rejected_with_an_error(
-        self, bad: str
-    ) -> None:
+    def test_a_header_value_with_a_control_or_non_ascii_character_is_rejected_with_an_error(self, bad: str) -> None:
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="X-API-Key",
+                host='https://api.example.com',
+                key_param_name='X-API-Key',
                 api_key=bad,
                 location=ApiKeyLocation.HEADER,
             )
@@ -82,66 +72,64 @@ class TestApiKeyAuthenticator:
     @pytest.mark.bhv("authapikey014")
     def test_a_valid_header_api_key_is_accepted_at_construction(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="X-API-Key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='X-API-Key',
+            api_key='abc123',
             location=ApiKeyLocation.HEADER,
         )
-        assert auth.get_auth_headers()["X-API-Key"] == "abc123"
+        assert auth.get_auth_headers()['X-API-Key'] == 'abc123'
 
     @pytest.mark.bhv("authapikey016")
     def test_a_valid_query_api_key_is_added_to_the_query_parameters(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="api_key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='api_key',
+            api_key='abc123',
             location=ApiKeyLocation.QUERY,
         )
-        assert auth.get_query_params()["api_key"] == "abc123"
+        assert auth.get_query_params()['api_key'] == 'abc123'
 
     @pytest.mark.bhv("authapikey013")
     def test_a_valid_cookie_api_key_is_added_to_the_request_cookies(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="session",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='session',
+            api_key='abc123',
             location=ApiKeyLocation.COOKIE,
         )
-        assert auth.get_cookie_params() == {"session": "abc123"}
+        assert auth.get_cookie_params() == {'session': 'abc123'}
         assert auth.get_auth_headers() == {}
         assert auth.get_query_params() == {}
 
     @pytest.mark.bhv("authapikey015")
-    def test_a_valid_query_api_key_is_exposed_in_the_query_parameters_and_not_in_the_headers(
-        self,
-    ) -> None:
+    def test_a_valid_query_api_key_is_exposed_in_the_query_parameters_and_not_in_the_headers(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="api_key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='api_key',
+            api_key='abc123',
             location=ApiKeyLocation.QUERY,
         )
-        assert auth.get_query_params() == {"api_key": "abc123"}
+        assert auth.get_query_params() == {'api_key': 'abc123'}
         assert auth.get_auth_headers() == {}
 
     @pytest.mark.bhv("authapikey009")
     def test_the_query_location_accepts_a_non_ascii_api_key(self) -> None:
         # Non-header locations accept arbitrary chars.
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="api_key",
-            api_key="kéy",
+            host='https://api.example.com',
+            key_param_name='api_key',
+            api_key='kéy',
             location=ApiKeyLocation.QUERY,
         )
-        assert auth.get_query_params() == {"api_key": "kéy"}
+        assert auth.get_query_params() == {'api_key': 'kéy'}
 
     @pytest.mark.bhv("authapikey005")
     def test_an_empty_header_api_key_is_refused_at_construction(self) -> None:
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="X-API-Key",
-                api_key="",
+                host='https://api.example.com',
+                key_param_name='X-API-Key',
+                api_key='',
                 location=ApiKeyLocation.HEADER,
             )
 
@@ -149,9 +137,9 @@ class TestApiKeyAuthenticator:
     def test_an_empty_query_api_key_is_refused_at_construction(self) -> None:
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="api_key",
-                api_key="",
+                host='https://api.example.com',
+                key_param_name='api_key',
+                api_key='',
                 location=ApiKeyLocation.QUERY,
             )
 
@@ -159,58 +147,52 @@ class TestApiKeyAuthenticator:
     def test_an_empty_cookie_api_key_is_refused_at_construction(self) -> None:
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="session",
-                api_key="",
+                host='https://api.example.com',
+                key_param_name='session',
+                api_key='',
                 location=ApiKeyLocation.COOKIE,
             )
 
     @pytest.mark.bhv("authapikey017")
-    def test_an_api_key_made_only_of_whitespace_is_refused_at_construction(
-        self,
-    ) -> None:
+    def test_an_api_key_made_only_of_whitespace_is_refused_at_construction(self) -> None:
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="X-API-Key",
-                api_key="   ",
+                host='https://api.example.com',
+                key_param_name='X-API-Key',
+                api_key='   ',
                 location=ApiKeyLocation.HEADER,
             )
 
-    @pytest.mark.parametrize("blank", [" ", "\t", "\n", "\r", "\f", "\v", " \t\f\v"])
+    @pytest.mark.parametrize('blank', [' ', '\t', '\n', '\r', '\f', '\v', ' \t\f\v'])
     @pytest.mark.bhv("authapikey011")
-    def test_rejects_a_key_made_only_of_ascii_whitespace_such_as_a_vertical_tab(
-        self, blank: str
-    ) -> None:
-        with pytest.raises(ValueError, match="must not be empty"):
+    def test_rejects_a_key_made_only_of_ascii_whitespace_such_as_a_vertical_tab(self, blank: str) -> None:
+        with pytest.raises(ValueError, match='must not be empty'):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="api_key",
+                host='https://api.example.com',
+                key_param_name='api_key',
                 api_key=blank,
                 location=ApiKeyLocation.QUERY,
             )
 
-    @pytest.mark.parametrize("space", ["\u00a0", "\u2003"])
+    @pytest.mark.parametrize('space', ['\u00a0', '\u2003'])
     @pytest.mark.bhv("authapikey001")
-    def test_a_unicode_space_is_not_blank_and_is_a_valid_query_key(
-        self, space: str
-    ) -> None:
+    def test_a_unicode_space_is_not_blank_and_is_a_valid_query_key(self, space: str) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="api_key",
+            host='https://api.example.com',
+            key_param_name='api_key',
             api_key=space,
             location=ApiKeyLocation.QUERY,
         )
-        assert auth.get_query_params() == {"api_key": space}
+        assert auth.get_query_params() == {'api_key': space}
 
     @pytest.mark.bhv("authapikey003")
     def test_a_cr_or_lf_in_a_query_api_key_is_refused_at_construction(self) -> None:
         # CR/LF is a forbidden control character in ALL locations.
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="api_key",
-                api_key="abc\r\n",
+                host='https://api.example.com',
+                key_param_name='api_key',
+                api_key='abc\r\n',
                 location=ApiKeyLocation.QUERY,
             )
 
@@ -218,9 +200,9 @@ class TestApiKeyAuthenticator:
     def test_a_cr_or_lf_in_a_cookie_api_key_is_refused_at_construction(self) -> None:
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="session",
-                api_key="abc\n",
+                host='https://api.example.com',
+                key_param_name='session',
+                api_key='abc\n',
                 location=ApiKeyLocation.COOKIE,
             )
 
@@ -230,9 +212,9 @@ class TestApiKeyAuthenticator:
         # printable ASCII + TAB to prevent header injection (\r\n).
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="X-Api-Key",
-                api_key="abc\r\nInjected: yes",
+                host='https://api.example.com',
+                key_param_name='X-Api-Key',
+                api_key='abc\r\nInjected: yes',
                 location=ApiKeyLocation.HEADER,
             )
 
@@ -240,9 +222,9 @@ class TestApiKeyAuthenticator:
     def test_header_location_rejects_a_non_ascii_key(self) -> None:
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="X-Api-Key",
-                api_key="kéy",
+                host='https://api.example.com',
+                key_param_name='X-Api-Key',
+                api_key='kéy',
                 location=ApiKeyLocation.HEADER,
             )
 
@@ -250,54 +232,49 @@ class TestApiKeyAuthenticator:
     def test_the_string_form_of_an_api_key_authenticator_masks_the_key(self) -> None:
         """The repr masks the API key as ``***`` and never leaks its value."""
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="X-API-Key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='X-API-Key',
+            api_key='abc123',
             location=ApiKeyLocation.HEADER,
         )
         rendered = repr(auth)
-        assert "abc123" not in rendered
-        assert "***" in rendered
+        assert 'abc123' not in rendered
+        assert '***' in rendered
 
     @pytest.mark.bhv("langpython007")
-    def test_two_api_key_authenticators_with_equal_credentials_are_never_equal(
-        self,
-    ) -> None:
+    def test_two_api_key_authenticators_with_equal_credentials_are_never_equal(self) -> None:
         """Authenticators compare by identity, so a secret is never compared or hashed by value."""
         first = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="X-API-Key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='X-API-Key',
+            api_key='abc123',
             location=ApiKeyLocation.HEADER,
         )
         second = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="X-API-Key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='X-API-Key',
+            api_key='abc123',
             location=ApiKeyLocation.HEADER,
         )
         assert first != second
         assert first == first
         assert len({first, second}) == 2
 
-
 class TestApiKeyRedactedRepr:
     @pytest.mark.bhv("misc190")
     def test_printed_output_of_the_authenticator_hides_the_secret(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="X-API-Key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='X-API-Key',
+            api_key='abc123',
             location=ApiKeyLocation.HEADER,
         )
 
-        assert "abc123" not in str(auth)
-        assert "abc123" not in repr(auth)
+        assert 'abc123' not in str(auth)
+        assert 'abc123' not in repr(auth)
 
     @pytest.mark.bhv("authapikey012")
-    def test_the_redacted_repr_shows_the_non_secret_fields_and_masks_the_key(
-        self,
-    ) -> None:
+    def test_the_redacted_repr_shows_the_non_secret_fields_and_masks_the_key(self) -> None:
         auth = ApiKeyAuthenticator(
             host="https://api.example.com",
             key_param_name="X-API-Key",
@@ -311,20 +288,17 @@ class TestApiKeyRedactedRepr:
             f"location={ApiKeyLocation.HEADER!r})"
         )
 
-
 class TestApiKeyLocationEmission:
     @pytest.mark.bhv("misc189")
-    def test_the_api_key_query_wrapper_sends_its_key_as_the_api_key_query_parameter_on_the_wire(
-        self,
-    ) -> None:
+    def test_the_api_key_query_wrapper_sends_its_key_as_the_api_key_query_parameter_on_the_wire(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="api_key",
-            api_key="abc123",
+            host='https://api.example.com',
+            key_param_name='api_key',
+            api_key='abc123',
             location=ApiKeyLocation.QUERY,
         )
 
-        assert auth.get_query_params() == {"api_key": "abc123"}
+        assert auth.get_query_params() == {'api_key': 'abc123'}
 
     @pytest.mark.parametrize(
         ("location", "headers", "query", "cookies"),
@@ -364,14 +338,8 @@ class TestApiKeyLocationEmission:
 
         assert auth.get_cookie_params() == {"session": "kéy"}
 
-
 _API_KEY_WRAPPERS = [
-    (
-        "api_key_header_authenticator",
-        "ApiKeyHeaderAuthenticator",
-        "X-API-Key",
-        "header",
-    ),
+    ("api_key_header_authenticator", "ApiKeyHeaderAuthenticator", "X-API-Key", "header"),
     (
         "internal_api_key_authenticator",
         "InternalApiKeyAuthenticator",
@@ -379,20 +347,13 @@ _API_KEY_WRAPPERS = [
         "header",
     ),
     ("api_key_query_authenticator", "ApiKeyQueryAuthenticator", "api_key", "query"),
-    (
-        "session_cookie_authenticator",
-        "SessionCookieAuthenticator",
-        "SESSION_ID",
-        "cookie",
-    ),
+    ("session_cookie_authenticator", "SessionCookieAuthenticator", "SESSION_ID", "cookie"),
 ]
-
 
 def _api_key_wrapper(module: str, name: str) -> Any:
     import importlib
 
     return getattr(importlib.import_module(f"petstore_client.auth.{module}"), name)
-
 
 class TestApiKeySchemeWrappers:
     @pytest.mark.parametrize(("module", "name", "key_name", "where"), _API_KEY_WRAPPERS)
@@ -416,9 +377,7 @@ class TestApiKeySchemeWrappers:
     def test_wrappers_reject_an_empty_key_at_construction(
         self, module: str, name: str, key_name: str, where: str
     ) -> None:
-        with pytest.raises(
-            ValueError, match=f"API key value for '{key_name}' must not be empty"
-        ):
+        with pytest.raises(ValueError, match=f"API key value for '{key_name}' must not be empty"):
             _api_key_wrapper(module, name)("https://api.example.com", "")
 
     @pytest.mark.parametrize(("module", "name", "key_name", "where"), _API_KEY_WRAPPERS)
@@ -441,103 +400,70 @@ class TestApiKeySchemeWrappers:
         assert "topsecret" not in str(auth)
         assert "topsecret" not in repr(auth)
 
-
 class TestApiKeyBehaviours:
     @pytest.mark.bhv("auth006")
-    def test_an_api_key_in_a_header_is_sent_under_the_header_name_the_spec_declares(
-        self,
-    ) -> None:
+    def test_an_api_key_in_a_header_is_sent_under_the_header_name_the_spec_declares(self) -> None:
         auth = ApiKeyAuthenticator(
-            host="https://api.example.com",
-            key_param_name="X-Custom-Key",
-            api_key="k1",
+            host='https://api.example.com',
+            key_param_name='X-Custom-Key',
+            api_key='k1',
             location=ApiKeyLocation.HEADER,
         )
 
-        assert auth.get_auth_headers() == {"X-Custom-Key": "k1"}
+        assert auth.get_auth_headers() == {'X-Custom-Key': 'k1'}
 
     @pytest.mark.bhv("auth007")
     def test_an_authenticator_reads_only_the_environment_variables_it_is_told_to_read(
         self, environment: Any
     ) -> None:
-        environment.set("X_API_KEY", "from-environment")
+        environment.set('X_API_KEY', 'from-environment')
 
         with pytest.raises(ValueError):
             ApiKeyAuthenticator(
-                host="https://api.example.com",
-                key_param_name="X-API-Key",
-                api_key="",
+                host='https://api.example.com',
+                key_param_name='X-API-Key',
+                api_key='',
                 location=ApiKeyLocation.HEADER,
             )
 
     @pytest.mark.bhv("auth005")
-    def test_a_key_from_a_provider_function_is_obtained_again_for_each_request(
-        self,
-    ) -> None:
+    def test_a_key_from_a_provider_function_is_obtained_again_for_each_request(self) -> None:
         reads: list[str] = []
 
         def provider() -> str:
-            reads.append("read")
-            return f"key-{len(reads)}"
+            reads.append('read')
+            return f'key-{len(reads)}'
 
         def authenticator(location: ApiKeyLocation) -> ApiKeyAuthenticator:
             reads.clear()
-            return ApiKeyAuthenticator(
-                "https://api.example.com",
-                "name",
-                None,
-                location,
-                api_key_provider=provider,
-            )
+            return ApiKeyAuthenticator('https://api.example.com', 'name', None, location, api_key_provider=provider)
 
         header = authenticator(ApiKeyLocation.HEADER)
-        assert reads == [], "the provider is not called when the authenticator is built"
-        assert header.get_auth_headers() == {"name": "key-1"}
-        assert header.get_auth_headers() == {"name": "key-2"}
+        assert reads == [], 'the provider is not called when the authenticator is built'
+        assert header.get_auth_headers() == {'name': 'key-1'}
+        assert header.get_auth_headers() == {'name': 'key-2'}
         assert header.get_query_params() == {}
         query = authenticator(ApiKeyLocation.QUERY)
-        assert [query.get_query_params(), query.get_query_params()] == [
-            {"name": "key-1"},
-            {"name": "key-2"},
-        ]
+        assert [query.get_query_params(), query.get_query_params()] == [{'name': 'key-1'}, {'name': 'key-2'}]
         cookie = authenticator(ApiKeyLocation.COOKIE)
-        assert [cookie.get_cookie_params(), cookie.get_cookie_params()] == [
-            {"name": "key-1"},
-            {"name": "key-2"},
-        ]
+        assert [cookie.get_cookie_params(), cookie.get_cookie_params()] == [{'name': 'key-1'}, {'name': 'key-2'}]
 
     @pytest.mark.bhv("langpython229")
-    def test_a_key_and_a_key_provider_together_or_a_provider_that_returns_a_bad_key_are_refused(
-        self,
-    ) -> None:
-        with pytest.raises(
-            ValueError, match="Pass either api_key or api_key_provider, not both"
-        ):
+    def test_a_key_and_a_key_provider_together_or_a_provider_that_returns_a_bad_key_are_refused(self) -> None:
+        with pytest.raises(ValueError, match='Pass either api_key or api_key_provider, not both'):
             ApiKeyAuthenticator(
-                "https://api.example.com",
-                "X-Key",
-                "k",
-                ApiKeyLocation.HEADER,
-                api_key_provider=lambda: "live",
+                'https://api.example.com', 'X-Key', 'k', ApiKeyLocation.HEADER, api_key_provider=lambda: 'live'
             )
-        with pytest.raises(
-            ValueError, match="API key value for 'X-Key' must not be empty"
-        ):
-            ApiKeyAuthenticator(
-                "https://api.example.com", "X-Key", None, ApiKeyLocation.HEADER
-            )
-        returned = iter(("", "a\nb"))
+        with pytest.raises(ValueError, match="API key value for 'X-Key' must not be empty"):
+            ApiKeyAuthenticator('https://api.example.com', 'X-Key', None, ApiKeyLocation.HEADER)
+        returned = iter(('', 'a\nb'))
         rotated = ApiKeyAuthenticator(
-            "https://api.example.com",
-            "X-Key",
-            None,
-            ApiKeyLocation.HEADER,
-            api_key_provider=lambda: next(returned),
+            'https://api.example.com', 'X-Key', None, ApiKeyLocation.HEADER, api_key_provider=lambda: next(returned)
         )
         for _ in range(2):
             with pytest.raises(ValueError) as refused:
                 rotated.get_auth_headers()
-            assert "a\nb" not in str(refused.value)
+            assert 'a\nb' not in str(refused.value)
 
     @pytest.mark.parametrize(("module", "name", "key_name", "where"), _API_KEY_WRAPPERS)
     @pytest.mark.bhv("langpython230")
@@ -545,15 +471,9 @@ class TestApiKeyBehaviours:
         self, module: str, name: str, key_name: str, where: str
     ) -> None:
         wrapper = _api_key_wrapper(module, name)
-        auth = wrapper("https://api.example.com", api_key_provider=lambda: "live")
+        auth = wrapper('https://api.example.com', api_key_provider=lambda: 'live')
 
-        sent = {
-            **auth.get_auth_headers(),
-            **auth.get_query_params(),
-            **auth.get_cookie_params(),
-        }
-        assert sent == {key_name: "live"}
-        with pytest.raises(
-            ValueError, match="Pass either api_key or api_key_provider, not both"
-        ):
-            wrapper("https://api.example.com", "k", api_key_provider=lambda: "live")
+        sent = {**auth.get_auth_headers(), **auth.get_query_params(), **auth.get_cookie_params()}
+        assert sent == {key_name: 'live'}
+        with pytest.raises(ValueError, match='Pass either api_key or api_key_provider, not both'):
+            wrapper('https://api.example.com', 'k', api_key_provider=lambda: 'live')

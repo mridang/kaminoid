@@ -231,9 +231,7 @@ where
 
     /// The pages, each with its items, next cursor and result. Every call
     /// starts again at the starting position.
-    pub fn pages(
-        &self,
-    ) -> impl Stream<Item = Result<Page<T, C, B>, Failure>> + Send + Unpin + 'static {
+    pub fn pages(&self) -> impl Stream<Item = Result<Page<T, C, B>, Failure>> + Send + Unpin + 'static {
         (self.open)()
     }
 
@@ -273,14 +271,7 @@ where
     /// and the number of items it held; an absent or empty cursor ends the list,
     /// and so does a page after which `more` is false. `request_path` is the path
     /// of the operation, for errors.
-    pub(crate) fn of_cursor<F, I, N, M>(
-        start: Option<C>,
-        fetch: F,
-        items: I,
-        next: N,
-        more: M,
-        request_path: String,
-    ) -> Self
+    pub(crate) fn of_cursor<F, I, N, M>(start: Option<C>, fetch: F, items: I, next: N, more: M, request_path: String) -> Self
     where
         C: CursorValue,
         F: Fn(Option<C>) -> PageFuture<B> + Send + Sync + 'static,
@@ -379,9 +370,7 @@ where
             base_url,
             fetch,
             items,
-            |result: &ApiResult<B>| {
-                crate::link_header::next(&result.headers().get_all("link").join(", "))
-            },
+            |result: &ApiResult<B>| crate::link_header::next(&result.headers().get_all("link").join(", ")),
             request_path,
         )
     }
@@ -392,13 +381,7 @@ where
     /// It is followed exactly as a `Link` list is: `next` reads the URL of the
     /// next page from the decoded body, and a URL that is absent, `null` or
     /// empty ends the list. A URL on another origin is refused.
-    pub(crate) fn of_next_url<F, I, N>(
-        base_url: String,
-        fetch: F,
-        items: I,
-        next: N,
-        request_path: String,
-    ) -> Self
+    pub(crate) fn of_next_url<F, I, N>(base_url: String, fetch: F, items: I, next: N, request_path: String) -> Self
     where
         F: Fn(Option<String>) -> PageFuture<B> + Send + Sync + 'static,
         I: Fn(&B) -> Vec<T> + Send + Sync + 'static,
@@ -482,28 +465,16 @@ where
 
 /// Resolves a link against the page just read and refuses a scheme, host or
 /// port other than the client's.
-fn resolve(
-    base_url: &str,
-    current: Option<&str>,
-    link: &str,
-    request_path: &str,
-) -> Result<String, PaginationException> {
-    let base = reqwest::Url::parse(base_url).map_err(|_| {
-        PaginationException::new(
-            "The base URL of the client is not a valid URL",
-            Some(request_path.to_string()),
-        )
-    })?;
+fn resolve(base_url: &str, current: Option<&str>, link: &str, request_path: &str) -> Result<String, PaginationException> {
+    let base = reqwest::Url::parse(base_url)
+        .map_err(|_| PaginationException::new("The base URL of the client is not a valid URL", Some(request_path.to_string())))?;
     let from = match current {
         Some(url) => reqwest::Url::parse(url).unwrap_or_else(|_| base.clone()),
         None => base.clone(),
     };
-    let target = from.join(link.trim()).map_err(|_| {
-        PaginationException::new(
-            "The next link is not a valid URI",
-            Some(request_path.to_string()),
-        )
-    })?;
+    let target = from
+        .join(link.trim())
+        .map_err(|_| PaginationException::new("The next link is not a valid URI", Some(request_path.to_string())))?;
     if !crate::default_api_client::same_origin(&base, &target) {
         return Err(PaginationException::new(
             "The next link leaves the origin of the request and was not followed",
@@ -523,8 +494,7 @@ mod tests {
 
     #[tokio::test]
     /* bhv: pagination033 */
-    async fn a_link_header_on_several_lines_is_read_whole_and_a_rel_next_on_the_second_line_is_followed(
-    ) {
+    async fn a_link_header_on_several_lines_is_read_whole_and_a_rel_next_on_the_second_line_is_followed() {
         let asked: Arc<Mutex<Vec<Option<String>>>> = Arc::new(Mutex::new(Vec::new()));
         let seen = asked.clone();
         let pages: Paginator<String, (), Vec<String>> = Paginator::of_link(
@@ -532,23 +502,12 @@ mod tests {
             move |url: Option<String>| {
                 let mut headers = HashMap::new();
                 if url.is_none() {
-                    headers.insert(
-                        "Link".to_string(),
-                        "</items?page=0>; rel=\"prev\"".to_string(),
-                    );
-                    headers.insert(
-                        "link".to_string(),
-                        "</items?page=2>; rel=\"next\"".to_string(),
-                    );
+                    headers.insert("Link".to_string(), "</items?page=0>; rel=\"prev\"".to_string());
+                    headers.insert("link".to_string(), "</items?page=2>; rel=\"next\"".to_string());
                 }
                 seen.lock().unwrap().push(url);
                 Box::pin(async move {
-                    Ok(ApiResult::new(
-                        200,
-                        Some(vec!["item".to_string()]),
-                        String::new(),
-                        ResponseHeaders::from(headers),
-                    ))
+                    Ok(ApiResult::new(200, Some(vec!["item".to_string()]), String::new(), ResponseHeaders::from(headers)))
                 })
             },
             |body: &Vec<String>| body.clone(),
@@ -558,10 +517,7 @@ mod tests {
         let items: Vec<_> = futures_util::StreamExt::collect(pages.items()).await;
 
         assert_eq!(2, items.len());
-        assert_eq!(
-            vec![None, Some("http://localhost/items?page=2".to_string())],
-            *asked.lock().unwrap()
-        );
+        assert_eq!(vec![None, Some("http://localhost/items?page=2".to_string())], *asked.lock().unwrap());
     }
 
     #[tokio::test]

@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,20 +15,27 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** BinaryVault. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = BinaryVault.Builder.class)
 public class BinaryVault {
 
-  /** A bare byte array; equality compares its contents. */
+  /**
+   * A bare byte array; equality compares its contents.
+   */
   @JsonProperty("seal")
   @Nullable
   public final byte[] seal;
 
-  /** A list of byte arrays; equality compares element contents. */
+  /**
+   * A list of byte arrays; equality compares element contents.
+   */
   @JsonProperty("shards")
   @Nullable
   public final List<byte[]> shards;
 
-  /** A map of byte arrays; equality compares each value's contents. */
+  /**
+   * A map of byte arrays; equality compares each value's contents.
+   */
   @JsonProperty("labels")
   @Nullable
   public final Map<String, byte[]> labels;
@@ -44,15 +50,12 @@ public class BinaryVault {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private BinaryVault(Builder builder) {
     builder.requireNullableProperties();
-    this.seal = builder.seal == null ? null : builder.seal.clone();
+    this.seal =
+        builder.seal == null ? null : builder.seal.clone();
     this.shards =
-        builder.shards == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.shards));
+        builder.shards == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.shards));
     this.labels =
-        builder.labels == null
-            ? null
-            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.labels));
+        builder.labels == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.labels));
   }
 
   /**
@@ -65,8 +68,8 @@ public class BinaryVault {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -113,10 +116,7 @@ public class BinaryVault {
      */
     @JsonProperty("shards")
     public Builder shards(@Nullable List<byte[]> shards) {
-      this.shards =
-          shards == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(shards));
+      this.shards = shards == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(shards));
       return this;
     }
 
@@ -128,15 +128,13 @@ public class BinaryVault {
      */
     @JsonProperty("labels")
     public Builder labels(@Nullable Map<String, byte[]> labels) {
-      this.labels =
-          labels == null
-              ? null
-              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(labels));
+      this.labels = labels == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(labels));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -163,17 +161,12 @@ public class BinaryVault {
     if (!(o instanceof BinaryVault other)) {
       return false;
     }
-    return java.util.Arrays.equals(this.seal, other.seal)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.shards, other.shards)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels);
+    return java.util.Arrays.equals(this.seal, other.seal) && com.example.petstore.ObjectSerializer.structuralEquals(this.shards, other.shards) && com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        java.util.Arrays.hashCode(seal),
-        com.example.petstore.ObjectSerializer.structuralHashCode(shards),
-        com.example.petstore.ObjectSerializer.structuralHashCode(labels));
+    return java.util.Objects.hash(java.util.Arrays.hashCode(seal), com.example.petstore.ObjectSerializer.structuralHashCode(shards), com.example.petstore.ObjectSerializer.structuralHashCode(labels));
   }
 
   @Override

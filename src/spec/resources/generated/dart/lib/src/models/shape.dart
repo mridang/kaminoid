@@ -18,7 +18,10 @@ abstract class Shape {
 
   final String? label;
 
-  const Shape({required this.shapeType, this.label});
+  const Shape({
+    required this.shapeType,
+    this.label,
+  });
 
   /// Decodes the subtype that the discriminator value names. A payload without the
   /// discriminator, or with a value no mapping lists, is a [SerializationException].
@@ -26,8 +29,7 @@ abstract class Shape {
     final disc = json['shapeType'];
     if (disc == null) {
       throw SerializationException(
-        "Missing discriminator property 'shapeType' in Shape",
-      );
+          "Missing discriminator property 'shapeType' in Shape");
     }
     switch (disc) {
       case 'Circle':
@@ -36,8 +38,7 @@ abstract class Shape {
         return Square.fromJson(json);
       default:
         throw SerializationException(
-          "Unknown discriminator value '$disc' for Shape",
-        );
+            "Unknown discriminator value '$disc' for Shape");
     }
   }
 

@@ -58,7 +58,7 @@ func (o Reservation) WithQuantity(value int32) Reservation {
 func NewReservation(reservationId int64, quantity int32) *Reservation {
 	return &Reservation{
 		ReservationId: reservationId,
-		Quantity:      quantity,
+		Quantity: quantity,
 	}
 }
 

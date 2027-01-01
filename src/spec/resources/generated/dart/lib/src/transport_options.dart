@@ -20,9 +20,7 @@ final _proxyUserInfo = RegExp(r'^([A-Za-z][A-Za-z0-9+.\-]*://)?[^/?#]*@');
 
 /// [proxy] for an error message, its `user:password@` shown as `***@`.
 String _proxyForMessage(String proxy) => proxy.replaceFirstMapped(
-  _proxyUserInfo,
-  (match) => '${match[1] ?? ''}***@',
-);
+    _proxyUserInfo, (match) => '${match[1] ?? ''}***@');
 
 /// Decodes a response body sent with one `Content-Encoding`: the body as it
 /// arrived on the wire in, the decoded body out. It may throw when the body is
@@ -234,15 +232,14 @@ class TransportOptions {
     required this.idempotencyHeader,
     required this.attemptHeader,
     required this.compressRequests,
-  }) : _defaultHeaders = Map.unmodifiable(defaultHeaders),
-       contentDecoders = Map.unmodifiable(contentDecoders);
+  })  : _defaultHeaders = Map.unmodifiable(defaultHeaders),
+        contentDecoders = Map.unmodifiable(contentDecoders);
 
   /// Transport-level default headers included in every request.
   ///
   /// Returns a copy of the headers, so modifying it does not affect these
   /// options.
-  Map<String, String> get defaultHeaders =>
-      Map<String, String>.from(_defaultHeaders);
+  Map<String, String> get defaultHeaders => Map<String, String>.from(_defaultHeaders);
 
   /// Shows every setting, with the proxy password and credential headers masked.
   @override
@@ -267,7 +264,8 @@ class TransportOptions {
     if (url == null || url.userInfo.isEmpty) return url?.toString();
     /* A user name that stands alone may be a token, so it is masked too. */
     final colon = url.userInfo.indexOf(':');
-    final shown = colon < 0 ? '***' : '${url.userInfo.substring(0, colon)}:***';
+    final shown =
+        colon < 0 ? '***' : '${url.userInfo.substring(0, colon)}:***';
     return url.replace(userInfo: shown).toString();
   }
 
@@ -279,9 +277,7 @@ class TransportOptions {
         lower == 'proxy-authorization' ||
         lower == 'set-cookie' ||
         lower == 'www-authenticate' ||
-        lower.contains('key') ||
-        lower.contains('secret') ||
-        lower.contains('token');
+        lower.contains('key') || lower.contains('secret') || lower.contains('token');
   }
 
   /// Create a new builder for constructing [TransportOptions] instances.
@@ -374,8 +370,7 @@ class TransportOptionsBuilder {
   TransportOptionsBuilder timeout(int? val) {
     if (val != null && val <= 0) {
       throw ArgumentError(
-        'Invalid timeout: must be a positive number of milliseconds (got $val)',
-      );
+          'Invalid timeout: must be a positive number of milliseconds (got $val)');
     }
     _timeout = val;
     return this;
@@ -390,8 +385,7 @@ class TransportOptionsBuilder {
   TransportOptionsBuilder idleTimeout(int? val) {
     if (val != null && val < 0) {
       throw ArgumentError(
-        'Invalid idleTimeout: must be a non-negative number of milliseconds (got $val)',
-      );
+          'Invalid idleTimeout: must be a non-negative number of milliseconds (got $val)');
     }
     _idleTimeout = val == null || val == 0 ? null : val;
     return this;
@@ -412,8 +406,7 @@ class TransportOptionsBuilder {
   TransportOptionsBuilder maxRedirects(int? val) {
     if (val != null && val < 0) {
       throw ArgumentError(
-        'Invalid maxRedirects: must be a non-negative integer (got $val)',
-      );
+          'Invalid maxRedirects: must be a non-negative integer (got $val)');
     }
     _maxRedirects = val;
     return this;
@@ -476,8 +469,7 @@ class TransportOptionsBuilder {
   TransportOptionsBuilder maxRetries(int val) {
     if (val < 0) {
       throw ArgumentError(
-        'Invalid maxRetries: must be a non-negative integer (got $val)',
-      );
+          'Invalid maxRetries: must be a non-negative integer (got $val)');
     }
     _maxRetries = val;
     return this;
@@ -502,8 +494,7 @@ class TransportOptionsBuilder {
   TransportOptionsBuilder maxResponseBytes(int? val) {
     if (val != null && val <= 0) {
       throw ArgumentError(
-        'Invalid maxResponseBytes: must be a positive number of bytes (got $val)',
-      );
+          'Invalid maxResponseBytes: must be a positive number of bytes (got $val)');
     }
     _maxResponseBytes = val;
     return this;
@@ -516,14 +507,11 @@ class TransportOptionsBuilder {
   /// decoder. Throws [ArgumentError] if [encoding] is not an HTTP token or is
   /// `identity`.
   TransportOptionsBuilder contentDecoder(
-    String encoding,
-    ContentDecoder decoder,
-  ) {
+      String encoding, ContentDecoder decoder) {
     if (!_headerName.hasMatch(encoding) ||
         encoding.toLowerCase() == 'identity') {
       throw ArgumentError(
-        "Invalid content decoder name: must be an HTTP token other than identity (got '$encoding')",
-      );
+          "Invalid content decoder name: must be an HTTP token other than identity (got '$encoding')");
     }
     _contentDecoders[encoding.toLowerCase()] = decoder;
     return this;
@@ -564,8 +552,7 @@ class TransportOptionsBuilder {
   static void _checkHeaderName(String option, String? name) {
     if (name != null && !_headerName.hasMatch(name)) {
       throw ArgumentError(
-        "Invalid $option: must be a valid HTTP header name (got '$name')",
-      );
+          "Invalid $option: must be a valid HTTP header name (got '$name')");
     }
   }
 

@@ -14,12 +14,12 @@ import com.example.petstore.ApiHttpResponse
 import com.example.petstore.ObjectSerializer
 import com.example.petstore.errors.OAuth2ServerException
 import com.example.petstore.errors.OAuth2TokenException
+import java.net.URLEncoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import java.net.URLEncoder
 
 /**
  * Posts forms to an authorization server over a transport of the SDK, with its proxy, TLS and
@@ -30,23 +30,13 @@ import java.net.URLEncoder
  *
  * @param apiClient the transport that sends the requests
  */
-class AuthServerClient(
-    private val apiClient: ApiClient,
-) {
+class AuthServerClient(private val apiClient: ApiClient) {
     private companion object {
         /** The fixed cross-SDK key order of a token request body; other keys follow, sorted. */
-        private val SHARED_KEY_ORDER =
-            listOf(
-                "grant_type",
-                "code",
-                "refresh_token",
-                "username",
-                "password",
-                "client_id",
-                "client_secret",
-                "redirect_uri",
-                "scope",
-            )
+        private val SHARED_KEY_ORDER = listOf(
+            "grant_type", "code", "refresh_token", "username", "password",
+            "client_id", "client_secret", "redirect_uri", "scope",
+        )
     }
 
     /**
@@ -68,7 +58,7 @@ class AuthServerClient(
             try {
                 Json.parseToJsonElement(answer) as? JsonObject
             } catch (_: IllegalArgumentException) {
-                // The parser quotes the text, which can hold a token, so its error is not passed on.
+                /* The parser quotes the text, which can hold a token, so its error is not passed on. */
                 null
             }
         return json?.mapValues { ObjectSerializer.untypedOf(it.value) }
@@ -86,19 +76,18 @@ class AuthServerClient(
     ): String {
         /* The body follows the fixed shared key order, then any other key sorted, so the
          * bytes do not depend on the order in which the caller built the map. */
-        fun keyRank(key: String): Int = SHARED_KEY_ORDER.indexOf(key).let { if (it < 0) SHARED_KEY_ORDER.size else it }
+        fun keyRank(key: String): Int =
+            SHARED_KEY_ORDER.indexOf(key).let { if (it < 0) SHARED_KEY_ORDER.size else it }
         val body =
-            params.entries
-                .sortedWith(compareBy<Map.Entry<String, String>>({ keyRank(it.key) }, { it.key }))
+            params.entries.sortedWith(compareBy<Map.Entry<String, String>>({ keyRank(it.key) }, { it.key }))
                 .joinToString("&") { (k, v) ->
                     "${formEncode(k)}=${formEncode(v)}"
                 }
 
-        val headers =
-            mapOf(
-                "Content-Type" to "application/x-www-form-urlencoded",
-                "Accept" to "application/json",
-            ) + extraHeaders
+        val headers = mapOf(
+            "Content-Type" to "application/x-www-form-urlencoded",
+            "Accept" to "application/json",
+        ) + extraHeaders
 
         /* Refuse to follow 307/308 (and other 3xx) redirects on OAuth2 token
          * POSTs. The token endpoint receives the client's credentials (or
@@ -129,10 +118,7 @@ class AuthServerClient(
      * @param body the raw response body
      * @return the typed OAuth2 error
      */
-    private fun parseOAuth2ServerError(
-        statusCode: Int,
-        body: String,
-    ): OAuth2ServerException {
+    private fun parseOAuth2ServerError(statusCode: Int, body: String): OAuth2ServerException {
         try {
             val root = Json.parseToJsonElement(body).jsonObject
             val code = jsonStringOrNull(root["error"])
@@ -142,7 +128,7 @@ class AuthServerClient(
                 return OAuth2ServerException(statusCode, code, description, uri, body)
             }
         } catch (_: Exception) {
-            // Not a JSON body; fall through and report the raw body.
+            /* Not a JSON body; fall through and report the raw body. */
         }
         return OAuth2ServerException(statusCode, null, null, null, body)
     }
@@ -163,7 +149,6 @@ internal fun jsonStringOrNull(element: JsonElement?): String? {
  * both are normalised and every SDK sends the same bytes.
  */
 internal fun formEncode(text: String): String =
-    URLEncoder
-        .encode(text, "UTF-8")
+    URLEncoder.encode(text, "UTF-8")
         .replace("*", "%2A")
         .replace("%7E", "~")

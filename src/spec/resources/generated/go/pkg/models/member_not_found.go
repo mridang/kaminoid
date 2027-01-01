@@ -13,7 +13,7 @@ package models
 
 // MemberNotFound is a model class generated from the OpenAPI schema.
 type MemberNotFound struct {
-	Code   *int32  `json:"code,omitempty"`
+	Code *int32 `json:"code,omitempty"`
 	Detail *string `json:"detail,omitempty"`
 }
 
@@ -62,7 +62,8 @@ func (o MemberNotFound) WithoutDetail() MemberNotFound {
 
 // NewMemberNotFound creates a new MemberNotFound instance.
 func NewMemberNotFound() *MemberNotFound {
-	return &MemberNotFound{}
+	return &MemberNotFound{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

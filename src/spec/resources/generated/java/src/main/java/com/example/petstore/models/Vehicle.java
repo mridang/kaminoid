@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,6 +12,7 @@ package com.example.petstore.models;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /** Vehicle. */
+
 @com.fasterxml.jackson.annotation.JsonTypeInfo(
     use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME,
     include = com.fasterxml.jackson.annotation.JsonTypeInfo.As.EXISTING_PROPERTY,
@@ -24,11 +24,15 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 })
 public abstract class Vehicle {
 
-  /** The {@code vehicleType} property. */
+  /**
+   * The {@code vehicleType} property.
+   */
   @JsonProperty("vehicleType")
   public final String vehicleType;
 
-  /** The {@code plate} property. */
+  /**
+   * The {@code plate} property.
+   */
   @JsonProperty("plate")
   public final String plate;
 
@@ -42,7 +46,9 @@ public abstract class Vehicle {
    * @param plate the plate property
    */
   protected Vehicle(String vehicleType, String plate) {
-    this.vehicleType = vehicleType;
-    this.plate = plate;
+    this.vehicleType =
+        vehicleType;
+    this.plate =
+        plate;
   }
 }

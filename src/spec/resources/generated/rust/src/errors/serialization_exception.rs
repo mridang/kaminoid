@@ -96,16 +96,12 @@ impl SerializationException {
 
     /// The HTTP method of the request whose response could not be decoded, if known.
     pub fn request_method(&self) -> Option<&str> {
-        self.context
-            .as_ref()
-            .and_then(|c| c.request_method.as_deref())
+        self.context.as_ref().and_then(|c| c.request_method.as_deref())
     }
 
     /// The path of that request, without its query string, if known.
     pub fn request_path(&self) -> Option<&str> {
-        self.context
-            .as_ref()
-            .and_then(|c| c.request_path.as_deref())
+        self.context.as_ref().and_then(|c| c.request_path.as_deref())
     }
 
     /// Returns the human-readable error message.
@@ -132,8 +128,6 @@ impl fmt::Display for SerializationException {
 
 impl std::error::Error for SerializationException {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.cause
-            .as_ref()
-            .map(|e| e.as_ref() as &(dyn std::error::Error + 'static))
+        self.cause.as_ref().map(|e| e.as_ref() as &(dyn std::error::Error + 'static))
     }
 }

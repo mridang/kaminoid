@@ -14,7 +14,6 @@ package petstore
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	. "petstore/pkg/models"
 	opts "petstore/pkg/options"
@@ -60,7 +59,7 @@ type NoticesApiInterface interface {
 	// The AttachNoticeImage operation.
 	//
 	//   - Tags: notices
-	AttachNoticeImage(ctx context.Context, body *BodySource, callOptions ...RequestOption) error
+	AttachNoticeImage(ctx context.Context, body *BodySource, callOptions ...RequestOption) (error)
 	// The AttachNoticeImage operation with its status code, headers and body.
 	//
 	//   - Tags: notices
@@ -76,13 +75,13 @@ var _ NoticesApiInterface = (*NoticesApi)(nil)
 // metadataNoticesApiAcknowledgeNotice is what the specification says about AcknowledgeNotice.
 var metadataNoticesApiAcknowledgeNotice = operationMetadata{
 	OperationID: "acknowledgeNotice",
-	Method:      "POST",
+	Method: "POST",
 	URLTemplate: "/notices/acknowledgement",
-	Tags:        []string{"notices"},
-	Summary:     "Acknowledge a notice",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{},
-	Extensions:  extensionValues{},
+	Tags: []string{ "notices" },
+	Summary: "Acknowledge a notice",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{  },
+	Extensions: extensionValues{  },
 }
 
 // AcknowledgeNotice Acknowledge a notice
@@ -220,18 +219,18 @@ func (a *NoticesApi) acknowledgeNoticeParams(ctx context.Context, options *opts.
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataNoticesApiAcknowledgeNotice,
-		order:        []string{"reference"},
+		order:        []string{ "reference", },
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{"application/json"},
+		accepts:      []string{ "application/json" },
 		contentType:  "application/x-www-form-urlencoded",
 		returnType:   "NoticeAcknowledgement",
 		auth:         noAuth,
-		schemes:      []string{},
-		schemeGroups: [][]string{},
+		schemes:      []string{  },
+		schemeGroups: [][]string{  },
 	}), nil
 }
 
@@ -271,13 +270,13 @@ func (a *NoticesApi) AcknowledgeNoticeWithStreamingResponse(ctx context.Context,
 // metadataNoticesApiAttachNoticeImage is what the specification says about AttachNoticeImage.
 var metadataNoticesApiAttachNoticeImage = operationMetadata{
 	OperationID: "attachNoticeImage",
-	Method:      "PUT",
+	Method: "PUT",
 	URLTemplate: "/notices/attachment",
-	Tags:        []string{"notices"},
-	Summary:     "Attach an image to the notice board",
-	Deprecated:  false,
-	Security:    [][]SecurityRequirement{},
-	Extensions:  extensionValues{},
+	Tags: []string{ "notices" },
+	Summary: "Attach an image to the notice board",
+	Deprecated: false,
+	Security: [][]SecurityRequirement{  },
+	Extensions: extensionValues{  },
 }
 
 // AttachNoticeImage Attach an image to the notice board
@@ -288,7 +287,7 @@ var metadataNoticesApiAttachNoticeImage = operationMetadata{
 //   - Tags: notices
 //
 // PUT /notices/attachment
-func (a *NoticesApi) AttachNoticeImage(ctx context.Context, body *BodySource, callOptions ...RequestOption) error {
+func (a *NoticesApi) AttachNoticeImage(ctx context.Context, body *BodySource, callOptions ...RequestOption) (error) {
 	result, err := a.AttachNoticeImageWithHTTPInfo(ctx, body, callOptions...)
 	if err != nil {
 		return err
@@ -351,7 +350,7 @@ func (a *NoticesApi) attachNoticeImageParams(ctx context.Context, body *BodySour
 	 * in order:
 	 *   - image/*
 	 */
-	declaredConsumes := []string{"image/*"}
+	declaredConsumes := []string{ "image/*" }
 	requestContentTypeValue := "application/octet-stream"
 	if settings.contentType != nil {
 		/* D216: a concrete type inside a declared media range is accepted; a
@@ -367,7 +366,7 @@ func (a *NoticesApi) attachNoticeImageParams(ctx context.Context, body *BodySour
 					matched = true
 				}
 			}
-			for _, prefix := range []string{"image/"} {
+			for _, prefix := range []string{ "image/" } {
 				if chosenConcrete && strings.HasPrefix(chosen, prefix) {
 					matched = true
 				}
@@ -387,19 +386,19 @@ func (a *NoticesApi) attachNoticeImageParams(ctx context.Context, body *BodySour
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataNoticesApiAttachNoticeImage,
-		order:        []string{},
+		order:        []string{ },
 		method:       "PUT",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{},
+		accepts:      []string{  },
 		contentType:  requestContentTypeValue,
 		returnType:   "",
 		rawBody:      true,
 		auth:         noAuth,
-		schemes:      []string{},
-		schemeGroups: [][]string{},
+		schemes:      []string{  },
+		schemeGroups: [][]string{  },
 	}), nil
 }
 

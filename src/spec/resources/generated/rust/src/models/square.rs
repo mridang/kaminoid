@@ -32,7 +32,7 @@ pub struct Square {
 
 impl Square {
     /// Creates a new Square instance with required parameters.
-    pub fn new(side: f64) -> Self {
+    pub fn new(side: f64, ) -> Self {
         Self {
             /* Auto-set discriminator from oneOf mapping. */
             shape_type: "Square".to_string(),

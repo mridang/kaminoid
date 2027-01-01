@@ -15,14 +15,11 @@ from typing import Any, Dict, List, NamedTuple, cast
 import pytest
 from urllib.parse import urlparse, parse_qs
 
-from petstore_client.auth.oauth.oauth2_authorization_code_authenticator import (
-    OAuth2AuthorizationCodeAuthenticator,
-)
+from petstore_client.auth.oauth.oauth2_authorization_code_authenticator import OAuth2AuthorizationCodeAuthenticator
 from petstore_client.auth.oauth.oauth2_token import OAuth2Token
 from petstore_client.secret_string import SecretString
 from petstore_client.api_http_response import ApiHttpResponse, ResponseHeaders
 from petstore_client.errors import OpenAPIException, OAuth2TokenException
-
 
 class _SentRequest(NamedTuple):
     method: str
@@ -31,7 +28,6 @@ class _SentRequest(NamedTuple):
     body: Any
     no_redirect: bool
     no_default_headers: bool
-
 
 class _ScriptedApiClient:
     """An ApiClient that answers with its replies in order, repeating the last one, and
@@ -53,79 +49,57 @@ class _ScriptedApiClient:
         body: Any = None,
         no_redirect: bool = False,
         *,
-        no_default_headers: bool = False,
-        omit_default_headers: Any = (),
+        no_default_headers: bool = False, omit_default_headers: Any = (),
     ) -> ApiHttpResponse:
         self.requests.append(
             _SentRequest(method, url, headers, body, no_redirect, no_default_headers)
         )
         if not self.replies:
-            raise AssertionError("no request was expected, got " + method + " " + url)
+            raise AssertionError('no request was expected, got ' + method + ' ' + url)
         reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
         if isinstance(reply, BaseException) or (
             isinstance(reply, type) and issubclass(reply, BaseException)
         ):
             raise reply
         if callable(reply):
-            return cast(
-                ApiHttpResponse,
-                reply(method, url, headers, body, no_redirect=no_redirect),
-            )
+            return cast(ApiHttpResponse, reply(method, url, headers, body, no_redirect=no_redirect))
         return cast(ApiHttpResponse, reply)
-
 
 def _without_pkce(url: str) -> str:
     """The authorization URL without its trailing PKCE challenge parameters."""
-    return re.sub(
-        r"&code_challenge=[A-Za-z0-9_-]{43}&code_challenge_method=S256$", "", url
-    )
-
+    return re.sub(r'&code_challenge=[A-Za-z0-9_-]{43}&code_challenge_method=S256$', '', url)
 
 def _create_authenticator() -> OAuth2AuthorizationCodeAuthenticator:
     return OAuth2AuthorizationCodeAuthenticator(
-        host="https://api.example.com",
-        client_id="my_client_id",
-        client_secret="my_secret",
-        authorization_url="https://auth.example.com/authorize",
-        token_url="https://auth.example.com/token",
-        redirect_uri="https://app.example.com/callback",
-        scopes=["read", "write"],
+        host='https://api.example.com',
+        client_id='my_client_id',
+        client_secret='my_secret',
+        authorization_url='https://auth.example.com/authorize',
+        token_url='https://auth.example.com/token',
+        redirect_uri='https://app.example.com/callback',
+        scopes=['read', 'write'],
     )
 
-
 class TestOAuth2AuthorizationCodeAuthenticator:
+
     @pytest.mark.bhv("authoauthtwoauthcode951")
-    def test_a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
-        self,
-    ) -> None:
-        for client_id, client_secret, credential in (
-            ("a\r\nb", "secret", "client id"),
-            ("id", "a\nb", "client secret"),
-        ):
-            with pytest.raises(
-                ValueError,
-                match=f"OAuth2 {credential} must not contain CR, LF, or NUL characters",
-            ):
+    def test_a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(self) -> None:
+        for client_id, client_secret, credential in (('a\r\nb', 'secret', 'client id'), ('id', 'a\nb', 'client secret')):
+            with pytest.raises(ValueError, match=f'OAuth2 {credential} must not contain CR, LF, or NUL characters'):
                 OAuth2AuthorizationCodeAuthenticator(
-                    host="https://api.example.com",
+                    host='https://api.example.com',
                     client_id=client_id,
                     client_secret=client_secret,
-                    authorization_url="https://auth.example.com/authorize",
-                    token_url="https://auth.example.com/token",
-                    redirect_uri="https://app.example.com/callback",
-                    scopes=["read"],
+                    authorization_url='https://auth.example.com/authorize',
+                    token_url='https://auth.example.com/token',
+                    redirect_uri='https://app.example.com/callback',
+                    scopes=['read'],
                 )
 
     @pytest.mark.bhv("misc077")
-    def test_a_generated_pkce_verifier_is_43_unreserved_characters_and_differs_on_every_call(
-        self,
-    ) -> None:
-        first = parse_qs(
-            urlparse(_create_authenticator().build_authorization_url()).query
-        )["code_challenge"][0]
-        second = parse_qs(
-            urlparse(_create_authenticator().build_authorization_url()).query
-        )["code_challenge"][0]
+    def test_a_generated_pkce_verifier_is_43_unreserved_characters_and_differs_on_every_call(self) -> None:
+        first = parse_qs(urlparse(_create_authenticator().build_authorization_url()).query)['code_challenge'][0]
+        second = parse_qs(urlparse(_create_authenticator().build_authorization_url()).query)['code_challenge'][0]
         assert len(first) == 43
         assert first != second
 
@@ -137,18 +111,16 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         parsed = urlparse(url)
         params = parse_qs(parsed.query)
 
-        assert parsed.scheme == "https"
-        assert parsed.netloc == "auth.example.com"
-        assert parsed.path == "/authorize"
-        assert params["client_id"] == ["my_client_id"]
-        assert params["redirect_uri"] == ["https://app.example.com/callback"]
-        assert params["scope"] == ["read write"]
-        assert params["response_type"] == ["code"]
+        assert parsed.scheme == 'https'
+        assert parsed.netloc == 'auth.example.com'
+        assert parsed.path == '/authorize'
+        assert params['client_id'] == ['my_client_id']
+        assert params['redirect_uri'] == ['https://app.example.com/callback']
+        assert params['scope'] == ['read write']
+        assert params['response_type'] == ['code']
 
     @pytest.mark.bhv("auth052")
-    def test_an_oauth_authenticator_with_no_token_refuses_to_produce_headers(
-        self,
-    ) -> None:
+    def test_an_oauth_authenticator_with_no_token_refuses_to_produce_headers(self) -> None:
         auth = _create_authenticator()
 
         with pytest.raises(RuntimeError):
@@ -158,37 +130,32 @@ class TestOAuth2AuthorizationCodeAuthenticator:
     def test_exchanging_an_empty_authorization_code_is_refused(self) -> None:
         auth = _create_authenticator()
         auth.set_api_client(_ScriptedApiClient())
-        with pytest.raises(ValueError, match="^Authorization code must not be empty$"):
-            auth.exchange_code("")
+        with pytest.raises(ValueError, match='^Authorization code must not be empty$'):
+            auth.exchange_code('')
 
     @pytest.mark.bhv("authoauthtwoauthcode011")
     def test_exchange_code_rejects_whitespace_only_code(self) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient()
         auth.set_api_client(api_client)
-        with pytest.raises(ValueError, match="^Authorization code must not be empty$"):
-            auth.exchange_code("   ")
+        with pytest.raises(ValueError, match='^Authorization code must not be empty$'):
+            auth.exchange_code('   ')
         # The token POST must never have been issued for an empty code.
         assert api_client.requests == []
 
     @pytest.mark.bhv("auth001")
-    def test_a_synchronous_header_call_on_a_credential_that_needs_an_async_step_raises_an_error(
-        self,
-    ) -> None:
+    def test_a_synchronous_header_call_on_a_credential_that_needs_an_async_step_raises_an_error(self) -> None:
         auth = _create_authenticator()
 
         with pytest.raises(RuntimeError):
             auth.get_auth_headers()
 
     @pytest.mark.bhv("authoauthtwoauthcode030")
-    def test_auth_headers_before_the_code_exchange_fail_naming_the_exchange_call_to_make_first(
-        self,
-    ) -> None:
+    def test_auth_headers_before_the_code_exchange_fail_naming_the_exchange_call_to_make_first(self) -> None:
         auth = _create_authenticator()
         auth.set_api_client(_ScriptedApiClient())
         with pytest.raises(
-            RuntimeError,
-            match=r"^Must call exchange_code\(\) before making API requests$",
+            RuntimeError, match=r'^Must call exchange_code\(\) before making API requests$'
         ):
             auth.get_auth_headers()
 
@@ -196,88 +163,74 @@ class TestOAuth2AuthorizationCodeAuthenticator:
     def test_builds_authorization_url_with_state(self) -> None:
         auth = _create_authenticator()
 
-        url = auth.build_authorization_url(state="csrf-state-123")
+        url = auth.build_authorization_url(state='csrf-state-123')
         parsed = urlparse(url)
         params = parse_qs(parsed.query)
 
-        assert params["state"] == ["csrf-state-123"]
+        assert params['state'] == ['csrf-state-123']
 
     @pytest.mark.bhv("authoauthtwoauthcode012")
     def test_exchanges_code_with_correct_grant_type(self) -> None:
         auth = _create_authenticator()
-        api_client = _ScriptedApiClient(
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps(
-                    {
-                        "access_token": "access_abc",
-                        "refresh_token": "refresh_xyz",
-                        "expires_in": 3600,
-                    }
-                ),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            )
-        )
+        api_client = _ScriptedApiClient(ApiHttpResponse(
+            status_code=200,
+            body=json.dumps({
+                'access_token': 'access_abc',
+                'refresh_token': 'refresh_xyz',
+                'expires_in': 3600,
+            }),
+            headers=ResponseHeaders({'content-type': 'application/json'}),
+        ))
         auth.set_api_client(api_client)
 
-        auth.exchange_code("auth_code_123")
+        auth.exchange_code('auth_code_123')
 
         assert len(api_client.requests) == 1
         call_args = api_client.requests[-1]
-        assert call_args.method == "POST"
-        assert call_args.url == "https://auth.example.com/token"
+        assert call_args.method == 'POST'
+        assert call_args.url == 'https://auth.example.com/token'
         body = call_args.body
-        assert "grant_type=authorization_code" in body
-        assert "code=auth_code_123" in body
-        assert "client_id=my_client_id" in body
-        assert "client_secret=my_secret" in body
+        assert 'grant_type=authorization_code' in body
+        assert 'code=auth_code_123' in body
+        assert 'client_id=my_client_id' in body
+        assert 'client_secret=my_secret' in body
 
     @pytest.mark.bhv("authoauthtwoauthcode015")
     def test_includes_refresh_token_on_refresh(self) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient()
         # First call: exchange_code returns a refresh token with immediate expiry
-        api_client.replies = [
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps(
-                    {
-                        "access_token": "access_1",
-                        "refresh_token": "refresh_token_value",
-                        "expires_in": 0,
-                    }
-                ),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            )
-        ]
+        api_client.replies = [ApiHttpResponse(
+            status_code=200,
+            body=json.dumps({
+                'access_token': 'access_1',
+                'refresh_token': 'refresh_token_value',
+                'expires_in': 0,
+            }),
+            headers=ResponseHeaders({'content-type': 'application/json'}),
+        )]
         auth.set_api_client(api_client)
-        auth.exchange_code("code")
+        auth.exchange_code('code')
 
         # Second call: get_auth_headers triggers refresh
-        api_client.replies = [
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps(
-                    {
-                        "access_token": "access_2",
-                        "expires_in": 3600,
-                    }
-                ),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            )
-        ]
+        api_client.replies = [ApiHttpResponse(
+            status_code=200,
+            body=json.dumps({
+                'access_token': 'access_2',
+                'expires_in': 3600,
+            }),
+            headers=ResponseHeaders({'content-type': 'application/json'}),
+        )]
         headers = auth.get_auth_headers()
 
         second_call = api_client.requests[-1]
         body = second_call.body
-        assert "refresh_token=refresh_token_value" in body
-        assert "grant_type=refresh_token" in body
-        assert headers["Authorization"] == "Bearer access_2"
+        assert 'refresh_token=refresh_token_value' in body
+        assert 'grant_type=refresh_token' in body
+        assert headers['Authorization'] == 'Bearer access_2'
 
     @pytest.mark.bhv("authoauthtwoauthcode027")
-    def test_a_request_made_before_the_authorization_code_is_exchanged_fails(
-        self,
-    ) -> None:
+    def test_a_request_made_before_the_authorization_code_is_exchanged_fails(self) -> None:
         # Requesting a token before the code exchange is a wrong call order:
         # the invalid-state RuntimeError, not an SDK error.
         auth = _create_authenticator()
@@ -291,17 +244,15 @@ class TestOAuth2AuthorizationCodeAuthenticator:
     def test_get_host_returns_configured_host(self) -> None:
         auth = _create_authenticator()
 
-        assert auth.get_host() == "https://api.example.com"
+        assert auth.get_host() == 'https://api.example.com'
 
     @pytest.mark.bhv("authbasic006")
-    def test_the_authorization_code_authenticator_hides_its_secrets_when_printed(
-        self,
-    ) -> None:
+    def test_the_authorization_code_authenticator_hides_its_secrets_when_printed(self) -> None:
         """The repr masks the client_secret as ``***`` and never leaks it."""
         auth = _create_authenticator()
         rendered = repr(auth)
-        assert "my_secret" not in rendered
-        assert "***" in rendered
+        assert 'my_secret' not in rendered
+        assert '***' in rendered
 
     @pytest.mark.bhv("authoauthtwoauthcode003")
     def test_auth_headers_before_exchange_returns_recoverable_error(self) -> None:
@@ -315,12 +266,10 @@ class TestOAuth2AuthorizationCodeAuthenticator:
             auth.get_auth_headers()
         except RuntimeError as e:
             caught = e
-        assert caught is not None, (
-            "expected get_auth_headers to raise before exchange_code"
-        )
+        assert caught is not None, 'expected get_auth_headers to raise before exchange_code'
 
         # Caller continues normally after catching -- no process crash.
-        assert auth.get_host() == "https://api.example.com"
+        assert auth.get_host() == 'https://api.example.com'
 
     @pytest.mark.bhv("authoauthtwoauthcode005")
     def test_authorize_url_with_existing_query_string_uses_amp_separator(self) -> None:
@@ -329,21 +278,20 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         # must preserve existing query items alongside the OAuth2 ones
         # using '&' as the separator, not '?'.
         auth = OAuth2AuthorizationCodeAuthenticator(
-            host="https://api.example.com",
-            client_id="my_client_id",
-            client_secret="my_secret",
-            authorization_url="https://x.auth0.com/authorize?audience=api",
-            token_url="https://x.auth0.com/oauth/token",
-            redirect_uri="https://app.example.com/callback",
-            scopes=["read"],
+            host='https://api.example.com',
+            client_id='my_client_id',
+            client_secret='my_secret',
+            authorization_url='https://x.auth0.com/authorize?audience=api',
+            token_url='https://x.auth0.com/oauth/token',
+            redirect_uri='https://app.example.com/callback',
+            scopes=['read'],
         )
 
         url = auth.build_authorization_url()
 
-        assert "audience=api" in url, f"existing query param must be preserved: {url}"
-        assert "response_type=code" in url, f"response_type must be appended: {url}"
-        assert url.count("?") == 1, f"result must contain exactly one '?': {url}"
-
+        assert 'audience=api' in url, f'existing query param must be preserved: {url}'
+        assert 'response_type=code' in url, f'response_type must be appended: {url}'
+        assert url.count('?') == 1, f"result must contain exactly one '?': {url}"
 
 def _code_reply(**fields: object) -> ApiHttpResponse:
     return ApiHttpResponse(
@@ -352,31 +300,26 @@ def _code_reply(**fields: object) -> ApiHttpResponse:
         headers=ResponseHeaders({"content-type": "application/json"}),
     )
 
-
 class TestAuthorizationUrlEncoding:
     @pytest.mark.bhv("misc058")
-    def test_the_configured_authorization_endpoint_and_redirect_uri_reach_the_url_exactly_as_configured(
-        self,
-    ) -> None:
+    def test_the_configured_authorization_endpoint_and_redirect_uri_reach_the_url_exactly_as_configured(self) -> None:
         auth = OAuth2AuthorizationCodeAuthenticator(
-            host="https://api.example.com",
-            client_id="my_client_id",
-            client_secret="my_secret",
-            authorization_url="https://Auth.Example.com:443/authorize",
-            token_url="https://auth.example.com/token",
-            redirect_uri="https://App.Example.com:443/Callback",
-            scopes=["read", "write"],
+            host='https://api.example.com',
+            client_id='my_client_id',
+            client_secret='my_secret',
+            authorization_url='https://Auth.Example.com:443/authorize',
+            token_url='https://auth.example.com/token',
+            redirect_uri='https://App.Example.com:443/Callback',
+            scopes=['read', 'write'],
         )
 
         url = _without_pkce(auth.build_authorization_url())
 
-        assert url.startswith("https://Auth.Example.com:443/authorize?")
-        assert "&redirect_uri=https%3A%2F%2FApp.Example.com%3A443%2FCallback&" in url
+        assert url.startswith('https://Auth.Example.com:443/authorize?')
+        assert '&redirect_uri=https%3A%2F%2FApp.Example.com%3A443%2FCallback&' in url
 
     @pytest.mark.bhv("auth048")
-    def test_the_authorization_code_flow_builds_the_exact_authorize_url_with_the_declared_scopes(
-        self,
-    ) -> None:
+    def test_the_authorization_code_flow_builds_the_exact_authorize_url_with_the_declared_scopes(self) -> None:
         url = _create_authenticator().build_authorization_url()
 
         assert _without_pkce(url) == (
@@ -387,9 +330,7 @@ class TestAuthorizationUrlEncoding:
         )
 
     @pytest.mark.bhv("auth014")
-    def test_the_authorization_url_encodes_spaces_between_scopes_as_percent_20_and_never_as_a_plus_sign(
-        self,
-    ) -> None:
+    def test_the_authorization_url_encodes_spaces_between_scopes_as_percent_20_and_never_as_a_plus_sign(self) -> None:
         url = _create_authenticator().build_authorization_url()
 
         assert _without_pkce(url) == (
@@ -423,10 +364,8 @@ class TestAuthorizationUrlEncoding:
         )
 
     @pytest.mark.bhv("auth019")
-    def test_the_authorization_url_and_token_request_bodies_keep_one_fixed_parameter_order_and_encoding(
-        self,
-    ) -> None:
-        url = _create_authenticator().build_authorization_url(state="xyz")
+    def test_the_authorization_url_and_token_request_bodies_keep_one_fixed_parameter_order_and_encoding(self) -> None:
+        url = _create_authenticator().build_authorization_url(state='xyz')
 
         assert _without_pkce(url) == (
             "https://auth.example.com/authorize?response_type=code"
@@ -437,14 +376,12 @@ class TestAuthorizationUrlEncoding:
 
     @pytest.mark.bhv("authoauthtwoauthcode018")
     def test_omits_an_empty_state_from_the_authorization_url(self) -> None:
-        url = _create_authenticator().build_authorization_url(state="")
+        url = _create_authenticator().build_authorization_url(state='')
 
-        assert "state" not in parse_qs(urlparse(url).query)
+        assert 'state' not in parse_qs(urlparse(url).query)
 
     @pytest.mark.bhv("authoauthtwoauthcode032")
-    def test_the_authorization_code_exchange_body_uses_a_fixed_parameter_order(
-        self,
-    ) -> None:
+    def test_the_authorization_code_exchange_body_uses_a_fixed_parameter_order(self) -> None:
         auth = OAuth2AuthorizationCodeAuthenticator(
             host="https://api.example.com",
             client_id="id",
@@ -454,7 +391,9 @@ class TestAuthorizationUrlEncoding:
             redirect_uri="https://app.example.com/callback",
             scopes=["read"],
         )
-        api_client = _ScriptedApiClient(_code_reply(access_token="at", expires_in=3600))
+        api_client = _ScriptedApiClient(_code_reply(
+            access_token="at", expires_in=3600
+        ))
         auth.set_api_client(api_client)
 
         auth.exchange_code("C")
@@ -477,7 +416,9 @@ class TestAuthorizationUrlEncoding:
             redirect_uri="https://app.example.com/callback",
             scopes=["read"],
         )
-        api_client = _ScriptedApiClient(_code_reply(access_token="at", expires_in=3600))
+        api_client = _ScriptedApiClient(_code_reply(
+            access_token="at", expires_in=3600
+        ))
         auth.set_api_client(api_client)
 
         auth.exchange_code("c~*(1)")
@@ -487,7 +428,6 @@ class TestAuthorizationUrlEncoding:
             "&client_secret=s%21%27%28%29"
             "&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"
         )
-
 
 class TestAuthorizationCodeRefreshUrlRouting:
     @staticmethod
@@ -525,14 +465,11 @@ class TestAuthorizationCodeRefreshUrlRouting:
         ]
 
     @pytest.mark.bhv("authoauthtwopassword020")
-    def test_without_a_refresh_url_the_refresh_grant_also_goes_to_token_url(
-        self,
-    ) -> None:
+    def test_without_a_refresh_url_the_refresh_grant_also_goes_to_token_url(self) -> None:
         assert self._urls_of_exchange_then_refresh(None) == [
             "https://auth.example.com/token",
             "https://auth.example.com/token",
         ]
-
 
 def _code_error(error: str) -> ApiHttpResponse:
     return ApiHttpResponse(
@@ -541,23 +478,19 @@ def _code_error(error: str) -> ApiHttpResponse:
         headers=ResponseHeaders({"content-type": "application/json"}),
     )
 
-
 def _form_of(call: _SentRequest) -> dict[str, list[str]]:
     return parse_qs(call.body, keep_blank_values=True)
 
-
 class TestAuthorizationCodeSession:
     @pytest.mark.bhv("misc028")
-    def test_a_transport_failure_during_the_code_exchange_reaches_the_caller_as_the_same_error(
-        self,
-    ) -> None:
-        cause = OSError("connection reset")
+    def test_a_transport_failure_during_the_code_exchange_reaches_the_caller_as_the_same_error(self) -> None:
+        cause = OSError('connection reset')
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(cause)
         auth.set_api_client(api_client)
 
         with pytest.raises(OSError) as exc_info:
-            auth.exchange_code("the-code")
+            auth.exchange_code('the-code')
 
         assert exc_info.value is cause
 
@@ -581,9 +514,7 @@ class TestAuthorizationCodeSession:
         }
 
     @pytest.mark.bhv("authoauthtwoauthcode002")
-    def test_a_rejected_refresh_surfaces_oauth2_server_exception_after_one_post(
-        self,
-    ) -> None:
+    def test_a_rejected_refresh_surfaces_oauth2_server_exception_after_one_post(self) -> None:
         from petstore_client.errors import OAuth2ServerException
 
         auth = _create_authenticator()
@@ -619,9 +550,8 @@ class TestAuthorizationCodeSession:
         assert auth.get_auth_headers() == {"Authorization": "Bearer t2"}
 
     @pytest.mark.bhv("authoauthtwoauthcode022")
-    def test_second_exchange_without_refresh_token_drops_the_old_refresh_token(
-        self,
-    ) -> None:
+    def test_second_exchange_without_refresh_token_drops_the_old_refresh_token(self) -> None:
+        from petstore_client.errors import OAuth2TokenException
 
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
@@ -635,10 +565,7 @@ class TestAuthorizationCodeSession:
         with pytest.raises(OAuth2TokenException) as refused:
             auth.get_auth_headers()
 
-        assert (
-            str(refused.value)
-            == "The access token has expired and no refresh token is held"
-        )
+        assert str(refused.value) == "The access token has expired and no refresh token is held"
         assert len(api_client.requests) == 2
 
     @pytest.mark.bhv("authoauthtwoauthcode013")
@@ -658,7 +585,6 @@ class TestAuthorizationCodeSession:
 
         assert auth.get_auth_headers() == {"Authorization": "Bearer t1"}
         assert len(api_client.requests) == 2
-
 
 class TestUserAuthWrapper:
     @pytest.mark.bhv("authoauthtwoauthcode020")
@@ -689,9 +615,7 @@ class TestUserAuthWrapper:
         assert second.url == "https://auth.example.com/oauth/refresh"
 
     @pytest.mark.bhv("misc062")
-    def test_the_authorization_url_from_a_per_scheme_wrapper_carries_that_schemes_declared_scopes(
-        self,
-    ) -> None:
+    def test_the_authorization_url_from_a_per_scheme_wrapper_carries_that_schemes_declared_scopes(self) -> None:
         from petstore_client.auth.oauth.user_auth_authorization_code_authenticator import (
             UserAuthAuthorizationCodeAuthenticator,
         )
@@ -700,10 +624,7 @@ class TestUserAuthWrapper:
             "https://api.example.com", "cid", "sec", "https://app.example.com/cb"
         )
 
-        assert "&scope=pets%3Aread%20pets%3Awrite" in _without_pkce(
-            auth.build_authorization_url()
-        )
-
+        assert "&scope=pets%3Aread%20pets%3Awrite" in _without_pkce(auth.build_authorization_url())
 
 class TestAuthorizationCodeRedactedRepr:
     @pytest.mark.bhv("authoauthtwoauthcode025")
@@ -717,79 +638,71 @@ class TestAuthorizationCodeRedactedRepr:
             "scopes=('read', 'write'))"
         )
 
-
 class TestPkce:
     @staticmethod
     def _challenge_of(verifier: str) -> str:
-        digest = hashlib.sha256(verifier.encode("ascii")).digest()
-        return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+        digest = hashlib.sha256(verifier.encode('ascii')).digest()
+        return base64.urlsafe_b64encode(digest).rstrip(b'=').decode('ascii')
 
     @pytest.mark.bhv("authoauthtwoauthcode023")
-    def test_the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_exchange_proves(
-        self,
-    ) -> None:
-        params = parse_qs(
-            urlparse(_create_authenticator().build_authorization_url()).query
-        )
+    def test_the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_exchange_proves(self) -> None:
+        params = parse_qs(urlparse(_create_authenticator().build_authorization_url()).query)
 
-        assert params["code_challenge_method"] == ["S256"]
-        assert re.fullmatch(r"[A-Za-z0-9_-]{43}", params["code_challenge"][0])
-        assert "nonce" not in params
+        assert params['code_challenge_method'] == ['S256']
+        assert re.fullmatch(r'[A-Za-z0-9_-]{43}', params['code_challenge'][0])
+        assert 'nonce' not in params
 
     @pytest.mark.bhv("authoauthtwoauthcode008")
     def test_code_exchange_proves_the_challenge_of_the_authorization_url(self) -> None:
         auth = _create_authenticator()
-        api_client = _ScriptedApiClient(_code_reply(access_token="at", expires_in=3600))
+        api_client = _ScriptedApiClient(_code_reply(
+            access_token='at', expires_in=3600
+        ))
         auth.set_api_client(api_client)
         params = parse_qs(urlparse(auth.build_authorization_url()).query)
 
-        auth.exchange_code("c")
+        auth.exchange_code('c')
 
-        verifier = _form_of(api_client.requests[-1])["code_verifier"][0]
+        verifier = _form_of(api_client.requests[-1])['code_verifier'][0]
         assert len(verifier) == 43
-        assert re.fullmatch(r"[A-Za-z0-9_-]+", verifier)
-        assert self._challenge_of(verifier) == params["code_challenge"][0]
+        assert re.fullmatch(r'[A-Za-z0-9_-]+', verifier)
+        assert self._challenge_of(verifier) == params['code_challenge'][0]
 
     @pytest.mark.bhv("authoauthtwoauthcode009")
     def test_every_authorization_url_starts_a_new_verifier(self) -> None:
         auth = _create_authenticator()
 
-        first = parse_qs(urlparse(auth.build_authorization_url()).query)[
-            "code_challenge"
-        ]
-        second = parse_qs(urlparse(auth.build_authorization_url()).query)[
-            "code_challenge"
-        ]
+        first = parse_qs(urlparse(auth.build_authorization_url()).query)['code_challenge']
+        second = parse_qs(urlparse(auth.build_authorization_url()).query)['code_challenge']
 
         assert first != second
 
     @pytest.mark.bhv("authoauthtwoauthcode001")
-    def test_a_code_exchange_without_a_built_authorization_url_sends_no_code_verifier(
-        self,
-    ) -> None:
+    def test_a_code_exchange_without_a_built_authorization_url_sends_no_code_verifier(self) -> None:
         auth = _create_authenticator()
-        api_client = _ScriptedApiClient(_code_reply(access_token="at", expires_in=3600))
+        api_client = _ScriptedApiClient(_code_reply(
+            access_token='at', expires_in=3600
+        ))
         auth.set_api_client(api_client)
 
-        auth.exchange_code("c")
+        auth.exchange_code('c')
 
-        assert "code_verifier" not in _form_of(api_client.requests[-1])
+        assert 'code_verifier' not in _form_of(api_client.requests[-1])
 
     @pytest.mark.bhv("auth020")
-    def test_a_pkce_code_verifier_is_sent_only_with_the_first_code_exchange_and_never_with_a_refresh(
-        self,
-    ) -> None:
+    def test_a_pkce_code_verifier_is_sent_only_with_the_first_code_exchange_and_never_with_a_refresh(self) -> None:
         auth = _create_authenticator()
-        api_client = _ScriptedApiClient(_code_reply(access_token="at", expires_in=3600))
+        api_client = _ScriptedApiClient(_code_reply(
+            access_token='at', expires_in=3600
+        ))
         auth.set_api_client(api_client)
         auth.build_authorization_url()
-        auth.exchange_code("a")
+        auth.exchange_code('a')
 
-        auth.exchange_code("b")
+        auth.exchange_code('b')
 
-        assert "code_verifier" in _form_of(api_client.requests[0])
-        assert "code_verifier" not in _form_of(api_client.requests[1])
-
+        assert 'code_verifier' in _form_of(api_client.requests[0])
+        assert 'code_verifier' not in _form_of(api_client.requests[1])
 
 class TestInvalidateAccessToken:
     @pytest.mark.bhv("authoauthtwoauthcode016")
@@ -798,57 +711,49 @@ class TestInvalidateAccessToken:
     ) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
-            _code_reply(access_token="t1", refresh_token="r1", expires_in=3600),
-            _code_reply(access_token="t2", expires_in=3600),
+            _code_reply(access_token='t1', refresh_token='r1', expires_in=3600),
+            _code_reply(access_token='t2', expires_in=3600),
         )
         auth.set_api_client(api_client)
-        auth.exchange_code("a")
-        assert auth.get_auth_headers() == {"Authorization": "Bearer t1"}
+        auth.exchange_code('a')
+        assert auth.get_auth_headers() == {'Authorization': 'Bearer t1'}
 
         auth.invalidate_access_token()
 
-        assert auth.get_auth_headers() == {"Authorization": "Bearer t2"}
+        assert auth.get_auth_headers() == {'Authorization': 'Bearer t2'}
         refresh = _form_of(api_client.requests[1])
-        assert refresh["grant_type"] == ["refresh_token"]
-        assert refresh["refresh_token"] == ["r1"]
-
+        assert refresh['grant_type'] == ['refresh_token']
+        assert refresh['refresh_token'] == ['r1']
 
 class TestPkceAppendixB:
     @pytest.mark.bhv("auth008")
-    def test_the_pkces_256_challenge_matches_the_rfc_7636_appendix_b_value(
-        self,
-    ) -> None:
+    def test_the_pkces_256_challenge_matches_the_rfc_7636_appendix_b_value(self) -> None:
         challenge = OAuth2AuthorizationCodeAuthenticator._pkce_challenge(
-            "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+            'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'
         )
 
-        assert challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
-
+        assert challenge == 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
 
 class TestSavedTokens:
     @pytest.mark.bhv("authoauthtwoauthcode950")
-    def test_a_restored_token_lets_the_authorization_code_authenticator_authenticate_without_a_code_exchange_and_a_revoked_one_needs_a_new_exchange(
-        self,
-    ) -> None:
+    def test_a_restored_token_lets_the_authorization_code_authenticator_authenticate_without_a_code_exchange_and_a_revoked_one_needs_a_new_exchange(self) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
-            _code_reply(access_token="tok2", refresh_token="ref2", expires_in=3600),
-            ApiHttpResponse(200, "", ResponseHeaders()),
+            _code_reply(access_token='tok2', refresh_token='ref2', expires_in=3600),
+            ApiHttpResponse(200, '', ResponseHeaders()),
         )
         auth.set_api_client(api_client)
-        auth.restore_token(OAuth2Token(SecretString(""), SecretString("ref1")))
+        auth.restore_token(OAuth2Token(SecretString(''), SecretString('ref1')))
         saved: List[OAuth2Token] = []
         auth.set_token_listener(saved.append)
 
-        assert auth.get_auth_headers() == {"Authorization": "Bearer tok2"}
-        assert [token.refresh_token for token in saved] == [SecretString("ref2")]
-        auth.revoke_token("https://auth.example.com/revoke")
+        assert auth.get_auth_headers() == {'Authorization': 'Bearer tok2'}
+        assert [token.refresh_token for token in saved] == [SecretString('ref2')]
+        auth.revoke_token('https://auth.example.com/revoke')
 
         assert api_client.requests[1].body == (
-            "client_id=my_client_id&client_secret=my_secret&token=ref2&token_type_hint=refresh_token"
+            'client_id=my_client_id&client_secret=my_secret&token=ref2&token_type_hint=refresh_token'
         )
         with pytest.raises(RuntimeError) as raised:
             auth.get_auth_headers()
-        assert (
-            str(raised.value) == "Must call exchange_code() before making API requests"
-        )
+        assert str(raised.value) == 'Must call exchange_code() before making API requests'

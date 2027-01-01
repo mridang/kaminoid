@@ -12,7 +12,6 @@ from typing import Optional
 from petstore_client.api_http_response import ResponseHeaders
 from petstore_client.errors import ApiException
 
-
 class ResponseTooLargeException(ApiException):
     """Exception for a buffered response body that passed
     :attr:`TransportOptions.max_response_bytes`.
@@ -35,9 +34,9 @@ class ResponseTooLargeException(ApiException):
     ) -> None:
         super().__init__(
             status_code=status_code,
-            message=f"Response body exceeds the limit of {limit} bytes",
+            message=f'Response body exceeds the limit of {limit} bytes',
             response_headers=response_headers,
-            response_body="",
+            response_body='',
             cause=cause,
             request_method=request_method,
             request_path=request_path,

@@ -44,7 +44,7 @@ impl AddPetLabelFormOptions {
     /// Every field of this struct is required and is taken as a constructor
     /// argument so it cannot be silently omitted. The per-call timeout, retry
     /// budget and headers start unset and have chained setters below.
-    pub fn new(label: String) -> Self {
+    pub fn new(label: String, ) -> Self {
         Self {
             label,
             timeout: None,
@@ -120,8 +120,7 @@ impl AddPetLabelFormOptions {
     /// sent. A name that no default header has does nothing. The names of several calls
     /// add up.
     pub fn omit_headers(mut self, names: &[&str]) -> Self {
-        self.omit_headers
-            .extend(names.iter().map(|name| name.to_string()));
+        self.omit_headers.extend(names.iter().map(|name| name.to_string()));
         self
     }
 

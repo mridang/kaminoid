@@ -25,9 +25,9 @@ import (
 	"time"
 
 	"petstore/pkg/auth"
-	errors_pkg "petstore/pkg/errors"
 	"petstore/pkg/internal/authform"
 	"petstore/pkg/internal/clock"
+	errors_pkg "petstore/pkg/errors"
 	"petstore/pkg/secret"
 )
 

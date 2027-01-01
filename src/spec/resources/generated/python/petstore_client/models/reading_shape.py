@@ -9,23 +9,14 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Dict, List, Optional, Tuple, Union
-
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    SerializationInfo,
-    StrictStr,
-    TypeAdapter,
-    ValidationError,
-    field_validator,
-    model_serializer,
-    model_validator,
-)
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, TypeAdapter, ValidationError, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import Any, ClassVar, Dict, List, Optional, Set, Tuple, Union
 
 from petstore_client._types import ApiModel, hash_union, lenient_init, same_union
-
+from pydantic import StrictStr
+from typing import Dict
+from typing import List
 
 class ReadingShape(ApiModel):
     """
@@ -40,17 +31,12 @@ class ReadingShape(ApiModel):
     # never silently dropped. `actual_instance` keeps pointing at the first
     # match for backward compatibility with single-variant callers and the
     # ObjectSerializer `hasattr(obj, 'actual_instance')` dispatch.
-    matched_instances: List[Union[List[StrictStr], Dict[str, StrictStr]]] = Field(
-        default_factory=list
-    )
+    matched_instances: List[Union[List[StrictStr], Dict[str, StrictStr]]] = Field(default_factory=list)
     # Declared-order tuple (NOT a set): the serializer trials these candidate
     # schemas in order so retained variants follow the declared order. A set
     # literal would iterate in hash order and make variant resolution
     # non-deterministic.
-    any_of_schemas: ClassVar[Tuple[str, ...]] = (
-        "List[StrictStr]",
-        "Dict[str, StrictStr]",
-    )
+    any_of_schemas: ClassVar[Tuple[str, ...]] = ( 'List[StrictStr]', 'Dict[str, StrictStr]', )
 
     # Pydantic default mode (lenient) is kept here. strict=True was tried
     # for Gap S but it rejects legitimate JSON-to-Python coercions like
@@ -69,7 +55,7 @@ class ReadingShape(ApiModel):
     def __hash__(self) -> int:
         return hash_union(self)
 
-    @model_validator(mode="wrap")
+    @model_validator(mode='wrap')
     @classmethod
     def decode_wire_value(cls, data: Any, handler: Any) -> Any:
         """Decodes a wire value held by a model property through the union rules.
@@ -81,48 +67,40 @@ class ReadingShape(ApiModel):
         """
         if isinstance(data, cls):
             return data
-        if isinstance(data, dict) and (
-            "actual_instance" in data or "matched_instances" in data
-        ):
+        if isinstance(data, dict) and ('actual_instance' in data or 'matched_instances' in data):
             return handler(data)
         from petstore_client.object_serializer import ObjectSerializer
 
         return ObjectSerializer()._deserialize_composed(data, cls)
 
-    @model_serializer(mode="wrap")
+    @model_serializer(mode='wrap')
     def _encode_wire_value(self, handler: Any, info: SerializationInfo) -> Any:
         """Writes the union as its wire value when it is a property of another model."""
         context = info.context if isinstance(info.context, dict) else {}
-        return self.anyof_merged_dump(exact_numbers=bool(context.get("exact_numbers")))
+        return self.anyof_merged_dump(exact_numbers=bool(context.get('exact_numbers')))
 
     @lenient_init
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         if args:
             if len(args) > 1:
-                raise ValueError(
-                    "If a position argument is used, only 1 is allowed to set `actual_instance`"
-                )
+                raise ValueError('If a position argument is used, only 1 is allowed to set `actual_instance`')
             if kwargs:
-                raise ValueError(
-                    "If a position argument is used, keyword arguments cannot be used."
-                )
+                raise ValueError('If a position argument is used, keyword arguments cannot be used.')
             # A list positional carries the retain-all set of matched variants
             # (built by ObjectSerializer when a payload satisfies several anyOf
             # variants at once); the first element becomes `actual_instance`. A
             # single non-list positional is the legacy single-variant form.
             arg = args[0]
             if isinstance(arg, list):
-                super().__init__(
-                    actual_instance=arg[0] if arg else None, matched_instances=list(arg)
-                )
+                super().__init__(actual_instance=arg[0] if arg else None, matched_instances=list(arg))
             else:
                 super().__init__(actual_instance=arg, matched_instances=[arg])
         else:
             # An empty wrapper holds nothing; it is refused when it is serialized.
-            kwargs.setdefault("actual_instance", None)
+            kwargs.setdefault('actual_instance', None)
             super().__init__(**kwargs)
 
-    @field_validator("actual_instance")
+    @field_validator('actual_instance')
     def actual_instance_must_validate_anyof(cls, v: Any) -> Any:
         match = 0
         try:
@@ -137,7 +115,7 @@ class ReadingShape(ApiModel):
             pass
         if match == 0:
             raise ValueError(
-                "No match found when setting `actual_instance` in ReadingShape with anyOf schemas: List[StrictStr], Dict[str, StrictStr]"
+                'No match found when setting `actual_instance` in ReadingShape with anyOf schemas: List[StrictStr], Dict[str, StrictStr]'
             )
         return v
 
@@ -152,18 +130,16 @@ class ReadingShape(ApiModel):
         retain-all set was recorded. ``exact_numbers`` is set by the
         ObjectSerializer so a ``type: number`` field keeps its exact digits.
         """
-        instances = self.matched_instances or (
-            [self.actual_instance] if self.actual_instance is not None else []
-        )
+        instances = self.matched_instances or ([self.actual_instance] if self.actual_instance is not None else [])
         merged: Dict[str, Any] = {}
         for instance in instances:
             part: Any
             if isinstance(instance, BaseModel):
                 part = instance.model_dump(
-                    mode="json",
+                    mode='json',
                     by_alias=True,
                     exclude_none=True,
-                    context={"exact_numbers": True} if exact_numbers else None,
+                    context={'exact_numbers': True} if exact_numbers else None,
                     warnings=False,
                 )
             else:
@@ -176,6 +152,5 @@ class ReadingShape(ApiModel):
                 # merged field-wise; return it directly as the sole payload.
                 return part  # type: ignore[return-value]
         return merged
-
 
 ReadingShape.model_rebuild(raise_errors=False)

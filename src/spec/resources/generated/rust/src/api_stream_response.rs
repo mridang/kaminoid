@@ -35,9 +35,7 @@ impl ApiStreamResponse {
     pub fn new(
         status_code: u16,
         headers: ResponseHeaders,
-        body: impl Stream<Item = Result<Bytes, Box<dyn std::error::Error + Send + Sync>>>
-            + Send
-            + 'static,
+        body: impl Stream<Item = Result<Bytes, Box<dyn std::error::Error + Send + Sync>>> + Send + 'static,
     ) -> Self {
         Self {
             status_code,

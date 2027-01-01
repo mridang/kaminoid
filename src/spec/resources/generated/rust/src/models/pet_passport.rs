@@ -18,30 +18,15 @@ pub struct PetPassport {
     pub pet: Option<Pet>,
     /// Base64-encoded primary thumbnail
     /// Example: `dGVzdC10aHVtYm5haWw=`
-    #[serde(
-        rename = "thumbnail",
-        skip_serializing_if = "Option::is_none",
-        default,
-        with = "super::base64_serde::option"
-    )]
+    #[serde(rename = "thumbnail", skip_serializing_if = "Option::is_none", default, with = "super::base64_serde::option")]
     pub thumbnail: Option<Vec<u8>>,
     /// Base64-encoded scans of each passport page
-    #[serde(
-        rename = "scans",
-        skip_serializing_if = "Option::is_none",
-        default,
-        with = "super::base64_serde::vec_option"
-    )]
+    #[serde(rename = "scans", skip_serializing_if = "Option::is_none", default, with = "super::base64_serde::vec_option")]
     pub scans: Option<Vec<Vec<u8>>>,
     #[serde(rename = "issuedAt", skip_serializing_if = "Option::is_none")]
     pub issued_at: Option<crate::date_time::DateTime>,
     /// Embedded chip data (OAS 3.1 contentEncoding form) Content media type: application/octet-stream
-    #[serde(
-        rename = "biometricChip",
-        skip_serializing_if = "Option::is_none",
-        default,
-        with = "super::base64_serde::option"
-    )]
+    #[serde(rename = "biometricChip", skip_serializing_if = "Option::is_none", default, with = "super::base64_serde::option")]
     pub biometric_chip: Option<Vec<u8>>,
 }
 

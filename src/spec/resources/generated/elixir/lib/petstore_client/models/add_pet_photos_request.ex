@@ -103,4 +103,5 @@ defmodule PetstoreClient.Models.AddPetPhotosRequest do
       metadata: "PhotoMetadata"
     }
   end
+
 end

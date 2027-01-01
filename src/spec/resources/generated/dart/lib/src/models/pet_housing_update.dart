@@ -29,16 +29,14 @@ abstract class PetHousingUpdate {
     final disc = json['kind'];
     if (disc == null) {
       throw SerializationException(
-        "Missing discriminator property 'kind' in PetHousingUpdate",
-      );
+          "Missing discriminator property 'kind' in PetHousingUpdate");
     }
     switch (disc) {
       case 'kennel':
         return PetKennelUpdate.fromJson(json);
       default:
         throw SerializationException(
-          "Unknown discriminator value '$disc' for PetHousingUpdate",
-        );
+            "Unknown discriminator value '$disc' for PetHousingUpdate");
     }
   }
 

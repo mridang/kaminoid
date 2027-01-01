@@ -49,7 +49,8 @@ func (o PhaseHolder) WithoutPhase() PhaseHolder {
 
 // NewPhaseHolder creates a new PhaseHolder instance.
 func NewPhaseHolder() *PhaseHolder {
-	return &PhaseHolder{}
+	return &PhaseHolder{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

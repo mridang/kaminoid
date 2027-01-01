@@ -46,9 +46,7 @@ impl<'de> serde::Deserialize<'de> for DossierLifetimeChannelsEnum {
             "portal" => Ok(DossierLifetimeChannelsEnum::Portal),
             "event" => Ok(DossierLifetimeChannelsEnum::Event),
             "courier" => Ok(DossierLifetimeChannelsEnum::Courier),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum DossierLifetimeChannelsEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DossierLifetimeChannelsEnum"))),
         }
     }
 }
@@ -59,11 +57,7 @@ impl<'de> serde::Deserialize<'de> for DossierLifetimeChannelsEnum {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_channels() -> Option<Vec<DossierLifetimeChannelsEnum>> {
-    Some(vec![
-        DossierLifetimeChannelsEnum::Portal,
-        DossierLifetimeChannelsEnum::Event,
-        DossierLifetimeChannelsEnum::Courier,
-    ])
+    Some(vec![DossierLifetimeChannelsEnum::Portal, DossierLifetimeChannelsEnum::Event, DossierLifetimeChannelsEnum::Courier])
 }
 
 /// DossierLifetime is a model class generated from the OpenAPI schema.
@@ -71,11 +65,7 @@ fn default_channels() -> Option<Vec<DossierLifetimeChannelsEnum>> {
 pub struct DossierLifetime {
     #[serde(rename = "seconds", skip_serializing_if = "Option::is_none")]
     pub seconds: Option<DossierSeconds>,
-    #[serde(
-        rename = "channels",
-        default = "default_channels",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "channels", default = "default_channels", skip_serializing_if = "Option::is_none")]
     pub channels: Option<Vec<DossierLifetimeChannelsEnum>>,
 }
 
@@ -84,11 +74,7 @@ impl DossierLifetime {
     pub fn new() -> Self {
         Self {
             seconds: None,
-            channels: Some(vec![
-                DossierLifetimeChannelsEnum::Portal,
-                DossierLifetimeChannelsEnum::Event,
-                DossierLifetimeChannelsEnum::Courier,
-            ]),
+            channels: Some(vec![DossierLifetimeChannelsEnum::Portal, DossierLifetimeChannelsEnum::Event, DossierLifetimeChannelsEnum::Courier]),
         }
     }
 
@@ -123,11 +109,7 @@ impl std::default::Default for DossierLifetime {
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            channels: Some(vec![
-                DossierLifetimeChannelsEnum::Portal,
-                DossierLifetimeChannelsEnum::Event,
-                DossierLifetimeChannelsEnum::Courier,
-            ]),
+            channels: Some(vec![DossierLifetimeChannelsEnum::Portal, DossierLifetimeChannelsEnum::Event, DossierLifetimeChannelsEnum::Courier]),
         }
     }
 }

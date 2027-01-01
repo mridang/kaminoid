@@ -90,31 +90,24 @@ class Client implements ClientInterface {
   /// API operations for the AdoptionsApi group.
   @override
   final AdoptionsApi adoptions;
-
   /// API operations for the DocumentsApi group.
   @override
   final DocumentsApi documents;
-
   /// API operations for the HealthApi group.
   @override
   final HealthApi health;
-
   /// API operations for the NoticesApi group.
   @override
   final NoticesApi notices;
-
   /// API operations for the PetApi group.
   @override
   final PetApi pet;
-
   /// API operations for the ProblemsApi group.
   @override
   final ProblemsApi problems;
-
   /// API operations for the StoreApi group.
   @override
   final StoreApi store;
-
   /// API operations for the TasksApi group.
   @override
   final TasksApi tasks;
@@ -131,76 +124,15 @@ class Client implements ClientInterface {
     CallHook? callHook,
     required Map<String, Object?> defaultQueryParams,
   }) : _apiClient = apiClient,
-       _requests = _createRequestApi(
-         host,
-         apiClient,
-         callHook,
-         defaultQueryParams,
-       ),
-       adoptions = _createAdoptionsApi(
-         host,
-         authenticator,
-         schemes,
-         apiClient,
-         callHook,
-         defaultQueryParams,
-       ),
-       documents = _createDocumentsApi(
-         host,
-         authenticator,
-         schemes,
-         apiClient,
-         callHook,
-         defaultQueryParams,
-       ),
-       health = _createHealthApi(
-         host,
-         authenticator,
-         schemes,
-         apiClient,
-         callHook,
-         defaultQueryParams,
-       ),
-       notices = _createNoticesApi(
-         host,
-         authenticator,
-         schemes,
-         apiClient,
-         callHook,
-         defaultQueryParams,
-       ),
-       pet = _createPetApi(
-         host,
-         authenticator,
-         schemes,
-         apiClient,
-         callHook,
-         defaultQueryParams,
-       ),
-       problems = _createProblemsApi(
-         host,
-         authenticator,
-         schemes,
-         apiClient,
-         callHook,
-         defaultQueryParams,
-       ),
-       store = _createStoreApi(
-         host,
-         authenticator,
-         schemes,
-         apiClient,
-         callHook,
-         defaultQueryParams,
-       ),
-       tasks = _createTasksApi(
-         host,
-         authenticator,
-         schemes,
-         apiClient,
-         callHook,
-         defaultQueryParams,
-       );
+       _requests = _createRequestApi(host, apiClient, callHook, defaultQueryParams),
+       adoptions = _createAdoptionsApi(host, authenticator, schemes, apiClient, callHook, defaultQueryParams),
+       documents = _createDocumentsApi(host, authenticator, schemes, apiClient, callHook, defaultQueryParams),
+       health = _createHealthApi(host, authenticator, schemes, apiClient, callHook, defaultQueryParams),
+       notices = _createNoticesApi(host, authenticator, schemes, apiClient, callHook, defaultQueryParams),
+       pet = _createPetApi(host, authenticator, schemes, apiClient, callHook, defaultQueryParams),
+       problems = _createProblemsApi(host, authenticator, schemes, apiClient, callHook, defaultQueryParams),
+       store = _createStoreApi(host, authenticator, schemes, apiClient, callHook, defaultQueryParams),
+       tasks = _createTasksApi(host, authenticator, schemes, apiClient, callHook, defaultQueryParams);
 
   /// Creates a new client from its credentials and transport options.
   ///
@@ -274,8 +206,7 @@ class Client implements ClientInterface {
       if (ssoAuth != null) 'ssoAuth': ssoAuth,
       if (partnerAuth != null) 'partnerAuth': partnerAuth,
     };
-    final host =
-        authenticator ?? (schemes.isEmpty ? null : schemes.values.first);
+    final host = authenticator ?? (schemes.isEmpty ? null : schemes.values.first);
     if (host == null) {
       throw ArgumentError('At least one credential is required');
     }
@@ -283,10 +214,7 @@ class Client implements ClientInterface {
       transportOptions: transportOptions,
       clock: clock ?? const SystemClock(),
     );
-    for (final credential in [
-      if (authenticator != null) authenticator,
-      ...schemes.values,
-    ]) {
+    for (final credential in [if (authenticator != null) authenticator, ...schemes.values]) {
       if (credential is HttpAwareAuthenticator) {
         credential.setApiClient(apiClient);
       }
@@ -321,7 +249,6 @@ class Client implements ClientInterface {
       schemeAuthenticators: schemes,
     );
   }
-
   static DocumentsApi _createDocumentsApi(
     Authenticator host,
     Authenticator? authenticator,
@@ -342,7 +269,6 @@ class Client implements ClientInterface {
       schemeAuthenticators: schemes,
     );
   }
-
   static HealthApi _createHealthApi(
     Authenticator host,
     Authenticator? authenticator,
@@ -363,7 +289,6 @@ class Client implements ClientInterface {
       schemeAuthenticators: schemes,
     );
   }
-
   static NoticesApi _createNoticesApi(
     Authenticator host,
     Authenticator? authenticator,
@@ -384,7 +309,6 @@ class Client implements ClientInterface {
       schemeAuthenticators: schemes,
     );
   }
-
   static PetApi _createPetApi(
     Authenticator host,
     Authenticator? authenticator,
@@ -405,7 +329,6 @@ class Client implements ClientInterface {
       schemeAuthenticators: schemes,
     );
   }
-
   static ProblemsApi _createProblemsApi(
     Authenticator host,
     Authenticator? authenticator,
@@ -426,7 +349,6 @@ class Client implements ClientInterface {
       schemeAuthenticators: schemes,
     );
   }
-
   static StoreApi _createStoreApi(
     Authenticator host,
     Authenticator? authenticator,
@@ -447,7 +369,6 @@ class Client implements ClientInterface {
       schemeAuthenticators: schemes,
     );
   }
-
   static TasksApi _createTasksApi(
     Authenticator host,
     Authenticator? authenticator,

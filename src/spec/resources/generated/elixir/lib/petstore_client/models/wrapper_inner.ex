@@ -15,7 +15,7 @@ defmodule PetstoreClient.Models.WrapperInner do
   """
 
   @type t :: %__MODULE__{
-          modes: [:low | :high] | nil,
+          modes: [:"low" | :"high"] | nil,
           extra: String.t() | nil
         }
 
@@ -97,4 +97,5 @@ defmodule PetstoreClient.Models.WrapperInner do
       extra: "String.t()"
     }
   end
+
 end

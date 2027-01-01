@@ -14,12 +14,16 @@ class StampBase {
   /// Example: `stamp-1`
   final String? id;
 
-  const StampBase({this.id});
+  const StampBase({
+    this.id,
+  });
 
   /// Creates a [StampBase] from a JSON map.
   factory StampBase.fromJson(Map<String, dynamic> json) {
     try {
-      return StampBase(id: decodeAt('id', () => json['id'] as String?));
+    return StampBase(
+      id: decodeAt('id', () => json['id'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('StampBase', e);
     }
@@ -39,8 +43,12 @@ class StampBase {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  StampBase copyWith({Object? id = copyUnset}) {
-    return StampBase(id: copyField<String>(id, this.id));
+  StampBase copyWith({
+    Object? id = copyUnset,
+  }) {
+    return StampBase(
+      id: copyField<String>(id, this.id),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -50,7 +58,8 @@ class StampBase {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is StampBase && id == other.id;
+    return other is StampBase &&
+        id == other.id;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

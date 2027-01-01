@@ -12,31 +12,33 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiClient
+import com.example.petstore.errors.ApiException
 import com.example.petstore.ApiResult
-import com.example.petstore.BodySource
 import com.example.petstore.BuiltRequest
+import com.example.petstore.BodySource
 import com.example.petstore.ByteStream
 import com.example.petstore.Configuration
+import com.example.petstore.ObjectSerializer
 import com.example.petstore.ValueSerializer
+import com.example.petstore.auth.Authenticator
+import com.example.petstore.models.Adoption
+import com.example.petstore.models.AdoptionResult
+import java.math.BigDecimal
+import kotlin.collections.List
+import java.time.LocalDate
+import com.example.petstore.models.Pet
+import kotlin.uuid.Uuid
 import com.example.petstore.api.options.CreateAdoptionOptions
 import com.example.petstore.api.options.FindPetsByStatusOptions
 import com.example.petstore.api.options.GetAdoptionOptions
 import com.example.petstore.api.options.UploadAdoptionContractOptions
-import com.example.petstore.auth.Authenticator
-import com.example.petstore.errors.ApiException
-import com.example.petstore.models.Adoption
-import com.example.petstore.models.AdoptionResult
-import com.example.petstore.models.Pet
-import kotlin.collections.List
-import kotlin.uuid.Uuid
 
 /**
  * AdoptionsApi provides methods for the Adoptions API group.
  * Pet adoption requests and their signed contracts
  */
-class AdoptionsApi :
-    BaseApi,
-    AdoptionsApiInterface {
+class AdoptionsApi : BaseApi, AdoptionsApiInterface {
+
     constructor() : super()
 
     constructor(apiClient: ApiClient, config: Configuration) : super(apiClient, config)
@@ -67,22 +69,11 @@ class AdoptionsApi :
         tags = ["adoptions", "pet"],
         summary = "Create an adoption request",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("adoptionAuth", ["adoptions:write"]),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionAuth", ["adoptions:write"])])],
         extensions = [],
     )
-    override suspend fun createAdoption(
-        adoption: Adoption,
-        options: CreateAdoptionOptions?,
-    ): Adoption =
-        createAdoptionWithHttpInfo(
+    override suspend fun createAdoption(adoption: Adoption, options: CreateAdoptionOptions?): Adoption {
+        return createAdoptionWithHttpInfo(
             adoption,
             options,
         ).let { result ->
@@ -93,6 +84,7 @@ class AdoptionsApi :
                 result.rawBody,
             )
         }
+    }
 
     /**
      * Create an adoption request, with its status code, headers and body.
@@ -107,24 +99,14 @@ class AdoptionsApi :
         tags = ["adoptions", "pet"],
         summary = "Create an adoption request",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("adoptionAuth", ["adoptions:write"]),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionAuth", ["adoptions:write"])])],
         extensions = [],
     )
-    override suspend fun createAdoptionWithHttpInfo(
-        adoption: Adoption,
-        options: CreateAdoptionOptions?,
-    ): ApiResult<Adoption> =
-        invokeForResult<Adoption>(
-            createAdoptionDescribed(adoption, options),
+    override suspend fun createAdoptionWithHttpInfo(adoption: Adoption, options: CreateAdoptionOptions?): ApiResult<Adoption> {
+        return invokeForResult<Adoption>(
+                createAdoptionDescribed(adoption, options),
         )
+    }
 
     /**
      * Builds the request of [createAdoption] without sending it: the method, the URL, the headers with the credential and the body.
@@ -139,27 +121,14 @@ class AdoptionsApi :
         tags = ["adoptions", "pet"],
         summary = "Create an adoption request",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("adoptionAuth", ["adoptions:write"]),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionAuth", ["adoptions:write"])])],
         extensions = [],
     )
-    override suspend fun createAdoptionAsRequest(
-        adoption: Adoption,
-        options: CreateAdoptionOptions?,
-    ): BuiltRequest = buildRequest(createAdoptionDescribed(adoption, options))
+    override suspend fun createAdoptionAsRequest(adoption: Adoption, options: CreateAdoptionOptions?): BuiltRequest =
+        buildRequest(createAdoptionDescribed(adoption, options))
 
-    // Checks the arguments of createAdoption and describes its call, for every method that sends or builds it.
-    private fun createAdoptionDescribed(
-        adoption: Adoption,
-        options: CreateAdoptionOptions?,
-    ): DescribedCall {
+    /* Checks the arguments of createAdoption and describes its call, for every method that sends or builds it. */
+    private fun createAdoptionDescribed(adoption: Adoption, options: CreateAdoptionOptions?): DescribedCall {
         requireNotNull(adoption) {
             "Missing the required parameter 'adoption' when calling AdoptionsApi.createAdoption"
         }
@@ -167,24 +136,24 @@ class AdoptionsApi :
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-            "POST",
-            path,
-            queryParams,
-            headerParams,
-            adoption,
-            listOf("application/json"),
-            "application/json",
-            schemeAuthenticator("adoptionAuth", scopes = mapOf("adoptionAuth" to listOf("adoptions:write"))),
-            timeout = options?.timeout,
-            maxRetries = options?.maxRetries,
-            headers = options?.headers,
-            rawQuery = options?.rawQuery,
-            rawBody = options?.rawBody,
-            omitHeaders = options?.omitHeaders,
-            requestUrl = options?.requestUrl,
-            shouldRetry = options?.shouldRetry,
-            operation = "AdoptionsApi.createAdoption",
-            metadata = CREATE_ADOPTION_METADATA,
+                "POST",
+                path,
+                queryParams,
+                headerParams,
+                adoption,
+                listOf("application/json"),
+                "application/json",
+                schemeAuthenticator("adoptionAuth", scopes = mapOf("adoptionAuth" to listOf("adoptions:write"))),
+                timeout = options?.timeout,
+                maxRetries = options?.maxRetries,
+                headers = options?.headers,
+                rawQuery = options?.rawQuery,
+                rawBody = options?.rawBody,
+                omitHeaders = options?.omitHeaders,
+                requestUrl = options?.requestUrl,
+                shouldRetry = options?.shouldRetry,
+                operation = "AdoptionsApi.createAdoption",
+                metadata = CREATE_ADOPTION_METADATA,
         )
     }
 
@@ -201,21 +170,11 @@ class AdoptionsApi :
         tags = ["adoptions", "pet"],
         summary = "Create an adoption request",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("adoptionAuth", ["adoptions:write"]),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionAuth", ["adoptions:write"])])],
         extensions = [],
     )
-    override suspend fun createAdoptionWithStreamingResponse(
-        adoption: Adoption,
-        options: CreateAdoptionOptions?,
-    ): ByteStream = openStream(createAdoptionDescribed(adoption, options))
+    override suspend fun createAdoptionWithStreamingResponse(adoption: Adoption, options: CreateAdoptionOptions?): ByteStream =
+        openStream(createAdoptionDescribed(adoption, options))
 
     /**
      * Finds Pets by status
@@ -239,30 +198,11 @@ class AdoptionsApi :
         tags = ["pet", "adoptions"],
         summary = "Finds Pets by status",
         deprecated = true,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBasic", []),
-                    ],
-                ), com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBearer", []),
-                    ],
-                ),
-        ],
-        extensions = [
-            com.example.petstore.OperationDetails
-                .Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails
-                .Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails
-                .Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}"),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        extensions = [com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails.Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")],
     )
-    override suspend fun findPetsByStatus(options: FindPetsByStatusOptions?): List<Pet> =
-        findPetsByStatusWithHttpInfo(
+    override suspend fun findPetsByStatus(options: FindPetsByStatusOptions?): List<Pet> {
+        return findPetsByStatusWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -272,6 +212,7 @@ class AdoptionsApi :
                 result.rawBody,
             )
         }
+    }
 
     /**
      * Finds Pets by status, with its status code, headers and body.
@@ -290,32 +231,14 @@ class AdoptionsApi :
         tags = ["pet", "adoptions"],
         summary = "Finds Pets by status",
         deprecated = true,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBasic", []),
-                    ],
-                ), com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBearer", []),
-                    ],
-                ),
-        ],
-        extensions = [
-            com.example.petstore.OperationDetails
-                .Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails
-                .Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails
-                .Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}"),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        extensions = [com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails.Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")],
     )
-    override suspend fun findPetsByStatusWithHttpInfo(options: FindPetsByStatusOptions?): ApiResult<List<Pet>> =
-        invokeForResult<List<Pet>>(
-            findPetsByStatusDescribed(options),
+    override suspend fun findPetsByStatusWithHttpInfo(options: FindPetsByStatusOptions?): ApiResult<List<Pet>> {
+        return invokeForResult<List<Pet>>(
+                findPetsByStatusDescribed(options),
         )
+    }
 
     /**
      * Builds the request of [findPetsByStatus] without sending it: the method, the URL, the headers with the credential and the body.
@@ -333,31 +256,13 @@ class AdoptionsApi :
         tags = ["pet", "adoptions"],
         summary = "Finds Pets by status",
         deprecated = true,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBasic", []),
-                    ],
-                ), com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBearer", []),
-                    ],
-                ),
-        ],
-        extensions = [
-            com.example.petstore.OperationDetails
-                .Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails
-                .Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails
-                .Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}"),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        extensions = [com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails.Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")],
     )
-    override suspend fun findPetsByStatusAsRequest(options: FindPetsByStatusOptions?): BuiltRequest = buildRequest(findPetsByStatusDescribed(options))
+    override suspend fun findPetsByStatusAsRequest(options: FindPetsByStatusOptions?): BuiltRequest =
+        buildRequest(findPetsByStatusDescribed(options))
 
-    // Checks the arguments of findPetsByStatus and describes its call, for every method that sends or builds it.
+    /* Checks the arguments of findPetsByStatus and describes its call, for every method that sends or builds it. */
     private fun findPetsByStatusDescribed(options: FindPetsByStatusOptions?): DescribedCall {
         var path = "/pet/findByStatus"
         val queryParams = mutableMapOf<String, Any?>()
@@ -379,30 +284,27 @@ class AdoptionsApi :
             headerParams["Report-Date"] = ValueSerializer.serializeStyled("Report-Date", options!!.reportDate, "header", "date", null, "simple", false) as String
         }
         return DescribedCall(
-            "GET",
-            path,
-            queryParams,
-            headerParams,
-            null,
-            listOf("application/json"),
-            "application/json",
-            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-            timeout = options?.timeout,
-            maxRetries = options?.maxRetries,
-            headers = options?.headers,
-            rawQuery = options?.rawQuery,
-            rawBody = options?.rawBody,
-            omitHeaders = options?.omitHeaders,
-            requestUrl = options?.requestUrl,
-            shouldRetry = options?.shouldRetry,
-            errorSchemas =
-                mapOf(
-                    "400" to
-                        com.example.petstore.errors.ApiException
-                            .describedFactory("Invalid status value"),
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                listOf("application/json"),
+                "application/json",
+                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+                timeout = options?.timeout,
+                maxRetries = options?.maxRetries,
+                headers = options?.headers,
+                rawQuery = options?.rawQuery,
+                rawBody = options?.rawBody,
+                omitHeaders = options?.omitHeaders,
+                requestUrl = options?.requestUrl,
+                shouldRetry = options?.shouldRetry,
+                errorSchemas = mapOf(
+                    "400" to com.example.petstore.errors.ApiException.describedFactory("Invalid status value")
                 ),
-            operation = "AdoptionsApi.findPetsByStatus",
-            metadata = FIND_PETS_BY_STATUS_METADATA,
+                operation = "AdoptionsApi.findPetsByStatus",
+                metadata = FIND_PETS_BY_STATUS_METADATA,
         )
     }
 
@@ -422,29 +324,11 @@ class AdoptionsApi :
         tags = ["pet", "adoptions"],
         summary = "Finds Pets by status",
         deprecated = true,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBasic", []),
-                    ],
-                ), com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBearer", []),
-                    ],
-                ),
-        ],
-        extensions = [
-            com.example.petstore.OperationDetails
-                .Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails
-                .Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails
-                .Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}"),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        extensions = [com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails.Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")],
     )
-    override suspend fun findPetsByStatusWithStreamingResponse(options: FindPetsByStatusOptions?): ByteStream = openStream(findPetsByStatusDescribed(options))
+    override suspend fun findPetsByStatusWithStreamingResponse(options: FindPetsByStatusOptions?): ByteStream =
+        openStream(findPetsByStatusDescribed(options))
 
     /**
      * Fetch the decision on an adoption
@@ -465,22 +349,11 @@ class AdoptionsApi :
         tags = ["adoptions"],
         summary = "Fetch the decision on an adoption",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("adoptionClientAuth", ["adoptions:read"]),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionClientAuth", ["adoptions:read"])])],
         extensions = [],
     )
-    override suspend fun getAdoption(
-        adoptionId: Uuid,
-        options: GetAdoptionOptions?,
-    ): AdoptionResult =
-        getAdoptionWithHttpInfo(
+    override suspend fun getAdoption(adoptionId: Uuid, options: GetAdoptionOptions?): AdoptionResult {
+        return getAdoptionWithHttpInfo(
             adoptionId,
             options,
         ).let { result ->
@@ -491,6 +364,7 @@ class AdoptionsApi :
                 result.rawBody,
             )
         }
+    }
 
     /**
      * Fetch the decision on an adoption, with its status code, headers and body.
@@ -505,24 +379,14 @@ class AdoptionsApi :
         tags = ["adoptions"],
         summary = "Fetch the decision on an adoption",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("adoptionClientAuth", ["adoptions:read"]),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionClientAuth", ["adoptions:read"])])],
         extensions = [],
     )
-    override suspend fun getAdoptionWithHttpInfo(
-        adoptionId: Uuid,
-        options: GetAdoptionOptions?,
-    ): ApiResult<AdoptionResult> =
-        invokeForResult<AdoptionResult>(
-            getAdoptionDescribed(adoptionId, options),
+    override suspend fun getAdoptionWithHttpInfo(adoptionId: Uuid, options: GetAdoptionOptions?): ApiResult<AdoptionResult> {
+        return invokeForResult<AdoptionResult>(
+                getAdoptionDescribed(adoptionId, options),
         )
+    }
 
     /**
      * Builds the request of [getAdoption] without sending it: the method, the URL, the headers with the credential and the body.
@@ -537,36 +401,22 @@ class AdoptionsApi :
         tags = ["adoptions"],
         summary = "Fetch the decision on an adoption",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("adoptionClientAuth", ["adoptions:read"]),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionClientAuth", ["adoptions:read"])])],
         extensions = [],
     )
-    override suspend fun getAdoptionAsRequest(
-        adoptionId: Uuid,
-        options: GetAdoptionOptions?,
-    ): BuiltRequest = buildRequest(getAdoptionDescribed(adoptionId, options))
+    override suspend fun getAdoptionAsRequest(adoptionId: Uuid, options: GetAdoptionOptions?): BuiltRequest =
+        buildRequest(getAdoptionDescribed(adoptionId, options))
 
-    // Checks the arguments of getAdoption and describes its call, for every method that sends or builds it.
-    private fun getAdoptionDescribed(
-        adoptionId: Uuid,
-        options: GetAdoptionOptions?,
-    ): DescribedCall {
+    /* Checks the arguments of getAdoption and describes its call, for every method that sends or builds it. */
+    private fun getAdoptionDescribed(adoptionId: Uuid, options: GetAdoptionOptions?): DescribedCall {
         requireNotNull(adoptionId) {
             "Missing the required parameter 'adoptionId' when calling AdoptionsApi.getAdoption"
         }
         var path =
-            "/adoptions/{adoptionId}"
-                .replace(
-                    "{" + "adoptionId" + "}",
-                    ValueSerializer.serializeStyled("adoptionId", adoptionId, "path", "uuid", null, "simple", false) as String,
-                )
+                "/adoptions/{adoptionId}"
+                        .replace(
+                                "{" + "adoptionId" + "}",
+                                ValueSerializer.serializeStyled("adoptionId", adoptionId, "path", "uuid", null, "simple", false) as String)
         val queryParams = mutableMapOf<String, Any?>()
         if (options?.maxFee != null) {
             ValueSerializer.putQuery(queryParams, "maxFee", ValueSerializer.serializeStyled("maxFee", options!!.maxFee, "query", "number", null, "form", true), false)
@@ -576,30 +426,27 @@ class AdoptionsApi :
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-            "GET",
-            path,
-            queryParams,
-            headerParams,
-            null,
-            listOf("application/json"),
-            "application/json",
-            schemeAuthenticator("adoptionClientAuth", scopes = mapOf("adoptionClientAuth" to listOf("adoptions:read"))),
-            timeout = options?.timeout,
-            maxRetries = options?.maxRetries,
-            headers = options?.headers,
-            rawQuery = options?.rawQuery,
-            rawBody = options?.rawBody,
-            omitHeaders = options?.omitHeaders,
-            requestUrl = options?.requestUrl,
-            shouldRetry = options?.shouldRetry,
-            errorSchemas =
-                mapOf(
-                    "404" to
-                        com.example.petstore.errors.ApiException
-                            .describedFactory("Adoption not found"),
+                "GET",
+                path,
+                queryParams,
+                headerParams,
+                null,
+                listOf("application/json"),
+                "application/json",
+                schemeAuthenticator("adoptionClientAuth", scopes = mapOf("adoptionClientAuth" to listOf("adoptions:read"))),
+                timeout = options?.timeout,
+                maxRetries = options?.maxRetries,
+                headers = options?.headers,
+                rawQuery = options?.rawQuery,
+                rawBody = options?.rawBody,
+                omitHeaders = options?.omitHeaders,
+                requestUrl = options?.requestUrl,
+                shouldRetry = options?.shouldRetry,
+                errorSchemas = mapOf(
+                    "404" to com.example.petstore.errors.ApiException.describedFactory("Adoption not found")
                 ),
-            operation = "AdoptionsApi.getAdoption",
-            metadata = GET_ADOPTION_METADATA,
+                operation = "AdoptionsApi.getAdoption",
+                metadata = GET_ADOPTION_METADATA,
         )
     }
 
@@ -616,21 +463,11 @@ class AdoptionsApi :
         tags = ["adoptions"],
         summary = "Fetch the decision on an adoption",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("adoptionClientAuth", ["adoptions:read"]),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionClientAuth", ["adoptions:read"])])],
         extensions = [],
     )
-    override suspend fun getAdoptionWithStreamingResponse(
-        adoptionId: Uuid,
-        options: GetAdoptionOptions?,
-    ): ByteStream = openStream(getAdoptionDescribed(adoptionId, options))
+    override suspend fun getAdoptionWithStreamingResponse(adoptionId: Uuid, options: GetAdoptionOptions?): ByteStream =
+        openStream(getAdoptionDescribed(adoptionId, options))
 
     /**
      * Upload the signed adoption contract
@@ -649,28 +486,10 @@ class AdoptionsApi :
         tags = ["adoptions"],
         summary = "Upload the signed adoption contract",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBasic", []),
-                    ],
-                ), com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBearer", []),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
         extensions = [],
     )
-    override suspend fun uploadAdoptionContract(
-        adoptionId: Uuid,
-        body: BodySource,
-        options: UploadAdoptionContractOptions?,
-    ) {
+    override suspend fun uploadAdoptionContract(adoptionId: Uuid, body: BodySource, options: UploadAdoptionContractOptions?): Unit {
         uploadAdoptionContractWithHttpInfo(
             adoptionId,
             body,
@@ -691,31 +510,14 @@ class AdoptionsApi :
         tags = ["adoptions"],
         summary = "Upload the signed adoption contract",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBasic", []),
-                    ],
-                ), com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBearer", []),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
         extensions = [],
     )
-    override suspend fun uploadAdoptionContractWithHttpInfo(
-        adoptionId: Uuid,
-        body: BodySource,
-        options: UploadAdoptionContractOptions?,
-    ): ApiResult<Unit> =
-        invokeForResult<Unit>(
-            uploadAdoptionContractDescribed(adoptionId, body, options),
+    override suspend fun uploadAdoptionContractWithHttpInfo(adoptionId: Uuid, body: BodySource, options: UploadAdoptionContractOptions?): ApiResult<Unit> {
+        return invokeForResult<Unit>(
+                uploadAdoptionContractDescribed(adoptionId, body, options),
         )
+    }
 
     /**
      * Builds the request of [uploadAdoptionContract] without sending it: the method, the URL, the headers with the credential and the body.
@@ -730,35 +532,14 @@ class AdoptionsApi :
         tags = ["adoptions"],
         summary = "Upload the signed adoption contract",
         deprecated = false,
-        security = [
-            com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBasic", []),
-                    ],
-                ), com.example.petstore.OperationDetails
-                .Alternative(
-                    [
-                        com.example.petstore.OperationDetails
-                            .Requirement("petStoreBearer", []),
-                    ],
-                ),
-        ],
+        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
         extensions = [],
     )
-    override suspend fun uploadAdoptionContractAsRequest(
-        adoptionId: Uuid,
-        body: BodySource,
-        options: UploadAdoptionContractOptions?,
-    ): BuiltRequest = buildRequest(uploadAdoptionContractDescribed(adoptionId, body, options))
+    override suspend fun uploadAdoptionContractAsRequest(adoptionId: Uuid, body: BodySource, options: UploadAdoptionContractOptions?): BuiltRequest =
+        buildRequest(uploadAdoptionContractDescribed(adoptionId, body, options))
 
-    // Checks the arguments of uploadAdoptionContract and describes its call, for every method that sends or builds it.
-    private fun uploadAdoptionContractDescribed(
-        adoptionId: Uuid,
-        body: BodySource,
-        options: UploadAdoptionContractOptions?,
-    ): DescribedCall {
+    /* Checks the arguments of uploadAdoptionContract and describes its call, for every method that sends or builds it. */
+    private fun uploadAdoptionContractDescribed(adoptionId: Uuid, body: BodySource, options: UploadAdoptionContractOptions?): DescribedCall {
         requireNotNull(adoptionId) {
             "Missing the required parameter 'adoptionId' when calling AdoptionsApi.uploadAdoptionContract"
         }
@@ -766,38 +547,34 @@ class AdoptionsApi :
             "Missing the required parameter 'body' when calling AdoptionsApi.uploadAdoptionContract"
         }
         var path =
-            "/adoptions/{adoptionId}/contract"
-                .replace(
-                    "{" + "adoptionId" + "}",
-                    ValueSerializer.serializeStyled("adoptionId", adoptionId, "path", "uuid", null, "simple", false) as String,
-                )
+                "/adoptions/{adoptionId}/contract"
+                        .replace(
+                                "{" + "adoptionId" + "}",
+                                ValueSerializer.serializeStyled("adoptionId", adoptionId, "path", "uuid", null, "simple", false) as String)
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-            "PUT",
-            path,
-            queryParams,
-            headerParams,
-            body,
-            listOf(),
-            "application/octet-stream",
-            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-            timeout = options?.timeout,
-            maxRetries = options?.maxRetries,
-            headers = options?.headers,
-            rawQuery = options?.rawQuery,
-            rawBody = options?.rawBody,
-            omitHeaders = options?.omitHeaders,
-            requestUrl = options?.requestUrl,
-            shouldRetry = options?.shouldRetry,
-            errorSchemas =
-                mapOf(
-                    "404" to
-                        com.example.petstore.errors.ApiException
-                            .describedFactory("Adoption not found"),
+                "PUT",
+                path,
+                queryParams,
+                headerParams,
+                body,
+                listOf(),
+                "application/octet-stream",
+                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+                timeout = options?.timeout,
+                maxRetries = options?.maxRetries,
+                headers = options?.headers,
+                rawQuery = options?.rawQuery,
+                rawBody = options?.rawBody,
+                omitHeaders = options?.omitHeaders,
+                requestUrl = options?.requestUrl,
+                shouldRetry = options?.shouldRetry,
+                errorSchemas = mapOf(
+                    "404" to com.example.petstore.errors.ApiException.describedFactory("Adoption not found")
                 ),
-            operation = "AdoptionsApi.uploadAdoptionContract",
-            metadata = UPLOAD_ADOPTION_CONTRACT_METADATA,
+                operation = "AdoptionsApi.uploadAdoptionContract",
+                metadata = UPLOAD_ADOPTION_CONTRACT_METADATA,
         )
     }
 

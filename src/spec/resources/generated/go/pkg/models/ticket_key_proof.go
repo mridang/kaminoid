@@ -17,7 +17,7 @@ import (
 
 // TicketKeyProof is a model class generated from the OpenAPI schema.
 type TicketKeyProof struct {
-	Method    string `json:"method"`
+	Method string `json:"method"`
 	Signature string `json:"signature"`
 }
 
@@ -57,7 +57,7 @@ func NewTicketKeyProof(signature string) *TicketKeyProof {
 	var defaultMethod string = "key"
 	return &TicketKeyProof{
 		Signature: signature,
-		Method:    defaultMethod,
+		Method: defaultMethod,
 	}
 }
 

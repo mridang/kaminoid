@@ -15,11 +15,11 @@ defmodule PetstoreClient.Models.ConstUnion do
   @type t :: term()
 
   @doc "List of types defined in oneOf (OpenAPI v3)."
-  @spec openapi_one_of() :: [:ConstChildA | :ConstChildB, ...]
+  @spec openapi_one_of() :: [:"ConstChildA" | :"ConstChildB", ...]
   def openapi_one_of do
     [
-      :ConstChildA,
-      :ConstChildB
+      :"ConstChildA",
+      :"ConstChildB"
     ]
   end
 
@@ -38,8 +38,7 @@ defmodule PetstoreClient.Models.ConstUnion do
   Wraps a `ConstChildA` as a `ConstUnion`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_const_child_a(PetstoreClient.Models.ConstChildA.t()) ::
-          PetstoreClient.Models.ConstChildA.t()
+  @spec from_const_child_a(PetstoreClient.Models.ConstChildA.t()) :: PetstoreClient.Models.ConstChildA.t()
   def from_const_child_a(%{__struct__: PetstoreClient.Models.ConstChildA} = value), do: value
 
   def from_const_child_a(value) do
@@ -64,8 +63,7 @@ defmodule PetstoreClient.Models.ConstUnion do
   Wraps a `ConstChildB` as a `ConstUnion`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_const_child_b(PetstoreClient.Models.ConstChildB.t()) ::
-          PetstoreClient.Models.ConstChildB.t()
+  @spec from_const_child_b(PetstoreClient.Models.ConstChildB.t()) :: PetstoreClient.Models.ConstChildB.t()
   def from_const_child_b(%{__struct__: PetstoreClient.Models.ConstChildB} = value), do: value
 
   def from_const_child_b(value) do
@@ -92,7 +90,7 @@ defmodule PetstoreClient.Models.ConstUnion do
   # other non-nil value is a wire-shape failure, not a raw Access error.
   def build(data) when not is_map(data) and not is_nil(data) do
     raise PetstoreClient.Errors.SerializationException,
-      message: "Expected a JSON object for ConstUnion, got #{inspect(data)}"
+          message: "Expected a JSON object for ConstUnion, got #{inspect(data)}"
   end
 
   def build(data) do
@@ -121,9 +119,9 @@ defmodule PetstoreClient.Models.ConstUnion do
     # instead of silently building an off-union type.
     unless klass_name in openapi_one_of() do
       raise PetstoreClient.Errors.SerializationException,
-        message:
-          "Discriminator '#{discriminator_value}' for ConstUnion resolves to " <>
-            "'#{klass_name}', which is not listed in oneOf"
+            message:
+              "Discriminator '#{discriminator_value}' for ConstUnion resolves to " <>
+                "'#{klass_name}', which is not listed in oneOf"
     end
 
     PetstoreClient.ObjectSerializer.convert_to_type(data, to_string(klass_name))

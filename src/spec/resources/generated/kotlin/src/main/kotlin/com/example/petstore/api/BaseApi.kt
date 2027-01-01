@@ -10,6 +10,7 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiClient
+import com.example.petstore.errors.ApiException
 import com.example.petstore.ApiHttpResponse
 import com.example.petstore.ApiResult
 import com.example.petstore.ApiStreamResponse
@@ -32,18 +33,17 @@ import com.example.petstore.SseStream
 import com.example.petstore.StreamOptions
 import com.example.petstore.TraceContextUtil
 import com.example.petstore.ValueSerializer
-import com.example.petstore.auth.Authenticator
-import com.example.petstore.auth.BaseAuthenticator
-import com.example.petstore.auth.ChallengeResponder
-import com.example.petstore.auth.DigestAuthenticator
-import com.example.petstore.auth.HttpAwareAuthenticator
-import com.example.petstore.auth.NoAuth
-import com.example.petstore.auth.oauth.AuthServerClient
-import com.example.petstore.errors.ApiException
 import com.example.petstore.finishedRequest
 import com.example.petstore.generateRequestId
 import com.example.petstore.isReplayableRequestBody
 import com.example.petstore.withoutHeaders
+import com.example.petstore.auth.Authenticator
+import com.example.petstore.auth.DigestAuthenticator
+import com.example.petstore.auth.BaseAuthenticator
+import com.example.petstore.auth.ChallengeResponder
+import com.example.petstore.auth.HttpAwareAuthenticator
+import com.example.petstore.auth.NoAuth
+import com.example.petstore.auth.oauth.AuthServerClient
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -52,6 +52,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 
 /** The most of an error body that a stream call reads before it raises the error. */
 private const val STREAM_ERROR_BODY_LIMIT = 64 * 1024
@@ -60,13 +63,12 @@ private const val STREAM_ERROR_BODY_LIMIT = 64 * 1024
 private const val DEFAULT_MAX_EVENT_BYTES = 1024 * 1024
 
 /** The methods that are safe to repeat, so a call with one of them never gets a generated idempotency key. */
-private val SAFE_METHODS =
-    setOf(
-        "GET",
-        "HEAD",
-        "OPTIONS",
-        "TRACE",
-    )
+private val SAFE_METHODS = setOf(
+    "GET",
+    "HEAD",
+    "OPTIONS",
+    "TRACE",
+)
 
 /** The HTTP methods that a request to an undocumented endpoint may use (D405). */
 private val REQUEST_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE".split(", ").toSet()
@@ -83,6 +85,7 @@ private const val RAW_QUERY_MARKS = "-._~!\$&'()*+,;=:@/?"
  * dispatch, and response error handling.
  */
 abstract class BaseApi {
+
     /** The HTTP transport client used for sending requests. */
     protected val apiClient: ApiClient
 
@@ -190,10 +193,8 @@ abstract class BaseApi {
         return scopedFallback(scopes)
     }
 
-    private fun scopedAuthenticator(
-        found: Authenticator,
-        scopes: List<String>?,
-    ): Authenticator = if (scopes != null && found is HttpAwareAuthenticator) found.withScopes(scopes) else found
+    private fun scopedAuthenticator(found: Authenticator, scopes: List<String>?): Authenticator =
+        if (scopes != null && found is HttpAwareAuthenticator) found.withScopes(scopes) else found
 
     private fun scopedFallback(scopes: Map<String, List<String>>): Authenticator? {
         val only = scopes.values.singleOrNull() ?: return null
@@ -216,10 +217,9 @@ abstract class BaseApi {
     ): Authenticator? {
         var partial: List<Authenticator>? = null
         for (group in groups) {
-            val held =
-                group.mapNotNull { id ->
-                    schemeAuthenticators[id]?.let { scopedAuthenticator(it, scopes[id]) }
-                }
+            val held = group.mapNotNull { id ->
+                schemeAuthenticators[id]?.let { scopedAuthenticator(it, scopes[id]) }
+            }
             if (held.isEmpty()) {
                 continue
             }
@@ -285,24 +285,9 @@ abstract class BaseApi {
         val tracker = newCallTracker()
         val response =
             invokeApiTracked(
-                method,
-                path,
-                queryParams,
-                headerParams,
-                body,
-                accepts,
-                contentType,
-                auth,
-                callTimeout,
-                callHeaders,
-                callMaxRetries,
-                errorSchemas,
-                operationId,
-                urlTemplate,
-                tracker,
-                callRawQuery,
-                callRawBody,
-                callShouldRetry,
+                method, path, queryParams, headerParams, body, accepts, contentType, auth,
+                callTimeout, callHeaders, callMaxRetries, errorSchemas, operationId, urlTemplate, tracker,
+                callRawQuery, callRawBody, callShouldRetry,
             )
         tracker.finishOk(response.statusCode, response.headers)
         return response
@@ -339,20 +324,8 @@ abstract class BaseApi {
     ): ApiHttpResponse =
         runCall(
             DescribedCall(
-                method,
-                path,
-                queryParams,
-                headerParams,
-                body,
-                accepts.toList(),
-                contentType,
-                auth,
-                callTimeout,
-                callMaxRetries,
-                callHeaders,
-                callRawQuery,
-                callRawBody,
-                shouldRetry = callShouldRetry,
+                method, path, queryParams, headerParams, body, accepts.toList(), contentType, auth,
+                callTimeout, callMaxRetries, callHeaders, callRawQuery, callRawBody, shouldRetry = callShouldRetry,
                 errorSchemas = errorSchemas,
                 metadata = com.example.petstore.OperationMetadata(operationId.orEmpty(), method.uppercase(), urlTemplate.orEmpty()),
             ),
@@ -492,9 +465,7 @@ abstract class BaseApi {
         /** The gzipped UTF-8 bytes of a text. The header holds no time, so a text always gives the same bytes. */
         private fun gzip(text: String): ByteArray {
             val compressed = java.io.ByteArrayOutputStream()
-            java.util.zip
-                .GZIPOutputStream(compressed)
-                .use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            java.util.zip.GZIPOutputStream(compressed).use { it.write(text.toByteArray(Charsets.UTF_8)) }
             return compressed.toByteArray()
         }
     }
@@ -503,10 +474,7 @@ abstract class BaseApi {
      * The credentials of a call one of which has a challenge callback, held by [responder], and the
      * state in which the call was sent.
      */
-    private class Challenged(
-        val configured: Authenticator,
-        val responder: ChallengeResponder,
-    ) {
+    private class Challenged(val configured: Authenticator, val responder: ChallengeResponder) {
         /** The finished runs of the callback, read before the credentials are. */
         val runs: Long = responder.runs
 
@@ -577,7 +545,6 @@ abstract class BaseApi {
         val options = streamOptions ?: StreamOptions()
         val located = located(call)
         val stream = openStream(located, options.idleTimeout)
-
         @Suppress("UNCHECKED_CAST")
         val lineDecoder: (String) -> T? = decoder ?: { line -> line as T }
         return JsonLinesStream(
@@ -603,16 +570,8 @@ abstract class BaseApi {
             openStream(asEventStream(located, lastEventId), options.idleTimeout)
         }
         return SseStream.open(
-            opener,
-            decoder,
-            terminator,
-            options,
-            located.body != null,
-            !isReplayableRequestBody(located.body),
-            located.method,
-            requestPathOf(resolveUrl(located.path)),
-            apiClient.clock,
-            apiClient.jitter,
+            opener, decoder, terminator, options, located.body != null, !isReplayableRequestBody(located.body),
+            located.method, requestPathOf(resolveUrl(located.path)), apiClient.clock, apiClient.jitter,
         )
     }
 
@@ -728,12 +687,7 @@ abstract class BaseApi {
      * error contract) is [runCall] and is the same for both.
      */
     private interface CallTransport<R> {
-        suspend fun send(
-            method: String,
-            url: String,
-            headers: Map<String, String>,
-            body: Any?,
-        ): R
+        suspend fun send(method: String, url: String, headers: Map<String, String>, body: Any?): R
 
         fun statusOf(answer: R): Int
 
@@ -746,15 +700,9 @@ abstract class BaseApi {
         suspend fun asBuffered(answer: R): ApiHttpResponse
     }
 
-    private class BufferedCall(
-        private val apiClient: ApiClient,
-    ) : CallTransport<ApiHttpResponse> {
-        override suspend fun send(
-            method: String,
-            url: String,
-            headers: Map<String, String>,
-            body: Any?,
-        ) = apiClient.sendRequest(method, url, headers, body)
+    private class BufferedCall(private val apiClient: ApiClient) : CallTransport<ApiHttpResponse> {
+        override suspend fun send(method: String, url: String, headers: Map<String, String>, body: Any?) =
+            apiClient.sendRequest(method, url, headers, body)
 
         override fun statusOf(answer: ApiHttpResponse) = answer.statusCode
 
@@ -767,15 +715,9 @@ abstract class BaseApi {
         override suspend fun asBuffered(answer: ApiHttpResponse) = answer
     }
 
-    private class StreamingCall(
-        private val apiClient: ApiClient,
-    ) : CallTransport<ApiStreamResponse> {
-        override suspend fun send(
-            method: String,
-            url: String,
-            headers: Map<String, String>,
-            body: Any?,
-        ) = apiClient.sendStreaming(method, url, headers, body)
+    private class StreamingCall(private val apiClient: ApiClient) : CallTransport<ApiStreamResponse> {
+        override suspend fun send(method: String, url: String, headers: Map<String, String>, body: Any?) =
+            apiClient.sendStreaming(method, url, headers, body)
 
         override fun statusOf(answer: ApiStreamResponse) = answer.statusCode
 
@@ -835,8 +777,7 @@ abstract class BaseApi {
         /* D189: with constraint validation on, a body that breaks a keyword of its schema is
          * refused here, before anything is encoded, the hook starts or a request is sent. */
         if (body != null && config.validateConstraints) {
-            com.example.petstore.ConstraintValidator
-                .validate(body)
+            com.example.petstore.ConstraintValidator.validate(body)
         }
         val callStartedAt = apiClient.clock.markNow()
         var url = resolveUrl(call.path)
@@ -957,13 +898,7 @@ abstract class BaseApi {
             headers[attemptHeader] = "1"
         }
         return OutgoingRequest(
-            call,
-            url,
-            headers,
-            effectiveAuth,
-            authHeaders,
-            challenged.takeUnless { call.ownAuthorization },
-            attemptHeader,
+            call, url, headers, effectiveAuth, authHeaders, challenged.takeUnless { call.ownAuthorization }, attemptHeader,
         )
     }
 
@@ -1083,23 +1018,15 @@ abstract class BaseApi {
         val effectiveAuth = request.auth
         val requestPath = requestPathOf(request.url)
         val kept = keptHeaders(request, beforeHook)
-        // The replay after a 401 is part of the call, so every send draws from one budget (D137, D1061).
+        /* The replay after a 401 is part of the call, so every send draws from one budget (D137, D1061). */
         val callBudget = CallBudget()
-
         suspend fun send(sentHeaders: Map<String, String>): R =
             try {
                 val settings =
                     CallSettings(
-                        call.timeout,
-                        call.maxRetries,
-                        idleTimeout,
-                        retryHeadersOf(request, kept),
-                        retryListener,
-                        call.omitHeaders.orEmpty(),
-                        request.attemptHeader,
-                        request.plainBody?.let { { request.sendPlainBody() } },
-                        callBudget,
-                        call.shouldRetry,
+                        call.timeout, call.maxRetries, idleTimeout, retryHeadersOf(request, kept), retryListener,
+                        call.omitHeaders.orEmpty(), request.attemptHeader, request.plainBody?.let { { request.sendPlainBody() } },
+                        callBudget, call.shouldRetry,
                     )
                 val answer = withContext(settings) { transport.send(method, request.url, sentHeaders, request.body) }
                 /* D963: the transport of the SDK has answered a refused compressed body itself, inside its
@@ -1143,12 +1070,7 @@ abstract class BaseApi {
          * under the same rules as the token replay below; a second 401 stands (D192). */
         if (!answered && transport.statusOf(response) == 401 && effectiveAuth is DigestAuthenticator) {
             // A server may send one line per scheme, so every line is read, joined as one value.
-            val challenge =
-                transport
-                    .headersOf(response)
-                    .getAll("WWW-Authenticate")
-                    .joinToString(", ")
-                    .ifEmpty { null }
+            val challenge = transport.headersOf(response).getAll("WWW-Authenticate").joinToString(", ").ifEmpty { null }
             if (challenge != null &&
                 !ownAuthorization &&
                 effectiveAuth.acceptChallenge(challenge) &&
@@ -1229,10 +1151,7 @@ abstract class BaseApi {
             val askedAt = apiClient.clock.markNow()
             given =
                 challenged.responder.answer(
-                    challenge,
-                    callInfoOf(request),
-                    AuthServerClient(apiClient),
-                    challenged.runs,
+                    challenge, callInfoOf(request), AuthServerClient(apiClient), challenged.runs,
                 )
             budget.leaveOut(askedAt.elapsedNow())
         }
@@ -1268,11 +1187,8 @@ abstract class BaseApi {
         beforeHook: Map<String, String>,
     ): Set<String> {
         val finalHeaders = request.headers
-        return (
-            request.call.headers
-                ?.keys
-                .orEmpty() + (beforeHook.keys + finalHeaders.keys).filter { beforeHook[it] != finalHeaders[it] }
-        ).map { it.lowercase(java.util.Locale.ROOT) }
+        return (request.call.headers?.keys.orEmpty() + (beforeHook.keys + finalHeaders.keys).filter { beforeHook[it] != finalHeaders[it] })
+            .map { it.lowercase(java.util.Locale.ROOT) }
             .toSet()
     }
 
@@ -1285,10 +1201,7 @@ abstract class BaseApi {
         fresh: Map<String, String>,
         kept: Set<String>,
     ): MutableMap<String, String> {
-        val authNames =
-            request.authHeaders.keys
-                .map { it.lowercase(java.util.Locale.ROOT) }
-                .toSet()
+        val authNames = request.authHeaders.keys.map { it.lowercase(java.util.Locale.ROOT) }.toSet()
         val rebuilt = request.headers.toMutableMap()
         rebuilt.keys.removeAll { name ->
             val lower = name.lowercase(java.util.Locale.ROOT)
@@ -1347,10 +1260,7 @@ abstract class BaseApi {
         val stripped = request.url.substringBefore('#').substringBefore('?')
         val host =
             try {
-                java.net
-                    .URI(stripped)
-                    .host
-                    .orEmpty()
+                java.net.URI(stripped).host.orEmpty()
             } catch (_: java.net.URISyntaxException) {
                 ""
             }
@@ -1619,24 +1529,9 @@ abstract class BaseApi {
         val tracker = newCallTracker()
         val response =
             invokeApiTracked(
-                method,
-                path,
-                queryParams,
-                headerParams,
-                body,
-                accepts,
-                contentType,
-                auth,
-                callTimeout,
-                callHeaders,
-                callMaxRetries,
-                errorSchemas,
-                operationId,
-                urlTemplate,
-                tracker,
-                callRawQuery,
-                callRawBody,
-                callShouldRetry,
+                method, path, queryParams, headerParams, body, accepts, contentType, auth,
+                callTimeout, callHeaders, callMaxRetries, errorSchemas, operationId, urlTemplate, tracker,
+                callRawQuery, callRawBody, callShouldRetry,
             )
         return finishResult(tracker, response, operation, method, path, decodeSuccess)
     }
@@ -1701,22 +1596,16 @@ abstract class BaseApi {
                                 } else {
                                     val inner = objectSerializer.deserialize<String>(response.body) ?: ""
                                     try {
-                                        java.util.Base64
-                                            .getDecoder()
-                                            .decode(inner) as T
+                                        java.util.Base64.getDecoder().decode(inner) as T
                                     } catch (e: IllegalArgumentException) {
                                         throw com.example.petstore.errors.SerializationException(
-                                            "Invalid base64 value for a format: byte response",
-                                            e,
-                                        )
+                                            "Invalid base64 value for a format: byte response", e)
                                     }
                                 }
                             } else if (isTextResponseContentType(responseContentType)) {
                                 response.body.toByteArray(Charsets.UTF_8) as T
                             } else {
-                                java.util.Base64
-                                    .getDecoder()
-                                    .decode(response.body) as T
+                                java.util.Base64.getDecoder().decode(response.body) as T
                             }
                         } else if (responseContentType.isNotEmpty() &&
                             !headerSelector.isJsonMime(responseContentType)
@@ -1731,24 +1620,16 @@ abstract class BaseApi {
                                 // A binary content type reaches us as the transport's base64
                                 // carrier text; the caller gets the decoded body (D107).
                                 try {
-                                    String(
-                                        java.util.Base64
-                                            .getDecoder()
-                                            .decode(response.body),
-                                        Charsets.UTF_8,
-                                    ) as T
+                                    String(java.util.Base64.getDecoder().decode(response.body), Charsets.UTF_8) as T
                                 } catch (e: IllegalArgumentException) {
                                     throw com.example.petstore.errors.SerializationException(
-                                        "Invalid base64 body for a binary response",
-                                        e,
-                                    )
+                                        "Invalid base64 body for a binary response", e)
                                 }
                             } else {
                                 throw com.example.petstore.errors.SerializationException(
                                     "Unexpected response Content-Type '" +
                                         responseContentType.substringBefore(';').trim() +
-                                        "' for " + operation + ": expected a JSON body",
-                                )
+                                        "' for " + operation + ": expected a JSON body")
                             }
                         } else {
                             objectSerializer.deserialize<T>(response.body)
@@ -1823,22 +1704,9 @@ abstract class BaseApi {
         val stream =
             openStream(
                 DescribedCall(
-                    method,
-                    path,
-                    queryParams,
-                    headerParams,
-                    body,
-                    accepts.toList(),
-                    contentType,
-                    auth,
-                    callTimeout,
-                    callMaxRetries,
-                    callHeaders,
-                    callRawQuery,
-                    callRawBody,
-                    shouldRetry = callShouldRetry,
-                    errorSchemas = errorSchemas,
-                    metadata = com.example.petstore.OperationMetadata(operationId.orEmpty(), method.uppercase(), urlTemplate.orEmpty()),
+                    method, path, queryParams, headerParams, body, accepts.toList(), contentType, auth,
+                    callTimeout, callMaxRetries, callHeaders, callRawQuery, callRawBody, shouldRetry = callShouldRetry,
+                    errorSchemas = errorSchemas, metadata = com.example.petstore.OperationMetadata(operationId.orEmpty(), method.uppercase(), urlTemplate.orEmpty()),
                 ),
                 idleTimeout,
             )
@@ -1894,30 +1762,18 @@ abstract class BaseApi {
         callRawBody: Map<String, Any?>? = null,
         recordSeparated: Boolean = false,
         callShouldRetry: ((com.example.petstore.RetryInfo, Boolean) -> Boolean)? = null,
-    ): JsonLinesStream<T> =
-        invokeForJsonLines(
+    ): JsonLinesStream<T> {
+        return invokeForJsonLines(
             DescribedCall(
-                method,
-                path,
-                queryParams,
-                headerParams,
-                body,
-                accepts.toList(),
-                contentType,
-                auth,
-                callTimeout,
-                callMaxRetries,
-                callHeaders,
-                callRawQuery,
-                callRawBody,
-                shouldRetry = callShouldRetry,
-                errorSchemas = errorSchemas,
-                metadata = com.example.petstore.OperationMetadata(operationId.orEmpty(), method.uppercase(), urlTemplate.orEmpty()),
+                method, path, queryParams, headerParams, body, accepts.toList(), contentType, auth,
+                callTimeout, callMaxRetries, callHeaders, callRawQuery, callRawBody, shouldRetry = callShouldRetry,
+                errorSchemas = errorSchemas, metadata = com.example.petstore.OperationMetadata(operationId.orEmpty(), method.uppercase(), urlTemplate.orEmpty()),
             ),
             decoder,
             streamOptions,
             recordSeparated,
         )
+    }
 
     /**
      * Invoke an operation whose success response is a server-sent events body and return its events
@@ -1969,30 +1825,18 @@ abstract class BaseApi {
         callRawQuery: String? = null,
         callRawBody: Map<String, Any?>? = null,
         callShouldRetry: ((com.example.petstore.RetryInfo, Boolean) -> Boolean)? = null,
-    ): SseStream<T> =
-        invokeForSse(
+    ): SseStream<T> {
+        return invokeForSse(
             DescribedCall(
-                method,
-                path,
-                queryParams,
-                headerParams,
-                body,
-                accepts.toList(),
-                contentType,
-                auth,
-                callTimeout,
-                callMaxRetries,
-                callHeaders,
-                callRawQuery,
-                callRawBody,
-                shouldRetry = callShouldRetry,
-                errorSchemas = errorSchemas,
-                metadata = com.example.petstore.OperationMetadata(operationId.orEmpty(), method.uppercase(), urlTemplate.orEmpty()),
+                method, path, queryParams, headerParams, body, accepts.toList(), contentType, auth,
+                callTimeout, callMaxRetries, callHeaders, callRawQuery, callRawBody, shouldRetry = callShouldRetry,
+                errorSchemas = errorSchemas, metadata = com.example.petstore.OperationMetadata(operationId.orEmpty(), method.uppercase(), urlTemplate.orEmpty()),
             ),
             decoder,
             terminator,
             streamOptions,
         )
+    }
 
     /**
      * Extract the single binary payload from a form-style body Map when a
@@ -2047,10 +1891,7 @@ abstract class BaseApi {
     /* Adds the default query parameters of the client to a URL, in their own order (D1100). One whose
      * name the URL or the raw query of the call already carries is left out, so what the call sends
      * wins. */
-    private fun withDefaultQuery(
-        url: String,
-        rawQuery: String?,
-    ): String {
+    private fun withDefaultQuery(url: String, rawQuery: String?): String {
         if (config.defaultQueryParams.isEmpty()) {
             return url
         }
@@ -2078,10 +1919,7 @@ abstract class BaseApi {
 
     /* Appends a raw query to a URL exactly as written: after `&` when the URL already has a
      * non-empty query, after `?` otherwise; nothing for a null or empty one. */
-    private fun appendRawQuery(
-        url: String,
-        rawQuery: String?,
-    ): String {
+    private fun appendRawQuery(url: String, rawQuery: String?): String {
         if (rawQuery.isNullOrEmpty()) {
             return url
         }
@@ -2127,15 +1965,13 @@ abstract class BaseApi {
      * @param value the cookie value to validate
      * @return true when the value contains only valid cookie-octets
      */
-    protected fun isValidCookieValue(value: String): Boolean =
-        value.all { c ->
+    protected fun isValidCookieValue(value: String): Boolean {
+        return value.all { c ->
             val code = c.code
-            code == 0x21 ||
-                code in 0x23..0x2B ||
-                code in 0x2D..0x3A ||
-                code in 0x3C..0x5B ||
-                code in 0x5D..0x7E
+            code == 0x21 || code in 0x23..0x2B || code in 0x2D..0x3A
+                    || code in 0x3C..0x5B || code in 0x5D..0x7E
         }
+    }
 
     /**
      * Mirror of the transport's text/binary content-type classification. The
@@ -2207,10 +2043,8 @@ abstract class BaseApi {
      * @param allowReserved whether reserved characters are left literal
      * @return the encoded value
      */
-    private fun encodeQueryValue(
-        value: String,
-        allowReserved: Boolean,
-    ): String = if (allowReserved) ValueSerializer.encodeQueryAllowingReserved(value) else encodeQuery(value)
+    private fun encodeQueryValue(value: String, allowReserved: Boolean): String =
+        if (allowReserved) ValueSerializer.encodeQueryAllowingReserved(value) else encodeQuery(value)
 
     /**
      * URL-encode a string for an `application/x-www-form-urlencoded` body, where
@@ -2231,10 +2065,8 @@ abstract class BaseApi {
      * @param allowReserved whether reserved characters are left literal
      * @return the encoded value
      */
-    private fun encodeFormValue(
-        value: String,
-        allowReserved: Boolean,
-    ): String = if (allowReserved) ValueSerializer.encodeQueryAllowingReserved(value) else encode(value)
+    private fun encodeFormValue(value: String, allowReserved: Boolean): String =
+        if (allowReserved) ValueSerializer.encodeQueryAllowingReserved(value) else encode(value)
 
     /**
      * The text of one form-urlencoded field value: a scalar in its canonical
@@ -2244,16 +2076,10 @@ abstract class BaseApi {
     @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
     private fun formText(value: Any): String {
         val scalar =
-            value is String ||
-                value is Number ||
-                value is Boolean ||
-                value is Char ||
-                value is Enum<*> ||
-                value is java.time.temporal.TemporalAccessor ||
-                value is java.time.Duration ||
-                value is kotlin.uuid.Uuid ||
-                value is java.net.URI ||
-                value is ByteArray
+            value is String || value is Number || value is Boolean || value is Char ||
+                value is Enum<*> || value is java.time.temporal.TemporalAccessor ||
+                value is java.time.Duration || value is kotlin.uuid.Uuid ||
+                value is java.net.URI || value is ByteArray
         return wellFormed(if (scalar) objectSerializer.stringify(value) else objectSerializer.serialize(value))
     }
 
@@ -2268,8 +2094,7 @@ abstract class BaseApi {
             if (c.isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate()) {
                 i++
             } else if (c.isSurrogate()) {
-                throw com.example.petstore.errors
-                    .SerializationException("A form field is not valid Unicode")
+                throw com.example.petstore.errors.SerializationException("A form field is not valid Unicode")
             }
             i++
         }
@@ -2290,9 +2115,7 @@ abstract class BaseApi {
 }
 
 /** The credentials of every scheme one security requirement names together: all of them are sent. */
-private open class AllOfAuthenticator(
-    val parts: List<Authenticator>,
-) : Authenticator {
+private open class AllOfAuthenticator(val parts: List<Authenticator>) : Authenticator {
     override fun getHost(): String = parts.first().getHost()
 
     override suspend fun getAuthHeaders(): Map<String, String> {
@@ -2321,14 +2144,12 @@ private open class AllOfAuthenticator(
 
     companion object {
         /** The composite of [parts]; one holding a token authenticator can drop a cached token on a 401. */
-        fun of(parts: List<Authenticator>): Authenticator = if (parts.any { it is HttpAwareAuthenticator }) AllOfHttpAwareAuthenticator(parts) else AllOfAuthenticator(parts)
+        fun of(parts: List<Authenticator>): Authenticator =
+            if (parts.any { it is HttpAwareAuthenticator }) AllOfHttpAwareAuthenticator(parts) else AllOfAuthenticator(parts)
     }
 }
 
-private class AllOfHttpAwareAuthenticator(
-    parts: List<Authenticator>,
-) : AllOfAuthenticator(parts),
-    HttpAwareAuthenticator {
+private class AllOfHttpAwareAuthenticator(parts: List<Authenticator>) : AllOfAuthenticator(parts), HttpAwareAuthenticator {
     override fun setApiClient(apiClient: ApiClient) {
         for (part in parts) {
             if (part is HttpAwareAuthenticator) {

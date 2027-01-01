@@ -17,11 +17,7 @@ pub struct Blobs {
     /// Additional properties not defined in the schema. An entry whose key is
     /// the wire name of a declared property is not written: the declared
     /// property wins and the key appears once.
-    #[serde(
-        flatten,
-        serialize_with = "serialize_additional_properties",
-        deserialize_with = "crate::object_serializer::extras::deserialize_base64"
-    )]
+    #[serde(flatten, serialize_with = "serialize_additional_properties", deserialize_with = "crate::object_serializer::extras::deserialize_base64")]
     pub additional_properties: std::collections::HashMap<String, Vec<u8>>,
 }
 
@@ -31,16 +27,11 @@ fn serialize_additional_properties<S: serde::Serializer>(
     value: &std::collections::HashMap<String, Vec<u8>>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    const DECLARED: &[&str] = &["label"];
+    const DECLARED: &[&str] = &["label", ];
     use base64::Engine as _;
     let encoded: std::collections::HashMap<String, String> = value
         .iter()
-        .map(|(key, bytes)| {
-            (
-                key.clone(),
-                base64::engine::general_purpose::STANDARD.encode(bytes),
-            )
-        })
+        .map(|(key, bytes)| (key.clone(), base64::engine::general_purpose::STANDARD.encode(bytes)))
         .collect();
     crate::object_serializer::serialize_extras(&encoded, DECLARED, serializer)
 }
@@ -63,10 +54,7 @@ impl Blobs {
     }
 
     /// Returns this value with its additional properties replaced.
-    pub fn with_additional_properties(
-        mut self,
-        additional_properties: std::collections::HashMap<String, Vec<u8>>,
-    ) -> Self {
+    pub fn with_additional_properties(mut self, additional_properties: std::collections::HashMap<String, Vec<u8>>) -> Self {
         self.additional_properties = additional_properties;
         self
     }

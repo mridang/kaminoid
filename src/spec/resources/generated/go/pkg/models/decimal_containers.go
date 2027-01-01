@@ -19,8 +19,8 @@ import (
 
 // DecimalContainers is a model class generated from the OpenAPI schema.
 type DecimalContainers struct {
-	Amounts       *[]decimal.Decimal          `json:"amounts,omitempty"`
-	UniqueAmounts *Set[decimal.Decimal]       `json:"uniqueAmounts,omitempty"`
+	Amounts *[]decimal.Decimal `json:"amounts,omitempty"`
+	UniqueAmounts *Set[decimal.Decimal] `json:"uniqueAmounts,omitempty"`
 	AmountsByName *map[string]decimal.Decimal `json:"amountsByName,omitempty"`
 }
 
@@ -81,7 +81,8 @@ func (o DecimalContainers) WithoutAmountsByName() DecimalContainers {
 
 // NewDecimalContainers creates a new DecimalContainers instance.
 func NewDecimalContainers() *DecimalContainers {
-	return &DecimalContainers{}
+	return &DecimalContainers{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

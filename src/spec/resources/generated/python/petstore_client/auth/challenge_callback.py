@@ -14,9 +14,7 @@ from .auth_server_client import AuthServerClient
 from .authentication_challenge import AuthenticationChallenge
 from .authenticator import Authenticator
 
-ChallengeCallback = Callable[
-    [AuthenticationChallenge, CallInfo, AuthServerClient], Optional[Authenticator]
-]
+ChallengeCallback = Callable[[AuthenticationChallenge, CallInfo, AuthServerClient], Optional[Authenticator]]
 """Answers the challenge of a refused call with new credentials, for step-up authentication
 (RFC 9470), more scopes (RFC 6750) or a sign-in on another device.
 

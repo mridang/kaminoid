@@ -57,10 +57,10 @@ export const systemClock: Clock = {
         resolve();
       };
       const timer = setTimeout(() => {
-        signal?.removeEventListener("abort", onAbort);
+        signal?.removeEventListener('abort', onAbort);
         resolve();
       }, ms);
-      signal?.addEventListener("abort", onAbort, { once: true });
+      signal?.addEventListener('abort', onAbort, { once: true });
     }),
   schedule: (ms: number, callback: () => void): (() => void) => {
     const timer = setTimeout(callback, ms);

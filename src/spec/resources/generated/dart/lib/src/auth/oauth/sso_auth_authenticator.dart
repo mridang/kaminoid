@@ -14,32 +14,8 @@ import 'openid_connect_authenticator.dart';
 class SsoAuthAuthenticator extends OpenIdConnectAuthenticator {
   /// Creates an authenticator for the `ssoAuth` security scheme.
   SsoAuthAuthenticator({
-    required String host,
-    String? clientId,
-    String? clientSecret,
-    String? redirectUri,
-    Map<String, String>? environment,
+    required String host, String? clientId, String? clientSecret, String? redirectUri, Map<String, String>? environment,
   }) : super(
-         host,
-         'https://auth.example.com/.well-known/openid-configuration',
-         requireCredential(
-           clientId,
-           'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID',
-           'clientId',
-           environment,
-         ),
-         requireCredential(
-           clientSecret,
-           'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET',
-           'clientSecret',
-           environment,
-         ),
-         requireCredential(
-           redirectUri,
-           'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI',
-           'redirectUri',
-           environment,
-         ),
-         [],
+         host, 'https://auth.example.com/.well-known/openid-configuration', requireCredential(clientId, 'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID', 'clientId', environment), requireCredential(clientSecret, 'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET', 'clientSecret', environment), requireCredential(redirectUri, 'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI', 'redirectUri', environment), [],
        );
 }

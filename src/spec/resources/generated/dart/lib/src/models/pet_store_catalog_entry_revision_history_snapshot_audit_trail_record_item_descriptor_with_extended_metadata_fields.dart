@@ -21,19 +21,14 @@ class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorW
   });
 
   /// Creates a [PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields] from a JSON map.
-  factory PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.fromJson(Map<String, dynamic> json) {
     try {
-      return PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(
-        label: decodeAt('label', () => json['label'] as String?),
-        note: decodeAt('note', () => json['note'] as String?),
-      );
+    return PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(
+      label: decodeAt('label', () => json['label'] as String?),
+      note: decodeAt('note', () => json['note'] as String?),
+    );
     } on TypeError catch (e) {
-      throw invalidValue(
-        'PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields',
-        e,
-      );
+      throw invalidValue('PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields', e);
     }
   }
 
@@ -54,8 +49,10 @@ class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorW
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-  copyWith({Object? label = copyUnset, Object? note = copyUnset}) {
+  PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields copyWith({
+    Object? label = copyUnset,
+    Object? note = copyUnset,
+  }) {
     return PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(
       label: copyField<String>(label, this.label),
       note: copyField<String>(note, this.note),
@@ -69,8 +66,7 @@ class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorW
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other
-            is PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields &&
+    return other is PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields &&
         label == other.label &&
         note == other.note;
   }
@@ -88,6 +84,5 @@ class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorW
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(label: $label, note: $note)';
+  String toString() => 'PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(label: $label, note: $note)';
 }

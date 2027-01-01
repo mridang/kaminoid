@@ -11,169 +11,166 @@ import Foundation
 
 /// TicketProof is a union type (oneOf).
 public struct TicketProof: Codable, @unchecked Sendable {
-  private let _value: Any
+    private let _value: Any
 
-  /// Wraps a `AnyCodable` as this union's value, so a request body can be
-  /// built in code and not only decoded from JSON.
-  public init(_ value: AnyCodable) {
-    self._value = value
-  }
-
-  /// Wraps a `TicketKeyProof` as this union's value, so a request body can be
-  /// built in code and not only decoded from JSON.
-  public init(_ value: TicketKeyProof) {
-    self._value = value
-  }
-
-  /// Wraps a `AnyCodable` as this union's value; the named form of `init(_:)`.
-  public static func fromAnyCodable(_ value: AnyCodable) -> TicketProof {
-    return TicketProof(value)
-  }
-
-  /// Whether this union holds a `AnyCodable`.
-  public var isAnyCodable: Bool {
-    return _value is AnyCodable
-  }
-
-  /// The held value as a `AnyCodable`, or nil when this union holds another variant.
-  public var asAnyCodable: AnyCodable? {
-    return _value as? AnyCodable
-  }
-
-  /// Wraps a `TicketKeyProof` as this union's value; the named form of `init(_:)`.
-  public static func fromTicketKeyProof(_ value: TicketKeyProof) -> TicketProof {
-    return TicketProof(value)
-  }
-
-  /// Whether this union holds a `TicketKeyProof`.
-  public var isTicketKeyProof: Bool {
-    return _value is TicketKeyProof
-  }
-
-  /// The held value as a `TicketKeyProof`, or nil when this union holds another variant.
-  public var asTicketKeyProof: TicketKeyProof? {
-    return _value as? TicketKeyProof
-  }
-
-  /// Calls the function of the variant this union holds and returns its result.
-  /// There is one function per variant, so a variant that the document gains
-  /// later is a compile error here and never a case that is silently missed.
-  /// The first declared variant that holds is the one called.
-  ///
-  /// - Parameters:
-  ///   - onAnyCodable: Called with a `AnyCodable`.
-  ///   - onTicketKeyProof: Called with a `TicketKeyProof`.
-  /// - Returns: What the called function returned.
-  /// - Throws: What the called function threw.
-  public func match<R>(
-    onAnyCodable: (AnyCodable) throws -> R,
-    onTicketKeyProof: (TicketKeyProof) throws -> R
-  ) rethrows -> R {
-    if let value = asAnyCodable {
-      return try onAnyCodable(value)
+    /// Wraps a `AnyCodable` as this union's value, so a request body can be
+    /// built in code and not only decoded from JSON.
+    public init(_ value: AnyCodable) {
+        self._value = value
     }
-    if let value = asTicketKeyProof {
-      return try onTicketKeyProof(value)
+
+    /// Wraps a `TicketKeyProof` as this union's value, so a request body can be
+    /// built in code and not only decoded from JSON.
+    public init(_ value: TicketKeyProof) {
+        self._value = value
     }
-    preconditionFailure("The TicketProof union holds no declared variant")
-  }
 
-  public init(from decoder: Decoder) throws {
-    /* Use discriminator to determine type */
-    let container = try decoder.singleValueContainer()
-    let data = try container.decode(AnyCodable.self)
-
-    struct DiscriminatorHelper: Decodable {
-      let value: String?
-
-      enum CodingKeys: String, CodingKey {
-        case value = "method"
-      }
+    /// Wraps a `AnyCodable` as this union's value; the named form of `init(_:)`.
+    public static func fromAnyCodable(_ value: AnyCodable) -> TicketProof {
+        return TicketProof(value)
     }
-    let rawData = try ObjectSerializer.encodeToData(data)
-    let disc = try ObjectSerializer.decodeDiscriminator(
-      rawData, as: DiscriminatorHelper.self, at: decoder.codingPath)
 
-    if disc.value == nil {
-      throw DecodingError.dataCorrupted(
-        DecodingError.Context(
-          codingPath: decoder.codingPath,
-          debugDescription: "Missing discriminator property 'method' in TicketProof"
-        )
-      )
+    /// Whether this union holds a `AnyCodable`.
+    public var isAnyCodable: Bool {
+        return _value is AnyCodable
     }
-    switch disc.value ?? "" {
-    case "key":
-      let v = try ObjectSerializer.decodeVariant(
-        rawData, as: TicketKeyProof.self, at: decoder.codingPath)
-      self._value = v
-      return
-    case "none":
-      let v = try ObjectSerializer.decodeVariant(
-        rawData, as: AnyCodable.self, at: decoder.codingPath)
-      self._value = v
-      return
-    default:
-      throw DecodingError.dataCorrupted(
-        DecodingError.Context(
-          codingPath: decoder.codingPath,
-          debugDescription: "Unknown discriminator value '\(disc.value ?? "")' for TicketProof"
-        )
-      )
+
+    /// The held value as a `AnyCodable`, or nil when this union holds another variant.
+    public var asAnyCodable: AnyCodable? {
+        return _value as? AnyCodable
     }
-  }
 
-  public func encode(to encoder: Encoder) throws {
-    var container = encoder.singleValueContainer()
-    /* A `format: byte` variant is represented as Data (scalar) or [Data]
-       (array). Encoding Data through its own Encodable conformance
-       (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
-       encoder's base64 data strategy. Routing it through the single-value
-       container instead applies the configured .base64 strategy, so a byte
-       variant rides the wire as a base64 string (and an array of byte values
-       as an array of base64 strings), matching the bare format:byte field. */
-    switch _value {
-    case let bytes as Data:
-      try container.encode(bytes)
-    case let byteArrays as [Data]:
-      try container.encode(byteArrays)
-    case let encodable as Encodable:
-      try encodable.encode(to: encoder)
-    default:
-      throw EncodingError.invalidValue(
-        self,
-        EncodingError.Context(
-          codingPath: encoder.codingPath,
-          debugDescription: "TicketProof holds no value and cannot be encoded"
-        )
-      )
+    /// Wraps a `TicketKeyProof` as this union's value; the named form of `init(_:)`.
+    public static func fromTicketKeyProof(_ value: TicketKeyProof) -> TicketProof {
+        return TicketProof(value)
     }
-  }
 
-  /// Returns the matched value of the union type.
-  public func actualInstance() -> Any {
-    return _value
-  }
+    /// Whether this union holds a `TicketKeyProof`.
+    public var isTicketKeyProof: Bool {
+        return _value is TicketKeyProof
+    }
 
-  /// Returns the matched value cast to the specified type.
-  public func actualInstance<T>(as type: T.Type) -> T? {
-    return _value as? T
-  }
+    /// The held value as a `TicketKeyProof`, or nil when this union holds another variant.
+    public var asTicketKeyProof: TicketKeyProof? {
+        return _value as? TicketKeyProof
+    }
+
+    /// Calls the function of the variant this union holds and returns its result.
+    /// There is one function per variant, so a variant that the document gains
+    /// later is a compile error here and never a case that is silently missed.
+    /// The first declared variant that holds is the one called.
+    ///
+    /// - Parameters:
+    ///   - onAnyCodable: Called with a `AnyCodable`.
+    ///   - onTicketKeyProof: Called with a `TicketKeyProof`.
+    /// - Returns: What the called function returned.
+    /// - Throws: What the called function threw.
+    public func match<R>(
+        onAnyCodable: (AnyCodable) throws -> R,
+        onTicketKeyProof: (TicketKeyProof) throws -> R
+    ) rethrows -> R {
+        if let value = asAnyCodable {
+            return try onAnyCodable(value)
+        }
+        if let value = asTicketKeyProof {
+            return try onTicketKeyProof(value)
+        }
+        preconditionFailure("The TicketProof union holds no declared variant")
+    }
+
+    public init(from decoder: Decoder) throws {
+        /* Use discriminator to determine type */
+        let container = try decoder.singleValueContainer()
+        let data = try container.decode(AnyCodable.self)
+
+        struct DiscriminatorHelper: Decodable {
+            let value: String?
+
+            enum CodingKeys: String, CodingKey {
+                case value = "method"
+            }
+        }
+        let rawData = try ObjectSerializer.encodeToData(data)
+        let disc = try ObjectSerializer.decodeDiscriminator(rawData, as: DiscriminatorHelper.self, at: decoder.codingPath)
+
+        if disc.value == nil {
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Missing discriminator property 'method' in TicketProof"
+                )
+            )
+        }
+        switch disc.value ?? "" {
+        case "key":
+            let v = try ObjectSerializer.decodeVariant(rawData, as: TicketKeyProof.self, at: decoder.codingPath)
+            self._value = v
+            return
+        case "none":
+            let v = try ObjectSerializer.decodeVariant(rawData, as: AnyCodable.self, at: decoder.codingPath)
+            self._value = v
+            return
+        default:
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Unknown discriminator value '\(disc.value ?? "")' for TicketProof"
+                )
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        /* A `format: byte` variant is represented as Data (scalar) or [Data]
+           (array). Encoding Data through its own Encodable conformance
+           (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
+           encoder's base64 data strategy. Routing it through the single-value
+           container instead applies the configured .base64 strategy, so a byte
+           variant rides the wire as a base64 string (and an array of byte values
+           as an array of base64 strings), matching the bare format:byte field. */
+        switch _value {
+        case let bytes as Data:
+            try container.encode(bytes)
+        case let byteArrays as [Data]:
+            try container.encode(byteArrays)
+        case let encodable as Encodable:
+            try encodable.encode(to: encoder)
+        default:
+            throw EncodingError.invalidValue(
+                self,
+                EncodingError.Context(
+                    codingPath: encoder.codingPath,
+                    debugDescription: "TicketProof holds no value and cannot be encoded"
+                )
+            )
+        }
+    }
+
+    /// Returns the matched value of the union type.
+    public func actualInstance() -> Any {
+        return _value
+    }
+
+    /// Returns the matched value cast to the specified type.
+    public func actualInstance<T>(as type: T.Type) -> T? {
+        return _value as? T
+    }
 }
 
 /* Union wrappers compare by value: two wrappers are equal when they encode to
    the same canonical JSON, and hash the same bytes. */
 extension TicketProof: Hashable {
-  private var canonicalJson: Data? {
-    return try? ObjectSerializer.encodeToData(self)
-  }
+    private var canonicalJson: Data? {
+        return try? ObjectSerializer.encodeToData(self)
+    }
 
-  public static func == (lhs: TicketProof, rhs: TicketProof) -> Bool {
-    guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
-    return left == right
-  }
+    public static func == (lhs: TicketProof, rhs: TicketProof) -> Bool {
+        guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
+        return left == right
+    }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(canonicalJson)
-  }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(canonicalJson)
+    }
 }

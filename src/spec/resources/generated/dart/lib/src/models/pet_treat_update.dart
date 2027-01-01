@@ -77,9 +77,7 @@ class PetTreatUpdate {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize PetTreatUpdate: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize PetTreatUpdate: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is String || v is int || false)) {
@@ -96,17 +94,19 @@ class PetTreatUpdate {
   /// variant, or a `Map<String, dynamic>` for an object variant.
   factory PetTreatUpdate.fromJson(Object? json) {
     try {
-      return PetTreatUpdate(((Object? e) => e as String)(json));
+      return PetTreatUpdate(
+        ((Object? e) => e as String)(json),
+      );
     } catch (_) {}
     try {
-      return PetTreatUpdate(readInt64(json));
+      return PetTreatUpdate(
+        readInt64(json),
+      );
     } catch (_) {}
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException rather than
        returning a silently-empty union that drops the payload. */
-    throw SerializationException(
-      'Data does not match any oneOf schemas for PetTreatUpdate',
-    );
+    throw SerializationException('Data does not match any oneOf schemas for PetTreatUpdate');
   }
 
   /// Re-encodes a decoded value to its JSON wire form. Byte values are

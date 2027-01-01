@@ -9,21 +9,24 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Optional, Protocol
-from pydantic import StrictStr
+from typing import Any, Dict, List, Mapping, Optional, Protocol
+from pydantic import AwareDatetime, StrictBool, StrictFloat, StrictStr
 
+from petstore_client.models.member_not_found import MemberNotFound
+from petstore_client.models.project_not_found import ProjectNotFound
+from petstore_client.models.rejected_request import RejectedRequest
 from petstore_client.models.result import Result
+from petstore_client.models.state_conflict import StateConflict
+from petstore_client.models.unexpected_failure import UnexpectedFailure
+from petstore_client.models.upstream_failure import UpstreamFailure
 from petstore_client.byte_stream import ByteStream
 
 from ..api_client import ApiClient
 from ..api_result import ApiResult
-from ..operation_metadata import (
-    OperationMetadata,
-    operation_details as _operation_details,
-)
+from ..operation_metadata import OperationMetadata, SecurityRequirement, operation_details as _operation_details
 from ..configuration import Configuration
 from ..built_request import BuiltRequest
-from .base_api import BaseApi, _ApiCall
+from .base_api import BaseApi, _ApiCall, _is_valid_cookie_value
 from .base_api import NO_AUTH
 from ..value_serializer import ValueSerializer
 from ..auth.authenticator import Authenticator
@@ -34,7 +37,6 @@ from .options.get_project_options import GetProjectOptions
 from .options.get_range_options import GetRangeOptions
 from .options.get_upstream_options import GetUpstreamOptions
 from .options.take_lock_options import TakeLockOptions
-
 
 class ProblemsApiProtocol(Protocol):
     """The contract of :class:`ProblemsApi`: every operation of the Problems API group and its
@@ -56,7 +58,7 @@ class ProblemsApiProtocol(Protocol):
         self,
         fallback_id: StrictStr,
         options: Optional[GetFallbackOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """The ``get_fallback`` operation with its status code, headers and body.
         Tags: problems
         """
@@ -96,7 +98,7 @@ class ProblemsApiProtocol(Protocol):
         self,
         member_id: StrictStr,
         options: Optional[GetMemberOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """The ``get_member`` operation with its status code, headers and body.
         Tags: problems
         """
@@ -136,7 +138,7 @@ class ProblemsApiProtocol(Protocol):
         self,
         project_id: StrictStr,
         options: Optional[GetProjectOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """The ``get_project`` operation with its status code, headers and body.
         Tags: problems
         """
@@ -176,7 +178,7 @@ class ProblemsApiProtocol(Protocol):
         self,
         range_id: StrictStr,
         options: Optional[GetRangeOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """The ``get_range`` operation with its status code, headers and body.
         Tags: problems
         """
@@ -216,7 +218,7 @@ class ProblemsApiProtocol(Protocol):
         self,
         upstream_id: StrictStr,
         options: Optional[GetUpstreamOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """The ``get_upstream`` operation with its status code, headers and body.
         Tags: problems
         """
@@ -256,7 +258,7 @@ class ProblemsApiProtocol(Protocol):
         self,
         lock_id: StrictStr,
         options: Optional[TakeLockOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """The ``take_lock`` operation with its status code, headers and body.
         Tags: problems
         """
@@ -282,7 +284,6 @@ class ProblemsApiProtocol(Protocol):
         """
         ...
 
-
 class ProblemsApi(BaseApi):
     r"""ProblemsApi provides methods for the Problems API group.
     Operations that declare typed error responses
@@ -305,7 +306,7 @@ class ProblemsApi(BaseApi):
         summary="Read a fallback, declaring a default response",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_fallback_operation)
@@ -334,7 +335,7 @@ class ProblemsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_fallback but received none",
+                message='Expected a response body for get_fallback but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -345,7 +346,7 @@ class ProblemsApi(BaseApi):
         self,
         fallback_id: StrictStr,
         options: Optional[GetFallbackOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """Read a fallback, declaring a default response, with its status code, headers and body.
         Tags: problems
         :param fallback_id:  (required)
@@ -366,42 +367,31 @@ class ProblemsApi(BaseApi):
         options: Optional[GetFallbackOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_fallback`` and describe its call."""
-        if fallback_id is None or fallback_id == "":
-            raise ValueError(
-                "Missing the required parameter 'fallbackId' when calling ProblemsApi.get_fallback"
-            )
+        if fallback_id is None or fallback_id == '':
+            raise ValueError("Missing the required parameter 'fallbackId' when calling ProblemsApi.get_fallback")
 
-        path = "/fallbacks/{fallbackId}"
-        path = path.replace(
-            "{" + "fallbackId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "fallbackId", fallback_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/fallbacks/{fallbackId}'
+        path = path.replace('{' + 'fallbackId' + '}', str(ValueSerializer.serialize_styled('fallbackId', fallback_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Result",
+            ['application/json'],
+            'application/json',
+            'Result',
             auth=NO_AUTH,
-            operation_name="get_fallback",
+            operation_name='get_fallback',
             metadata=self._get_fallback_operation,
             request_options=options,
             error_schemas={
-                "default": _errors.UnexpectedFailureException._described_factory(
-                    "Any other failure"
-                ),
+                'default': _errors.UnexpectedFailureException._described_factory('Any other failure'),
             },
         )
 
@@ -455,7 +445,7 @@ class ProblemsApi(BaseApi):
         summary="Read a member, declaring a 404 with a different schema",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_member_operation)
@@ -484,7 +474,7 @@ class ProblemsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_member but received none",
+                message='Expected a response body for get_member but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -495,7 +485,7 @@ class ProblemsApi(BaseApi):
         self,
         member_id: StrictStr,
         options: Optional[GetMemberOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """Read a member, declaring a 404 with a different schema, with its status code, headers and body.
         Tags: problems
         :param member_id:  (required)
@@ -516,42 +506,31 @@ class ProblemsApi(BaseApi):
         options: Optional[GetMemberOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_member`` and describe its call."""
-        if member_id is None or member_id == "":
-            raise ValueError(
-                "Missing the required parameter 'memberId' when calling ProblemsApi.get_member"
-            )
+        if member_id is None or member_id == '':
+            raise ValueError("Missing the required parameter 'memberId' when calling ProblemsApi.get_member")
 
-        path = "/members/{memberId}"
-        path = path.replace(
-            "{" + "memberId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "memberId", member_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/members/{memberId}'
+        path = path.replace('{' + 'memberId' + '}', str(ValueSerializer.serialize_styled('memberId', member_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Result",
+            ['application/json'],
+            'application/json',
+            'Result',
             auth=NO_AUTH,
-            operation_name="get_member",
+            operation_name='get_member',
             metadata=self._get_member_operation,
             request_options=options,
             error_schemas={
-                "404": _errors.MemberNotFoundException._described_factory(
-                    "The member does not exist"
-                ),
+                '404': _errors.MemberNotFoundException._described_factory('The member does not exist'),
             },
         )
 
@@ -605,7 +584,7 @@ class ProblemsApi(BaseApi):
         summary="Read a project, declaring a 404 with its own schema",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_project_operation)
@@ -634,7 +613,7 @@ class ProblemsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_project but received none",
+                message='Expected a response body for get_project but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -645,7 +624,7 @@ class ProblemsApi(BaseApi):
         self,
         project_id: StrictStr,
         options: Optional[GetProjectOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """Read a project, declaring a 404 with its own schema, with its status code, headers and body.
         Tags: problems
         :param project_id:  (required)
@@ -666,42 +645,31 @@ class ProblemsApi(BaseApi):
         options: Optional[GetProjectOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_project`` and describe its call."""
-        if project_id is None or project_id == "":
-            raise ValueError(
-                "Missing the required parameter 'projectId' when calling ProblemsApi.get_project"
-            )
+        if project_id is None or project_id == '':
+            raise ValueError("Missing the required parameter 'projectId' when calling ProblemsApi.get_project")
 
-        path = "/projects/{projectId}"
-        path = path.replace(
-            "{" + "projectId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "projectId", project_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/projects/{projectId}'
+        path = path.replace('{' + 'projectId' + '}', str(ValueSerializer.serialize_styled('projectId', project_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Result",
+            ['application/json'],
+            'application/json',
+            'Result',
             auth=NO_AUTH,
-            operation_name="get_project",
+            operation_name='get_project',
             metadata=self._get_project_operation,
             request_options=options,
             error_schemas={
-                "404": _errors.ProjectNotFoundException._described_factory(
-                    "The project does not exist"
-                ),
+                '404': _errors.ProjectNotFoundException._described_factory('The project does not exist'),
             },
         )
 
@@ -755,7 +723,7 @@ class ProblemsApi(BaseApi):
         summary="Read a range, declaring one schema for every 4XX status",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_range_operation)
@@ -784,7 +752,7 @@ class ProblemsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_range but received none",
+                message='Expected a response body for get_range but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -795,7 +763,7 @@ class ProblemsApi(BaseApi):
         self,
         range_id: StrictStr,
         options: Optional[GetRangeOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """Read a range, declaring one schema for every 4XX status, with its status code, headers and body.
         Tags: problems
         :param range_id:  (required)
@@ -816,42 +784,31 @@ class ProblemsApi(BaseApi):
         options: Optional[GetRangeOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_range`` and describe its call."""
-        if range_id is None or range_id == "":
-            raise ValueError(
-                "Missing the required parameter 'rangeId' when calling ProblemsApi.get_range"
-            )
+        if range_id is None or range_id == '':
+            raise ValueError("Missing the required parameter 'rangeId' when calling ProblemsApi.get_range")
 
-        path = "/ranges/{rangeId}"
-        path = path.replace(
-            "{" + "rangeId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "rangeId", range_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/ranges/{rangeId}'
+        path = path.replace('{' + 'rangeId' + '}', str(ValueSerializer.serialize_styled('rangeId', range_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Result",
+            ['application/json'],
+            'application/json',
+            'Result',
             auth=NO_AUTH,
-            operation_name="get_range",
+            operation_name='get_range',
             metadata=self._get_range_operation,
             request_options=options,
             error_schemas={
-                "4XX": _errors.RejectedRequestException._described_factory(
-                    "The request was rejected"
-                ),
+                '4XX': _errors.RejectedRequestException._described_factory('The request was rejected'),
             },
         )
 
@@ -905,7 +862,7 @@ class ProblemsApi(BaseApi):
         summary="Read an upstream, declaring one schema for every 5XX status",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_get_upstream_operation)
@@ -934,7 +891,7 @@ class ProblemsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for get_upstream but received none",
+                message='Expected a response body for get_upstream but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -945,7 +902,7 @@ class ProblemsApi(BaseApi):
         self,
         upstream_id: StrictStr,
         options: Optional[GetUpstreamOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """Read an upstream, declaring one schema for every 5XX status, with its status code, headers and body.
         Tags: problems
         :param upstream_id:  (required)
@@ -966,42 +923,31 @@ class ProblemsApi(BaseApi):
         options: Optional[GetUpstreamOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_upstream`` and describe its call."""
-        if upstream_id is None or upstream_id == "":
-            raise ValueError(
-                "Missing the required parameter 'upstreamId' when calling ProblemsApi.get_upstream"
-            )
+        if upstream_id is None or upstream_id == '':
+            raise ValueError("Missing the required parameter 'upstreamId' when calling ProblemsApi.get_upstream")
 
-        path = "/upstreams/{upstreamId}"
-        path = path.replace(
-            "{" + "upstreamId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "upstreamId", upstream_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/upstreams/{upstreamId}'
+        path = path.replace('{' + 'upstreamId' + '}', str(ValueSerializer.serialize_styled('upstreamId', upstream_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            "GET",
+            'GET',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Result",
+            ['application/json'],
+            'application/json',
+            'Result',
             auth=NO_AUTH,
-            operation_name="get_upstream",
+            operation_name='get_upstream',
             metadata=self._get_upstream_operation,
             request_options=options,
             error_schemas={
-                "5XX": _errors.UpstreamFailureException._described_factory(
-                    "The upstream failed"
-                ),
+                '5XX': _errors.UpstreamFailureException._described_factory('The upstream failed'),
             },
         )
 
@@ -1055,7 +1001,7 @@ class ProblemsApi(BaseApi):
         summary="Take a lock, declaring one schema under two statuses",
         deprecated=False,
         security=[],
-        extensions={},
+        extensions={  },
     )
 
     @_operation_details(_take_lock_operation)
@@ -1085,7 +1031,7 @@ class ProblemsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message="Expected a response body for take_lock but received none",
+                message='Expected a response body for take_lock but received none',
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -1096,7 +1042,7 @@ class ProblemsApi(BaseApi):
         self,
         lock_id: StrictStr,
         options: Optional[TakeLockOptions] = None,
-    ) -> "ApiResult[Result]":
+    ) -> 'ApiResult[Result]':
         """Take a lock, declaring one schema under two statuses, with its status code, headers and body.
         Tags: problems
         :param lock_id:  (required)
@@ -1118,45 +1064,32 @@ class ProblemsApi(BaseApi):
         options: Optional[TakeLockOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``take_lock`` and describe its call."""
-        if lock_id is None or lock_id == "":
-            raise ValueError(
-                "Missing the required parameter 'lockId' when calling ProblemsApi.take_lock"
-            )
+        if lock_id is None or lock_id == '':
+            raise ValueError("Missing the required parameter 'lockId' when calling ProblemsApi.take_lock")
 
-        path = "/locks/{lockId}"
-        path = path.replace(
-            "{" + "lockId" + "}",
-            str(
-                ValueSerializer.serialize_styled(
-                    "lockId", lock_id, "path", "string", None, "simple", False
-                )
-            ),
-        )
+        path = '/locks/{lockId}'
+        path = path.replace('{' + 'lockId' + '}', str(ValueSerializer.serialize_styled('lockId', lock_id, 'path', 'string', None, 'simple', False)))
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            "PUT",
+            'PUT',
             path,
             query_params,
             header_params,
             body,
-            ["application/json"],
-            "application/json",
-            "Result",
+            ['application/json'],
+            'application/json',
+            'Result',
             auth=NO_AUTH,
-            operation_name="take_lock",
+            operation_name='take_lock',
             metadata=self._take_lock_operation,
             request_options=options,
             error_schemas={
-                "409": _errors.StateConflictException._described_factory(
-                    "The lock is in a conflicting state"
-                ),
-                "423": _errors.StateConflictException._described_factory(
-                    "The lock is held elsewhere"
-                ),
+                '409': _errors.StateConflictException._described_factory('The lock is in a conflicting state'),
+                '423': _errors.StateConflictException._described_factory('The lock is held elsewhere'),
             },
         )
 

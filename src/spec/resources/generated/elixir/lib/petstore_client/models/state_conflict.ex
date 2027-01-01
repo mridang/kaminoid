@@ -98,4 +98,5 @@ defmodule PetstoreClient.Models.StateConflict do
       message: "String.t()"
     }
   end
+
 end

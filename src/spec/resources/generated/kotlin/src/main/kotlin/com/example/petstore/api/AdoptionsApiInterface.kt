@@ -12,18 +12,20 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiResult
-import com.example.petstore.BodySource
 import com.example.petstore.BuiltRequest
+import com.example.petstore.BodySource
 import com.example.petstore.ByteStream
+import com.example.petstore.models.Adoption
+import com.example.petstore.models.AdoptionResult
+import java.math.BigDecimal
+import kotlin.collections.List
+import java.time.LocalDate
+import com.example.petstore.models.Pet
+import kotlin.uuid.Uuid
 import com.example.petstore.api.options.CreateAdoptionOptions
 import com.example.petstore.api.options.FindPetsByStatusOptions
 import com.example.petstore.api.options.GetAdoptionOptions
 import com.example.petstore.api.options.UploadAdoptionContractOptions
-import com.example.petstore.models.Adoption
-import com.example.petstore.models.AdoptionResult
-import com.example.petstore.models.Pet
-import kotlin.collections.List
-import kotlin.uuid.Uuid
 
 /**
  * AdoptionsApiInterface is the contract of [AdoptionsApi]: every operation of the Adoptions
@@ -32,16 +34,14 @@ import kotlin.uuid.Uuid
  * default values of the parameters live here, so an override does not restate them.
  */
 interface AdoptionsApiInterface {
+
     /**
      * The `createAdoption` operation.
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
      */
-    suspend fun createAdoption(
-        adoption: Adoption,
-        options: CreateAdoptionOptions? = null,
-    ): Adoption
+    suspend fun createAdoption(adoption: Adoption, options: CreateAdoptionOptions? = null): Adoption
 
     /**
      * The `createAdoption` operation with its status code, headers and body.
@@ -49,10 +49,7 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
      */
-    suspend fun createAdoptionWithHttpInfo(
-        adoption: Adoption,
-        options: CreateAdoptionOptions? = null,
-    ): ApiResult<Adoption>
+    suspend fun createAdoptionWithHttpInfo(adoption: Adoption, options: CreateAdoptionOptions? = null): ApiResult<Adoption>
 
     /**
      * The request that `createAdoption` would send first, built and not sent.
@@ -60,10 +57,7 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
      */
-    suspend fun createAdoptionAsRequest(
-        adoption: Adoption,
-        options: CreateAdoptionOptions? = null,
-    ): BuiltRequest
+    suspend fun createAdoptionAsRequest(adoption: Adoption, options: CreateAdoptionOptions? = null): BuiltRequest
 
     /**
      * The `createAdoption` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -71,10 +65,7 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
      */
-    suspend fun createAdoptionWithStreamingResponse(
-        adoption: Adoption,
-        options: CreateAdoptionOptions? = null,
-    ): ByteStream
+    suspend fun createAdoptionWithStreamingResponse(adoption: Adoption, options: CreateAdoptionOptions? = null): ByteStream
 
     /**
      * The `findPetsByStatus` operation.
@@ -126,10 +117,7 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
      */
-    suspend fun getAdoption(
-        adoptionId: Uuid,
-        options: GetAdoptionOptions? = null,
-    ): AdoptionResult
+    suspend fun getAdoption(adoptionId: Uuid, options: GetAdoptionOptions? = null): AdoptionResult
 
     /**
      * The `getAdoption` operation with its status code, headers and body.
@@ -137,10 +125,7 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
      */
-    suspend fun getAdoptionWithHttpInfo(
-        adoptionId: Uuid,
-        options: GetAdoptionOptions? = null,
-    ): ApiResult<AdoptionResult>
+    suspend fun getAdoptionWithHttpInfo(adoptionId: Uuid, options: GetAdoptionOptions? = null): ApiResult<AdoptionResult>
 
     /**
      * The request that `getAdoption` would send first, built and not sent.
@@ -148,10 +133,7 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
      */
-    suspend fun getAdoptionAsRequest(
-        adoptionId: Uuid,
-        options: GetAdoptionOptions? = null,
-    ): BuiltRequest
+    suspend fun getAdoptionAsRequest(adoptionId: Uuid, options: GetAdoptionOptions? = null): BuiltRequest
 
     /**
      * The `getAdoption` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -159,10 +141,7 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
      */
-    suspend fun getAdoptionWithStreamingResponse(
-        adoptionId: Uuid,
-        options: GetAdoptionOptions? = null,
-    ): ByteStream
+    suspend fun getAdoptionWithStreamingResponse(adoptionId: Uuid, options: GetAdoptionOptions? = null): ByteStream
 
     /**
      * The `uploadAdoptionContract` operation.
@@ -170,11 +149,7 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadAdoptionContract(
-        adoptionId: Uuid,
-        body: BodySource,
-        options: UploadAdoptionContractOptions? = null,
-    ): Unit
+    suspend fun uploadAdoptionContract(adoptionId: Uuid, body: BodySource, options: UploadAdoptionContractOptions? = null): Unit
 
     /**
      * The `uploadAdoptionContract` operation with its status code, headers and body.
@@ -182,11 +157,7 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadAdoptionContractWithHttpInfo(
-        adoptionId: Uuid,
-        body: BodySource,
-        options: UploadAdoptionContractOptions? = null,
-    ): ApiResult<Unit>
+    suspend fun uploadAdoptionContractWithHttpInfo(adoptionId: Uuid, body: BodySource, options: UploadAdoptionContractOptions? = null): ApiResult<Unit>
 
     /**
      * The request that `uploadAdoptionContract` would send first, built and not sent.
@@ -194,9 +165,5 @@ interface AdoptionsApiInterface {
      * - Tags: adoptions
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadAdoptionContractAsRequest(
-        adoptionId: Uuid,
-        body: BodySource,
-        options: UploadAdoptionContractOptions? = null,
-    ): BuiltRequest
+    suspend fun uploadAdoptionContractAsRequest(adoptionId: Uuid, body: BodySource, options: UploadAdoptionContractOptions? = null): BuiltRequest
 }

@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -20,28 +19,28 @@ import javax.annotation.Nullable;
  * to {@code restoreToken} in a later process. Read the two secrets with {@code expose()}; every
  * other form of them is redacted.
  *
- * @param accessToken the access token; an empty one makes the next call refresh
+ * @param accessToken  the access token; an empty one makes the next call refresh
  * @param refreshToken the refresh token, or {@code null} when the server sent none
- * @param expiresAt when the SDK asks for a new token, a little before the server ends this one, or
- *     {@code null} when the server gave no lifetime
- * @param scopes the scope set of an operation the token was requested for, empty for a token of the
- *     scopes the authenticator was configured with
+ * @param expiresAt    when the SDK asks for a new token, a little before the server ends this one,
+ *     or {@code null} when the server gave no lifetime
+ * @param scopes       the scope set of an operation the token was requested for, empty for a token of
+ *     the scopes the authenticator was configured with
  */
 public record OAuth2Token(
-    SecretString accessToken,
-    @Nullable SecretString refreshToken,
-    @Nullable Instant expiresAt,
-    List<String> scopes) {
+        SecretString accessToken,
+        @Nullable SecretString refreshToken,
+        @Nullable Instant expiresAt,
+        List<String> scopes) {
 
-  /**
-   * Creates a token.
-   *
-   * @param accessToken the access token
-   * @param refreshToken the refresh token, or {@code null}
-   * @param expiresAt when to ask for a new token, or {@code null}
-   * @param scopes the scope set, or an empty list
-   */
-  public OAuth2Token {
-    scopes = List.copyOf(scopes);
-  }
+    /**
+     * Creates a token.
+     *
+     * @param accessToken  the access token
+     * @param refreshToken the refresh token, or {@code null}
+     * @param expiresAt    when to ask for a new token, or {@code null}
+     * @param scopes       the scope set, or an empty list
+     */
+    public OAuth2Token {
+        scopes = List.copyOf(scopes);
+    }
 }

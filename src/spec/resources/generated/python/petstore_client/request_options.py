@@ -18,7 +18,6 @@ from petstore_client.transport_options import (
     _validated_omit_headers,
 )
 
-
 @dataclass(frozen=True)
 class RequestOptions:
     """The per-call settings of :meth:`Client.request`.
@@ -65,10 +64,6 @@ class RequestOptions:
         if self.max_retries is not None:
             _assert_valid_max_retries(self.max_retries)
         if self.credential_origins is not None:
-            object.__setattr__(
-                self, "credential_origins", tuple(self.credential_origins)
-            )
-        object.__setattr__(
-            self, "omit_headers", _validated_omit_headers(self.omit_headers)
-        )
+            object.__setattr__(self, 'credential_origins', tuple(self.credential_origins))
+        object.__setattr__(self, 'omit_headers', _validated_omit_headers(self.omit_headers))
         _assert_valid_should_retry(self.should_retry)

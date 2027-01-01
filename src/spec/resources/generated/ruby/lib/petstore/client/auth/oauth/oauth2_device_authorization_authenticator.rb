@@ -60,7 +60,9 @@ module Petstore::Client
         # @param refresh_url [String, nil] refresh endpoint URL (defaults to token_url)
         def initialize(host, client_id, device_authorization_url, token_url, scopes, refresh_url: nil)
           super()
-          raise ArgumentError, 'OAuth2 client id must not contain CR, LF, or NUL characters' if client_id.to_s.match?(/[\r\n\x00]/)
+          if client_id.to_s.match?(/[\r\n\x00]/)
+            raise ArgumentError, 'OAuth2 client id must not contain CR, LF, or NUL characters'
+          end
 
           @host = host
           @client_id = client_id
@@ -224,7 +226,9 @@ module Petstore::Client
             'device_code' => authorization.device_code
           }
           loop do
-            raise ::Petstore::Client::Errors::OAuth2TokenException, 'Device authorization expired before the user approved it' if @clock.monotonic - started + interval > authorization.expires_in
+            if @clock.monotonic - started + interval > authorization.expires_in
+              raise ::Petstore::Client::Errors::OAuth2TokenException, 'Device authorization expired before the user approved it'
+            end
 
             @clock.sleep(interval)
             begin
@@ -253,7 +257,9 @@ module Petstore::Client
 
           codes = %w[device_code user_code verification_uri].map do |field|
             value = parsed[field]
-            raise ::Petstore::Client::Errors::OAuth2TokenException, "Device authorization response missing or empty #{field} field" unless value.is_a?(String) && !value.empty?
+            unless value.is_a?(String) && !value.empty?
+              raise ::Petstore::Client::Errors::OAuth2TokenException, "Device authorization response missing or empty #{field} field"
+            end
 
             value
           end

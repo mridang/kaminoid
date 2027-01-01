@@ -22,7 +22,10 @@ class SetPetAvatarRequest {
   /// Example: `image/jpeg`
   final String mimeType;
 
-  const SetPetAvatarRequest({required this.data, required this.mimeType});
+  const SetPetAvatarRequest({
+    required this.data,
+    required this.mimeType,
+  });
 
   /// Creates a [SetPetAvatarRequest] from a JSON map.
   factory SetPetAvatarRequest.fromJson(Map<String, dynamic> json) {
@@ -43,10 +46,10 @@ class SetPetAvatarRequest {
       throw missingField(json, 'mimeType', 'SetPetAvatarRequest');
     }
     try {
-      return SetPetAvatarRequest(
-        data: decodeAt('data', () => decodeBase64(json['data'] as String)),
-        mimeType: decodeAt('mimeType', () => json['mimeType'] as String),
-      );
+    return SetPetAvatarRequest(
+      data: decodeAt('data', () => decodeBase64(json['data'] as String)),
+      mimeType: decodeAt('mimeType', () => json['mimeType'] as String),
+    );
     } on TypeError catch (e) {
       throw invalidValue('SetPetAvatarRequest', e);
     }
@@ -65,7 +68,10 @@ class SetPetAvatarRequest {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  SetPetAvatarRequest copyWith({Uint8List? data, String? mimeType}) {
+  SetPetAvatarRequest copyWith({
+    Uint8List? data,
+    String? mimeType,
+  }) {
     return SetPetAvatarRequest(
       data: data ?? this.data,
       mimeType: mimeType ?? this.mimeType,
@@ -90,8 +96,7 @@ class SetPetAvatarRequest {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([const DeepCollectionEquality().hash(data), mimeType]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(data), mimeType]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

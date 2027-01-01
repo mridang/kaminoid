@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -18,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import javax.annotation.Nullable;
 
 /**
  * Represents an HTTP API response.
@@ -28,137 +28,140 @@ import java.util.Set;
  */
 public record ApiHttpResponse(int statusCode, String body, ResponseHeaders headers) {
 
-  /** Creates an ApiHttpResponse. */
-  public ApiHttpResponse(int statusCode, String body, ResponseHeaders headers) {
-    this.statusCode = statusCode;
-    this.body = body;
-    this.headers = headers;
-  }
-
-  /**
-   * The headers of one response. Every repeated line is kept as its own value, in the order
-   * received, under its lower-cased name, and nothing is joined: a cookie's {@code Expires}
-   * attribute holds a comma. {@link #firstValue(String)} returns the first value and {@link
-   * #allValues(String)} returns every value.
-   *
-   * <p>The container is immutable.
-   */
-  public static final class ResponseHeaders {
-    /** The values of each lower-cased name, in the order received. */
-    private final Map<String, List<String>> lines;
-
-    private ResponseHeaders(Map<String, List<String>> lines) {
-      this.lines = lines;
+    /**
+     * Creates an ApiHttpResponse.
+     */
+    public ApiHttpResponse(int statusCode, String body, ResponseHeaders headers) {
+        this.statusCode = statusCode;
+        this.body = body;
+        this.headers = headers;
     }
 
     /**
-     * Builds the headers from one value per name, as in {@code ofSingle(Map.of("X-Id", "1"))}.
+     * The headers of one response. Every repeated line is kept as its own value, in the order
+     * received, under its lower-cased name, and nothing is joined: a cookie's {@code Expires}
+     * attribute holds a comma. {@link #firstValue(String)} returns the first value and
+     * {@link #allValues(String)} returns every value.
      *
-     * @param headers each header name with its single value
-     * @return the read-only response headers
+     * <p>The container is immutable.
      */
-    public static ResponseHeaders ofSingle(Map<String, String> headers) {
-      Map<String, List<String>> lines = new HashMap<>();
-      headers.forEach((name, value) -> lines.put(name, List.of(value)));
-      return of(lines);
-    }
+    public static final class ResponseHeaders {
+        /** The values of each lower-cased name, in the order received. */
+        private final Map<String, List<String>> lines;
 
-    /**
-     * Builds the headers from every line of each name, as in {@code Map.of("Set-Cookie",
-     * List.of(...))}. Names are lower-cased, and a name with no lines is dropped.
-     *
-     * @param headers each header name with the lines received for it, in order
-     * @return the read-only response headers
-     */
-    public static ResponseHeaders of(Map<String, List<String>> headers) {
-      Map<String, List<String>> collected = new HashMap<>();
-      headers.forEach(
-          (name, values) -> {
-            if (!values.isEmpty()) {
-              collected
-                  .computeIfAbsent(name.toLowerCase(Locale.ROOT), key -> new ArrayList<>())
-                  .addAll(values);
-            }
-          });
-      Map<String, List<String>> frozen = new HashMap<>();
-      collected.forEach((name, values) -> frozen.put(name, List.copyOf(values)));
-      return new ResponseHeaders(Collections.unmodifiableMap(frozen));
-    }
+        private ResponseHeaders(Map<String, List<String>> lines) {
+            this.lines = lines;
+        }
 
-    /**
-     * The headers of a response that carries none.
-     *
-     * @return the empty headers
-     */
-    public static ResponseHeaders empty() {
-      return new ResponseHeaders(Map.of());
-    }
+        /**
+         * Builds the headers from one value per name, as in {@code ofSingle(Map.of("X-Id", "1"))}.
+         *
+         * @param headers each header name with its single value
+         * @return the read-only response headers
+         */
+        public static ResponseHeaders ofSingle(Map<String, String> headers) {
+            Map<String, List<String>> lines = new HashMap<>();
+            headers.forEach((name, value) -> lines.put(name, List.of(value)));
+            return of(lines);
+        }
 
-    /**
-     * The first value of a header, in any case. Repeated values are never joined; use {@link
-     * #allValues(String)} for every value.
-     *
-     * @param name the header name, in any case
-     * @return the first value, or empty when the response does not carry the header
-     */
-    public Optional<String> firstValue(String name) {
-      List<String> values = allValues(name);
-      return values.isEmpty() ? Optional.empty() : Optional.of(values.get(0));
-    }
+        /**
+         * Builds the headers from every line of each name, as in {@code Map.of("Set-Cookie", List.of(...))}.
+         * Names are lower-cased, and a name with no lines is dropped.
+         *
+         * @param headers each header name with the lines received for it, in order
+         * @return the read-only response headers
+         */
+        public static ResponseHeaders of(Map<String, List<String>> headers) {
+            Map<String, List<String>> collected = new HashMap<>();
+            headers.forEach(
+                    (name, values) -> {
+                        if (!values.isEmpty()) {
+                            collected
+                                    .computeIfAbsent(
+                                            name.toLowerCase(Locale.ROOT), key -> new ArrayList<>())
+                                    .addAll(values);
+                        }
+                    });
+            Map<String, List<String>> frozen = new HashMap<>();
+            collected.forEach((name, values) -> frozen.put(name, List.copyOf(values)));
+            return new ResponseHeaders(Collections.unmodifiableMap(frozen));
+        }
 
-    /**
-     * Every value of a header, in the order received, each kept as its own value.
-     *
-     * @param name the header name, in any case
-     * @return the values (unmodifiable), empty when the response does not carry the header
-     */
-    public List<String> allValues(String name) {
-      return lines.getOrDefault(name.toLowerCase(Locale.ROOT), List.of());
-    }
+        /**
+         * The headers of a response that carries none.
+         *
+         * @return the empty headers
+         */
+        public static ResponseHeaders empty() {
+            return new ResponseHeaders(Map.of());
+        }
 
-    /**
-     * The lower-cased names of the headers the response carries.
-     *
-     * @return the names (unmodifiable)
-     */
-    public Set<String> names() {
-      return lines.keySet();
-    }
+        /**
+         * The first value of a header, in any case. Repeated values are never joined; use
+         * {@link #allValues(String)} for every value.
+         *
+         * @param name the header name, in any case
+         * @return the first value, or empty when the response does not carry the header
+         */
+        public Optional<String> firstValue(String name) {
+            List<String> values = allValues(name);
+            return values.isEmpty() ? Optional.empty() : Optional.of(values.get(0));
+        }
 
-    /**
-     * Whether the response carries no header at all.
-     *
-     * @return {@code true} when there is no header
-     */
-    public boolean isEmpty() {
-      return lines.isEmpty();
-    }
+        /**
+         * Every value of a header, in the order received, each kept as its own value.
+         *
+         * @param name the header name, in any case
+         * @return the values (unmodifiable), empty when the response does not carry the header
+         */
+        public List<String> allValues(String name) {
+            return lines.getOrDefault(name.toLowerCase(Locale.ROOT), List.of());
+        }
 
-    /**
-     * A copy without one header.
-     *
-     * @param name the header name, in any case
-     * @return the headers without it
-     */
-    public ResponseHeaders without(String name) {
-      Map<String, List<String>> kept = new HashMap<>(lines);
-      kept.remove(name.toLowerCase(Locale.ROOT));
-      return new ResponseHeaders(Collections.unmodifiableMap(kept));
-    }
+        /**
+         * The lower-cased names of the headers the response carries.
+         *
+         * @return the names (unmodifiable)
+         */
+        public Set<String> names() {
+            return lines.keySet();
+        }
 
-    @Override
-    public boolean equals(Object other) {
-      return other instanceof ResponseHeaders that && lines.equals(that.lines);
-    }
+        /**
+         * Whether the response carries no header at all.
+         *
+         * @return {@code true} when there is no header
+         */
+        public boolean isEmpty() {
+            return lines.isEmpty();
+        }
 
-    @Override
-    public int hashCode() {
-      return lines.hashCode();
-    }
+        /**
+         * A copy without one header.
+         *
+         * @param name the header name, in any case
+         * @return the headers without it
+         */
+        public ResponseHeaders without(String name) {
+            Map<String, List<String>> kept = new HashMap<>(lines);
+            kept.remove(name.toLowerCase(Locale.ROOT));
+            return new ResponseHeaders(Collections.unmodifiableMap(kept));
+        }
 
-    @Override
-    public String toString() {
-      return lines.toString();
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof ResponseHeaders that && lines.equals(that.lines);
+        }
+
+        @Override
+        public int hashCode() {
+            return lines.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return lines.toString();
+        }
     }
-  }
 }

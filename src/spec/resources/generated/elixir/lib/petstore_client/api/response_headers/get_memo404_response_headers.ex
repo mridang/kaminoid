@@ -24,11 +24,13 @@ defmodule PetstoreClient.Api.ResponseHeaders.GetMemo404ResponseHeaders do
   """
   @type t :: %__MODULE__{
           x_request_id: String.t() | nil,
-          retry_after: integer() | nil
+          retry_after: integer() | nil,
         }
 
-  defstruct x_request_id: nil,
-            retry_after: nil
+  defstruct [
+    x_request_id: nil,
+    retry_after: nil,
+  ]
 
   @doc """
   Reads the declared headers from the `ResponseHeaders` of a response, matching each name in any
@@ -39,8 +41,7 @@ defmodule PetstoreClient.Api.ResponseHeaders.GetMemo404ResponseHeaders do
   def from_headers(headers) do
     %__MODULE__{
       x_request_id: header(headers, "x-request-id"),
-      retry_after:
-        with_value(header(headers, "retry-after"), &parse_integer(&1, "Retry-After", "long"))
+      retry_after: with_value(header(headers, "retry-after"), &parse_integer(&1, "Retry-After", "long")),
     }
   end
 

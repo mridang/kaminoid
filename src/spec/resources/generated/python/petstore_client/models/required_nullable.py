@@ -9,21 +9,25 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Optional
-
-from pydantic import ConfigDict, Field, SerializationInfo, StrictStr, model_serializer
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class RequiredNullable(ApiModel):
     """
     RequiredNullable
     """
 
-    note: Optional[StrictStr] = Field(alias="note")
+    note: Optional[StrictStr] = Field(alias='note')
 
-    @model_serializer(mode="wrap")
+    @model_serializer(mode='wrap')
     def _write_required_nullable(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -34,7 +38,7 @@ class RequiredNullable(ApiModel):
         (D222), must stay on the wire as an explicit null.
         """
         data = handler(self)
-        data.setdefault("note" if info.by_alias else "note", None)
+        data.setdefault('note' if info.by_alias else 'note', None)
         return data
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
@@ -50,13 +54,12 @@ class RequiredNullable(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 RequiredNullableDict = typing.TypedDict(
-    "RequiredNullableDict",
+    'RequiredNullableDict',
     {
-        "note": "Optional[StrictStr]",
+        'note': 'Optional[StrictStr]',
     },
 )
 

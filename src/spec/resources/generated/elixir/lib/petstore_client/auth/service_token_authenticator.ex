@@ -25,12 +25,7 @@ defmodule PetstoreClient.Auth.ServiceTokenAuthenticator do
   Creates an authenticator for the `serviceToken` security scheme.
   """
   def new(host, token \\ nil) do
-    token =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        token,
-        "TOKEN",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"
-      )
+    token = PetstoreClient.Auth.BaseAuthenticator.credential(token, "TOKEN", "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN")
 
     PetstoreClient.Auth.BearerAuthenticator.new(host, token)
   end

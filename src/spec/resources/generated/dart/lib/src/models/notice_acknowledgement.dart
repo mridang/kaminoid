@@ -16,7 +16,10 @@ class NoticeAcknowledgement {
   /// A line of the container's hosts file, as IP_address canonical_hostname \[aliases...\]
   final String? hosts;
 
-  const NoticeAcknowledgement({required this.ok, this.hosts});
+  const NoticeAcknowledgement({
+    required this.ok,
+    this.hosts,
+  });
 
   /// Creates a [NoticeAcknowledgement] from a JSON map.
   factory NoticeAcknowledgement.fromJson(Map<String, dynamic> json) {
@@ -29,10 +32,10 @@ class NoticeAcknowledgement {
       throw missingField(json, 'ok', 'NoticeAcknowledgement');
     }
     try {
-      return NoticeAcknowledgement(
-        ok: decodeAt('ok', () => json['ok'] as bool),
-        hosts: decodeAt('hosts', () => json['hosts'] as String?),
-      );
+    return NoticeAcknowledgement(
+      ok: decodeAt('ok', () => json['ok'] as bool),
+      hosts: decodeAt('hosts', () => json['hosts'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('NoticeAcknowledgement', e);
     }
@@ -53,7 +56,10 @@ class NoticeAcknowledgement {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  NoticeAcknowledgement copyWith({bool? ok, Object? hosts = copyUnset}) {
+  NoticeAcknowledgement copyWith({
+    bool? ok,
+    Object? hosts = copyUnset,
+  }) {
     return NoticeAcknowledgement(
       ok: ok ?? this.ok,
       hosts: copyField<String>(hosts, this.hosts),

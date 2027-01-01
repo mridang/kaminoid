@@ -39,9 +39,7 @@ impl<'de> serde::Deserialize<'de> for DossierStepKind {
         match value.as_str() {
             "review" => Ok(DossierStepKind::Review),
             "approve" => Ok(DossierStepKind::Approve),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum DossierStepKind"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DossierStepKind"))),
         }
     }
 }
@@ -49,6 +47,9 @@ impl<'de> serde::Deserialize<'de> for DossierStepKind {
 impl DossierStepKind {
     /// Returns all allowed values of DossierStepKind.
     pub fn all_values() -> Vec<DossierStepKind> {
-        vec![DossierStepKind::Review, DossierStepKind::Approve]
+        vec![
+            DossierStepKind::Review,
+            DossierStepKind::Approve,
+        ]
     }
 }

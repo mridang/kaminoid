@@ -11,47 +11,47 @@ import Foundation
 
 /// PlanShelvesRequest is a model class generated from the OpenAPI schema.
 public struct PlanShelvesRequest: Codable, Sendable, Equatable, Hashable {
-  public let slots: [String: ShelfSlot]
+    public let slots: [String: ShelfSlot]
 
-  enum CodingKeys: String, CodingKey, CaseIterable {
-    case slots = "slots"
-  }
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case slots = "slots"
+    }
 
-  /// Creates a new PlanShelvesRequest instance.
-  public init(slots: [String: ShelfSlot]) {
-    self.slots = slots
-  }
+    /// Creates a new PlanShelvesRequest instance.
+    public init(slots: [String: ShelfSlot]) {
+        self.slots = slots
+    }
 
-  /// Returns a copy of this instance with the given properties replaced. A
-  /// property left out keeps its value; to clear an optional property pass
-  /// `.some(nil)`, since a bare `nil` also means "keep".
-  public func copy(slots: [String: ShelfSlot]? = nil) -> PlanShelvesRequest {
-    return PlanShelvesRequest(slots: slots ?? self.slots)
-  }
+    /// Returns a copy of this instance with the given properties replaced. A
+    /// property left out keeps its value; to clear an optional property pass
+    /// `.some(nil)`, since a bare `nil` also means "keep".
+    public func copy(slots: [String: ShelfSlot]? = nil) -> PlanShelvesRequest {
+        return PlanShelvesRequest(slots: slots ?? self.slots)
+    }
 
-  /// Decodes this instance from the given decoder.
-  ///
-  /// Required fields use `decode(_:forKey:)`; optional fields use
-  /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
-  /// payload but the schema declares a `default`, that default is applied —
-  /// matching the cross-language "apply schema default on deserialise"
-  /// expectation. An explicit JSON `null` is a provided value and is
-  /// preserved as `nil` rather than replaced by the default.
-  /// Unknown JSON keys are silently ignored — matching the cross-language
-  /// "discard extras on deserialise" expectation.
-  public init(from decoder: Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    self.slots = try container.decode([String: ShelfSlot].self, forKey: .slots)
-  }
+    /// Decodes this instance from the given decoder.
+    ///
+    /// Required fields use `decode(_:forKey:)`; optional fields use
+    /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
+    /// payload but the schema declares a `default`, that default is applied —
+    /// matching the cross-language "apply schema default on deserialise"
+    /// expectation. An explicit JSON `null` is a provided value and is
+    /// preserved as `nil` rather than replaced by the default.
+    /// Unknown JSON keys are silently ignored — matching the cross-language
+    /// "discard extras on deserialise" expectation.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.slots = try container.decode([String: ShelfSlot].self, forKey: .slots)
+    }
 
-  /// Encodes this instance, omitting nil optional fields from the JSON output.
-  ///
-  /// Uses `encodeIfPresent` for every optional property so that unset values
-  /// are dropped from the wire payload rather than emitted as `null` — matching
-  /// the cross-language "discard nulls on serialise" expectation. A nullable
-  /// property with a schema default writes its nil as `null` (D222).
-  public func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(ObjectSerializer.ordered(self.slots), forKey: .slots)
-  }
+    /// Encodes this instance, omitting nil optional fields from the JSON output.
+    ///
+    /// Uses `encodeIfPresent` for every optional property so that unset values
+    /// are dropped from the wire payload rather than emitted as `null` — matching
+    /// the cross-language "discard nulls on serialise" expectation. A nullable
+    /// property with a schema default writes its nil as `null` (D222).
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(ObjectSerializer.ordered(self.slots), forKey: .slots)
+    }
 }

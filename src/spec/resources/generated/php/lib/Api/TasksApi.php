@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -35,7 +33,7 @@ use PetstoreClient\Api\Options\GetCurrentTaskOptions;
 class TasksApi extends BaseApi implements TasksApiInterface
 {
     /** What the specification says about getCurrentTask. */
-    private const array GET_CURRENT_TASK_OPERATION = [
+    private const GET_CURRENT_TASK_OPERATION = [
         'operationId' => 'getCurrentTask',
         'method' => 'GET',
         'urlTemplate' => '/tasks/current',
@@ -47,12 +45,11 @@ class TasksApi extends BaseApi implements TasksApiInterface
     ];
 
     /**
-     *
+     * 
      * Tags: tasks
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetCurrentTaskOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+     * @return \PetstoreClient\Models\Task
      * @throws \PetstoreClient\Errors\ApiException
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @throws \PetstoreClient\Errors\SerializationException when the request or response body cannot be encoded or decoded
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
@@ -82,11 +79,9 @@ class TasksApi extends BaseApi implements TasksApiInterface
      * The getCurrentTask operation, with its status code, headers and body.
      * Tags: tasks
      *
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetCurrentTaskOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return ApiResult<\PetstoreClient\Models\Task>
      * @throws \PetstoreClient\Errors\ApiException
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @throws \PetstoreClient\Errors\SerializationException when the request or response body cannot be encoded or decoded
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
@@ -104,7 +99,6 @@ class TasksApi extends BaseApi implements TasksApiInterface
     /**
      * Checks the arguments of getCurrentTask and describes its call.
      *
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetCurrentTaskOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return array<string, mixed>
      */
@@ -157,8 +151,8 @@ class TasksApi extends BaseApi implements TasksApiInterface
      * call hook is not called.
      * Tags: tasks
      *
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetCurrentTaskOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+     * @return BuiltRequest
      * @throws \PetstoreClient\Errors\ApiException when the authenticator cannot get its token
      * @throws \PetstoreClient\Errors\SerializationException when the request body cannot be encoded
      */
@@ -173,8 +167,8 @@ class TasksApi extends BaseApi implements TasksApiInterface
      * undecoded, so a very large response can be read as a stream. Read the {@see ByteStream} and close it.
      * Tags: tasks
      *
-     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetCurrentTaskOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+     * @return ByteStream
      * @throws \PetstoreClient\Errors\ApiException
      * @throws \PetstoreClient\Errors\SerializationException when the request body cannot be encoded
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's

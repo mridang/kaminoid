@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -13,10 +11,9 @@
  */
 
 declare(strict_types=1);
-
 namespace PetstoreClient\Models;
 
-class DossierEither implements \Ds\Hashable, \Stringable
+class DossierEither implements \Ds\Hashable
 {
     /**
      * The types of the variants, which the serializer refuses any other value by; null when one of
@@ -24,17 +21,14 @@ class DossierEither implements \Ds\Hashable, \Stringable
      *
      * @var list<string>|null
      */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     protected const ?array VARIANT_TYPES = [\PetstoreClient\Models\DossierLetter::class, \PetstoreClient\Models\DossierParcel::class];
 
     /** @return array<callable> */
     private static function anyOfCandidates(): array
     {
         return [
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName(\PetstoreClient\Models\DossierLetter::class)),
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName(\PetstoreClient\Models\DossierParcel::class)),
+            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName('\PetstoreClient\Models\DossierLetter')),
+            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName('\PetstoreClient\Models\DossierParcel')),
         ];
     }
 
@@ -97,7 +91,7 @@ class DossierEither implements \Ds\Hashable, \Stringable
      */
     public function isDossierLetter(): bool
     {
-        return $this->asDossierLetter() instanceof \PetstoreClient\Models\DossierLetter;
+        return $this->asDossierLetter() !== null;
     }
 
     /**
@@ -127,7 +121,7 @@ class DossierEither implements \Ds\Hashable, \Stringable
      */
     public function isDossierParcel(): bool
     {
-        return $this->asDossierParcel() instanceof \PetstoreClient\Models\DossierParcel;
+        return $this->asDossierParcel() !== null;
     }
 
     /**
@@ -179,7 +173,7 @@ class DossierEither implements \Ds\Hashable, \Stringable
      */
     public function hash(): mixed
     {
-        $parts = [static::class];
+        $parts = [$this::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -188,4 +182,5 @@ class DossierEither implements \Ds\Hashable, \Stringable
 
         return md5(implode("\0", $parts));
     }
+
 }

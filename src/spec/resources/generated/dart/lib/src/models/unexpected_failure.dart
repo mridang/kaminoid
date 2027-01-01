@@ -15,15 +15,18 @@ class UnexpectedFailure {
 
   final String? message;
 
-  const UnexpectedFailure({this.code, this.message});
+  const UnexpectedFailure({
+    this.code,
+    this.message,
+  });
 
   /// Creates a [UnexpectedFailure] from a JSON map.
   factory UnexpectedFailure.fromJson(Map<String, dynamic> json) {
     try {
-      return UnexpectedFailure(
-        code: decodeAt('code', () => readInt32OrNull(json['code'])),
-        message: decodeAt('message', () => json['message'] as String?),
-      );
+    return UnexpectedFailure(
+      code: decodeAt('code', () => readInt32OrNull(json['code'])),
+      message: decodeAt('message', () => json['message'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('UnexpectedFailure', e);
     }

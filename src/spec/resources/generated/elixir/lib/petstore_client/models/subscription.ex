@@ -18,17 +18,17 @@ defmodule PetstoreClient.Models.Subscription do
     @moduledoc "Allowed values of Subscription.interval"
 
     @typedoc "One of the allowed enum atoms for Subscription.interval."
-    @type t :: :monthly | :yearly
+    @type t :: :"monthly" | :"yearly"
 
     @doc """
     Billed every month.
     """
-    def monthly, do: :monthly
+    def monthly, do: :"monthly"
 
     @doc """
     Billed every year.
     """
-    def yearly, do: :yearly
+    def yearly, do: :"yearly"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -38,8 +38,8 @@ defmodule PetstoreClient.Models.Subscription do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:monthly), do: "month"
-    def value(:yearly), do: "year"
+    def value(:"monthly"), do: "month"
+    def value(:"yearly"), do: "year"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -47,8 +47,8 @@ defmodule PetstoreClient.Models.Subscription do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("month"), do: :monthly
-    def from_value("year"), do: :yearly
+    def from_value("month"), do: :"monthly"
+    def from_value("year"), do: :"yearly"
     def from_value(value), do: {:error, value}
   end
 
@@ -154,4 +154,5 @@ defmodule PetstoreClient.Models.Subscription do
       tier: "Tier"
     }
   end
+
 end

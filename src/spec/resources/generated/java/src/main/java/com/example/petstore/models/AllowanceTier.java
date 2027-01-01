@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,40 +15,55 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** AllowanceTier. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = AllowanceTier.Builder.class)
 public class AllowanceTier {
 
-  /** The {@code level} property. */
+  /**
+   * The {@code level} property.
+   */
   @JsonProperty("level")
   @Nullable
   public final Integer level;
 
-  /** The {@code name} property. */
+  /**
+   * The {@code name} property.
+   */
   @JsonProperty("name")
   @Nullable
   public final String name;
 
-  /** The {@code meta} property. */
+  /**
+   * The {@code meta} property.
+   */
   @JsonProperty("meta")
   @Nullable
   public final Object meta;
 
-  /** The {@code serial} property. */
+  /**
+   * The {@code serial} property.
+   */
   @JsonProperty("serial")
   @Nullable
   public final Long serial;
 
-  /** The {@code note} property. */
+  /**
+   * The {@code note} property.
+   */
   @JsonProperty("note")
   @Nullable
   public final String note;
 
-  /** The {@code tags} property. */
+  /**
+   * The {@code tags} property.
+   */
   @JsonProperty("tags")
   @Nullable
   public final List<String> tags;
 
-  /** The {@code extras} property. */
+  /**
+   * The {@code extras} property.
+   */
   @JsonProperty("extras")
   @Nullable
   public final Map<String, String> extras;
@@ -64,19 +78,20 @@ public class AllowanceTier {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private AllowanceTier(Builder builder) {
     builder.requireNullableProperties();
-    this.level = builder.level;
-    this.name = builder.name;
-    this.meta = builder.meta;
-    this.serial = builder.serial;
-    this.note = builder.note;
+    this.level =
+        builder.level;
+    this.name =
+        builder.name;
+    this.meta =
+        builder.meta;
+    this.serial =
+        builder.serial;
+    this.note =
+        builder.note;
     this.tags =
-        builder.tags == null
-            ? null
-            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
+        builder.tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
     this.extras =
-        builder.extras == null
-            ? null
-            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.extras));
+        builder.extras == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.extras));
   }
 
   /**
@@ -89,8 +104,8 @@ public class AllowanceTier {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -193,10 +208,7 @@ public class AllowanceTier {
      */
     @JsonProperty("tags")
     public Builder tags(@Nullable List<String> tags) {
-      this.tags =
-          tags == null
-              ? null
-              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
+      this.tags = tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
       return this;
     }
 
@@ -208,15 +220,13 @@ public class AllowanceTier {
      */
     @JsonProperty("extras")
     public Builder extras(@Nullable Map<String, String> extras) {
-      this.extras =
-          extras == null
-              ? null
-              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(extras));
+      this.extras = extras == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(extras));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -243,25 +253,12 @@ public class AllowanceTier {
     if (!(o instanceof AllowanceTier other)) {
       return false;
     }
-    return java.util.Objects.equals(this.level, other.level)
-        && java.util.Objects.equals(this.name, other.name)
-        && java.util.Objects.equals(this.meta, other.meta)
-        && java.util.Objects.equals(this.serial, other.serial)
-        && java.util.Objects.equals(this.note, other.note)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.extras, other.extras);
+    return java.util.Objects.equals(this.level, other.level) && java.util.Objects.equals(this.name, other.name) && java.util.Objects.equals(this.meta, other.meta) && java.util.Objects.equals(this.serial, other.serial) && java.util.Objects.equals(this.note, other.note) && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags) && com.example.petstore.ObjectSerializer.structuralEquals(this.extras, other.extras);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(
-        level,
-        name,
-        meta,
-        serial,
-        note,
-        com.example.petstore.ObjectSerializer.structuralHashCode(tags),
-        com.example.petstore.ObjectSerializer.structuralHashCode(extras));
+    return java.util.Objects.hash(level, name, meta, serial, note, com.example.petstore.ObjectSerializer.structuralHashCode(tags), com.example.petstore.ObjectSerializer.structuralHashCode(extras));
   }
 
   @Override

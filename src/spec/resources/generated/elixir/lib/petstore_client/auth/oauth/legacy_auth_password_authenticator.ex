@@ -28,41 +28,11 @@ defmodule PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator do
   Creates an authenticator for the `legacyAuth` security scheme.
   """
   def new(host, client_id \\ nil, client_secret \\ nil, username \\ nil, password \\ nil) do
-    client_id =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        client_id,
-        "CLIENT_ID",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID"
-      )
+    client_id = PetstoreClient.Auth.BaseAuthenticator.credential(client_id, "CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID")
+    client_secret = PetstoreClient.Auth.BaseAuthenticator.credential(client_secret, "CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET")
+    username = PetstoreClient.Auth.BaseAuthenticator.credential(username, "USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME")
+    password = PetstoreClient.Auth.BaseAuthenticator.credential(password, "PASSWORD", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD")
 
-    client_secret =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        client_secret,
-        "CLIENT_SECRET",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET"
-      )
-
-    username =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        username,
-        "USERNAME",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME"
-      )
-
-    password =
-      PetstoreClient.Auth.BaseAuthenticator.credential(
-        password,
-        "PASSWORD",
-        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD"
-      )
-
-    PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
-      host,
-      client_id,
-      client_secret,
-      "https://auth.example.com/oauth/token",
-      username,
-      password,
-      ["read"], refresh_url: "https://auth.example.com/oauth/refresh")
+    PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(host, client_id, client_secret, "https://auth.example.com/oauth/token", username, password, ["read"], refresh_url: "https://auth.example.com/oauth/refresh")
   end
 end

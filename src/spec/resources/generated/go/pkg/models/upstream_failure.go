@@ -13,7 +13,7 @@ package models
 
 // UpstreamFailure is a model class generated from the OpenAPI schema.
 type UpstreamFailure struct {
-	Code    *int32  `json:"code,omitempty"`
+	Code *int32 `json:"code,omitempty"`
 	Message *string `json:"message,omitempty"`
 }
 
@@ -62,7 +62,8 @@ func (o UpstreamFailure) WithoutMessage() UpstreamFailure {
 
 // NewUpstreamFailure creates a new UpstreamFailure instance.
 func NewUpstreamFailure() *UpstreamFailure {
-	return &UpstreamFailure{}
+	return &UpstreamFailure{
+	}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

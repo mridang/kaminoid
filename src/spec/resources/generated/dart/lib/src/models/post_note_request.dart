@@ -13,7 +13,9 @@ import '../object_serializer.dart';
 class PostNoteRequest {
   final String text;
 
-  const PostNoteRequest({required this.text});
+  const PostNoteRequest({
+    required this.text,
+  });
 
   /// Creates a [PostNoteRequest] from a JSON map.
   factory PostNoteRequest.fromJson(Map<String, dynamic> json) {
@@ -26,9 +28,9 @@ class PostNoteRequest {
       throw missingField(json, 'text', 'PostNoteRequest');
     }
     try {
-      return PostNoteRequest(
-        text: decodeAt('text', () => json['text'] as String),
-      );
+    return PostNoteRequest(
+      text: decodeAt('text', () => json['text'] as String),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PostNoteRequest', e);
     }
@@ -46,8 +48,12 @@ class PostNoteRequest {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  PostNoteRequest copyWith({String? text}) {
-    return PostNoteRequest(text: text ?? this.text);
+  PostNoteRequest copyWith({
+    String? text,
+  }) {
+    return PostNoteRequest(
+      text: text ?? this.text,
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,7 +63,8 @@ class PostNoteRequest {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is PostNoteRequest && text == other.text;
+    return other is PostNoteRequest &&
+        text == other.text;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

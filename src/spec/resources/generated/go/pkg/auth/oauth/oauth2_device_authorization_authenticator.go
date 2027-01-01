@@ -21,8 +21,8 @@ import (
 	"time"
 
 	"petstore/pkg/auth"
-	errors_pkg "petstore/pkg/errors"
 	"petstore/pkg/internal/clock"
+	errors_pkg "petstore/pkg/errors"
 )
 
 // ErrDeviceTokenNotPolled is returned by AuthHeadersOrError when the caller
@@ -112,7 +112,7 @@ func NewOAuth2DeviceAuthorizationAuthenticator(host, clientID, deviceAuthorizati
 		return nil, ErrOAuth2ClientIDControlChar
 	}
 	return &OAuth2DeviceAuthorizationAuthenticator{
-		BaseAuthenticator:      auth.NewBaseAuthenticator(),
+		BaseAuthenticator: auth.NewBaseAuthenticator(),
 		host:                   host,
 		clientID:               clientID,
 		deviceAuthorizationURL: deviceAuthorizationURL,

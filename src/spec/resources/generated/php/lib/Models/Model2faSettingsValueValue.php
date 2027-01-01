@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -13,10 +11,9 @@
  */
 
 declare(strict_types=1);
-
 namespace PetstoreClient\Models;
 
-class Model2faSettingsValueValue implements \Ds\Hashable, \Stringable
+class Model2faSettingsValueValue implements \Ds\Hashable
 {
     /**
      * The types of the variants, which the serializer refuses any other value by; null when one of
@@ -30,10 +27,8 @@ class Model2faSettingsValueValue implements \Ds\Hashable, \Stringable
     private static function anyOfCandidates(): array
     {
         return [
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName(\PetstoreClient\Models\Note::class)),
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName(\PetstoreClient\Models\Tagged::class)),
+            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName('\PetstoreClient\Models\Note')),
+            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName('\PetstoreClient\Models\Tagged')),
         ];
     }
 
@@ -96,7 +91,7 @@ class Model2faSettingsValueValue implements \Ds\Hashable, \Stringable
      */
     public function isNote(): bool
     {
-        return $this->asNote() instanceof \PetstoreClient\Models\Note;
+        return $this->asNote() !== null;
     }
 
     /**
@@ -126,7 +121,7 @@ class Model2faSettingsValueValue implements \Ds\Hashable, \Stringable
      */
     public function isTagged(): bool
     {
-        return $this->asTagged() instanceof \PetstoreClient\Models\Tagged;
+        return $this->asTagged() !== null;
     }
 
     /**
@@ -178,7 +173,7 @@ class Model2faSettingsValueValue implements \Ds\Hashable, \Stringable
      */
     public function hash(): mixed
     {
-        $parts = [static::class];
+        $parts = [$this::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -187,4 +182,5 @@ class Model2faSettingsValueValue implements \Ds\Hashable, \Stringable
 
         return md5(implode("\0", $parts));
     }
+
 }

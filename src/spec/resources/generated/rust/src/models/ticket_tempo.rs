@@ -40,9 +40,7 @@ impl<'de> serde::Deserialize<'de> for TicketTempo {
         match value {
             1 => Ok(TicketTempo::Number1),
             2 => Ok(TicketTempo::Number2),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum TicketTempo"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum TicketTempo"))),
         }
     }
 }
@@ -50,6 +48,9 @@ impl<'de> serde::Deserialize<'de> for TicketTempo {
 impl TicketTempo {
     /// Returns all allowed values of TicketTempo.
     pub fn all_values() -> Vec<TicketTempo> {
-        vec![TicketTempo::Number1, TicketTempo::Number2]
+        vec![
+            TicketTempo::Number1,
+            TicketTempo::Number2,
+        ]
     }
 }

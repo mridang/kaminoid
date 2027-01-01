@@ -19,7 +19,9 @@ pub struct ResponseTooLarge {
 impl ResponseTooLarge {
     /// Creates a new ResponseTooLarge instance with required parameters.
     pub fn new() -> Self {
-        Self { reason: None }
+        Self {
+            reason: None,
+        }
     }
 
     /// Returns this value with `reason` replaced, every other field kept.

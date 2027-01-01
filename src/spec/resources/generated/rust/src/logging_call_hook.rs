@@ -60,18 +60,14 @@ impl LoggingCallHook {
 
     /// Creates a hook that logs to the given logger instead of the global one.
     pub fn with_logger(logger: Arc<dyn Log>) -> Self {
-        Self {
-            logger: Some(logger),
-        }
+        Self { logger: Some(logger) }
     }
 }
 
 impl fmt::Debug for LoggingCallHook {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let logger = self.logger.as_ref().map(|_| "<logger>");
-        f.debug_struct("LoggingCallHook")
-            .field("logger", &logger)
-            .finish()
+        f.debug_struct("LoggingCallHook").field("logger", &logger).finish()
     }
 }
 
@@ -110,18 +106,9 @@ struct Observer {
 impl Observer {
     fn described(&self) -> Fields<'_> {
         vec![
-            (
-                "operation.name",
-                Value::from(self.info.operation_id.as_str()),
-            ),
-            (
-                "http.request.method",
-                Value::from(self.info.method.as_str()),
-            ),
-            (
-                "server.address",
-                Value::from(self.info.server_address.as_str()),
-            ),
+            ("operation.name", Value::from(self.info.operation_id.as_str())),
+            ("http.request.method", Value::from(self.info.method.as_str())),
+            ("server.address", Value::from(self.info.server_address.as_str())),
             ("url.template", Value::from(self.info.url_template.as_str())),
         ]
     }
@@ -135,10 +122,7 @@ impl Observer {
     }
 
     fn write(&self, level: Level, message: &str, fields: &Fields<'_>) {
-        let text: String = fields
-            .iter()
-            .map(|(name, value)| format!(" {name}={value}"))
-            .collect();
+        let text: String = fields.iter().map(|(name, value)| format!(" {name}={value}")).collect();
         let pairs = fields.as_slice();
         let logger: &dyn Log = match &self.logger {
             Some(logger) => logger.as_ref(),
@@ -178,8 +162,7 @@ impl CallObserver for Observer {
     fn finish(self: Box<Self>, outcome: &CallOutcome<'_>) {
         let header = |name: &str| outcome.headers.and_then(|headers| headers.get(name));
         if self.enabled(Level::Debug) {
-            let response_size =
-                header("content-length").and_then(|length| length.trim().parse::<u64>().ok());
+            let response_size = header("content-length").and_then(|length| length.trim().parse::<u64>().ok());
             let content_type = header("content-type").map(|value| media_type_of(&value));
             let error_type = error_type_of(outcome);
             let request_id = header("x-request-id");
@@ -190,15 +173,9 @@ impl CallObserver for Observer {
                 fields.insert(1, ("operation.tags", Value::from(tags.as_str())));
             }
             if outcome.status_code > 0 {
-                fields.push((
-                    "http.response.status_code",
-                    Value::from(outcome.status_code),
-                ));
+                fields.push(("http.response.status_code", Value::from(outcome.status_code)));
             }
-            fields.push((
-                "http.client.request.duration",
-                Value::from(seconds(outcome.duration)),
-            ));
+            fields.push(("http.client.request.duration", Value::from(seconds(outcome.duration))));
             fields.push(("http.request.attempts", Value::from(self.attempts)));
             if let Some(size) = outcome.request_body_size {
                 fields.push(("http.request.body.size", Value::from(size)));
@@ -222,18 +199,9 @@ impl CallObserver for Observer {
         if self.enabled(Level::Trace) {
             let response_header_names = outcome.headers.map(response_names_of).unwrap_or_default();
             let fields = vec![
-                (
-                    "operation.name",
-                    Value::from(self.info.operation_id.as_str()),
-                ),
-                (
-                    "http.request.header_names",
-                    Value::from(self.request_header_names.as_str()),
-                ),
-                (
-                    "http.response.header_names",
-                    Value::from(response_header_names.as_str()),
-                ),
+                ("operation.name", Value::from(self.info.operation_id.as_str())),
+                ("http.request.header_names", Value::from(self.request_header_names.as_str())),
+                ("http.response.header_names", Value::from(response_header_names.as_str())),
             ];
             self.write(Level::Trace, "HTTP call headers", &fields);
         }
@@ -242,14 +210,8 @@ impl CallObserver for Observer {
 
 /// The trace id of the `traceparent` header, or `None` when the call sends none.
 fn trace_id_of(headers: &HashMap<String, String>) -> Option<String> {
-    let (_, traceparent) = headers
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case("traceparent"))?;
-    traceparent
-        .split('-')
-        .nth(1)
-        .filter(|id| id.len() == 32)
-        .map(str::to_string)
+    let (_, traceparent) = headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("traceparent"))?;
+    traceparent.split('-').nth(1).filter(|id| id.len() == 32).map(str::to_string)
 }
 
 fn names_of<'a>(names: impl Iterator<Item = &'a str>) -> String {
@@ -262,12 +224,7 @@ fn response_names_of(headers: &ResponseHeaders) -> String {
 }
 
 fn media_type_of(content_type: &str) -> String {
-    content_type
-        .split(';')
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase()
+    content_type.split(';').next().unwrap_or_default().trim().to_ascii_lowercase()
 }
 
 fn seconds(duration: TimeDelta) -> f64 {
@@ -341,14 +298,8 @@ mod tests {
 
         fn log(&self, record: &Record<'_>) {
             let mut pairs = Vec::new();
-            record
-                .key_values()
-                .visit(&mut Collect(&mut pairs))
-                .expect("the pairs can be read");
-            self.records
-                .lock()
-                .unwrap()
-                .push((record.level(), pairs, record.args().to_string()));
+            record.key_values().visit(&mut Collect(&mut pairs)).expect("the pairs can be read");
+            self.records.lock().unwrap().push((record.level(), pairs, record.args().to_string()));
         }
 
         fn flush(&self) {}
@@ -371,20 +322,14 @@ mod tests {
     }
 
     fn recording(lowest: Level) -> Arc<RecordingLogger> {
-        Arc::new(RecordingLogger {
-            lowest,
-            records: Mutex::new(Vec::new()),
-        })
+        Arc::new(RecordingLogger { lowest, records: Mutex::new(Vec::new()) })
     }
 
     /// The records of the hook around a failed call with a query string, a credential and a cookie.
     fn logged(lowest: Level) -> Vec<(Level, Pairs, String)> {
         let logger = recording(lowest);
         let mut headers = HashMap::from([
-            (
-                "Authorization".to_string(),
-                "Bearer hidden-value".to_string(),
-            ),
+            ("Authorization".to_string(), "Bearer hidden-value".to_string()),
             (
                 "traceparent".to_string(),
                 "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01".to_string(),
@@ -402,10 +347,7 @@ mod tests {
         let response = ResponseHeaders::from_header_map(&lines);
         let error = std::io::Error::other("hidden-value");
         LoggingCallHook::with_logger(logger.clone())
-            .start(
-                &info("https://api.example.com/items/7?key=hidden-value"),
-                &mut headers,
-            )
+            .start(&info("https://api.example.com/items/7?key=hidden-value"), &mut headers)
             .expect("an observer")
             .finish(&CallOutcome {
                 status_code: 404,
@@ -440,10 +382,7 @@ mod tests {
     fn the_logging_hook_writes_one_warning_record_for_a_retry() {
         let logger = recording(Level::Debug);
         let mut observer = LoggingCallHook::with_logger(logger.clone())
-            .start(
-                &info("https://api.example.com/items/7"),
-                &mut HashMap::new(),
-            )
+            .start(&info("https://api.example.com/items/7"), &mut HashMap::new())
             .expect("an observer");
 
         observer.retry(&RetryInfo {

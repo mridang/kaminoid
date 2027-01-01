@@ -73,9 +73,7 @@ class ConstUnion {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException(
-        'Cannot serialize ConstUnion: it holds no variant',
-      );
+      throw SerializationException('Cannot serialize ConstUnion: it holds no variant');
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is ConstChildA || v is ConstChildB || false)) {
@@ -93,15 +91,12 @@ class ConstUnion {
   /// Creates a [ConstUnion] from a JSON value.
   factory ConstUnion.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException(
-        'Data does not match any oneOf schemas for ConstUnion',
-      );
+      throw SerializationException('Data does not match any oneOf schemas for ConstUnion');
     }
     final disc = json['object'];
     if (disc == null) {
       throw SerializationException(
-        "Missing discriminator property 'object' in ConstUnion",
-      );
+          "Missing discriminator property 'object' in ConstUnion");
     }
     switch (disc) {
       case 'other_item':
@@ -114,8 +109,7 @@ class ConstUnion {
            callers can distinguish wire-shape failures from generic
            argument errors. */
         throw SerializationException(
-          "Unknown discriminator value '$disc' for ConstUnion",
-        );
+            "Unknown discriminator value '$disc' for ConstUnion");
     }
   }
 

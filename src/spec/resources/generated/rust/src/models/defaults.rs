@@ -49,9 +49,7 @@ impl<'de> serde::Deserialize<'de> for DefaultsModeEnum {
             "low" => Ok(DefaultsModeEnum::Low),
             "medium" => Ok(DefaultsModeEnum::Medium),
             "high" => Ok(DefaultsModeEnum::High),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum DefaultsModeEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DefaultsModeEnum"))),
         }
     }
 }
@@ -91,9 +89,7 @@ impl<'de> serde::Deserialize<'de> for DefaultsModesEnum {
             "low" => Ok(DefaultsModesEnum::Low),
             "medium" => Ok(DefaultsModesEnum::Medium),
             "high" => Ok(DefaultsModesEnum::High),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum DefaultsModesEnum"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DefaultsModesEnum"))),
         }
     }
 }
@@ -131,9 +127,7 @@ fn default_label() -> Option<String> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_greeting() -> Option<String> {
-    Some(String::from(
-        "it's \"quoted\" \\ back\tslash\nnext $USD #{x} a*/b",
-    ))
+    Some(String::from("it's \"quoted\" \\ back\tslash\nnext $USD #{x} a*/b"))
 }
 
 /// Serde default for the optional `swatch` field: when the property is
@@ -205,10 +199,7 @@ fn default_tags() -> Option<Vec<String>> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_limits() -> Option<std::collections::HashMap<String, i32>> {
-    Some(std::collections::HashMap::from([
-        (String::from("low"), 1),
-        (String::from("high"), 9),
-    ]))
+    Some(std::collections::HashMap::from([(String::from("low"), 1), (String::from("high"), 9)]))
 }
 
 /// Serde default for the optional `since` field: when the property is
@@ -217,11 +208,7 @@ fn default_limits() -> Option<std::collections::HashMap<String, i32>> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_since() -> Option<chrono::NaiveDate> {
-    Some(
-        "2024-01-02"
-            .parse::<chrono::NaiveDate>()
-            .expect("the default is a date"),
-    )
+    Some("2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date"))
 }
 
 /// Serde default for the optional `swatches` field: when the property is
@@ -239,14 +226,7 @@ fn default_swatches() -> Option<Vec<Swatch>> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_dates() -> Option<Vec<chrono::NaiveDate>> {
-    Some(vec![
-        "2024-01-02"
-            .parse::<chrono::NaiveDate>()
-            .expect("the default is a date"),
-        "2024-03-04"
-            .parse::<chrono::NaiveDate>()
-            .expect("the default is a date"),
-    ])
+    Some(vec!["2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date"), "2024-03-04".parse::<chrono::NaiveDate>().expect("the default is a date")])
 }
 
 /// Serde default for the optional `stamps` field: when the property is
@@ -255,9 +235,7 @@ fn default_dates() -> Option<Vec<chrono::NaiveDate>> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_stamps() -> Option<Vec<crate::date_time::DateTime>> {
-    Some(vec!["2024-01-02T03:04:05Z"
-        .parse::<crate::date_time::DateTime>()
-        .expect("the default is a date-time")])
+    Some(vec!["2024-01-02T03:04:05Z".parse::<crate::date_time::DateTime>().expect("the default is a date-time")])
 }
 
 /// Serde default for the optional `categories` field: when the property is
@@ -266,9 +244,7 @@ fn default_stamps() -> Option<Vec<crate::date_time::DateTime>> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_categories() -> Option<Vec<Category>> {
-    Some(vec![Category::new()
-        .with_id(1)
-        .with_name(String::from("first"))])
+    Some(vec![Category::new().with_id(1).with_name(String::from("first"))])
 }
 
 /// Serde default for the optional `modes` field: when the property is
@@ -286,10 +262,7 @@ fn default_modes() -> Option<Vec<DefaultsModesEnum>> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_amounts() -> Option<Vec<rust_decimal::Decimal>> {
-    Some(vec![
-        rust_decimal::Decimal::from_str_exact("1.5").expect("the default is an exact decimal"),
-        rust_decimal::Decimal::from_str_exact("2.25").expect("the default is an exact decimal"),
-    ])
+    Some(vec![rust_decimal::Decimal::from_str_exact("1.5").expect("the default is an exact decimal"), rust_decimal::Decimal::from_str_exact("2.25").expect("the default is an exact decimal")])
 }
 
 /// Serde default for the optional `measure` field: when the property is
@@ -298,10 +271,7 @@ fn default_amounts() -> Option<Vec<rust_decimal::Decimal>> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_measure() -> Option<DefaultsMeasure> {
-    Some(DefaultsMeasure {
-        i64: Some(7),
-        ..Default::default()
-    })
+    Some(DefaultsMeasure { i64: Some(7), ..Default::default() })
 }
 
 /// Serde default for the optional `readings` field: when the property is
@@ -310,141 +280,53 @@ fn default_measure() -> Option<DefaultsMeasure> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_readings() -> Option<Vec<ReadingLevel>> {
-    Some(vec![ReadingLevel {
-        string: Some(String::from("high")),
-        ..Default::default()
-    }])
+    Some(vec![ReadingLevel { string: Some(String::from("high")), ..Default::default() }])
 }
 
 /// Defaults is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Defaults {
-    #[serde(
-        rename = "retries",
-        default = "default_retries",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "retries", default = "default_retries", skip_serializing_if = "Option::is_none")]
     pub retries: Option<i32>,
-    #[serde(
-        rename = "mode",
-        default = "default_mode",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "mode", default = "default_mode", skip_serializing_if = "Option::is_none")]
     pub mode: Option<DefaultsModeEnum>,
     #[serde(rename = "label", default = "default_label")]
     pub label: Option<String>,
-    #[serde(
-        rename = "greeting",
-        default = "default_greeting",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "greeting", default = "default_greeting", skip_serializing_if = "Option::is_none")]
     pub greeting: Option<String>,
-    #[serde(
-        rename = "swatch",
-        default = "default_swatch",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "swatch", default = "default_swatch", skip_serializing_if = "Option::is_none")]
     pub swatch: Option<Swatch>,
-    #[serde(
-        rename = "ratio",
-        default = "default_ratio",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "ratio", default = "default_ratio", skip_serializing_if = "Option::is_none")]
     pub ratio: Option<f64>,
-    #[serde(
-        rename = "scale",
-        default = "default_scale",
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::object_serializer::finite_float::deserialize"
-    )]
+    #[serde(rename = "scale", default = "default_scale", skip_serializing_if = "Option::is_none", deserialize_with = "crate::object_serializer::finite_float::deserialize")]
     pub scale: Option<f32>,
-    #[serde(
-        rename = "weight",
-        default = "default_weight",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "weight", default = "default_weight", skip_serializing_if = "Option::is_none")]
     pub weight: Option<f64>,
-    #[serde(
-        rename = "ceiling",
-        default = "default_ceiling",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "ceiling", default = "default_ceiling", skip_serializing_if = "Option::is_none")]
     pub ceiling: Option<i64>,
-    #[serde(
-        rename = "enabled",
-        default = "default_enabled",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "enabled", default = "default_enabled", skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
-    #[serde(
-        rename = "tags",
-        default = "default_tags",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "tags", default = "default_tags", skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
-    #[serde(
-        rename = "limits",
-        default = "default_limits",
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::object_serializer::sorted_map::option"
-    )]
+    #[serde(rename = "limits", default = "default_limits", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
     pub limits: Option<std::collections::HashMap<String, i32>>,
-    #[serde(
-        rename = "since",
-        default = "default_since",
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::object_serializer::naive_date::deserialize"
-    )]
+    #[serde(rename = "since", default = "default_since", skip_serializing_if = "Option::is_none", deserialize_with = "crate::object_serializer::naive_date::deserialize")]
     pub since: Option<chrono::NaiveDate>,
-    #[serde(
-        rename = "swatches",
-        default = "default_swatches",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "swatches", default = "default_swatches", skip_serializing_if = "Option::is_none")]
     pub swatches: Option<Vec<Swatch>>,
-    #[serde(
-        rename = "dates",
-        default = "default_dates",
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::object_serializer::naive_date::deserialize"
-    )]
+    #[serde(rename = "dates", default = "default_dates", skip_serializing_if = "Option::is_none", deserialize_with = "crate::object_serializer::naive_date::deserialize")]
     pub dates: Option<Vec<chrono::NaiveDate>>,
-    #[serde(
-        rename = "stamps",
-        default = "default_stamps",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "stamps", default = "default_stamps", skip_serializing_if = "Option::is_none")]
     pub stamps: Option<Vec<crate::date_time::DateTime>>,
-    #[serde(
-        rename = "categories",
-        default = "default_categories",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "categories", default = "default_categories", skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<Category>>,
-    #[serde(
-        rename = "modes",
-        default = "default_modes",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "modes", default = "default_modes", skip_serializing_if = "Option::is_none")]
     pub modes: Option<Vec<DefaultsModesEnum>>,
-    #[serde(
-        rename = "amounts",
-        default = "default_amounts",
-        skip_serializing_if = "Option::is_none",
-        with = "crate::object_serializer::decimal_number::vec_option"
-    )]
+    #[serde(rename = "amounts", default = "default_amounts", skip_serializing_if = "Option::is_none", with = "crate::object_serializer::decimal_number::vec_option")]
     pub amounts: Option<Vec<rust_decimal::Decimal>>,
-    #[serde(
-        rename = "measure",
-        default = "default_measure",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "measure", default = "default_measure", skip_serializing_if = "Option::is_none")]
     pub measure: Option<DefaultsMeasure>,
-    #[serde(
-        rename = "readings",
-        default = "default_readings",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename = "readings", default = "default_readings", skip_serializing_if = "Option::is_none")]
     pub readings: Option<Vec<ReadingLevel>>,
 }
 
@@ -460,9 +342,7 @@ impl Defaults {
              * so the declared variant is used rather than `Default::default()`. */
             mode: Some(DefaultsModeEnum::Medium),
             label: Some(String::from("untitled")),
-            greeting: Some(String::from(
-                "it's \"quoted\" \\ back\tslash\nnext $USD #{x} a*/b",
-            )),
+            greeting: Some(String::from("it's \"quoted\" \\ back\tslash\nnext $USD #{x} a*/b")),
             /* Optional enum field with a schema default: seed it with the
              * DECLARED default variant so a default-constructed value
              * serializes the schema default (e.g. `"mode":"medium"`), matching
@@ -475,45 +355,16 @@ impl Defaults {
             ceiling: Some(9000000000),
             enabled: Some(true),
             tags: Some(vec![String::from("alpha"), String::from("beta")]),
-            limits: Some(std::collections::HashMap::from([
-                (String::from("low"), 1),
-                (String::from("high"), 9),
-            ])),
-            since: Some(
-                "2024-01-02"
-                    .parse::<chrono::NaiveDate>()
-                    .expect("the default is a date"),
-            ),
+            limits: Some(std::collections::HashMap::from([(String::from("low"), 1), (String::from("high"), 9)])),
+            since: Some("2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date")),
             swatches: Some(vec![Swatch::Red, Swatch::Blue]),
-            dates: Some(vec![
-                "2024-01-02"
-                    .parse::<chrono::NaiveDate>()
-                    .expect("the default is a date"),
-                "2024-03-04"
-                    .parse::<chrono::NaiveDate>()
-                    .expect("the default is a date"),
-            ]),
-            stamps: Some(vec!["2024-01-02T03:04:05Z"
-                .parse::<crate::date_time::DateTime>()
-                .expect("the default is a date-time")]),
-            categories: Some(vec![Category::new()
-                .with_id(1)
-                .with_name(String::from("first"))]),
+            dates: Some(vec!["2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date"), "2024-03-04".parse::<chrono::NaiveDate>().expect("the default is a date")]),
+            stamps: Some(vec!["2024-01-02T03:04:05Z".parse::<crate::date_time::DateTime>().expect("the default is a date-time")]),
+            categories: Some(vec![Category::new().with_id(1).with_name(String::from("first"))]),
             modes: Some(vec![DefaultsModesEnum::Low, DefaultsModesEnum::High]),
-            amounts: Some(vec![
-                rust_decimal::Decimal::from_str_exact("1.5")
-                    .expect("the default is an exact decimal"),
-                rust_decimal::Decimal::from_str_exact("2.25")
-                    .expect("the default is an exact decimal"),
-            ]),
-            measure: Some(DefaultsMeasure {
-                i64: Some(7),
-                ..Default::default()
-            }),
-            readings: Some(vec![ReadingLevel {
-                string: Some(String::from("high")),
-                ..Default::default()
-            }]),
+            amounts: Some(vec![rust_decimal::Decimal::from_str_exact("1.5").expect("the default is an exact decimal"), rust_decimal::Decimal::from_str_exact("2.25").expect("the default is an exact decimal")]),
+            measure: Some(DefaultsMeasure { i64: Some(7), ..Default::default() }),
+            readings: Some(vec![ReadingLevel { string: Some(String::from("high")), ..Default::default() }]),
         }
     }
 
@@ -711,9 +562,7 @@ impl std::default::Default for Defaults {
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            greeting: Some(String::from(
-                "it's \"quoted\" \\ back\tslash\nnext $USD #{x} a*/b",
-            )),
+            greeting: Some(String::from("it's \"quoted\" \\ back\tslash\nnext $USD #{x} a*/b")),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
@@ -745,18 +594,11 @@ impl std::default::Default for Defaults {
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            limits: Some(std::collections::HashMap::from([
-                (String::from("low"), 1),
-                (String::from("high"), 9),
-            ])),
+            limits: Some(std::collections::HashMap::from([(String::from("low"), 1), (String::from("high"), 9)])),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            since: Some(
-                "2024-01-02"
-                    .parse::<chrono::NaiveDate>()
-                    .expect("the default is a date"),
-            ),
+            since: Some("2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date")),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
@@ -764,26 +606,15 @@ impl std::default::Default for Defaults {
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            dates: Some(vec![
-                "2024-01-02"
-                    .parse::<chrono::NaiveDate>()
-                    .expect("the default is a date"),
-                "2024-03-04"
-                    .parse::<chrono::NaiveDate>()
-                    .expect("the default is a date"),
-            ]),
+            dates: Some(vec!["2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date"), "2024-03-04".parse::<chrono::NaiveDate>().expect("the default is a date")]),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            stamps: Some(vec!["2024-01-02T03:04:05Z"
-                .parse::<crate::date_time::DateTime>()
-                .expect("the default is a date-time")]),
+            stamps: Some(vec!["2024-01-02T03:04:05Z".parse::<crate::date_time::DateTime>().expect("the default is a date-time")]),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            categories: Some(vec![Category::new()
-                .with_id(1)
-                .with_name(String::from("first"))]),
+            categories: Some(vec![Category::new().with_id(1).with_name(String::from("first"))]),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
@@ -791,26 +622,15 @@ impl std::default::Default for Defaults {
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            amounts: Some(vec![
-                rust_decimal::Decimal::from_str_exact("1.5")
-                    .expect("the default is an exact decimal"),
-                rust_decimal::Decimal::from_str_exact("2.25")
-                    .expect("the default is an exact decimal"),
-            ]),
+            amounts: Some(vec![rust_decimal::Decimal::from_str_exact("1.5").expect("the default is an exact decimal"), rust_decimal::Decimal::from_str_exact("2.25").expect("the default is an exact decimal")]),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            measure: Some(DefaultsMeasure {
-                i64: Some(7),
-                ..Default::default()
-            }),
+            measure: Some(DefaultsMeasure { i64: Some(7), ..Default::default() }),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            readings: Some(vec![ReadingLevel {
-                string: Some(String::from("high")),
-                ..Default::default()
-            }]),
+            readings: Some(vec![ReadingLevel { string: Some(String::from("high")), ..Default::default() }]),
         }
     }
 }

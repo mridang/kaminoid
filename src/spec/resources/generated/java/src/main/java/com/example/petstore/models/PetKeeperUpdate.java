@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,13 +14,15 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** PetKeeperUpdate. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PetKeeperUpdate.Builder.class)
 public class PetKeeperUpdate {
 
-  /** The {@code phone} property. */
+  /**
+   * The {@code phone} property.
+   */
   @JsonProperty("phone")
-  @com.fasterxml.jackson.annotation.JsonInclude(
-      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<String> phone;
 
   /** Creates an instance with every property at its default. */
@@ -34,10 +35,9 @@ public class PetKeeperUpdate {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private PetKeeperUpdate(Builder builder) {
     builder.requireNullableProperties();
-    this.phone =
-        builder.phoneIsSet
-            ? com.example.petstore.PatchValue.of(builder.phone)
-            : com.example.petstore.PatchValue.absent();
+    this.phone = builder.phoneIsSet
+        ? com.example.petstore.PatchValue.of(builder.phone)
+        : com.example.petstore.PatchValue.absent();
   }
 
   /**
@@ -50,8 +50,8 @@ public class PetKeeperUpdate {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -90,7 +90,8 @@ public class PetKeeperUpdate {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.

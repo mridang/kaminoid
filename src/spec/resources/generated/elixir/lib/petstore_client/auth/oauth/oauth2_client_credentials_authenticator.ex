@@ -33,28 +33,10 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
 
   # Credential fields are masked as `***` in the Inspect representation (they stay
   # visible but never leak into logs or stack traces); see the impl below.
-  defstruct [
-    :host,
-    :client_id,
-    :client_secret,
-    :token_url,
-    :scopes,
-    :client_auth_method,
-    :token_manager,
-    :challenge_responder
-  ]
+  defstruct [:host, :client_id, :client_secret, :token_url, :scopes, :client_auth_method, :token_manager, :challenge_responder]
 
   defimpl Inspect do
-    def inspect(auth, opts),
-      do:
-        Inspect.Any.inspect(
-          %{
-            auth
-            | client_secret: mask(auth.client_secret),
-              token_manager: mask(auth.token_manager)
-          },
-          opts
-        )
+    def inspect(auth, opts), do: Inspect.Any.inspect(%{auth | client_secret: mask(auth.client_secret), token_manager: mask(auth.token_manager)}, opts)
 
     defp mask(nil), do: nil
     defp mask(_secret), do: "***"
@@ -77,9 +59,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
   @spec new(String.t(), String.t(), String.t(), String.t(), [String.t()], keyword()) :: t()
   def new(host, client_id, client_secret, token_url, scopes, opts \\ []) do
     client_id = PetstoreClient.Auth.BaseAuthenticator.required_argument(client_id, "client_id")
-
-    client_secret =
-      PetstoreClient.Auth.BaseAuthenticator.required_argument(client_secret, "client_secret")
+    client_secret = PetstoreClient.Auth.BaseAuthenticator.required_argument(client_secret, "client_secret")
 
     if client_id == "" or client_secret == "" do
       raise ArgumentError, "OAuth2 client credentials need both a client id and a client secret"
@@ -125,9 +105,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
   """
   @spec set_token_params(t(), %{optional(String.t()) => String.t()}) :: t()
   def set_token_params(%__MODULE__{} = self, params) do
-    :ok =
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_token_params(self.token_manager, params)
-
+    :ok = PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_token_params(self.token_manager, params)
     self
   end
 
@@ -138,12 +116,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
   """
   @spec set_token_listener(t(), PetstoreClient.Auth.OAuth.OAuth2Token.listener() | nil) :: t()
   def set_token_listener(%__MODULE__{} = self, listener) do
-    :ok =
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_token_listener(
-        self.token_manager,
-        listener
-      )
-
+    :ok = PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_token_listener(self.token_manager, listener)
     self
   end
 
@@ -164,12 +137,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
   """
   @spec set_revocation_url(t(), String.t() | nil) :: t()
   def set_revocation_url(%__MODULE__{} = self, revocation_url) do
-    :ok =
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_revocation_url(
-        self.token_manager,
-        revocation_url
-      )
-
+    :ok = PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_revocation_url(self.token_manager, revocation_url)
     self
   end
 
@@ -189,19 +157,9 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
   @spec revoke_token(t(), String.t() | nil, keyword()) :: :ok
   def revoke_token(%__MODULE__{} = self, revocation_url \\ nil, opts \\ []) do
     {params, extra_headers} =
-      PetstoreClient.Auth.OAuth.ClientAuthMethod.credentials(
-        self.client_auth_method,
-        self.client_id,
-        self.client_secret
-      )
+      PetstoreClient.Auth.OAuth.ClientAuthMethod.credentials(self.client_auth_method, self.client_id, self.client_secret)
 
-    PetstoreClient.Auth.OAuth.OAuth2TokenManager.revoke_token(
-      self.token_manager,
-      revocation_url,
-      params,
-      extra_headers,
-      opts
-    )
+    PetstoreClient.Auth.OAuth.OAuth2TokenManager.revoke_token(self.token_manager, revocation_url, params, extra_headers, opts)
   end
 
   @doc """
@@ -221,10 +179,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
   """
   @spec invalidate_refused_token(t(), String.t()) :: :ok
   def invalidate_refused_token(%__MODULE__{} = self, refused_token) do
-    PetstoreClient.Auth.OAuth.OAuth2TokenManager.invalidate_refused_token(
-      self.token_manager,
-      refused_token
-    )
+    PetstoreClient.Auth.OAuth.OAuth2TokenManager.invalidate_refused_token(self.token_manager, refused_token)
   end
 
   @doc """
@@ -237,12 +192,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
     if scopes == [] or MapSet.equal?(MapSet.new(scopes), MapSet.new(self.scopes)) do
       self
     else
-      %{
-        self
-        | scopes: scopes,
-          token_manager:
-            PetstoreClient.Auth.OAuth.OAuth2TokenManager.for_scopes(self.token_manager, scopes)
-      }
+      %{self | scopes: scopes, token_manager: PetstoreClient.Auth.OAuth.OAuth2TokenManager.for_scopes(self.token_manager, scopes)}
     end
   end
 
@@ -257,11 +207,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
   @impl PetstoreClient.Auth.Authenticator
   def auth_headers(%__MODULE__{} = self, context) do
     {params, extra_headers} =
-      PetstoreClient.Auth.OAuth.ClientAuthMethod.credentials(
-        self.client_auth_method,
-        self.client_id,
-        self.client_secret
-      )
+      PetstoreClient.Auth.OAuth.ClientAuthMethod.credentials(self.client_auth_method, self.client_id, self.client_secret)
 
     params = Map.put(params, "grant_type", "client_credentials")
 
@@ -272,13 +218,9 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
         params
       end
 
-    token =
-      PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
-        self.token_manager,
-        self.token_url,
-        params,
-        extra_headers, cancellation_token: Keyword.get(context, :cancellation_token))
-
+    token = PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(self.token_manager, self.token_url, params, extra_headers,
+        cancellation_token: Keyword.get(context, :cancellation_token)
+      )
     %{"Authorization" => "Bearer #{token}"}
   end
 end

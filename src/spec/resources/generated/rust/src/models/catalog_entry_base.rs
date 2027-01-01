@@ -20,8 +20,10 @@ pub struct CatalogEntryBase {
 
 impl CatalogEntryBase {
     /// Creates a new CatalogEntryBase instance with required parameters.
-    pub fn new(legacy_code: String) -> Self {
-        Self { legacy_code }
+    pub fn new(legacy_code: String, ) -> Self {
+        Self {
+            legacy_code,
+        }
     }
 
     /// Returns this value with `legacy_code` replaced, every other field kept.

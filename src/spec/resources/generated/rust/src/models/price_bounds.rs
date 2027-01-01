@@ -18,8 +18,10 @@ pub struct PriceBounds {
 
 impl PriceBounds {
     /// Creates a new PriceBounds instance with required parameters.
-    pub fn new(amount: rust_decimal::Decimal) -> Self {
-        Self { amount }
+    pub fn new(amount: rust_decimal::Decimal, ) -> Self {
+        Self {
+            amount,
+        }
     }
 
     /// Returns this value with `amount` replaced, every other field kept.

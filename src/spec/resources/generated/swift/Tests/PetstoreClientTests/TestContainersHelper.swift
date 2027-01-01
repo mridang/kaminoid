@@ -13,30 +13,28 @@ import NIOHTTP1
 import NIOPosix
 import NIOSSL
 import Testing
-
-@testable import PetstoreClient
-
 #if canImport(TestcontainersCore)
-  import TestcontainersCore
+import TestcontainersCore
 #endif
 #if canImport(FoundationNetworking)
-  import FoundationNetworking
+import FoundationNetworking
 #endif
+@testable import PetstoreClient
 
 /* A parameterised argument whose raw value may hold a character XML forbids (NUL, VT, FF). Swift
  * Testing writes an argument's description into the xunit test-case name, so the name carries an
  * ASCII label and the raw value travels in `value`. */
 struct XMLSafeArgument: Sendable, CustomStringConvertible, CustomTestStringConvertible {
-  let label: String
-  let value: String
+    let label: String
+    let value: String
 
-  init(_ label: String, _ value: String) {
-    self.label = label
-    self.value = value
-  }
+    init(_ label: String, _ value: String) {
+        self.label = label
+        self.value = value
+    }
 
-  var description: String { label }
-  var testDescription: String { label }
+    var description: String { label }
+    var testDescription: String { label }
 }
 
 /* A model named like a type of the Objective-C runtime (Category, Protocol, Method, Selector, Ivar)
@@ -64,29 +62,29 @@ nonisolated(unsafe) var http2InternalUrl: String = ""
  * /etc/ssl/certs`, and remove it again afterwards. The Apple platforms are given the CA through
  * `caCertPath`. */
 let testCaTrusted: Bool = {
-  #if os(Linux)
+    #if os(Linux)
     func body(_ path: String) -> String? {
-      let text = try? String(contentsOfFile: path, encoding: .utf8)
-      return text?.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("-----") }.joined()
+        let text = try? String(contentsOfFile: path, encoding: .utf8)
+        return text?.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("-----") }.joined()
     }
     let root = FileManager.default.currentDirectoryPath
     let directory = "/etc/ssl/certs"
     guard let ca = body(root + "/Tests/Fixtures/certs/ca.pem"),
-      let names = try? FileManager.default.contentsOfDirectory(atPath: directory)
+        let names = try? FileManager.default.contentsOfDirectory(atPath: directory)
     else { return false }
     return names.contains { $0.hasSuffix(".pem") && body(directory + "/" + $0) == ca }
-  #else
+    #else
     return true
-  #endif
+    #endif
 }()
 
 /// A builder that trusts the fixture CA, so that TLS runs the normal verification path.
 func alpnBuilder() -> TransportOptionsBuilder {
-  let builder = TransportOptionsBuilder()
-  #if !os(Linux)
+    let builder = TransportOptionsBuilder()
+    #if !os(Linux)
     builder.caCertPath(caCertPath)
-  #endif
-  return builder
+    #endif
+    return builder
 }
 
 /* Whether the Docker-based tests can run here. testcontainers-swift needs Docker and Process, which
@@ -94,92 +92,92 @@ func alpnBuilder() -> TransportOptionsBuilder {
  * suites that start containers carry `.enabled(if: containersSupported)`: where it is false they
  * are skipped, not removed, and the library target and the other tests still build and run. */
 #if canImport(TestcontainersCore)
-  let containersSupported = true
+let containersSupported = true
 #else
-  let containersSupported = false
+let containersSupported = false
 #endif
 
 #if canImport(TestcontainersCore)
-  nonisolated(unsafe) private var squidContainer: DockerContainer?
-  nonisolated(unsafe) private var chasmContainer: DockerContainer?
-  nonisolated(unsafe) private var frontContainer: DockerContainer?
-  nonisolated(unsafe) private var sharedNetwork: TestcontainersCore.Network?
+nonisolated(unsafe) private var squidContainer: DockerContainer?
+nonisolated(unsafe) private var chasmContainer: DockerContainer?
+nonisolated(unsafe) private var frontContainer: DockerContainer?
+nonisolated(unsafe) private var sharedNetwork: TestcontainersCore.Network?
 
-  /// Serialization guard so multiple parallel @Suite inits race-free.
-  /// First caller runs `_setUpContainers()`; later callers wait, then see globals already set.
-  private actor ContainerSetupGuard {
+/// Serialization guard so multiple parallel @Suite inits race-free.
+/// First caller runs `_setUpContainers()`; later callers wait, then see globals already set.
+private actor ContainerSetupGuard {
     static let shared = ContainerSetupGuard()
     /* An actor takes other calls while one waits, so the task itself is kept and shared. */
     private var setUp: _Concurrency.Task<Void, Error>?
 
     func ensureReady() async throws {
-      let started = setUp ?? _Concurrency.Task { try await _setUpContainers() }
-      setUp = started
-      try await started.value
+        let started = setUp ?? _Concurrency.Task { try await _setUpContainers() }
+        setUp = started
+        try await started.value
     }
-  }
+}
 
-  func setUpContainers() async throws {
+func setUpContainers() async throws {
     try await ContainerSetupGuard.shared.ensureReady()
-  }
+}
 
-  /// Fails the run when a dependency the generated tests import is missing from
-  /// `Package.swift`.
-  ///
-  /// `.openapi-generator/DEV-DEPENDENCIES` is generator-owned; the manifest is
-  /// not, because it carries the package's own metadata and every real client
-  /// keep-lists it. Reading both here turns a drift between them into a message
-  /// naming the file instead of an opaque build failure.
-  private func checkDevDependencies() throws {
+/// Fails the run when a dependency the generated tests import is missing from
+/// `Package.swift`.
+///
+/// `.openapi-generator/DEV-DEPENDENCIES` is generator-owned; the manifest is
+/// not, because it carries the package's own metadata and every real client
+/// keep-lists it. Reading both here turns a drift between them into a message
+/// naming the file instead of an opaque build failure.
+private func checkDevDependencies() throws {
     let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     let listing = try String(
-      contentsOf: root.appendingPathComponent(".openapi-generator/DEV-DEPENDENCIES"),
-      encoding: .utf8
+        contentsOf: root.appendingPathComponent(".openapi-generator/DEV-DEPENDENCIES"),
+        encoding: .utf8
     )
     let manifest = try String(
-      contentsOf: root.appendingPathComponent("Package.swift"),
-      encoding: .utf8
+        contentsOf: root.appendingPathComponent("Package.swift"),
+        encoding: .utf8
     )
     for line in listing.split(separator: "\n") {
-      let entry = line.trimmingCharacters(in: .whitespaces)
-      if entry.isEmpty || entry.hasPrefix("#") {
-        continue
-      }
-      guard let name = entry.split(separator: " ").first.map(String.init) else {
-        continue
-      }
-      if !manifest.contains(name) {
-        fatalError(
-          "\(name) is required by the generated tests but is not declared in "
-            + "Package.swift; every entry in .openapi-generator/DEV-DEPENDENCIES "
-            + "must be declared there"
-        )
-      }
+        let entry = line.trimmingCharacters(in: .whitespaces)
+        if entry.isEmpty || entry.hasPrefix("#") {
+            continue
+        }
+        guard let name = entry.split(separator: " ").first.map(String.init) else {
+            continue
+        }
+        if !manifest.contains(name) {
+            fatalError(
+                "\(name) is required by the generated tests but is not declared in "
+                    + "Package.swift; every entry in .openapi-generator/DEV-DEPENDENCIES "
+                    + "must be declared there"
+            )
+        }
     }
-  }
+}
 
-  private func _setUpContainers() async throws {
+private func _setUpContainers() async throws {
     try checkDevDependencies()
 
     let fixturesPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-      .appendingPathComponent("Tests/Fixtures")
+        .appendingPathComponent("Tests/Fixtures")
 
     /* CHASM_HTTP_URL and PROXY_URL point at instances that are already running. */
     let environment = ProcessInfo.processInfo.environment
     if let sharedChasm = environment["CHASM_HTTP_URL"], let sharedProxy = environment["PROXY_URL"] {
-      caCertPath = fixturesPath.appendingPathComponent("certs/ca.pem").path
-      proxyUrl = sharedProxy
-      proxyAuthHostPort = environment["PROXY_AUTH_HOST_PORT"] ?? ""
-      chasmUrl = sharedChasm
-      chasmHttpUrl = sharedChasm
-      chasmHttpsUrl = environment["CHASM_HTTPS_URL"] ?? ""
-      chasmInternalHttpUrl = environment["CHASM_INTERNAL_HTTP_URL"] ?? ""
-      chasmInternalHttpsUrl = environment["CHASM_INTERNAL_HTTPS_URL"] ?? ""
-      http2Url = environment["HTTP2_URL"] ?? ""
-      http1TlsUrl = environment["HTTP1_TLS_URL"] ?? ""
-      http2PlainUrl = environment["HTTP2_PLAIN_URL"] ?? ""
-      http2InternalUrl = environment["HTTP2_INTERNAL_URL"] ?? ""
-      return
+        caCertPath = fixturesPath.appendingPathComponent("certs/ca.pem").path
+        proxyUrl = sharedProxy
+        proxyAuthHostPort = environment["PROXY_AUTH_HOST_PORT"] ?? ""
+        chasmUrl = sharedChasm
+        chasmHttpUrl = sharedChasm
+        chasmHttpsUrl = environment["CHASM_HTTPS_URL"] ?? ""
+        chasmInternalHttpUrl = environment["CHASM_INTERNAL_HTTP_URL"] ?? ""
+        chasmInternalHttpsUrl = environment["CHASM_INTERNAL_HTTPS_URL"] ?? ""
+        http2Url = environment["HTTP2_URL"] ?? ""
+        http1TlsUrl = environment["HTTP1_TLS_URL"] ?? ""
+        http2PlainUrl = environment["HTTP2_PLAIN_URL"] ?? ""
+        http2InternalUrl = environment["HTTP2_INTERNAL_URL"] ?? ""
+        return
     }
 
     let network = TestcontainersCore.Network()
@@ -191,27 +189,27 @@ func alpnBuilder() -> TransportOptionsBuilder {
     let squidConfPath = fixturesPath.appendingPathComponent("proxy/squid.conf")
 
     let squid = DockerContainer("ubuntu/squid:6.10-24.10_beta")
-      .withExposedPorts([3128, 3129])
-      .withCopyIntoContainer(
-        .path(squidConfPath),
-        "/etc/squid/squid.conf"
-      )
-      /* ubuntu/squid declares VOLUME /var/log/squid and /var/spool/squid, so
-       * every proxy container would otherwise leave two anonymous volumes
-       * behind. tmpfs mounts satisfy the VOLUME declarations without any
-       * volume being created. mode=1777 is required: a tmpfs inherits the
-       * mode of the directory it covers (0755 here) but is owned by root,
-       * and squid drops to the unprivileged `proxy` user before opening
-       * /var/log/squid/access.log. */
-    .withTmpfsMount("/var/log/squid", size: "rw,mode=1777")
-      .withTmpfsMount("/var/spool/squid", size: "rw,mode=1777")
-      .withNetwork(network)
-      /* Squid answers a plain GET / with a 400 on both ports as soon as it serves. */
-    .waitingFor(
-      CompositeWaitStrategy([
-        HttpWaitStrategy(port: 3128).forStatusCode(400),
-        HttpWaitStrategy(port: 3129).forStatusCode(400),
-      ]))
+        .withExposedPorts([3128, 3129])
+        .withCopyIntoContainer(
+            .path(squidConfPath),
+            "/etc/squid/squid.conf"
+        )
+        /* ubuntu/squid declares VOLUME /var/log/squid and /var/spool/squid, so
+         * every proxy container would otherwise leave two anonymous volumes
+         * behind. tmpfs mounts satisfy the VOLUME declarations without any
+         * volume being created. mode=1777 is required: a tmpfs inherits the
+         * mode of the directory it covers (0755 here) but is owned by root,
+         * and squid drops to the unprivileged `proxy` user before opening
+         * /var/log/squid/access.log. */
+        .withTmpfsMount("/var/log/squid", size: "rw,mode=1777")
+        .withTmpfsMount("/var/spool/squid", size: "rw,mode=1777")
+        .withNetwork(network)
+        /* Squid answers a plain GET / with a 400 on both ports as soon as it serves. */
+        .waitingFor(
+            CompositeWaitStrategy([
+                HttpWaitStrategy(port: 3128).forStatusCode(400),
+                HttpWaitStrategy(port: 3129).forStatusCode(400),
+            ]))
 
     try await squid.start()
     squidContainer = squid
@@ -227,28 +225,28 @@ func alpnBuilder() -> TransportOptionsBuilder {
     let chasmKeyPath = fixturesPath.appendingPathComponent("certs/server-key.pem")
 
     let chasm = DockerContainer("mridang/chasm:1.3.0")
-      .withExposedPorts([4010, 8443])
-      .withCopyIntoContainer(
-        .path(specPath),
-        "/tmp/openapi.yaml"
-      )
-      .withCopyIntoContainer(
-        .path(chasmCertPath),
-        "/certs/cert.pem"
-      )
-      .withCopyIntoContainer(
-        .path(chasmKeyPath),
-        "/certs/key.pem"
-      )
-      .withCommand([
-        "mock", "/tmp/openapi.yaml", "--host", "0.0.0.0",
-        "--tls-cert", "/certs/cert.pem",
-        "--tls-key", "/certs/key.pem",
-        "--tls-port", "8443",
-      ])
-      .withNetwork(network)
-      .withNetworkAliases(["chasm"])
-      .waitingFor(LogMessageWaitStrategy("Listening on"))
+        .withExposedPorts([4010, 8443])
+        .withCopyIntoContainer(
+            .path(specPath),
+            "/tmp/openapi.yaml"
+        )
+        .withCopyIntoContainer(
+            .path(chasmCertPath),
+            "/certs/cert.pem"
+        )
+        .withCopyIntoContainer(
+            .path(chasmKeyPath),
+            "/certs/key.pem"
+        )
+        .withCommand([
+            "mock", "/tmp/openapi.yaml", "--host", "0.0.0.0",
+            "--tls-cert", "/certs/cert.pem",
+            "--tls-key", "/certs/key.pem",
+            "--tls-port", "8443"
+        ])
+        .withNetwork(network)
+        .withNetworkAliases(["chasm"])
+        .waitingFor(LogMessageWaitStrategy("Listening on"))
 
     try await chasm.start()
     chasmContainer = chasm
@@ -264,17 +262,17 @@ func alpnBuilder() -> TransportOptionsBuilder {
 
     /* The HTTP/2 front, which reaches Chasm by its alias. */
     let front = DockerContainer("nginx:1.29-alpine")
-      .withExposedPorts([8443, 8444, 8080])
-      .withCopyIntoContainer(
-        .path(fixturesPath.appendingPathComponent("http2/nginx.conf")),
-        "/etc/nginx/conf.d/default.conf"
-      )
-      .withCopyIntoContainer(.path(chasmCertPath), "/certs/cert.pem")
-      .withCopyIntoContainer(.path(chasmKeyPath), "/certs/key.pem")
-      .withNetwork(network)
-      .withNetworkAliases(["h2front"])
-      /* The plain port answers as soon as nginx serves all three. */
-    .waitingFor(HttpWaitStrategy(port: 8080, path: "/test/echo"))
+        .withExposedPorts([8443, 8444, 8080])
+        .withCopyIntoContainer(
+            .path(fixturesPath.appendingPathComponent("http2/nginx.conf")),
+            "/etc/nginx/conf.d/default.conf"
+        )
+        .withCopyIntoContainer(.path(chasmCertPath), "/certs/cert.pem")
+        .withCopyIntoContainer(.path(chasmKeyPath), "/certs/key.pem")
+        .withNetwork(network)
+        .withNetworkAliases(["h2front"])
+        /* The plain port answers as soon as nginx serves all three. */
+        .waitingFor(HttpWaitStrategy(port: 8080, path: "/test/echo"))
 
     try await front.start()
     frontContainer = front
@@ -284,27 +282,27 @@ func alpnBuilder() -> TransportOptionsBuilder {
     http1TlsUrl = "https://\(frontHost):\(try await front.exposedPort(8444))"
     http2PlainUrl = "http://\(frontHost):\(try await front.exposedPort(8080))"
     http2InternalUrl = "https://h2front:8443"
-  }
+}
 
-  func tearDownContainers() async throws {
+func tearDownContainers() async throws {
     if let front = frontContainer {
-      try await front.stop()
+        try await front.stop()
     }
     if let chasm = chasmContainer {
-      try await chasm.stop()
+        try await chasm.stop()
     }
     if let squid = squidContainer {
-      try await squid.stop()
+        try await squid.stop()
     }
     if let network = sharedNetwork {
-      try await network.remove()
+        try await network.remove()
     }
-  }
+}
 #else
-  /* No Docker on this platform: the suites that need it are disabled by `containersSupported`. */
-  private func _setUpContainers() async throws {}
+/* No Docker on this platform: the suites that need it are disabled by `containersSupported`. */
+private func _setUpContainers() async throws {}
 
-  func tearDownContainers() async throws {}
+func tearDownContainers() async throws {}
 #endif
 
 /// A loopback HTTPS server: it serves TLS with the fixture certificate and key
@@ -312,114 +310,110 @@ func alpnBuilder() -> TransportOptionsBuilder {
 /// answers each request with the status and headers `answer` returns for its
 /// method and target, and an empty body. It counts the requests it answered.
 final class TLSLoopbackServer: @unchecked Sendable {
-  private let group: MultiThreadedEventLoopGroup
-  private let channel: Channel
-  private let counter: TLSRequestCounter
+    private let group: MultiThreadedEventLoopGroup
+    private let channel: Channel
+    private let counter: TLSRequestCounter
 
-  /// `https://127.0.0.1:<port>`.
-  let origin: String
+    /// `https://127.0.0.1:<port>`.
+    let origin: String
 
-  /// How many requests the server answered.
-  var hits: Int { counter.value }
+    /// How many requests the server answered.
+    var hits: Int { counter.value }
 
-  private init(group: MultiThreadedEventLoopGroup, channel: Channel, counter: TLSRequestCounter) {
-    self.group = group
-    self.channel = channel
-    self.counter = counter
-    self.origin = "https://127.0.0.1:\(channel.localAddress?.port ?? 0)"
-  }
-
-  /// Starts a server on a free port of 127.0.0.1.
-  static func start(
-    answer: @escaping @Sendable (_ method: String, _ target: String) -> (Int, [String: String])
-  ) async throws -> TLSLoopbackServer {
-    let certs = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-      .appendingPathComponent("Tests/Fixtures/certs")
-    let chain = try NIOSSLCertificate.fromPEMFile(certs.appendingPathComponent("server.pem").path)
-    let key = try NIOSSLPrivateKey(
-      file: certs.appendingPathComponent("server-key.pem").path, format: .pem)
-    let context = try NIOSSLContext(
-      configuration: TLSConfiguration.makeServerConfiguration(
-        certificateChain: chain.map { .certificate($0) }, privateKey: .privateKey(key)))
-    let counter = TLSRequestCounter()
-    let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
-    let bootstrap = ServerBootstrap(group: group)
-      .serverChannelOption(ChannelOptions.socketOption(.so_reuseaddr), value: 1)
-      .childChannelInitializer { channel in
-        channel.pipeline.addHandler(NIOSSLServerHandler(context: context)).flatMap {
-          channel.pipeline.configureHTTPServerPipeline()
-        }.flatMap {
-          channel.pipeline.addHandler(TLSLoopbackHandler(counter: counter, answer: answer))
-        }
-      }
-    do {
-      let channel = try await bootstrap.bind(host: "127.0.0.1", port: 0).get()
-      return TLSLoopbackServer(group: group, channel: channel, counter: counter)
-    } catch {
-      group.shutdownGracefully { _ in }
-      throw error
+    private init(group: MultiThreadedEventLoopGroup, channel: Channel, counter: TLSRequestCounter) {
+        self.group = group
+        self.channel = channel
+        self.counter = counter
+        self.origin = "https://127.0.0.1:\(channel.localAddress?.port ?? 0)"
     }
-  }
 
-  /// Closes the listening socket and stops the event loop.
-  func stop() {
-    channel.close(promise: nil)
-    group.shutdownGracefully { _ in }
-  }
+    /// Starts a server on a free port of 127.0.0.1.
+    static func start(
+        answer: @escaping @Sendable (_ method: String, _ target: String) -> (Int, [String: String])
+    ) async throws -> TLSLoopbackServer {
+        let certs = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Tests/Fixtures/certs")
+        let chain = try NIOSSLCertificate.fromPEMFile(certs.appendingPathComponent("server.pem").path)
+        let key = try NIOSSLPrivateKey(file: certs.appendingPathComponent("server-key.pem").path, format: .pem)
+        let context = try NIOSSLContext(
+            configuration: TLSConfiguration.makeServerConfiguration(
+                certificateChain: chain.map { .certificate($0) }, privateKey: .privateKey(key)))
+        let counter = TLSRequestCounter()
+        let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+        let bootstrap = ServerBootstrap(group: group)
+            .serverChannelOption(ChannelOptions.socketOption(.so_reuseaddr), value: 1)
+            .childChannelInitializer { channel in
+                channel.pipeline.addHandler(NIOSSLServerHandler(context: context)).flatMap {
+                    channel.pipeline.configureHTTPServerPipeline()
+                }.flatMap {
+                    channel.pipeline.addHandler(TLSLoopbackHandler(counter: counter, answer: answer))
+                }
+            }
+        do {
+            let channel = try await bootstrap.bind(host: "127.0.0.1", port: 0).get()
+            return TLSLoopbackServer(group: group, channel: channel, counter: counter)
+        } catch {
+            group.shutdownGracefully { _ in }
+            throw error
+        }
+    }
+
+    /// Closes the listening socket and stops the event loop.
+    func stop() {
+        channel.close(promise: nil)
+        group.shutdownGracefully { _ in }
+    }
 }
 
 private final class TLSRequestCounter: @unchecked Sendable {
-  private let lock = NSLock()
-  private var count = 0
+    private let lock = NSLock()
+    private var count = 0
 
-  var value: Int {
-    lock.lock()
-    defer { lock.unlock() }
-    return count
-  }
+    var value: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
 
-  func increment() {
-    lock.lock()
-    defer { lock.unlock() }
-    count += 1
-  }
+    func increment() {
+        lock.lock()
+        defer { lock.unlock() }
+        count += 1
+    }
 }
 
 /// Answers each complete request (its body read and dropped) with the status
 /// and headers of the server's `answer` and an empty body.
 private final class TLSLoopbackHandler: ChannelInboundHandler, RemovableChannelHandler {
-  typealias InboundIn = HTTPServerRequestPart
-  typealias OutboundOut = HTTPServerResponsePart
+    typealias InboundIn = HTTPServerRequestPart
+    typealias OutboundOut = HTTPServerResponsePart
 
-  private let counter: TLSRequestCounter
-  private let answer: @Sendable (String, String) -> (Int, [String: String])
-  private var head: HTTPRequestHead?
+    private let counter: TLSRequestCounter
+    private let answer: @Sendable (String, String) -> (Int, [String: String])
+    private var head: HTTPRequestHead?
 
-  init(
-    counter: TLSRequestCounter,
-    answer: @escaping @Sendable (String, String) -> (Int, [String: String])
-  ) {
-    self.counter = counter
-    self.answer = answer
-  }
-
-  func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-    switch unwrapInboundIn(data) {
-    case .head(let request):
-      head = request
-    case .body:
-      break
-    case .end:
-      guard let request = head else { return }
-      head = nil
-      counter.increment()
-      let (status, fields) = answer(request.method.rawValue, request.uri)
-      var headers = HTTPHeaders(fields.map { ($0.key, $0.value) })
-      headers.replaceOrAdd(name: "Content-Length", value: "0")
-      let response = HTTPResponseHead(
-        version: request.version, status: HTTPResponseStatus(statusCode: status), headers: headers)
-      context.write(wrapOutboundOut(.head(response)), promise: nil)
-      context.writeAndFlush(wrapOutboundOut(.end(nil)), promise: nil)
+    init(counter: TLSRequestCounter, answer: @escaping @Sendable (String, String) -> (Int, [String: String])) {
+        self.counter = counter
+        self.answer = answer
     }
-  }
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        switch unwrapInboundIn(data) {
+        case .head(let request):
+            head = request
+        case .body:
+            break
+        case .end:
+            guard let request = head else { return }
+            head = nil
+            counter.increment()
+            let (status, fields) = answer(request.method.rawValue, request.uri)
+            var headers = HTTPHeaders(fields.map { ($0.key, $0.value) })
+            headers.replaceOrAdd(name: "Content-Length", value: "0")
+            let response = HTTPResponseHead(
+                version: request.version, status: HTTPResponseStatus(statusCode: status), headers: headers)
+            context.write(wrapOutboundOut(.head(response)), promise: nil)
+            context.writeAndFlush(wrapOutboundOut(.end(nil)), promise: nil)
+        }
+    }
 }

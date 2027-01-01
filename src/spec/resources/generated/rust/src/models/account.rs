@@ -39,7 +39,7 @@ impl std::fmt::Debug for Account {
 
 impl Account {
     /// Creates a new Account instance with required parameters.
-    pub fn new(username: String) -> Self {
+    pub fn new(username: String, ) -> Self {
         Self {
             username,
             id: None,

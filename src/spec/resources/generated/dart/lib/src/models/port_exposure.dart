@@ -17,27 +17,18 @@ class PortExposure {
 
   final Object? marker;
 
-  const PortExposure({this.exposedPorts, this.marker});
+  const PortExposure({
+    this.exposedPorts,
+    this.marker,
+  });
 
   /// Creates a [PortExposure] from a JSON map.
   factory PortExposure.fromJson(Map<String, dynamic> json) {
     try {
-      return PortExposure(
-        exposedPorts: decodeAt(
-          'exposedPorts',
-          () => json['exposedPorts'] != null
-              ? deserializeMap(
-                  json['exposedPorts'] as Map<String, dynamic>,
-                  (Object? e) => deserializeMap(e, (Object? e) => e as Object),
-                )
-              : null,
-        ),
-        marker: decodeAt(
-          'marker',
-          () =>
-              (json['marker'] as Map<String, dynamic>?)?.cast<String, Object>(),
-        ),
-      );
+    return PortExposure(
+      exposedPorts: decodeAt('exposedPorts', () => json['exposedPorts'] != null ? deserializeMap(json['exposedPorts'] as Map<String, dynamic>, (Object? e) => deserializeMap(e, (Object? e) => e as Object)) : null),
+      marker: decodeAt('marker', () => (json['marker'] as Map<String, dynamic>?)?.cast<String, Object>()),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PortExposure', e);
     }
@@ -65,10 +56,7 @@ class PortExposure {
     Object? marker = copyUnset,
   }) {
     return PortExposure(
-      exposedPorts: copyField<Map<String, Map<String, Object>>>(
-        exposedPorts,
-        this.exposedPorts,
-      ),
+      exposedPorts: copyField<Map<String, Map<String, Object>>>(exposedPorts, this.exposedPorts),
       marker: copyField<Object>(marker, this.marker),
     );
   }
@@ -81,10 +69,7 @@ class PortExposure {
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is PortExposure &&
-        const DeepCollectionEquality().equals(
-          exposedPorts,
-          other.exposedPorts,
-        ) &&
+        const DeepCollectionEquality().equals(exposedPorts, other.exposedPorts) &&
         const DeepCollectionEquality().equals(marker, other.marker);
   }
 
@@ -94,16 +79,12 @@ class PortExposure {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([
-    const DeepCollectionEquality().hash(exposedPorts),
-    const DeepCollectionEquality().hash(marker),
-  ]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(exposedPorts), const DeepCollectionEquality().hash(marker)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'PortExposure(exposedPorts: $exposedPorts, marker: $marker)';
+  String toString() => 'PortExposure(exposedPorts: $exposedPorts, marker: $marker)';
 }

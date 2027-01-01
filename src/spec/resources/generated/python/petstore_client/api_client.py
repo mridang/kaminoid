@@ -12,7 +12,6 @@ from typing import Any, Dict, Optional, Protocol, runtime_checkable
 from petstore_client.api_http_response import ApiHttpResponse
 from petstore_client.api_stream_response import ApiStreamResponse
 
-
 @runtime_checkable
 class ApiClient(Protocol):
     """Interface for API HTTP transport.
@@ -62,7 +61,6 @@ class ApiClient(Protocol):
         :return: ApiHttpResponse containing status code, body, and headers
         """
         ...
-
 
 @runtime_checkable
 class StreamingApiClient(Protocol):

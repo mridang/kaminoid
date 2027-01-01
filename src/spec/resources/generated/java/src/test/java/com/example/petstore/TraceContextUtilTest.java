@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -39,8 +38,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 
 /**
- * Unit tests for TraceContextUtil. The tests replace the global OpenTelemetry instance, so the
- * class runs isolated from every other test class.
+ * Unit tests for TraceContextUtil. The tests replace the global OpenTelemetry
+ * instance, so the class runs isolated from every other test class.
  */
 @Isolated
 class TraceContextUtilTest {
@@ -167,8 +166,7 @@ class TraceContextUtilTest {
 
   @Test
   @Tag("misc002")
-  @DisplayName(
-      "a trace propagator the caller registers injects trace context and keeps existing headers")
+  @DisplayName("a trace propagator the caller registers injects trace context and keeps existing headers")
   void tracePropagatorTheCallerRegistersInjectsTraceContextAndKeepsExistingHeaders() {
     GlobalOpenTelemetry.resetForTest();
     TextMapPropagator registered =
@@ -207,14 +205,16 @@ class TraceContextUtilTest {
   }
 
   /**
-   * Registers an OpenTelemetry SDK with the W3C trace-context propagator and an in-memory exporter
-   * as the global instance, runs the body, then resets it.
+   * Registers an OpenTelemetry SDK with the W3C trace-context propagator and an
+   * in-memory exporter as the global instance, runs the body, then resets it.
    */
   private static void withTracing(java.util.function.Consumer<InMemorySpanExporter> body) {
     GlobalOpenTelemetry.resetForTest();
     InMemorySpanExporter exporter = InMemorySpanExporter.create();
     SdkTracerProvider tracerProvider =
-        SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(exporter)).build();
+        SdkTracerProvider.builder()
+            .addSpanProcessor(SimpleSpanProcessor.create(exporter))
+            .build();
     OpenTelemetrySdk.builder()
         .setTracerProvider(tracerProvider)
         .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
@@ -228,8 +228,8 @@ class TraceContextUtilTest {
   }
 
   /**
-   * Starts a span under the given parent, injects the trace context while it is current, ends it,
-   * and returns the injected headers.
+   * Starts a span under the given parent, injects the trace context while it is
+   * current, ends it, and returns the injected headers.
    */
   private static Map<String, String> injectUnder(Context parent) {
     Span span =
@@ -286,10 +286,7 @@ class TraceContextUtilTest {
                   remoteParent(
                       TraceFlags.getSampled(),
                       TraceState.builder().put("vendor", "value").build()));
-          assertTrue(
-              headers
-                  .getOrDefault("traceparent", "")
-                  .startsWith("00-0af7651916cd43dd8448eb211c80319c-"));
+          assertTrue(headers.getOrDefault("traceparent", "").startsWith("00-0af7651916cd43dd8448eb211c80319c-"));
           assertEquals("vendor=value", headers.get("tracestate"));
         });
   }

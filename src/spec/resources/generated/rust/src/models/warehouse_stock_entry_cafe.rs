@@ -19,7 +19,9 @@ pub struct WarehouseStockEntryCafe {
 impl WarehouseStockEntryCafe {
     /// Creates a new WarehouseStockEntryCafe instance with required parameters.
     pub fn new() -> Self {
-        Self { label: None }
+        Self {
+            label: None,
+        }
     }
 
     /// Returns this value with `label` replaced, every other field kept.

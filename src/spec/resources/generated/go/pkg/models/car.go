@@ -18,8 +18,8 @@ import (
 // Car is a model class generated from the OpenAPI schema.
 type Car struct {
 	VehicleType string `json:"vehicleType"`
-	Plate       string `json:"plate"`
-	DoorCount   int32  `json:"doorCount"`
+	Plate string `json:"plate"`
+	DoorCount int32 `json:"doorCount"`
 }
 
 // Equal reports whether this Car is value-equal to other.
@@ -63,8 +63,8 @@ func (o Car) WithDoorCount(value int32) Car {
 func NewCar(plate string, doorCount int32) *Car {
 	var defaultVehicleType string = "car"
 	return &Car{
-		Plate:       plate,
-		DoorCount:   doorCount,
+		Plate: plate,
+		DoorCount: doorCount,
 		VehicleType: defaultVehicleType,
 	}
 }

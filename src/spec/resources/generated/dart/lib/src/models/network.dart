@@ -13,12 +13,16 @@ import '../object_serializer.dart';
 class Network {
   final String? name;
 
-  const Network({this.name});
+  const Network({
+    this.name,
+  });
 
   /// Creates a [Network] from a JSON map.
   factory Network.fromJson(Map<String, dynamic> json) {
     try {
-      return Network(name: decodeAt('name', () => json['name'] as String?));
+    return Network(
+      name: decodeAt('name', () => json['name'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Network', e);
     }
@@ -38,8 +42,12 @@ class Network {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Network copyWith({Object? name = copyUnset}) {
-    return Network(name: copyField<String>(name, this.name));
+  Network copyWith({
+    Object? name = copyUnset,
+  }) {
+    return Network(
+      name: copyField<String>(name, this.name),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -49,7 +57,8 @@ class Network {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Network && name == other.name;
+    return other is Network &&
+        name == other.name;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

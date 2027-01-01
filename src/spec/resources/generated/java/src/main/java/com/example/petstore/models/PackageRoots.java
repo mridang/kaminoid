@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,9 +14,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
 import javax.annotation.Nullable;
 
-/**
- * Read the name through {{@literal @}link java} and {{@literal @}code system}, as the prose says.
- */
+/** Read the name through {{@literal @}link java} and {{@literal @}code system}, as the prose says. */
+
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PackageRoots.Builder.class)
 public class PackageRoots {
 
@@ -123,20 +121,28 @@ public class PackageRoots {
     }
   }
 
-  /** The {@code javaValue} property. */
+  /**
+   * The {@code javaValue} property.
+   */
   @JsonProperty("java")
   public final String javaValue;
 
-  /** The {@code system} property. */
+  /**
+   * The {@code system} property.
+   */
   @JsonProperty("system")
   public final String system;
 
-  /** The {@code kind} property. */
+  /**
+   * The {@code kind} property.
+   */
   @JsonProperty("kind")
   @Nullable
   public final KindEnum kind;
 
-  /** The {@code uiControl} property. */
+  /**
+   * The {@code uiControl} property.
+   */
   @JsonProperty("ui:control")
   @Nullable
   public final UiControlEnum uiControl;
@@ -156,10 +162,14 @@ public class PackageRoots {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private PackageRoots(Builder builder) {
     builder.requireNullableProperties();
-    this.javaValue = java.util.Objects.requireNonNull(builder.javaValue, "javaValue is required");
-    this.system = java.util.Objects.requireNonNull(builder.system, "system is required");
-    this.kind = builder.kind;
-    this.uiControl = builder.uiControl;
+    this.javaValue =
+        java.util.Objects.requireNonNull(builder.javaValue, "javaValue is required");
+    this.system =
+        java.util.Objects.requireNonNull(builder.system, "system is required");
+    this.kind =
+        builder.kind;
+    this.uiControl =
+        builder.uiControl;
   }
 
   /**
@@ -172,8 +182,8 @@ public class PackageRoots {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
-   * instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is
+   * {@code instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -209,8 +219,7 @@ public class PackageRoots {
      * @return this builder
      */
     @JsonProperty("java")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder javaValue(String javaValue) {
       this.javaValue = javaValue;
       return this;
@@ -223,8 +232,7 @@ public class PackageRoots {
      * @return this builder
      */
     @JsonProperty("system")
-    @com.fasterxml.jackson.annotation.JsonSetter(
-        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder system(String system) {
       this.system = system;
       return this;
@@ -255,7 +263,8 @@ public class PackageRoots {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {}
+    void requireNullableProperties() {
+    }
 
     /**
      * Builds the instance.
@@ -282,10 +291,7 @@ public class PackageRoots {
     if (!(o instanceof PackageRoots other)) {
       return false;
     }
-    return java.util.Objects.equals(this.javaValue, other.javaValue)
-        && java.util.Objects.equals(this.system, other.system)
-        && java.util.Objects.equals(this.kind, other.kind)
-        && java.util.Objects.equals(this.uiControl, other.uiControl);
+    return java.util.Objects.equals(this.javaValue, other.javaValue) && java.util.Objects.equals(this.system, other.system) && java.util.Objects.equals(this.kind, other.kind) && java.util.Objects.equals(this.uiControl, other.uiControl);
   }
 
   @Override

@@ -19,7 +19,9 @@ pub struct Platform {
 impl Platform {
     /// Creates a new Platform instance with required parameters.
     pub fn new() -> Self {
-        Self { name: None }
+        Self {
+            name: None,
+        }
     }
 
     /// Returns this value with `name` replaced, every other field kept.

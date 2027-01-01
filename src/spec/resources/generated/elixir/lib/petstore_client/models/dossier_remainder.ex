@@ -102,4 +102,5 @@ defmodule PetstoreClient.Models.DossierRemainder do
       seal: "ByteArray"
     }
   end
+
 end

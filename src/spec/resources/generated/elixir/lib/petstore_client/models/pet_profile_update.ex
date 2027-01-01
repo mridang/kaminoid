@@ -20,13 +20,13 @@ defmodule PetstoreClient.Models.PetProfileUpdate do
     @moduledoc "Allowed values of PetProfileUpdate.temperament"
 
     @typedoc "One of the allowed enum atoms for PetProfileUpdate.temperament."
-    @type t :: :calm | :playful
+    @type t :: :"calm" | :"playful"
 
     @doc "Represents the value \"calm\"."
-    def calm, do: :calm
+    def calm, do: :"calm"
 
     @doc "Represents the value \"playful\"."
-    def playful, do: :playful
+    def playful, do: :"playful"
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -36,8 +36,8 @@ defmodule PetstoreClient.Models.PetProfileUpdate do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:calm), do: "calm"
-    def value(:playful), do: "playful"
+    def value(:"calm"), do: "calm"
+    def value(:"playful"), do: "playful"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -45,8 +45,8 @@ defmodule PetstoreClient.Models.PetProfileUpdate do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("calm"), do: :calm
-    def from_value("playful"), do: :playful
+    def from_value("calm"), do: :"calm"
+    def from_value("playful"), do: :"playful"
     def from_value(value), do: {:error, value}
   end
 
@@ -63,35 +63,35 @@ defmodule PetstoreClient.Models.PetProfileUpdate do
           walk_time: Duration.t() | nil | PetstoreClient.PatchValue.absent(),
           paw_print: binary() | nil | PetstoreClient.PatchValue.absent(),
           motto: String.t() | nil | PetstoreClient.PatchValue.absent(),
-          keeper:
-            PetstoreClient.Models.PetKeeperUpdate.t() | nil | PetstoreClient.PatchValue.absent(),
+          keeper: PetstoreClient.Models.PetKeeperUpdate.t() | nil | PetstoreClient.PatchValue.absent(),
           listed: boolean() | nil,
-          treat:
-            PetstoreClient.Models.PetTreatUpdate.t() | nil | PetstoreClient.PatchValue.absent(),
+          treat: PetstoreClient.Models.PetTreatUpdate.t() | nil | PetstoreClient.PatchValue.absent(),
           notes: map() | nil | PetstoreClient.PatchValue.absent(),
           kennel: PetstoreClient.Models.PetKennelUpdate.t() | nil
         }
 
   # format: password fields stay out of inspect/1 and log lines.
-  @derive {Inspect, except: [:access_code]}
+  @derive {Inspect, except: [:access_code, ]}
 
-  defstruct nickname: PetstoreClient.PatchValue.absent(),
-            weight: PetstoreClient.PatchValue.absent(),
-            birthday: PetstoreClient.PatchValue.absent(),
-            checked_at: PetstoreClient.PatchValue.absent(),
-            temperament: PetstoreClient.PatchValue.absent(),
-            aliases: PetstoreClient.PatchValue.absent(),
-            access_code: PetstoreClient.PatchValue.absent(),
-            tracker_id: PetstoreClient.PatchValue.absent(),
-            insured_for: PetstoreClient.PatchValue.absent(),
-            walk_time: PetstoreClient.PatchValue.absent(),
-            paw_print: PetstoreClient.PatchValue.absent(),
-            motto: PetstoreClient.PatchValue.absent(),
-            keeper: PetstoreClient.PatchValue.absent(),
-            listed: nil,
-            treat: PetstoreClient.PatchValue.absent(),
-            notes: PetstoreClient.PatchValue.absent(),
-            kennel: nil
+  defstruct [
+    nickname: PetstoreClient.PatchValue.absent(),
+    weight: PetstoreClient.PatchValue.absent(),
+    birthday: PetstoreClient.PatchValue.absent(),
+    checked_at: PetstoreClient.PatchValue.absent(),
+    temperament: PetstoreClient.PatchValue.absent(),
+    aliases: PetstoreClient.PatchValue.absent(),
+    access_code: PetstoreClient.PatchValue.absent(),
+    tracker_id: PetstoreClient.PatchValue.absent(),
+    insured_for: PetstoreClient.PatchValue.absent(),
+    walk_time: PetstoreClient.PatchValue.absent(),
+    paw_print: PetstoreClient.PatchValue.absent(),
+    motto: PetstoreClient.PatchValue.absent(),
+    keeper: PetstoreClient.PatchValue.absent(),
+    listed: nil,
+    treat: PetstoreClient.PatchValue.absent(),
+    notes: PetstoreClient.PatchValue.absent(),
+    kennel: nil
+  ]
 
   @doc "Attribute mapping from Elixir field name to JSON key."
   @spec attribute_map() :: %{atom() => String.t()}
@@ -228,4 +228,5 @@ defmodule PetstoreClient.Models.PetProfileUpdate do
       kennel: "PetKennelUpdate"
     }
   end
+
 end

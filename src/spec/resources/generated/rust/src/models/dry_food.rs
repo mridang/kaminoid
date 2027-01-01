@@ -26,18 +26,13 @@ pub struct DryFood {
     pub food_type: String,
     #[serde(rename = "weightKg")]
     pub weight_kg: f64,
-    #[serde(
-        rename = "pricePerKg",
-        skip_serializing_if = "Option::is_none",
-        default,
-        with = "crate::object_serializer::decimal_number::option"
-    )]
+    #[serde(rename = "pricePerKg", skip_serializing_if = "Option::is_none", default, with = "crate::object_serializer::decimal_number::option")]
     pub price_per_kg: Option<rust_decimal::Decimal>,
 }
 
 impl DryFood {
     /// Creates a new DryFood instance with required parameters.
-    pub fn new(weight_kg: f64) -> Self {
+    pub fn new(weight_kg: f64, ) -> Self {
         Self {
             /* Auto-set discriminator from oneOf mapping. */
             food_type: "dry".to_string(),

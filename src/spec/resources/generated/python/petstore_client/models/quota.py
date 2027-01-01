@@ -9,21 +9,27 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Union
-
-from pydantic import ConfigDict, Field
-
-from petstore_client._types import ApiModel, JsonNumber, hash_model
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import JsonNumber
+from typing import Dict
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class Quota(ApiModel):
     """
     Quota
     """
 
-    rate: Optional[JsonNumber] = Field(default=None, alias="rate")
-    history: Optional[List[Quota]] = Field(default_factory=lambda: [], alias="history")
-    roles: Optional[Dict[str, QuotaRolesValue]] = Field(default=None, alias="roles")
+    rate: Optional[JsonNumber] = Field(default=None, alias='rate')
+    history: Optional[List[Quota]] = Field(default_factory=lambda: [], alias='history')
+    roles: Optional[Dict[str, QuotaRolesValue]] = Field(default=None, alias='roles')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -38,15 +44,14 @@ class Quota(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 QuotaDict = typing.TypedDict(
-    "QuotaDict",
+    'QuotaDict',
     {
-        "rate": "Optional[JsonNumber]",
-        "history": "Optional[typing.Sequence[Union[Quota, QuotaDict]]]",
-        "roles": "Optional[Dict[str, QuotaRolesValue]]",
+        'rate': 'Optional[JsonNumber]',
+        'history': 'Optional[typing.Sequence[Union[Quota, QuotaDict]]]',
+        'roles': 'Optional[Dict[str, QuotaRolesValue]]',
     },
     total=False,
 )

@@ -187,9 +187,7 @@ type recordingHandler struct {
 	records []slog.Record
 }
 
-func (h *recordingHandler) Enabled(_ context.Context, level slog.Level) bool {
-	return level >= h.lowest
-}
+func (h *recordingHandler) Enabled(_ context.Context, level slog.Level) bool { return level >= h.lowest }
 
 func (h *recordingHandler) Handle(_ context.Context, record slog.Record) error {
 	h.records = append(h.records, record)

@@ -21,7 +21,7 @@ export type DefaultsMeasureType = string | number;
  * compatibility with callers that expect a single instance.
  */
 export class DefaultsMeasure {
-  static readonly ANY_OF_SCHEMAS: string[] = ["string", "number"];
+  static readonly ANY_OF_SCHEMAS: string[] = ['string', 'number'];
 
   /**
    * Marks this wrapper as a lossless `anyOf` composite. The serializer checks
@@ -79,25 +79,17 @@ export class DefaultsMeasure {
     }
     const left = this.toJSON();
     const right = other.toJSON();
-    if (
-      !DefaultsMeasure.__isRecord(left) ||
-      !DefaultsMeasure.__isRecord(right)
-    ) {
+    if (!DefaultsMeasure.__isRecord(left) || !DefaultsMeasure.__isRecord(right)) {
       return DefaultsMeasure.__variantEquals(left, right);
     }
     /* A field left unset and a field that is null carry the same value, as in a model. */
-    return [...new Set([...Object.keys(left), ...Object.keys(right)])].every(
-      (key) =>
-        DefaultsMeasure.__variantEquals(left[key] ?? null, right[key] ?? null),
+    return [...new Set([...Object.keys(left), ...Object.keys(right)])].every((key) =>
+      DefaultsMeasure.__variantEquals(left[key] ?? null, right[key] ?? null),
     );
   }
 
   private static __isRecord(value: unknown): value is Record<string, unknown> {
-    return (
-      typeof value === "object" &&
-      value !== null &&
-      Object.getPrototypeOf(value) === Object.prototype
-    );
+    return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
   }
 
   /**
@@ -109,32 +101,20 @@ export class DefaultsMeasure {
     if (left === right) {
       return true;
     }
-    if (
-      typeof left !== "object" ||
-      left === null ||
-      typeof right !== "object" ||
-      right === null
-    ) {
+    if (typeof left !== 'object' || left === null || typeof right !== 'object' || right === null) {
       return false;
     }
-    if (typeof (left as { equals?: unknown }).equals === "function") {
+    if (typeof (left as { equals?: unknown }).equals === 'function') {
       return (left as { equals(o: unknown): boolean }).equals(right);
     }
     if (left instanceof Uint8Array && right instanceof Uint8Array) {
-      return (
-        left.length === right.length &&
-        left.every((octet, index) => octet === right[index])
-      );
+      return left.length === right.length && left.every((octet, index) => octet === right[index]);
     }
     if (left instanceof Set && right instanceof Set) {
       const candidates = [...right];
       return (
         left.size === right.size &&
-        [...left].every((item: unknown) =>
-          candidates.some((other) =>
-            DefaultsMeasure.__variantEquals(item, other),
-          ),
-        )
+        [...left].every((item: unknown) => candidates.some((other) => DefaultsMeasure.__variantEquals(item, other)))
       );
     }
     if (left instanceof Date && right instanceof Date) {
@@ -145,15 +125,10 @@ export class DefaultsMeasure {
         Array.isArray(left) &&
         Array.isArray(right) &&
         left.length === right.length &&
-        left.every((item: unknown, index: number) =>
-          DefaultsMeasure.__variantEquals(item, right[index]),
-        )
+        left.every((item: unknown, index: number) => DefaultsMeasure.__variantEquals(item, right[index]))
       );
     }
-    if (
-      Object.getPrototypeOf(left) !== Object.prototype ||
-      Object.getPrototypeOf(right) !== Object.prototype
-    ) {
+    if (Object.getPrototypeOf(left) !== Object.prototype || Object.getPrototypeOf(right) !== Object.prototype) {
       return false;
     }
     const leftRecord = left as Record<string, unknown>;
@@ -183,24 +158,23 @@ export class DefaultsMeasure {
        * free-form value and is merged as it is, even when it has such a key. */
       const isWrapper =
         held !== null &&
-        typeof held === "object" &&
+        typeof held === 'object' &&
         Object.getPrototypeOf(held) !== Object.prototype &&
-        "actualInstance" in held &&
-        !("__isAnyOfComposite" in held);
+        'actualInstance' in held &&
+        !('__isAnyOfComposite' in held);
       const inst = isWrapper
         ? (held as unknown as { actualInstance: unknown }).actualInstance
         : held;
       /* A scalar, a decimal or an array variant (an OAS 3.1 type array) cannot be merged
        * field by field; it is the whole value, as in the other SDKs. */
-      const isDecimal =
-        (
-          inst as { constructor?: { isDecimal?: (value: unknown) => boolean } }
-        )?.constructor?.isDecimal?.(inst) === true;
+      const isDecimal = (
+        inst as { constructor?: { isDecimal?: (value: unknown) => boolean } }
+      )?.constructor?.isDecimal?.(inst) === true;
       if (isDecimal) {
         /* A decimal is the whole value: the serializer writes it as a bare JSON number. */
         return inst;
       }
-      if (inst === null || typeof inst !== "object" || Array.isArray(inst)) {
+      if (inst === null || typeof inst !== 'object' || Array.isArray(inst)) {
         return inst;
       }
       Object.assign(merged, inst as unknown as Record<string, unknown>);

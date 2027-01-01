@@ -13,27 +13,27 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
-enum class QuotaRolesValue(
-    val value: String,
-) {
-    @SerialName("admin")
-    ADMIN("admin"),
+enum class QuotaRolesValue(val value: String) {
+  @SerialName("admin")
+  ADMIN("admin"),
+  @SerialName("guest")
+  GUEST("guest");
 
-    @SerialName("guest")
-    GUEST("guest"),
-    ;
+  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+  override fun toString(): String = value.toString()
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-        fun fromValue(value: String): QuotaRolesValue =
-            entries.firstOrNull { it.value == value }
-                ?: throw IllegalArgumentException("Unexpected value '$value' for enum QuotaRolesValue")
-    }
+  companion object {
+    fun fromValue(value: String): QuotaRolesValue =
+      entries.firstOrNull { it.value == value }
+        ?: throw IllegalArgumentException("Unexpected value '$value' for enum QuotaRolesValue")
+  }
 }

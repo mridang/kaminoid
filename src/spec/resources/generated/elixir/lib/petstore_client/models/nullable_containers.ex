@@ -112,4 +112,5 @@ defmodule PetstoreClient.Models.NullableContainers do
       counters: "%{String.t() => integer()}"
     }
   end
+
 end

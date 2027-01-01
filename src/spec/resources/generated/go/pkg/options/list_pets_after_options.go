@@ -2,6 +2,9 @@
 
 package options
 
+import (
+)
+
 // ListPetsAfterOptions carries the parameters for the ListPetsAfter operation.
 type ListPetsAfterOptions struct {
 	/* StartingAfter The id of the last pet of the previous page */

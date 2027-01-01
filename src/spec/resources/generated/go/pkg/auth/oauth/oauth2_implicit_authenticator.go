@@ -14,6 +14,7 @@ package oauth
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -75,10 +76,10 @@ func NewOAuth2ImplicitAuthenticator(host, clientID, authorizationURL string, sco
 	}
 	return &OAuth2ImplicitAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
-		host:              host,
-		clientID:          clientID,
-		authorizationURL:  authorizationURL,
-		scopes:            scopes,
+		host:             host,
+		clientID:         clientID,
+		authorizationURL: authorizationURL,
+		scopes:           scopes,
 	}, nil
 }
 

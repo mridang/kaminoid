@@ -13,28 +13,28 @@ use crate::api_http_response::ResponseHeaders;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::errors::bad_gateway_exception::BadGatewayException;
 use crate::errors::bad_request_exception::BadRequestException;
 use crate::errors::client_exception::ClientException;
 use crate::errors::conflict_exception::ConflictException;
 use crate::errors::forbidden_exception::ForbiddenException;
-use crate::errors::gateway_timeout_exception::GatewayTimeoutException;
-use crate::errors::gone_exception::GoneException;
 use crate::errors::internal_server_error_exception::InternalServerErrorException;
-use crate::errors::locked_exception::LockedException;
-use crate::errors::method_not_allowed_exception::MethodNotAllowedException;
 use crate::errors::not_found_exception::NotFoundException;
-use crate::errors::not_implemented_exception::NotImplementedException;
-use crate::errors::payload_too_large_exception::PayloadTooLargeException;
-use crate::errors::payment_required_exception::PaymentRequiredException;
-use crate::errors::request_timeout_exception::RequestTimeoutException;
 use crate::errors::serialization_exception::SerializationException;
 use crate::errors::server_exception::ServerException;
-use crate::errors::service_unavailable_exception::ServiceUnavailableException;
 use crate::errors::too_many_requests_exception::TooManyRequestsException;
+use crate::errors::payment_required_exception::PaymentRequiredException;
+use crate::errors::method_not_allowed_exception::MethodNotAllowedException;
+use crate::errors::request_timeout_exception::RequestTimeoutException;
+use crate::errors::gone_exception::GoneException;
+use crate::errors::payload_too_large_exception::PayloadTooLargeException;
+use crate::errors::unsupported_media_type_exception::UnsupportedMediaTypeException;
+use crate::errors::locked_exception::LockedException;
+use crate::errors::not_implemented_exception::NotImplementedException;
+use crate::errors::bad_gateway_exception::BadGatewayException;
+use crate::errors::service_unavailable_exception::ServiceUnavailableException;
+use crate::errors::gateway_timeout_exception::GatewayTimeoutException;
 use crate::errors::unauthorized_exception::UnauthorizedException;
 use crate::errors::unprocessable_entity_exception::UnprocessableEntityException;
-use crate::errors::unsupported_media_type_exception::UnsupportedMediaTypeException;
 use crate::json_value::JsonValue;
 
 /// Parses a raw response body into a JSON AST for the crate-internal
@@ -128,9 +128,7 @@ fn plain_text(body: &str) -> Option<String> {
     let refused = line.is_empty()
         || line == "null"
         || line.starts_with(['<', '{', '['])
-        || line
-            .chars()
-            .any(|c| c < ' ' || c == '\u{7f}' || c == '\u{fffd}');
+        || line.chars().any(|c| c < ' ' || c == '\u{7f}' || c == '\u{fffd}');
     (!refused).then(|| line.to_string())
 }
 
@@ -439,18 +437,13 @@ impl ApiException {
                 409 => ConflictException::try_from(client_err).map(|e| Box::new(e) as Boxed),
                 429 => TooManyRequestsException::try_from(client_err).map(|e| Box::new(e) as Boxed),
                 402 => PaymentRequiredException::try_from(client_err).map(|e| Box::new(e) as Boxed),
-                405 => {
-                    MethodNotAllowedException::try_from(client_err).map(|e| Box::new(e) as Boxed)
-                }
+                405 => MethodNotAllowedException::try_from(client_err).map(|e| Box::new(e) as Boxed),
                 408 => RequestTimeoutException::try_from(client_err).map(|e| Box::new(e) as Boxed),
                 410 => GoneException::try_from(client_err).map(|e| Box::new(e) as Boxed),
                 413 => PayloadTooLargeException::try_from(client_err).map(|e| Box::new(e) as Boxed),
-                415 => UnsupportedMediaTypeException::try_from(client_err)
-                    .map(|e| Box::new(e) as Boxed),
+                415 => UnsupportedMediaTypeException::try_from(client_err).map(|e| Box::new(e) as Boxed),
                 423 => LockedException::try_from(client_err).map(|e| Box::new(e) as Boxed),
-                422 => {
-                    UnprocessableEntityException::try_from(client_err).map(|e| Box::new(e) as Boxed)
-                }
+                422 => UnprocessableEntityException::try_from(client_err).map(|e| Box::new(e) as Boxed),
                 _ => Err(client_err),
             };
             return named.unwrap_or_else(|client_err| Box::new(client_err));
@@ -462,14 +455,10 @@ impl ApiException {
                 Err(unwrapped) => return Box::new(unwrapped),
             };
             let named: Result<Boxed, ServerException> = match status_code {
-                500 => {
-                    InternalServerErrorException::try_from(server_err).map(|e| Box::new(e) as Boxed)
-                }
+                500 => InternalServerErrorException::try_from(server_err).map(|e| Box::new(e) as Boxed),
                 501 => NotImplementedException::try_from(server_err).map(|e| Box::new(e) as Boxed),
                 502 => BadGatewayException::try_from(server_err).map(|e| Box::new(e) as Boxed),
-                503 => {
-                    ServiceUnavailableException::try_from(server_err).map(|e| Box::new(e) as Boxed)
-                }
+                503 => ServiceUnavailableException::try_from(server_err).map(|e| Box::new(e) as Boxed),
                 504 => GatewayTimeoutException::try_from(server_err).map(|e| Box::new(e) as Boxed),
                 _ => Err(server_err),
             };
@@ -578,9 +567,7 @@ fn strip_query(path: &str) -> &str {
 /// string or fragment.
 pub(crate) fn request_path_of(target: &str) -> String {
     let rest = match target.split_once("://") {
-        Some((scheme, after))
-            if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") =>
-        {
+        Some((scheme, after)) if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") => {
             match after.find('/') {
                 Some(slash) => &after[slash..],
                 None => "/",
@@ -694,13 +681,7 @@ fn render_error(
                     let shown: Vec<String> = headers
                         .get_all(name)
                         .into_iter()
-                        .map(|line| {
-                            if is_secret_response_header(name) {
-                                "***".to_string()
-                            } else {
-                                line
-                            }
-                        })
+                        .map(|line| if is_secret_response_header(name) { "***".to_string() } else { line })
                         .collect();
                     let value = if shown.len() == 1 {
                         serde_json::Value::String(shown[0].clone())
@@ -725,9 +706,7 @@ fn render_error(
 /// The `METHOD path` an error names for its request, when both are known.
 fn request_line(method: Option<&str>, path: Option<&str>) -> Option<String> {
     match (method, path) {
-        (Some(method), Some(path)) if !method.is_empty() && !path.is_empty() => {
-            Some(format!("{} {}", method, path))
-        }
+        (Some(method), Some(path)) if !method.is_empty() && !path.is_empty() => Some(format!("{} {}", method, path)),
         _ => None,
     }
 }
@@ -996,10 +975,7 @@ impl fmt::Display for ApiErrorKind {
             Self::Other(code, msg) => f.write_str(&render_error(msg, *code, None, None, None)),
             other => {
                 let fields = other.fields().expect("HTTP variants have fields");
-                let request = request_line(
-                    fields.request_method.as_deref(),
-                    fields.request_path.as_deref(),
-                );
+                let request = request_line(fields.request_method.as_deref(), fields.request_path.as_deref());
                 f.write_str(&render_error(
                     &fields.message,
                     fields.status_code,
@@ -1073,17 +1049,9 @@ mod tests {
     #[test]
     /* bhv: errors213 */
     fn an_error_with_no_words_from_the_server_takes_the_description_of_its_response() {
-        let factories: &[(&str, ErrorFactory)] =
-            &[("404", |status, headers, body, method, path| {
-                ApiException::from_described_response(
-                    status,
-                    headers,
-                    body,
-                    method,
-                    path,
-                    Some("The thing does not exist"),
-                )
-            })];
+        let factories: &[(&str, ErrorFactory)] = &[("404", |status, headers, body, method, path| {
+            ApiException::from_described_response(status, headers, body, method, path, Some("The thing does not exist"))
+        })];
         let headers = ResponseHeaders::default();
         for (body, expected) in [
             ("", "The thing does not exist"),
@@ -1092,9 +1060,7 @@ mod tests {
             ("{\"message\":\"server words\"}", "server words"),
         ] {
             let err = ApiException::from_response_with(404, &headers, body, None, None, factories);
-            let err = err
-                .downcast_ref::<NotFoundException>()
-                .expect("the error of the status");
+            let err = err.downcast_ref::<NotFoundException>().expect("the error of the status");
             assert_eq!(err.api_error().message(), expected, "{}", body);
         }
     }

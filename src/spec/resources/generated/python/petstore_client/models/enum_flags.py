@@ -9,13 +9,16 @@
 
 from __future__ import annotations
 
-from enum import Enum
-from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class EnumFlagsFlagEnum(Enum):
     """EnumFlags - flag"""
@@ -25,7 +28,6 @@ class EnumFlagsFlagEnum(Enum):
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class EnumFlagsRatioEnum(float, Enum):
     """EnumFlags - ratio"""
@@ -37,15 +39,14 @@ class EnumFlagsRatioEnum(float, Enum):
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
 
-
 class EnumFlags(ApiModel):
     """
     EnumFlags
     """
 
-    flag: EnumFlagsFlagEnum = Field(default=EnumFlagsFlagEnum.TRUE, alias="flag")
-    ratio: Optional[EnumFlagsRatioEnum] = Field(default=None, alias="ratio")
-    name: Optional[StrictStr] = Field(default=None, alias="name")
+    flag: EnumFlagsFlagEnum = Field(default=EnumFlagsFlagEnum.TRUE, alias='flag')
+    ratio: Optional[EnumFlagsRatioEnum] = Field(default=None, alias='ratio')
+    name: Optional[StrictStr] = Field(default=None, alias='name')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -60,28 +61,25 @@ class EnumFlags(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 _EnumFlagsDictRequired = typing.TypedDict(
-    "_EnumFlagsDictRequired",
+    '_EnumFlagsDictRequired',
     {
-        "flag": "EnumFlagsFlagEnum",
+        'flag': 'EnumFlagsFlagEnum',
     },
 )
 
 _EnumFlagsDictOptional = typing.TypedDict(
-    "_EnumFlagsDictOptional",
+    '_EnumFlagsDictOptional',
     {
-        "ratio": "Optional[EnumFlagsRatioEnum]",
-        "name": "Optional[StrictStr]",
+        'ratio': 'Optional[EnumFlagsRatioEnum]',
+        'name': 'Optional[StrictStr]',
     },
     total=False,
 )
 
-
 class EnumFlagsDict(_EnumFlagsDictRequired, _EnumFlagsDictOptional):
     """The dict form of :class:`EnumFlags`."""
-
 
 EnumFlags.model_rebuild(raise_errors=False)

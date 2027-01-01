@@ -9,25 +9,27 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
-from petstore_client._types import ApiModel, Int32, hash_model
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
+from petstore_client._types import ApiModel, hash_model
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from petstore_client._types import Int32
+from pydantic import StrictStr
+from typing import List
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class Audit(ApiModel):
     """
     Audit
     """
 
-    tags: Optional[List[StrictStr]] = Field(default=None, alias="tags")
-    score: Optional[Int32] = Field(default=None, alias="score")
-    payload: Optional[StrictStr] = Field(
-        default=None,
-        alias="payload",
-        description="Content media type: application/json",
-    )
+    tags: Optional[List[StrictStr]] = Field(default=None, alias='tags')
+    score: Optional[Int32] = Field(default=None, alias='score')
+    payload: Optional[StrictStr] = Field(default=None, alias='payload', description="Content media type: application/json")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -42,15 +44,14 @@ class Audit(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 AuditDict = typing.TypedDict(
-    "AuditDict",
+    'AuditDict',
     {
-        "tags": "Optional[List[StrictStr]]",
-        "score": "Optional[Int32]",
-        "payload": "Optional[StrictStr]",
+        'tags': 'Optional[List[StrictStr]]',
+        'score': 'Optional[Int32]',
+        'payload': 'Optional[StrictStr]',
     },
     total=False,
 )

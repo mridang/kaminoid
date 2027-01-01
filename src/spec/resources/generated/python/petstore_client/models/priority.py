@@ -9,7 +9,6 @@
 
 from enum import Enum
 
-
 class Priority(int, Enum):
     """
     Task priority, integer-backed enum

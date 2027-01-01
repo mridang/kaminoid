@@ -97,4 +97,5 @@ defmodule PetstoreClient.Models.AppendPetNoteRequest do
       pinned: "boolean()"
     }
   end
+
 end

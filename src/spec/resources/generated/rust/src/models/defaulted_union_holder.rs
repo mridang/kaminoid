@@ -21,7 +21,9 @@ pub struct DefaultedUnionHolder {
 impl DefaultedUnionHolder {
     /// Creates a new DefaultedUnionHolder instance with required parameters.
     pub fn new() -> Self {
-        Self { mode: None }
+        Self {
+            mode: None,
+        }
     }
 
     /// Returns this value with `mode` replaced, every other field kept.

@@ -13,58 +13,59 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.serializer
 
 @Serializable
 data class Subscription(
-    /**
-     * The `tier` property.
-     */
-    @SerialName("tier")
-    val tier: Tier? = Tier.MEDIUM,
-    /**
-     * The `rank` property.
-     */
-    @SerialName("rank")
-    val rank: Rank,
-    /**
-     * The `stage` property.
-     */
-    @SerialName("stage")
-    val stage: Stage? = null,
-    /**
-     * The `bucket` property.
-     */
-    @SerialName("bucket")
-    val bucket: Bucket? = null,
-    /**
-     * The `interval` property.
-     */
-    @SerialName("interval")
-    val interval: IntervalEnum? = null,
+  /**
+   * The `tier` property.
+   */
+  @SerialName("tier")
+  val tier: Tier? = Tier.MEDIUM,
+  /**
+   * The `rank` property.
+   */
+  @SerialName("rank")
+  val rank: Rank,
+  /**
+   * The `stage` property.
+   */
+  @SerialName("stage")
+  val stage: Stage? = null,
+  /**
+   * The `bucket` property.
+   */
+  @SerialName("bucket")
+  val bucket: Bucket? = null,
+  /**
+   * The `interval` property.
+   */
+  @SerialName("interval")
+  val interval: IntervalEnum? = null,
 ) {
-    @Serializable
-    enum class IntervalEnum(
-        val value: String,
-    ) {
-        /** Billed every month. */
-        @SerialName("month")
-        MONTHLY("month"),
 
-        /** Billed every year. */
-        @SerialName("year")
-        YEARLY("year"),
-        ;
+  @Serializable
+  enum class IntervalEnum(val value: String) {
+    /** Billed every month. */
+    @SerialName("month")
+    MONTHLY("month"),
+    /** Billed every year. */
+    @SerialName("year")
+    YEARLY("year");
 
-        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-        override fun toString(): String = value.toString()
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
 
-        companion object {
-            fun fromValue(value: String): IntervalEnum =
-                entries.firstOrNull { it.value == value }
-                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum IntervalEnum")
-        }
+    companion object {
+      fun fromValue(value: String): IntervalEnum =
+        entries.firstOrNull { it.value == value }
+          ?: throw IllegalArgumentException("Unexpected value '$value' for enum IntervalEnum")
     }
+  }
 }

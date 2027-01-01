@@ -42,9 +42,7 @@ impl serde::Serialize for ReadingInlineLevel {
             }
         }
         if !self.matches_any() {
-            return Err(S::Error::custom(
-                "ReadingInlineLevel has no instance to serialize",
-            ));
+            return Err(S::Error::custom("ReadingInlineLevel has no instance to serialize"));
         }
         serde_json::Value::Object(merged).serialize(serializer)
     }

@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -13,10 +11,9 @@
  */
 
 declare(strict_types=1);
-
 namespace PetstoreClient\Models;
 
-class LabelFilter implements \Ds\Hashable, \Stringable
+class LabelFilter implements \Ds\Hashable
 {
     /**
      * The types of the variants, which the serializer refuses any other value by; null when one of
@@ -24,17 +21,14 @@ class LabelFilter implements \Ds\Hashable, \Stringable
      *
      * @var list<string>|null
      */
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     protected const ?array VARIANT_TYPES = [\PetstoreClient\Models\LabelMatch::class, \PetstoreClient\Models\LabelNot::class];
 
     /** @return array<callable> */
     private static function oneOfCandidates(): array
     {
         return [
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName(\PetstoreClient\Models\LabelMatch::class)),
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName(\PetstoreClient\Models\LabelNot::class)),
+            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName('\PetstoreClient\Models\LabelMatch')),
+            fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName('\PetstoreClient\Models\LabelNot')),
         ];
     }
 
@@ -127,7 +121,7 @@ class LabelFilter implements \Ds\Hashable, \Stringable
     public function equals(mixed $other): bool
     {
         return is_object($other)
-            && $other::class === static::class
+            && $other::class === $this::class
             && \PetstoreClient\ObjectSerializer::valuesEqual(get_object_vars($this), get_object_vars($other));
     }
 
@@ -137,7 +131,7 @@ class LabelFilter implements \Ds\Hashable, \Stringable
      */
     public function hash(): mixed
     {
-        $parts = [static::class];
+        $parts = [$this::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -146,4 +140,5 @@ class LabelFilter implements \Ds\Hashable, \Stringable
 
         return md5(implode("\0", $parts));
     }
+
 }

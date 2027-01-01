@@ -9,20 +9,24 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class AttachPetFilesRequest(ApiModel):
     """
     AttachPetFilesRequest
     """
 
-    file: bytes = Field(alias="file")
-    caption: Optional[StrictStr] = Field(default=None, alias="caption")
+    file: bytes = Field(alias='file')
+    caption: Optional[StrictStr] = Field(default=None, alias='caption')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -37,29 +41,24 @@ class AttachPetFilesRequest(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 _AttachPetFilesRequestDictRequired = typing.TypedDict(
-    "_AttachPetFilesRequestDictRequired",
+    '_AttachPetFilesRequestDictRequired',
     {
-        "file": "bytes",
+        'file': 'bytes',
     },
 )
 
 _AttachPetFilesRequestDictOptional = typing.TypedDict(
-    "_AttachPetFilesRequestDictOptional",
+    '_AttachPetFilesRequestDictOptional',
     {
-        "caption": "Optional[StrictStr]",
+        'caption': 'Optional[StrictStr]',
     },
     total=False,
 )
 
-
-class AttachPetFilesRequestDict(
-    _AttachPetFilesRequestDictRequired, _AttachPetFilesRequestDictOptional
-):
+class AttachPetFilesRequestDict(_AttachPetFilesRequestDictRequired, _AttachPetFilesRequestDictOptional):
     """The dict form of :class:`AttachPetFilesRequest`."""
-
 
 AttachPetFilesRequest.model_rebuild(raise_errors=False)

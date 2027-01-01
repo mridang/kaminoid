@@ -72,11 +72,7 @@ impl HeaderSelector {
     /// Returns the Accept header value, or an empty string if there is nothing
     /// to send.
     fn select_accept_header(&self, accept: &[&str]) -> String {
-        let filtered: Vec<&str> = accept
-            .iter()
-            .filter(|s| !s.trim().is_empty())
-            .copied()
-            .collect();
+        let filtered: Vec<&str> = accept.iter().filter(|s| !s.trim().is_empty()).copied().collect();
 
         if filtered.is_empty() {
             return String::new();
@@ -207,7 +203,11 @@ mod tests {
     fn a_single_accept_value_is_used_as_the_accept_header() {
         let hs = HeaderSelector::new();
 
-        let headers = hs.select_headers(&["application/json"], "application/json", false);
+        let headers = hs.select_headers(
+            &["application/json"],
+            "application/json",
+            false,
+        );
 
         assert_eq!(headers.get("Accept").unwrap(), "application/json");
         assert_eq!(headers.get("Content-Type").unwrap(), "application/json");
@@ -219,7 +219,10 @@ mod tests {
         let hs = HeaderSelector::new();
 
         let headers = hs.select_headers(
-            &["application/json", "application/xml"],
+            &[
+                "application/json",
+                "application/xml",
+            ],
             "application/json",
             false,
         );
@@ -251,7 +254,11 @@ mod tests {
     fn does_not_set_content_type_header_when_multipart() {
         let hs = HeaderSelector::new();
 
-        let headers = hs.select_headers(&["application/json"], "multipart/form-data", true);
+        let headers = hs.select_headers(
+            &["application/json"],
+            "multipart/form-data",
+            true,
+        );
 
         assert!(
             !headers.contains_key("Content-Type"),

@@ -13,13 +13,13 @@ package petstore_test
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	neturl "net/url"
 	"strings"
 	"sync"
@@ -27,7 +27,7 @@ import (
 	"testing"
 	"time"
 
-	petstore "petstore/pkg"
+	"petstore/pkg"
 	"petstore/pkg/auth"
 	"petstore/pkg/auth/oauth"
 	apierrors "petstore/pkg/errors"
@@ -504,14 +504,14 @@ func TestOpenIdConnectAuthenticator_AClearTextDiscoveryUrlOnAHostThatIsNotLoopba
 func TestOpenIdConnectAuthenticator_AClearTextEndpointIsAcceptedOnALoopbackHostOnly(t *testing.T) {
 	t.Parallel()
 	cases := map[string]bool{
-		"localhost":             true,
-		"127.0.0.1":             true,
-		"127.0.0.2":             true,
-		"[::1]":                 true,
-		"idp.localhost":         false,
-		"127.example.com":       false,
+		"localhost": true,
+		"127.0.0.1": true,
+		"127.0.0.2": true,
+		"[::1]": true,
+		"idp.localhost": false,
+		"127.example.com": false,
 		"127.0.0.1.example.com": false,
-		"192.168.1.10":          false,
+		"192.168.1.10": false,
 	}
 	for host, accepted := range cases {
 		client := &fakeOIDCClient{responses: []fakeOIDCResponse{

@@ -17,19 +17,19 @@ defmodule PetstoreClient.Models.Stage do
   """
 
   @typedoc "One of the allowed enum atoms for Stage."
-  @type t :: :on_hold | :active | :active2
+  @type t :: :"on_hold" | :"active" | :"active2"
   @doc """
   Waiting.
   """
-  def on_hold, do: :on_hold
+  def on_hold, do: :"on_hold"
 
   @doc "Represents the value \"active\"."
-  def active, do: :active
+  def active, do: :"active"
 
   @doc """
   Running.
   """
-  def active2, do: :active2
+  def active2, do: :"active2"
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -39,9 +39,9 @@ defmodule PetstoreClient.Models.Stage do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:on_hold), do: "paused"
-  def value(:active), do: "active"
-  def value(:active2), do: "live"
+  def value(:"on_hold"), do: "paused"
+  def value(:"active"), do: "active"
+  def value(:"active2"), do: "live"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -53,8 +53,8 @@ defmodule PetstoreClient.Models.Stage do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("paused"), do: :on_hold
-  def from_value("active"), do: :active
-  def from_value("live"), do: :active2
+  def from_value("paused"), do: :"on_hold"
+  def from_value("active"), do: :"active"
+  def from_value("live"), do: :"active2"
   def from_value(value), do: {:error, value}
 end

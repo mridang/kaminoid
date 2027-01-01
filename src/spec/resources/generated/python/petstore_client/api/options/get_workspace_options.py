@@ -9,20 +9,14 @@
 
 from __future__ import annotations
 
+import typing
 from dataclasses import dataclass
-from petstore_client.models.get_workspace_window_parameter import (
-    GetWorkspaceWindowParameter,
-    GetWorkspaceWindowParameterDict,
-)
+from petstore_client.models.get_workspace_window_parameter import GetWorkspaceWindowParameter, GetWorkspaceWindowParameterDict
 from petstore_client.object_serializer import as_model
 from pydantic import StrictStr
 from typing import Any, Callable, List, Mapping, Optional, Sequence, Union
 from petstore_client.call_hook import RetryInfo
-from petstore_client.transport_options import (
-    _validated_call_headers,
-    _validated_omit_headers,
-)
-
+from petstore_client.transport_options import _validated_call_headers, _validated_omit_headers
 
 @dataclass(frozen=True)
 class GetWorkspaceOptions:
@@ -84,7 +78,7 @@ class GetWorkspaceOptions:
     def __post_init__(self) -> None:
         object.__setattr__(
             self,
-            "headers",
+            'headers',
             _validated_call_headers(
                 self.timeout,
                 self.headers,
@@ -95,9 +89,5 @@ class GetWorkspaceOptions:
                 self.should_retry,
             ),
         )
-        object.__setattr__(
-            self, "omit_headers", _validated_omit_headers(self.omit_headers)
-        )
-        object.__setattr__(
-            self, "window", as_model(GetWorkspaceWindowParameter, self.window)
-        )
+        object.__setattr__(self, 'omit_headers', _validated_omit_headers(self.omit_headers))
+        object.__setattr__(self, 'window', as_model(GetWorkspaceWindowParameter, self.window))

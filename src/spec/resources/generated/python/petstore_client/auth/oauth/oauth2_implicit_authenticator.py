@@ -14,7 +14,6 @@ from ...api_client import ApiClient
 from ..base_authenticator import BaseAuthenticator
 from ..http_aware_authenticator import HttpAwareAuthenticator
 
-
 class OAuth2ImplicitAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
     """Authenticator for the OAuth2 Implicit flow.
 
@@ -31,9 +30,7 @@ class OAuth2ImplicitAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
     4. Use the authenticator normally.
     """
 
-    def __init__(
-        self, host: str, client_id: str, authorization_url: str, scopes: Sequence[str]
-    ) -> None:
+    def __init__(self, host: str, client_id: str, authorization_url: str, scopes: Sequence[str]) -> None:
         """Create a new implicit flow authenticator.
 
         Args:
@@ -42,10 +39,8 @@ class OAuth2ImplicitAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
             authorization_url: Authorization endpoint URL.
             scopes: Requested scopes.
         """
-        if any(c in ("\r", "\n", "\x00") for c in client_id):
-            raise ValueError(
-                "OAuth2 client id must not contain CR, LF, or NUL characters"
-            )
+        if any(c in ('\r', '\n', '\x00') for c in client_id):
+            raise ValueError('OAuth2 client id must not contain CR, LF, or NUL characters')
         self._host = host
         self._client_id = client_id
         self._authorization_url = authorization_url
@@ -73,21 +68,19 @@ class OAuth2ImplicitAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
         Returns:
             The authorization URL.
         """
-        params: Dict[str, str] = {"response_type": "token"}
-        params["client_id"] = self._client_id
+        params: Dict[str, str] = {'response_type': 'token'}
+        params['client_id'] = self._client_id
         if self._scopes:
-            params["scope"] = " ".join(self._scopes)
+            params['scope'] = ' '.join(self._scopes)
         if state:
-            params["state"] = state
+            params['state'] = state
         # RFC 6749 §3.1: the authorization endpoint URI MAY already include
         # a query component. Use '&' as the separator when one is already
         # present so existing params are preserved, '?' otherwise.
-        separator = "&" if "?" in self._authorization_url else "?"
+        separator = '&' if '?' in self._authorization_url else '?'
         # quote_via=quote emits %20 for a space (RFC 3986 query component), not
         # '+'; a strict server reads '+' as a literal plus. Matches the other SDKs.
-        return (
-            f"{self._authorization_url}{separator}{urlencode(params, quote_via=quote)}"
-        )
+        return f'{self._authorization_url}{separator}{urlencode(params, quote_via=quote)}'
 
     def set_access_token(self, token: str) -> None:
         """Set the access token obtained from the authorization redirect fragment.
@@ -100,9 +93,9 @@ class OAuth2ImplicitAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
                 §3.2.6 printable-ASCII + HTAB. Mirrors the BearerAuthenticator
                 check so a CR/LF cannot inject extra HTTP headers (F-A5-04).
         """
-        if any(c != "\t" and (ord(c) < 0x20 or ord(c) >= 0x7F) for c in token):
+        if any(c != '\t' and (ord(c) < 0x20 or ord(c) >= 0x7F) for c in token):
             raise ValueError(
-                "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
+                'Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
             )
         self._access_token = token
 
@@ -121,8 +114,8 @@ class OAuth2ImplicitAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
             Dict with the Authorization header.
         """
         if not self._access_token:
-            raise RuntimeError("Must set the access token before making API requests")
-        return {"Authorization": f"Bearer {self._access_token}"}
+            raise RuntimeError('Must set the access token before making API requests')
+        return {'Authorization': f'Bearer {self._access_token}'}
 
     def __repr__(self) -> str:
         """Redacts the access token so it never leaks into logs or tracebacks.
@@ -131,7 +124,7 @@ class OAuth2ImplicitAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
         the redirect) while non-sensitive fields remain visible to keep the
         representation useful for debugging.
         """
-        token = "***" if self._access_token is not None else None
+        token = '***' if self._access_token is not None else None
         return (
             f"{type(self).__name__}(host={self._host!r}, "
             f"client_id={self._client_id!r}, "

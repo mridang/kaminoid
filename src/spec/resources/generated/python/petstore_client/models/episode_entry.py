@@ -9,22 +9,24 @@
 
 from __future__ import annotations
 
-from enum import Enum
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from decimal import Decimal
+from enum import Enum
 
 class EpisodeEntryTypeEnum(str, Enum):
     """EpisodeEntry - type"""
 
-    EPISODE = "episode"
+    EPISODE = 'episode'
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
-
 
 class EpisodeEntry(ApiModel):
     """
@@ -33,13 +35,8 @@ class EpisodeEntry(ApiModel):
 
     # Example: 'lc-1'
     # .. deprecated:: This property is deprecated.
-    legacy_code: StrictStr = Field(
-        alias="legacyCode",
-        deprecated="field 'legacy_code' on EpisodeEntry is deprecated",
-    )
-    type: EpisodeEntryTypeEnum = Field(
-        default=EpisodeEntryTypeEnum.EPISODE, alias="type"
-    )
+    legacy_code: StrictStr = Field(alias='legacyCode', deprecated="field 'legacy_code' on EpisodeEntry is deprecated")
+    type: EpisodeEntryTypeEnum = Field(default=EpisodeEntryTypeEnum.EPISODE, alias='type')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -54,14 +51,13 @@ class EpisodeEntry(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 EpisodeEntryDict = typing.TypedDict(
-    "EpisodeEntryDict",
+    'EpisodeEntryDict',
     {
-        "legacyCode": "StrictStr",
-        "type": "EpisodeEntryTypeEnum",
+        'legacyCode': 'StrictStr',
+        'type': 'EpisodeEntryTypeEnum',
     },
 )
 

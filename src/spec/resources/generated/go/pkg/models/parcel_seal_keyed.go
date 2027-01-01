@@ -18,7 +18,7 @@ import (
 // ParcelSealKeyed is a model class generated from the OpenAPI schema.
 type ParcelSealKeyed struct {
 	Kind string `json:"kind"`
-	Key  string `json:"key"`
+	Key string `json:"key"`
 }
 
 // Equal reports whether this ParcelSealKeyed is value-equal to other.
@@ -56,7 +56,7 @@ func (o ParcelSealKeyed) WithKey(value string) ParcelSealKeyed {
 func NewParcelSealKeyed(key string) *ParcelSealKeyed {
 	var defaultKind string = "keyed"
 	return &ParcelSealKeyed{
-		Key:  key,
+		Key: key,
 		Kind: defaultKind,
 	}
 }

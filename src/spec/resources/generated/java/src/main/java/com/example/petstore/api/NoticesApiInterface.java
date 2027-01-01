@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,291 +13,274 @@ import com.example.petstore.ApiResult;
 import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
-import com.example.petstore.api.options.AcknowledgeNoticeOptions;
-import com.example.petstore.api.options.AttachNoticeImageOptions;
+import com.example.petstore.JsonLinesStream;
+import com.example.petstore.Paginator;
+import com.example.petstore.SseStream;
+import com.example.petstore.StreamOptions;
 import com.example.petstore.errors.ApiException;
 import com.example.petstore.models.NoticeAcknowledgement;
+import com.example.petstore.BodySource;
+import com.example.petstore.api.options.AcknowledgeNoticeOptions;
+import com.example.petstore.api.options.AttachNoticeImageOptions;
 import javax.annotation.Nullable;
 
 /**
- * NoticesApiInterface is the contract of {@link NoticesApi}: every operation of the Notices API
- * group and its {@code WithHttpInfo} variant. Depend on it instead of the class to substitute a
- * hand-written fake in your own tests. A fake implements the full form of each operation; the
- * convenience overloads are default methods that delegate to it.
+ * NoticesApiInterface is the contract of {@link NoticesApi}: every operation of the
+ * Notices API group and its {@code WithHttpInfo} variant. Depend on it instead of the
+ * class to substitute a hand-written fake in your own tests. A fake implements the full form of
+ * each operation; the convenience overloads are default methods that delegate to it.
  */
 public interface NoticesApiInterface {
 
-  /**
-   * Acknowledge a notice
-   *
-   * <p>Tags: notices
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return {@code NoticeAcknowledgement}
-   * @throws ApiException if fails to make API call
-   */
-  default NoticeAcknowledgement acknowledgeNotice() {
-    return acknowledgeNotice(null);
-  }
+    /**
+     * Acknowledge a notice
+     * <p>Tags: notices
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return {@code NoticeAcknowledgement}
+     * @throws ApiException if fails to make API call
+     */
+    default NoticeAcknowledgement acknowledgeNotice() {
+        return acknowledgeNotice(null);
+    }
 
-  /**
-   * Acknowledge a notice
-   *
-   * <p>Tags: notices
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @return the API result wrapping {@code NoticeAcknowledgement}
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<NoticeAcknowledgement> acknowledgeNoticeWithHttpInfo() {
-    return acknowledgeNoticeWithHttpInfo(null);
-  }
+    /**
+     * Acknowledge a notice
+     * <p>Tags: notices
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @return the API result wrapping {@code NoticeAcknowledgement}
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<NoticeAcknowledgement> acknowledgeNoticeWithHttpInfo() {
+        return acknowledgeNoticeWithHttpInfo(null);
+    }
+    /**
+     * Acknowledge a notice
+     * <p>Tags: notices
+     *
+     * <p>Response 200 example: Example
+     * {@code {"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}}
 
-  /**
-   * Acknowledge a notice
-   *
-   * <p>Tags: notices
-   *
-   * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
-   * enforcement ladder][Mozilla CoC]"}}
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return {@code NoticeAcknowledgement}
-   * @throws ApiException if fails to make API call
-   */
-  NoticeAcknowledgement acknowledgeNotice(@Nullable AcknowledgeNoticeOptions options);
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
 
-  /**
-   * Acknowledge a notice, with its status code, headers and body.
-   *
-   * <p>Tags: notices
-   *
-   * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
-   * enforcement ladder][Mozilla CoC]"}}
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the API result wrapping {@code NoticeAcknowledgement}
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<NoticeAcknowledgement> acknowledgeNoticeWithHttpInfo(
-      @Nullable AcknowledgeNoticeOptions options);
+     * @return {@code NoticeAcknowledgement}
+     * @throws ApiException if fails to make API call
+     */
+    NoticeAcknowledgement acknowledgeNotice(@Nullable AcknowledgeNoticeOptions options);
 
-  /**
-   * Acknowledge a notice
-   *
-   * <p>Tags: notices
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest acknowledgeNoticeAsRequest(@Nullable AcknowledgeNoticeOptions options);
+    /**
+     * Acknowledge a notice, with its status code, headers and body.
+     * <p>Tags: notices
+     *
+     * <p>Response 200 example: Example
+     * {@code {"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}}
 
-  /**
-   * Acknowledge a notice
-   *
-   * <p>Tags: notices
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest acknowledgeNoticeAsRequest() {
-    return acknowledgeNoticeAsRequest(null);
-  }
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
 
-  /**
-   * Acknowledge a notice
-   *
-   * <p>Tags: notices
-   *
-   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-   * unread and undecoded, so a very large response can be read as a stream.
-   *
-   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
-   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  ByteStream acknowledgeNoticeWithStreamingResponse(@Nullable AcknowledgeNoticeOptions options);
+     * @return the API result wrapping {@code NoticeAcknowledgement}
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<NoticeAcknowledgement> acknowledgeNoticeWithHttpInfo(@Nullable AcknowledgeNoticeOptions options);
 
-  /**
-   * Acknowledge a notice
-   *
-   * <p>Tags: notices
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @return the open response body; close it when you are done
-   * @throws ApiException if fails to make API call
-   */
-  default ByteStream acknowledgeNoticeWithStreamingResponse() {
-    return acknowledgeNoticeWithStreamingResponse(null);
-  }
+    /**
+     * Acknowledge a notice
+     * <p>Tags: notices
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
 
-  /**
-   * Attach an image to the notice board
-   *
-   * <p>Tags: notices
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param body (required)
-   * @throws ApiException if fails to make API call
-   */
-  default void attachNoticeImage(BodySource body) {
-    attachNoticeImage(body, null);
-  }
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
 
-  /**
-   * Attach an image to the notice board
-   *
-   * <p>Tags: notices
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument; any optional
-   * parameters and the per-call settings stay unset, so the client's configured settings apply.
-   *
-   * @param body (required)
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  default ApiResult<Void> attachNoticeImageWithHttpInfo(BodySource body) {
-    return attachNoticeImageWithHttpInfo(body, null);
-  }
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest acknowledgeNoticeAsRequest(@Nullable AcknowledgeNoticeOptions options);
+    /**
+     * Acknowledge a notice
+     * <p>Tags: notices
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest acknowledgeNoticeAsRequest() {
+        return acknowledgeNoticeAsRequest(null);
+    }
 
-  /**
-   * Attach an image to the notice board
-   *
-   * <p>Tags: notices
-   *
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @throws ApiException if fails to make API call
-   */
-  void attachNoticeImage(BodySource body, @Nullable AttachNoticeImageOptions options);
+    /**
+     * Acknowledge a notice
+     * <p>Tags: notices
+     *
+     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+     * unread and undecoded, so a very large response can be read as a stream.
+     *
 
-  /**
-   * Attach an image to the notice board
-   *
-   * <p>Tags: notices
-   *
-   * <p>Overload that selects the request content-type among the types this operation declares
-   * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
-   * Passing {@code null} defaults to the first declared type, matching the overload without a
-   * selector.
-   *
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param requestContentType the request content-type to send, or {@code null} for the default
-   * @throws ApiException if fails to make API call
-   */
-  void attachNoticeImage(
-      BodySource body,
-      @Nullable AttachNoticeImageOptions options,
-      @Nullable String requestContentType);
+     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
 
-  /**
-   * Attach an image to the notice board
-   *
-   * <p>Tags: notices
-   *
-   * <p>Overload that selects the request content-type among the types this operation declares
-   * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
-   * Passing {@code null} defaults to the first declared type.
-   *
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param requestContentType the request content-type to send, or {@code null} for the default
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Void> attachNoticeImageWithHttpInfo(
-      BodySource body,
-      @Nullable AttachNoticeImageOptions options,
-      @Nullable String requestContentType);
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    ByteStream acknowledgeNoticeWithStreamingResponse(@Nullable AcknowledgeNoticeOptions options);
+    /**
+     * Acknowledge a notice
+     * <p>Tags: notices
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @return the open response body; close it when you are done
+     * @throws ApiException if fails to make API call
+     */
+    default ByteStream acknowledgeNoticeWithStreamingResponse() {
+        return acknowledgeNoticeWithStreamingResponse(null);
+    }
 
-  /**
-   * Attach an image to the notice board, with its status code, headers and body.
-   *
-   * <p>Tags: notices
-   *
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the API result wrapping no body
-   * @throws ApiException if fails to make API call
-   */
-  ApiResult<Void> attachNoticeImageWithHttpInfo(
-      BodySource body, @Nullable AttachNoticeImageOptions options);
+    /**
+     * Attach an image to the notice board
+     * <p>Tags: notices
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param body  (required)
+     * @throws ApiException if fails to make API call
+     */
+    default void attachNoticeImage(BodySource body) {
+        attachNoticeImage(body, null);
+    }
 
-  /**
-   * Attach an image to the notice board
-   *
-   * <p>Tags: notices
-   *
-   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-   * the headers with the credential, and the body. The arguments are those of the operation, and
-   * the call hook is not called.
-   *
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @param requestContentType the request content-type to send, or {@code null} for the default
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  BuiltRequest attachNoticeImageAsRequest(
-      BodySource body,
-      @Nullable AttachNoticeImageOptions options,
-      @Nullable String requestContentType);
+    /**
+     * Attach an image to the notice board
+     * <p>Tags: notices
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument;
+     * any optional parameters and the per-call settings stay unset, so
+     * the client's configured settings apply.
+     *
+     * @param body  (required)
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    default ApiResult<Void> attachNoticeImageWithHttpInfo(BodySource body) {
+        return attachNoticeImageWithHttpInfo(body, null);
+    }
+    /**
+     * Attach an image to the notice board
+     * <p>Tags: notices
+     * @param body  (required)
 
-  /**
-   * Attach an image to the notice board
-   *
-   * <p>Tags: notices
-   *
-   * <p>Convenience overload of {@link #attachNoticeImageAsRequest} that sends the default request
-   * content-type.
-   *
-   * @param body (required)
-   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
-   *     headers, request URL and retry decision.
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest attachNoticeImageAsRequest(
-      BodySource body, @Nullable AttachNoticeImageOptions options) {
-    return attachNoticeImageAsRequest(body, options, null);
-  }
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
 
-  /**
-   * Attach an image to the notice board
-   *
-   * <p>Tags: notices
-   *
-   * <p>Convenience overload that omits the optional {@code options} argument.
-   *
-   * @param body (required)
-   * @return the request that the operation would send first
-   * @throws ApiException if the credential cannot be obtained
-   */
-  default BuiltRequest attachNoticeImageAsRequest(BodySource body) {
-    return attachNoticeImageAsRequest(body, null);
-  }
+     * @throws ApiException if fails to make API call
+     */
+    void attachNoticeImage(BodySource body, @Nullable AttachNoticeImageOptions options);
+
+    /**
+     * Attach an image to the notice board
+     * <p>Tags: notices
+     *
+     * <p>Overload that selects the request content-type among the types this
+     * operation declares ({@code image/*}).
+     * The selected value is sent as the {@code Content-Type} request header.
+     * Passing {@code null} defaults to the first declared type, matching the
+     * overload without a selector.
+     *
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param requestContentType the request content-type to send, or {@code null} for the default
+     * @throws ApiException if fails to make API call
+     */
+    void attachNoticeImage(BodySource body, @Nullable AttachNoticeImageOptions options, @Nullable String requestContentType);
+
+    /**
+     * Attach an image to the notice board
+     * <p>Tags: notices
+     *
+     * <p>Overload that selects the request content-type among the types this
+     * operation declares ({@code image/*}).
+     * The selected value is sent as the {@code Content-Type} request header.
+     * Passing {@code null} defaults to the first declared type.
+     *
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param requestContentType the request content-type to send, or {@code null} for the default
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Void> attachNoticeImageWithHttpInfo(BodySource body, @Nullable AttachNoticeImageOptions options, @Nullable String requestContentType);
+
+    /**
+     * Attach an image to the notice board, with its status code, headers and body.
+     * <p>Tags: notices
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the API result wrapping no body
+     * @throws ApiException if fails to make API call
+     */
+    ApiResult<Void> attachNoticeImageWithHttpInfo(BodySource body, @Nullable AttachNoticeImageOptions options);
+
+    /**
+     * Attach an image to the notice board
+     * <p>Tags: notices
+     *
+     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+     * the headers with the credential, and the body. The arguments are those of the operation, and the
+     * call hook is not called.
+     *
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @param requestContentType the request content-type to send, or {@code null} for the default
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    BuiltRequest attachNoticeImageAsRequest(BodySource body, @Nullable AttachNoticeImageOptions options, @Nullable String requestContentType);
+    /**
+     * Attach an image to the notice board
+     * <p>Tags: notices
+     *
+     * <p>Convenience overload of {@link #attachNoticeImageAsRequest} that sends the default request
+     * content-type.
+     *
+     * @param body  (required)
+
+     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest attachNoticeImageAsRequest(BodySource body, @Nullable AttachNoticeImageOptions options) {
+        return attachNoticeImageAsRequest(body, options, null);
+    }
+    /**
+     * Attach an image to the notice board
+     * <p>Tags: notices
+     *
+     * <p>Convenience overload that omits the optional {@code options} argument.
+     *
+     * @param body  (required)
+     * @return the request that the operation would send first
+     * @throws ApiException if the credential cannot be obtained
+     */
+    default BuiltRequest attachNoticeImageAsRequest(BodySource body) {
+        return attachNoticeImageAsRequest(body, null);
+    }
 }

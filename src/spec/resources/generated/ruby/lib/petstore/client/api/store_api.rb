@@ -12,6 +12,7 @@
 # :nodoc:
 module Petstore::Client
   module Api
+
     # Server type for the get_memo operation.
     class GetMemoServer
       # @return [String] the server URL
@@ -44,7 +45,7 @@ module Petstore::Client
         summary: 'Audit the shelves, answering with the slots or with a task that was accepted',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :AUDIT_SHELVES_METADATA
 
@@ -148,7 +149,7 @@ module Petstore::Client
         summary: 'Checks the ticket audit log',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :AUDITR153_METADATA
 
@@ -224,7 +225,7 @@ module Petstore::Client
         summary: 'Count the shelves, answering with the counts or with a task that was accepted',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :COUNT_SHELVES_METADATA
 
@@ -451,7 +452,7 @@ module Petstore::Client
         summary: 'Delete purchase order by ID',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :DELETE_ORDER_METADATA
 
@@ -546,7 +547,7 @@ module Petstore::Client
         summary: 'Exports every order as JSON Lines, with an item schema beside the array schema',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :EXPORT_ORDER_LINES_METADATA
 
@@ -620,7 +621,7 @@ module Petstore::Client
         summary: 'Exports every order as a multipart/mixed body, one order per part',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :EXPORT_ORDER_PARTS_METADATA
 
@@ -694,7 +695,7 @@ module Petstore::Client
         summary: 'Exports every order as JSON Lines',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :EXPORT_ORDERS_METADATA
 
@@ -768,7 +769,7 @@ module Petstore::Client
         summary: 'Exports every order as a JSON text sequence',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :EXPORT_ORDERS_SEQUENCE_METADATA
 
@@ -842,7 +843,7 @@ module Petstore::Client
         summary: 'Export the shelves, answering with the file or with the receipt of an export that was accepted',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :EXPORT_SHELVES_METADATA
 
@@ -946,7 +947,7 @@ module Petstore::Client
         summary: 'Returns the latest order change, or streams the changes as server-sent events',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :FOLLOW_ORDERS_METADATA
 
@@ -1112,7 +1113,7 @@ module Petstore::Client
         summary: 'Read the audit trail, which needs a bearer token and an API key together',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: []), ::Petstore::Client::SecurityRequirement.new(scheme: 'apiKeyHeader', scopes: [])]],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_AUDIT_TRAIL_METADATA
 
@@ -1221,7 +1222,7 @@ module Petstore::Client
         summary: 'Echoes a swatch supplied via path, query and header parameters.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_BY_SWATCH_METADATA
 
@@ -1343,7 +1344,7 @@ module Petstore::Client
         summary: 'Returns a model exercising schema defaults on deserialize.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_DEFAULTS_METADATA
 
@@ -1447,7 +1448,7 @@ module Petstore::Client
         summary: 'Returns a department (mutual-recursion codegen fixture).',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_DEPARTMENT_METADATA
 
@@ -1551,7 +1552,7 @@ module Petstore::Client
         summary: 'Returns categories grouped into an array of string-keyed maps.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_GROUPED_CATEGORIES_METADATA
 
@@ -1655,7 +1656,7 @@ module Petstore::Client
         summary: 'Returns pet inventories by status',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_INVENTORY_METADATA
 
@@ -1759,7 +1760,7 @@ module Petstore::Client
         summary: 'Read a ledger entry, whose path parameter is named like a local of the generated method',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_LEDGER_ENTRY_METADATA
 
@@ -1904,7 +1905,7 @@ module Petstore::Client
         summary: 'Returns a matrix as an array of integer arrays.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_MATRIX_METADATA
 
@@ -2151,7 +2152,7 @@ module Petstore::Client
         summary: 'Reads one exact decimal as the whole response body.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_NATIVE_AMOUNT_METADATA
 
@@ -2255,7 +2256,7 @@ module Petstore::Client
         summary: 'Reads values of the formats the SDKs type natively.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_NATIVE_VALUES_METADATA
 
@@ -2400,7 +2401,7 @@ module Petstore::Client
         summary: 'Find purchase order by ID',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_ORDER_BY_ID_METADATA
 
@@ -2527,7 +2528,7 @@ module Petstore::Client
         summary: 'Find purchase order by tracking id',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_ORDER_BY_TRACKING_ID_METADATA
 
@@ -2676,7 +2677,7 @@ module Petstore::Client
         summary: 'Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_STOCK_ITEM_METADATA
 
@@ -2788,7 +2789,7 @@ module Petstore::Client
         summary: 'Returns a bare enum (value-type response codegen fixture).',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_SWATCH_METADATA
 
@@ -2892,7 +2893,7 @@ module Petstore::Client
         summary: 'Returns swatches grouped as an array of string-keyed enum maps.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_SWATCH_GROUPS_METADATA
 
@@ -2996,7 +2997,7 @@ module Petstore::Client
         summary: 'Returns timestamps grouped as an array of string-keyed maps.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_TIMESTAMP_GROUPS_METADATA
 
@@ -3100,7 +3101,7 @@ module Petstore::Client
         summary: 'Returns a self-referential tree (recursive-type codegen fixture)',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_TREE_METADATA
 
@@ -3204,7 +3205,7 @@ module Petstore::Client
         summary: 'Reads a workspace',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :GET_WORKSPACE_METADATA
 
@@ -3332,7 +3333,7 @@ module Petstore::Client
         summary: 'Checks that a memo exists with a HEAD request',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :HEAD_MEMO_METADATA
 
@@ -3424,7 +3425,7 @@ module Petstore::Client
         summary: 'Reads a list of exact decimals as the whole response body.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :LIST_NATIVE_AMOUNTS_METADATA
 
@@ -3528,7 +3529,7 @@ module Petstore::Client
         summary: 'Looks an account up by a password-formatted query and header value',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :LOOKUP_ACCOUNT_METADATA
 
@@ -3651,7 +3652,7 @@ module Petstore::Client
         summary: 'Lists the methods a memo accepts with an OPTIONS request',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :OPTIONS_MEMO_METADATA
 
@@ -3743,7 +3744,7 @@ module Petstore::Client
         summary: 'Changes a memo with a PATCH request',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :PATCH_MEMO_METADATA
 
@@ -3888,7 +3889,7 @@ module Petstore::Client
         summary: 'Place an order for a pet',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :PLACE_ORDER_METADATA
 
@@ -4011,7 +4012,7 @@ module Petstore::Client
         summary: 'Plan the shelves',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :PLAN_SHELVES_METADATA
 
@@ -4123,7 +4124,7 @@ module Petstore::Client
         summary: 'Reserve stock, answering with the existing or a new reservation',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :RESERVE_STOCK_METADATA
 
@@ -4234,7 +4235,7 @@ module Petstore::Client
         summary: 'Searches the store; exercises content-encoded, Set and time-of-day parameters.',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :SEARCH_STORE_METADATA
 
@@ -4356,7 +4357,7 @@ module Petstore::Client
         summary: 'Submit an allowance whose schema uses every validation keyword',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :SUBMIT_ALLOWANCE_METADATA
 
@@ -4448,7 +4449,7 @@ module Petstore::Client
         summary: 'Submits a support ticket',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :SUBMIT_TICKET_METADATA
 
@@ -4585,7 +4586,7 @@ module Petstore::Client
         summary: 'Submits the last ticket again',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :SUBMIT_TICKET_0_METADATA
 
@@ -4661,7 +4662,7 @@ module Petstore::Client
         summary: 'Reads the settings of a ticket',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :TICKETS_SETTINGS_METADATA
 
@@ -4779,7 +4780,7 @@ module Petstore::Client
         summary: 'Echoes a memo request with a TRACE request',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :TRACE_MEMO_METADATA
 
@@ -4871,7 +4872,7 @@ module Petstore::Client
         summary: 'Streams plain text notices as server-sent events',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :WATCH_NOTICES_METADATA
 
@@ -4946,7 +4947,7 @@ module Petstore::Client
         summary: 'Streams order changes as server-sent events whose data is JSON',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :WATCH_ORDER_ENVELOPES_METADATA
 
@@ -5021,7 +5022,7 @@ module Petstore::Client
         summary: 'Streams order changes as server-sent events',
         deprecated: false,
         security: [],
-        extensions: {}
+        extensions: {  }
       )
       private_constant :WATCH_ORDERS_METADATA
 

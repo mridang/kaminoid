@@ -4,119 +4,118 @@ defmodule PetstoreClient.CallHookRecipeTest do
   require OpenTelemetry.Tracer, as: Tracer
 
   # The recipe the README shows, printed from the same partial.
-  defmodule TelemetryCallHook do
-    @moduledoc """
-    A call hook that records one span, one request count and one duration per
-    call. It needs `opentelemetry_api` and `opentelemetry_api_experimental` in
-    your own `mix.exs`, and records nothing until an OpenTelemetry SDK runs.
+defmodule TelemetryCallHook do
+  @moduledoc """
+  A call hook that records one span, one request count and one duration per
+  call. It needs `opentelemetry_api` and `opentelemetry_api_experimental` in
+  your own `mix.exs`, and records nothing until an OpenTelemetry SDK runs.
 
-    Pass it as `{TelemetryCallHook, tracer: tracer, meter: meter, propagator: propagator}`
-    to use a tracer, a meter and a propagator other than the global ones.
-    """
+  Pass it as `{TelemetryCallHook, tracer: tracer, meter: meter, propagator: propagator}`
+  to use a tracer, a meter and a propagator other than the global ones.
+  """
 
-    @behaviour PetstoreClient.CallHook
+  @behaviour PetstoreClient.CallHook
 
-    @scope_name :petstore_client
-    @scope_version PetstoreClient.version()
+  @scope_name :petstore_client
+  @scope_version PetstoreClient.version()
 
-    @impl true
-    def start(info, headers), do: start(info, headers, [])
+  @impl true
+  def start(info, headers), do: start(info, headers, [])
 
-    @impl true
-    def start(info, headers, opts) do
-      tracer =
-        Keyword.get_lazy(opts, :tracer, fn ->
-          :opentelemetry.get_tracer(@scope_name, @scope_version, :undefined)
-        end)
+  @impl true
+  def start(info, headers, opts) do
+    tracer =
+      Keyword.get_lazy(opts, :tracer, fn ->
+        :opentelemetry.get_tracer(@scope_name, @scope_version, :undefined)
+      end)
 
-      meter =
-        Keyword.get_lazy(opts, :meter, fn ->
-          :opentelemetry_experimental.get_meter(
-            :opentelemetry.instrumentation_scope(@scope_name, @scope_version, :undefined)
-          )
-        end)
-
-      attributes = %{
-        "http.request.method" => info.method,
-        "url.template" => info.url_template,
-        "server.address" => info.server_address
-      }
-
-      span =
-        :otel_tracer.start_span(tracer, info.operation_id, %{
-          kind: :client,
-          attributes: attributes
-        })
-
-      propagator =
-        Keyword.get_lazy(opts, :propagator, fn -> :opentelemetry.get_text_map_injector() end)
-
-      # The hook writes the trace headers itself, so the request names the client span.
-      headers =
-        :otel_propagator_text_map.inject_from(
-          :otel_tracer.set_current_span(:otel_ctx.get_current(), span),
-          propagator,
-          headers,
-          fn key, value, carrier -> Map.put(carrier, key, value) end
+    meter =
+      Keyword.get_lazy(opts, :meter, fn ->
+        :opentelemetry_experimental.get_meter(
+          :opentelemetry.instrumentation_scope(@scope_name, @scope_version, :undefined)
         )
+      end)
 
-      {headers, %{span: span, meter: meter, attributes: attributes}}
-    end
+    attributes = %{
+      "http.request.method" => info.method,
+      "url.template" => info.url_template,
+      "server.address" => info.server_address
+    }
 
-    @impl true
-    def finish(state, outcome) do
-      failure = error_type(outcome)
+    span =
+      :otel_tracer.start_span(tracer, info.operation_id, %{
+        kind: :client,
+        attributes: attributes
+      })
 
-      attributes =
-        state.attributes
-        |> then(fn attributes ->
-          if outcome.status_code > 0,
-            do: Map.put(attributes, "http.response.status_code", outcome.status_code),
-            else: attributes
-        end)
-        |> then(fn attributes ->
-          if failure, do: Map.put(attributes, "error.type", failure), else: attributes
-        end)
+    propagator = Keyword.get_lazy(opts, :propagator, fn -> :opentelemetry.get_text_map_injector() end)
 
-      :otel_span.set_attributes(
-        state.span,
-        Map.take(attributes, ["http.response.status_code", "error.type"])
+    # The hook writes the trace headers itself, so the request names the client span.
+    headers =
+      :otel_propagator_text_map.inject_from(
+        :otel_tracer.set_current_span(:otel_ctx.get_current(), span),
+        propagator,
+        headers,
+        fn key, value, carrier -> Map.put(carrier, key, value) end
       )
 
-      if failure, do: :otel_span.set_status(state.span, :opentelemetry.status(:error, ""))
-      :otel_span.end_span(state.span)
-
-      seconds = outcome.duration.second + elem(outcome.duration.microsecond, 0) / 1_000_000
-
-      context = :otel_ctx.get_current()
-      :otel_counter.create(state.meter, :"http.client.request.count", %{unit: :"{request}"})
-      :otel_counter.add(context, state.meter, :"http.client.request.count", 1, attributes)
-      :otel_histogram.create(state.meter, :"http.client.request.duration", %{unit: :s})
-
-      :otel_histogram.record(
-        context,
-        state.meter,
-        :"http.client.request.duration",
-        seconds,
-        attributes
-      )
-
-      :ok
-    end
-
-    defp error_type(%{status_code: status}) when status >= 400, do: Integer.to_string(status)
-    defp error_type(%{error: nil}), do: nil
-    defp error_type(%{error: %PetstoreClient.Errors.NetworkTimeoutException{}}), do: "timeout"
-    defp error_type(%{error: %PetstoreClient.Errors.NetworkException{}}), do: "network_error"
-    defp error_type(%{error: %PetstoreClient.Errors.StreamException{}}), do: "network_error"
-
-    defp error_type(%{error: %PetstoreClient.Errors.SerializationException{}}),
-      do: "serialization_error"
-
-    defp error_type(%{error: %PetstoreClient.Errors.CancelledException{}}), do: "cancelled"
-    defp error_type(%{error: {:exit, _reason}}), do: "cancelled"
-    defp error_type(_outcome), do: "_OTHER"
+    {headers, %{span: span, meter: meter, attributes: attributes}}
   end
+
+  @impl true
+  def finish(state, outcome) do
+    failure = error_type(outcome)
+
+    attributes =
+      state.attributes
+      |> then(fn attributes ->
+        if outcome.status_code > 0,
+          do: Map.put(attributes, "http.response.status_code", outcome.status_code),
+          else: attributes
+      end)
+      |> then(fn attributes ->
+        if failure, do: Map.put(attributes, "error.type", failure), else: attributes
+      end)
+
+    :otel_span.set_attributes(
+      state.span,
+      Map.take(attributes, ["http.response.status_code", "error.type"])
+    )
+
+    if failure, do: :otel_span.set_status(state.span, :opentelemetry.status(:error, ""))
+    :otel_span.end_span(state.span)
+
+    seconds = outcome.duration.second + elem(outcome.duration.microsecond, 0) / 1_000_000
+
+    context = :otel_ctx.get_current()
+    :otel_counter.create(state.meter, :"http.client.request.count", %{unit: :"{request}"})
+    :otel_counter.add(context, state.meter, :"http.client.request.count", 1, attributes)
+    :otel_histogram.create(state.meter, :"http.client.request.duration", %{unit: :s})
+
+    :otel_histogram.record(
+      context,
+      state.meter,
+      :"http.client.request.duration",
+      seconds,
+      attributes
+    )
+
+    :ok
+  end
+
+  defp error_type(%{status_code: status}) when status >= 400, do: Integer.to_string(status)
+  defp error_type(%{error: nil}), do: nil
+  defp error_type(%{error: %PetstoreClient.Errors.NetworkTimeoutException{}}), do: "timeout"
+  defp error_type(%{error: %PetstoreClient.Errors.NetworkException{}}), do: "network_error"
+  defp error_type(%{error: %PetstoreClient.Errors.StreamException{}}), do: "network_error"
+
+  defp error_type(%{error: %PetstoreClient.Errors.SerializationException{}}),
+    do: "serialization_error"
+
+  defp error_type(%{error: %PetstoreClient.Errors.CancelledException{}}), do: "cancelled"
+  defp error_type(%{error: {:exit, _reason}}), do: "cancelled"
+  defp error_type(_outcome), do: "_OTHER"
+end
 
   # Records every batch of metrics the SDK exports, in a named Agent, so a test
   # can read what was recorded after a flush.
@@ -144,8 +143,7 @@ defmodule PetstoreClient.CallHookRecipeTest do
     @moduledoc false
     @behaviour PetstoreClient.Clock
 
-    def advance(milliseconds),
-      do: Process.put({__MODULE__, :elapsed}, monotonic_ms() + milliseconds)
+    def advance(milliseconds), do: Process.put({__MODULE__, :elapsed}, monotonic_ms() + milliseconds)
 
     @impl true
     def now, do: DateTime.add(~U[2024-01-01 00:00:00Z], div(monotonic_ms(), 1000), :second)
@@ -254,24 +252,12 @@ defmodule PetstoreClient.CallHookRecipeTest do
     operation = [operation: {"findThings", template}]
 
     PetstoreClient.Api.BaseApi.invoke_api(
-      state,
-      :get,
-      "/things",
-      query_params,
-      %{},
-      nil,
-      ["application/json"],
-      "application/json",
-      nil,
-      nil,
-      operation ++ call_opts
+      state, :get, "/things", query_params, %{}, nil, ["application/json"], "application/json", nil, nil, operation ++ call_opts
     )
   end
 
   defp ok_client(status \\ 200, headers \\ %{}) do
-    AnsweringApiClient.new(fn ->
-      %PetstoreClient.ApiHttpResponse{status_code: status, headers: headers, body: ""}
-    end)
+    AnsweringApiClient.new(fn -> %PetstoreClient.ApiHttpResponse{status_code: status, headers: headers, body: ""} end)
   end
 
   defp transport_state_client(script) do
@@ -287,17 +273,13 @@ defmodule PetstoreClient.CallHookRecipeTest do
       {request, step.()}
     end
 
-    PetstoreClient.DefaultApiClient.new(
-      PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
-    )
+    PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(req_options: [adapter: adapter]))
   end
 
-  defp response(status, headers \\ []),
-    do: fn -> Req.Response.new(status: status, headers: headers, body: "") end
+  defp response(status, headers \\ []), do: fn -> Req.Response.new(status: status, headers: headers, body: "") end
 
   defp span_fields(
-         {:span, _trace_id, span_id, _tracestate, parent_span_id, _remote, name, kind, _start,
-          _end, attributes, _events, _links, status, _flags, _recording, scope}
+         {:span, _trace_id, span_id, _tracestate, parent_span_id, _remote, name, kind, _start, _end, attributes, _events, _links, status, _flags, _recording, scope}
        ) do
     %{
       span_id: span_id,
@@ -321,39 +303,20 @@ defmodule PetstoreClient.CallHookRecipeTest do
     @store
     |> Agent.get(& &1)
     |> Enum.filter(fn {:metric, metric_name, _scope, _description, _unit, _data} = metric ->
-      metric_name == name and
-        Enum.any?(datapoints(metric), fn {attributes, _} ->
-          attributes["url.template"] == template
-        end)
+      metric_name == name and Enum.any?(datapoints(metric), fn {attributes, _} -> attributes["url.template"] == template end)
     end)
   end
 
-  defp datapoints(
-         {:metric, _name, _scope, _description, _unit, {:sum, points, _temporality, _monotonic}}
-       ),
-       do:
-         Enum.map(points, fn {:datapoint, attributes, _start, _time, value, _exemplars, _flags} ->
-           {attributes, value}
-         end)
+  defp datapoints({:metric, _name, _scope, _description, _unit, {:sum, points, _temporality, _monotonic}}),
+    do: Enum.map(points, fn {:datapoint, attributes, _start, _time, value, _exemplars, _flags} -> {attributes, value} end)
 
-  defp datapoints(
-         {:metric, _name, _scope, _description, _unit, {:histogram, points, _temporality}}
-       ),
-       do:
-         Enum.map(points, fn {:histogram_datapoint, attributes, _start, _time, count, sum,
-                              _buckets, _bounds, _exemplars, _flags, _min, _max} ->
-           {attributes, {count, sum}}
-         end)
+  defp datapoints({:metric, _name, _scope, _description, _unit, {:histogram, points, _temporality}}),
+    do: Enum.map(points, fn {:histogram_datapoint, attributes, _start, _time, count, sum, _buckets, _bounds, _exemplars, _flags, _min, _max} -> {attributes, {count, sum}} end)
 
   defp point_for(name, template) do
     metric = name |> metrics_named(template) |> List.last()
     {:metric, _name, scope, description, unit, _data} = metric
-
-    [{attributes, value}] =
-      Enum.filter(datapoints(metric), fn {attributes, _} ->
-        attributes["url.template"] == template
-      end)
-
+    [{attributes, value}] = Enum.filter(datapoints(metric), fn {attributes, _} -> attributes["url.template"] == template end)
     %{attributes: attributes, value: value, scope: scope, unit: unit, description: description}
   end
 
@@ -385,7 +348,7 @@ defmodule PetstoreClient.CallHookRecipeTest do
   @tag bhv: "telemetry003"
   test "a 4xx or 5xx response sets the error type to the status code and marks the span as an error" do
     for status <- [404, 500] do
-      assert {:error, _} = call(ok_client(status), template("t003"), max_retries: 0)
+      assert {:error, _} = call(ok_client(status), template("t003"), [max_retries: 0])
 
       span = next_span()
       assert span.attributes["error.type"] == Integer.to_string(status)
@@ -397,58 +360,29 @@ defmodule PetstoreClient.CallHookRecipeTest do
   @tag bhv: "telemetry004"
   test "the error type is timeout network error serialization error cancelled or OTHER as matched" do
     timeout = transport_state_client([fn -> %Req.TransportError{reason: :timeout} end])
-
-    assert {:error, %PetstoreClient.Errors.NetworkTimeoutException{}} =
-             call(timeout, template("t004"))
-
+    assert {:error, %PetstoreClient.Errors.NetworkTimeoutException{}} = call(timeout, template("t004"))
     assert next_span().attributes["error.type"] == "timeout"
 
     refused = transport_state_client([fn -> %Req.TransportError{reason: :econnrefused} end])
-
-    assert {:error, %PetstoreClient.Errors.NetworkException{}} =
-             call(refused, template("t004"), max_retries: 0)
-
+    assert {:error, %PetstoreClient.Errors.NetworkException{}} = call(refused, template("t004"), max_retries: 0)
     assert next_span().attributes["error.type"] == "network_error"
 
     text =
       AnsweringApiClient.new(fn ->
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          headers: %{"Content-Type" => "text/plain"},
-          body: "not json"
-        }
+        %PetstoreClient.ApiHttpResponse{status_code: 200, headers: %{"Content-Type" => "text/plain"}, body: "not json"}
       end)
 
     assert_raise PetstoreClient.Errors.SerializationException, fn ->
       PetstoreClient.Api.BaseApi.invoke_api(
-        %{
-          config:
-            PetstoreClient.Configuration.new(
-              base_url: "https://api.example.com",
-              call_hook: {TelemetryCallHook, []}
-            ),
-          api_client: text
-        },
-        :get,
-        "/things",
-        %{},
-        %{},
-        nil,
-        ["application/json"],
-        "application/json",
-        "Object",
-        nil,
-        operation: {"findThings", template("t004")}
+        %{config: PetstoreClient.Configuration.new(base_url: "https://api.example.com", call_hook: {TelemetryCallHook, []}), api_client: text},
+        :get, "/things", %{}, %{}, nil, ["application/json"], "application/json", "Object", nil, [operation: {"findThings", template("t004")}]
       )
     end
 
     assert next_span().attributes["error.type"] == "serialization_error"
 
     cancelled = AnsweringApiClient.new(fn -> raise PetstoreClient.Errors.CancelledException end)
-
-    assert {:error, %PetstoreClient.Errors.CancelledException{}} =
-             call(cancelled, template("t004"), max_retries: 0)
-
+    assert {:error, %PetstoreClient.Errors.CancelledException{}} = call(cancelled, template("t004"), max_retries: 0)
     assert next_span().attributes["error.type"] == "cancelled"
 
     assert catch_exit(call(ExitingApiClient, template("t004"))) == :shutdown
@@ -479,27 +413,18 @@ defmodule PetstoreClient.CallHookRecipeTest do
       assert span.parent_span_id == :otel_span.span_id(parent)
 
       [{_url, headers}] = AnsweringApiClient.requests(client)
-
-      assert headers["traceparent"] ==
-               "00-#{:otel_span.hex_trace_id(parent)}-#{hex_span_id(span.span_id)}-01"
-
+      assert headers["traceparent"] == "00-#{:otel_span.hex_trace_id(parent)}-#{hex_span_id(span.span_id)}-01"
       assert Enum.count(headers, fn {name, _} -> String.downcase(name) == "traceparent" end) == 1
     end
 
     assert_receive {:span, _caller}, 1_000
   end
 
-  defp hex_span_id(span_id),
-    do: span_id |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(16, "0")
+  defp hex_span_id(span_id), do: span_id |> Integer.to_string(16) |> String.downcase() |> String.pad_leading(16, "0")
 
   @tag bhv: "telemetry007"
   test "a call retried by the transport records one span and one count" do
-    client =
-      transport_state_client([
-        response(503, [{"retry-after", "0"}]),
-        response(503, [{"retry-after", "0"}]),
-        response(200)
-      ])
+    client = transport_state_client([response(503, [{"retry-after", "0"}]), response(503, [{"retry-after", "0"}]), response(200)])
 
     assert {:ok, _} = call(client, template("t007"))
 
@@ -555,17 +480,7 @@ defmodule PetstoreClient.CallHookRecipeTest do
 
     assert {:ok, _} =
              PetstoreClient.Api.BaseApi.invoke_api(
-               state,
-               :get,
-               "/things",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil,
-               nil,
-               operation
+               state, :get, "/things", %{}, %{}, nil, ["application/json"], "application/json", nil, nil, operation
              )
 
     point = point_for(:"http.client.request.duration", template("t_clock"))
@@ -589,11 +504,7 @@ defmodule PetstoreClient.CallHookRecipeTest do
   test "a provider handed to the adapter is used instead of the global one" do
     tracer = :opentelemetry.get_tracer(:handed_scope, "9.9.9", :undefined)
 
-    assert {:ok, _} =
-             call(ok_client(), template("t011"), [],
-               tracer: tracer,
-               meter: {:otel_meter_noop, []}
-             )
+    assert {:ok, _} = call(ok_client(), template("t011"), [], tracer: tracer, meter: {:otel_meter_noop, []})
 
     assert {:instrumentation_scope, "handed_scope", "9.9.9", _schema} = next_span().scope
     assert metrics_named(:"http.client.request.count", template("t011")) == []
@@ -626,25 +537,12 @@ defmodule PetstoreClient.CallHookRecipeTest do
 
     assert {:ok, nil} =
              PetstoreClient.Api.BaseApi.invoke_api(
-               %{
-                 config:
-                   PetstoreClient.Configuration.new(base_url: "https://API.Example.com:8443"),
-                 api_client: plain
-               },
-               :get,
-               "/things",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil
+               %{config: PetstoreClient.Configuration.new(base_url: "https://API.Example.com:8443"), api_client: plain},
+               :get, "/things", %{}, %{}, nil, ["application/json"], "application/json", nil
              )
 
     refute_receive {:span, _span}, 100
-
-    assert AnsweringApiClient.requests(hooked) |> Enum.map(&elem(&1, 1)) ==
-             AnsweringApiClient.requests(plain) |> Enum.map(&elem(&1, 1))
+    assert AnsweringApiClient.requests(hooked) |> Enum.map(&elem(&1, 1)) == AnsweringApiClient.requests(plain) |> Enum.map(&elem(&1, 1))
   end
 
   @tag bhv: "telemetry013"
@@ -664,32 +562,16 @@ defmodule PetstoreClient.CallHookRecipeTest do
     client = ok_client()
     secret = "s3cret-value"
 
-    assert {:ok, _} =
-             call(
-               client,
-               template("t014"),
-               [headers: %{"Authorization" => "Bearer " <> secret}],
-               [],
-               [{"token", secret}]
-             )
+    assert {:ok, _} = call(client, template("t014"), [headers: %{"Authorization" => "Bearer " <> secret}], [], [{"token", secret}])
 
     span = next_span()
     count = point_for(:"http.client.request.count", template("t014"))
 
     for attributes <- [span.attributes, count.attributes] do
       assert Map.keys(attributes) |> Enum.sort() ==
-               [
-                 "http.request.method",
-                 "http.response.status_code",
-                 "server.address",
-                 "url.template"
-               ]
+               ["http.request.method", "http.response.status_code", "server.address", "url.template"]
 
-      refute attributes
-             |> Map.values()
-             |> Enum.any?(fn value ->
-               is_binary(value) and (value =~ secret or value =~ "?" or value =~ "Bearer")
-             end)
+      refute attributes |> Map.values() |> Enum.any?(fn value -> is_binary(value) and (value =~ secret or value =~ "?" or value =~ "Bearer") end)
     end
   end
 end

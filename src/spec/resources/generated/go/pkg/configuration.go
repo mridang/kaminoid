@@ -43,8 +43,8 @@ type Configuration struct {
 // NewConfigurationBuilder creates a new builder for constructing Configuration instances.
 func NewConfigurationBuilder() *ConfigurationBuilder {
 	return &ConfigurationBuilder{
-		baseURL:            "/api/v3",
-		defaultHeaders:     make(map[string]string),
+		baseURL:        "/api/v3",
+		defaultHeaders: make(map[string]string),
 		defaultQueryParams: make(map[string]any),
 	}
 }
@@ -181,7 +181,7 @@ func (b *ConfigurationBuilder) Build() *Configuration {
 		defaultHeaders:      headers,
 		callHook:            b.callHook,
 		validateConstraints: b.validateConstraints,
-		defaultQueryParams:  maps.Clone(b.defaultQueryParams),
+		defaultQueryParams: maps.Clone(b.defaultQueryParams),
 	}
 }
 

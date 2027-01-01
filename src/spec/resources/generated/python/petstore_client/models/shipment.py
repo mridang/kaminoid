@@ -9,21 +9,25 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
-from pydantic import ConfigDict, Field, StrictStr
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from pydantic import StrictStr
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class Shipment(ApiModel):
     """
     Shipment
     """
 
-    kind: StrictStr = Field(alias="kind")
-    customs_code: Optional[StrictStr] = Field(default=None, alias="customsCode")
-    postcode: Optional[StrictStr] = Field(default=None, alias="postcode")
+    kind: StrictStr = Field(alias='kind')
+    customs_code: Optional[StrictStr] = Field(default=None, alias='customsCode')
+    postcode: Optional[StrictStr] = Field(default=None, alias='postcode')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -38,28 +42,25 @@ class Shipment(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 _ShipmentDictRequired = typing.TypedDict(
-    "_ShipmentDictRequired",
+    '_ShipmentDictRequired',
     {
-        "kind": "StrictStr",
+        'kind': 'StrictStr',
     },
 )
 
 _ShipmentDictOptional = typing.TypedDict(
-    "_ShipmentDictOptional",
+    '_ShipmentDictOptional',
     {
-        "customsCode": "Optional[StrictStr]",
-        "postcode": "Optional[StrictStr]",
+        'customsCode': 'Optional[StrictStr]',
+        'postcode': 'Optional[StrictStr]',
     },
     total=False,
 )
 
-
 class ShipmentDict(_ShipmentDictRequired, _ShipmentDictOptional):
     """The dict form of :class:`Shipment`."""
-
 
 Shipment.model_rebuild(raise_errors=False)

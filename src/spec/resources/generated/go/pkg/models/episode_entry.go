@@ -79,8 +79,8 @@ type EpisodeEntry struct {
 	// Example: lc-1
 	//
 	// Deprecated: This property is deprecated.
-	LegacyCode string               `json:"legacyCode"`
-	Type       EpisodeEntryTypeEnum `json:"type"`
+	LegacyCode string `json:"legacyCode"`
+	Type EpisodeEntryTypeEnum `json:"type"`
 }
 
 // Equal reports whether this EpisodeEntry is value-equal to other.
@@ -119,7 +119,7 @@ func NewEpisodeEntry(legacyCode string) *EpisodeEntry {
 	var defaultType EpisodeEntryTypeEnum = EpisodeEntryTypeEnumEpisode
 	return &EpisodeEntry{
 		LegacyCode: legacyCode,
-		Type:       defaultType,
+		Type: defaultType,
 	}
 }
 

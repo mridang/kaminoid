@@ -102,4 +102,5 @@ defmodule PetstoreClient.Models.PetAfterPage do
       last_id: "String.t()"
     }
   end
+
 end

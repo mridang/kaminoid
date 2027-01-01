@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -38,7 +36,7 @@ use Psr\Http\Message\StreamInterface;
  * @category Class
  * @package  PetstoreClient
  */
-final class BodySource implements \Stringable
+final class BodySource
 {
     private const string BYTES = 'bytes';
 
@@ -321,7 +319,7 @@ final class BodySource implements \Stringable
             return;
         }
         if ($this->kind === self::ONCE) {
-            yield from $this->chunksOf($this->stream, $size, $this->length, false);
+            yield from self::chunksOf($this->stream, $size, $this->length, false);
 
             return;
         }
@@ -330,12 +328,12 @@ final class BodySource implements \Stringable
             if ($handle === false) {
                 throw new \InvalidArgumentException('Failed to read request body file');
             }
-            yield from $this->chunksOf($handle, $size, null, true);
+            yield from self::chunksOf($handle, $size, null, true);
 
             return;
         }
         $factory = $this->factory;
-        assert($factory instanceof \Closure);
+        assert($factory !== null);
         $made = $factory();
         if (is_string($made)) {
             yield from self::of($made)->read($size);
@@ -348,7 +346,7 @@ final class BodySource implements \Stringable
                 . ' an SplFileObject or a string'
             );
         }
-        yield from $this->chunksOf($made, $size, $this->length, true);
+        yield from self::chunksOf($made, $size, $this->length, true);
     }
 
     /**
@@ -358,7 +356,7 @@ final class BodySource implements \Stringable
      *
      * @return \Generator<int, string>
      */
-    private function chunksOf(mixed $stream, int $size, ?int $length, bool $owned): \Generator
+    private static function chunksOf(mixed $stream, int $size, ?int $length, bool $owned): \Generator
     {
         $sent = 0;
         try {
@@ -367,13 +365,13 @@ final class BodySource implements \Stringable
                 if ($want <= 0) {
                     return;
                 }
-                [$chunk, $ended] = $this->next($stream, $want);
+                [$chunk, $ended] = self::next($stream, $want);
                 $sent += strlen($chunk);
                 if ($length !== null && $sent >= $length) {
                     $ended = true;
                 }
                 if ($ended && $owned) {
-                    $this->release($stream);
+                    self::release($stream);
                     $owned = false;
                 }
                 if ($chunk !== '') {
@@ -385,7 +383,7 @@ final class BodySource implements \Stringable
             }
         } finally {
             if ($owned) {
-                $this->release($stream);
+                self::release($stream);
             }
         }
     }
@@ -393,7 +391,7 @@ final class BodySource implements \Stringable
     /**
      * @return array{0: string, 1: bool} the next chunk and whether the stream has ended
      */
-    private function next(mixed $stream, int $size): array
+    private static function next(mixed $stream, int $size): array
     {
         if ($stream instanceof StreamInterface) {
             $chunk = $stream->read($size);
@@ -418,7 +416,7 @@ final class BodySource implements \Stringable
         return [$chunk, $chunk === '' || feof($stream)];
     }
 
-    private function release(mixed $stream): void
+    private static function release(mixed $stream): void
     {
         if ($stream instanceof StreamInterface) {
             $stream->close();

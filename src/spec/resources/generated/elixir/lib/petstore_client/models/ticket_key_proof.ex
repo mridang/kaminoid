@@ -102,4 +102,5 @@ defmodule PetstoreClient.Models.TicketKeyProof do
       method: "String.t()"
     }
   end
+
 end

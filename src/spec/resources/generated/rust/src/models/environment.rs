@@ -19,7 +19,9 @@ pub struct Environment {
 impl Environment {
     /// Creates a new Environment instance with required parameters.
     pub fn new() -> Self {
-        Self { region: None }
+        Self {
+            region: None,
+        }
     }
 
     /// Returns this value with `region` replaced, every other field kept.

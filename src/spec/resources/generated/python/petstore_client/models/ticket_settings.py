@@ -9,22 +9,25 @@
 
 from __future__ import annotations
 
-from typing import Optional, Union
-
-from pydantic import ConfigDict, Field
-
+import re
+import warnings
+from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
+from pydantic import StrictBool, StrictFloat, StrictStr
 from petstore_client._types import ApiModel, hash_model
-
+from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from typing import Optional
+from decimal import Decimal
+from enum import Enum
 
 class TicketSettings(ApiModel):
     """
     TicketSettings
     """
 
-    options: Optional[SubmitTicketOptionsModel] = Field(default=None, alias="options")
-    server: Optional[GetStagingPetInfoServerModel] = Field(default=None, alias="server")
-    pace: Optional[TicketSettingsPace] = Field(default=None, alias="pace")
-    proof: Optional[TicketProof] = Field(default=None, alias="proof")
+    options: Optional[SubmitTicketOptionsModel] = Field(default=None, alias='options')
+    server: Optional[GetStagingPetInfoServerModel] = Field(default=None, alias='server')
+    pace: Optional[TicketSettingsPace] = Field(default=None, alias='pace')
+    proof: Optional[TicketProof] = Field(default=None, alias='proof')
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -39,32 +42,25 @@ class TicketSettings(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-
 import typing
 
 if typing.TYPE_CHECKING:
-    from petstore_client.models.get_staging_pet_info_server_model import (
-        GetStagingPetInfoServerModelDict,
-    )
-    from petstore_client.models.submit_ticket_options_model import (
-        SubmitTicketOptionsModelDict,
-    )
+    from petstore_client.models.get_staging_pet_info_server_model import GetStagingPetInfoServerModelDict
+    from petstore_client.models.submit_ticket_options_model import SubmitTicketOptionsModelDict
     from petstore_client.models.ticket_proof import TicketProofDict
 
 TicketSettingsDict = typing.TypedDict(
-    "TicketSettingsDict",
+    'TicketSettingsDict',
     {
-        "options": "Optional[Union[SubmitTicketOptionsModel, SubmitTicketOptionsModelDict]]",
-        "server": "Optional[Union[GetStagingPetInfoServerModel, GetStagingPetInfoServerModelDict]]",
-        "pace": "Optional[TicketSettingsPace]",
-        "proof": "Optional[Union[TicketProof, TicketProofDict]]",
+        'options': 'Optional[Union[SubmitTicketOptionsModel, SubmitTicketOptionsModelDict]]',
+        'server': 'Optional[Union[GetStagingPetInfoServerModel, GetStagingPetInfoServerModelDict]]',
+        'pace': 'Optional[TicketSettingsPace]',
+        'proof': 'Optional[Union[TicketProof, TicketProofDict]]',
     },
     total=False,
 )
 
-from petstore_client.models.get_staging_pet_info_server_model import (
-    GetStagingPetInfoServerModel,
-)
+from petstore_client.models.get_staging_pet_info_server_model import GetStagingPetInfoServerModel
 from petstore_client.models.submit_ticket_options_model import SubmitTicketOptionsModel
 from petstore_client.models.ticket_proof import TicketProof
 from petstore_client.models.ticket_settings_pace import TicketSettingsPace

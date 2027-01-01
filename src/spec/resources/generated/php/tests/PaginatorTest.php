@@ -33,7 +33,6 @@ use PetstoreClient\TransportOptions;
  *
  * @param array<string, string> $headers default headers of every request
  */
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 function pagedApi(RawServer $server, int $maxRetries = 0, array $headers = [], ?Authenticator $authenticator = null): PetApi
 {
     $config = Configuration::builder()->baseUrl($server->url(''));
@@ -69,7 +68,6 @@ function catalogServer(int $pages, int $size): RawServer
 /** A feed of pages, one pet each, whose Link header names the next page on the same origin. */
 function feedServer(int $pages): RawServer
 {
-    /* phpcs:disable Generic.Files.LineLength.TooLong */
     return RawServer::serve(str_replace('PAGES', (string) $pages, <<<'PHP'
         $page = (int) (queryOf($head)['page'] ?? 0);
         $headers = [];
@@ -78,7 +76,6 @@ function feedServer(int $pages): RawServer
         }
         replyJson($socket, 200, (string) json_encode([['id' => 1, 'name' => 'f' . $page, 'photoUrls' => []]]), ...$headers);
         PHP));
-    /* phpcs:enable Generic.Files.LineLength.TooLong */
 }
 
 /** Five pets in total, served two at a time from the offset the request names (the first from none). */
@@ -111,7 +108,6 @@ function pageNumberServer(): RawServer
 /** Five pets in total, two to a page after the id the request names, each page with its last id and has_more. */
 function afterServer(): RawServer
 {
-    /* phpcs:disable Generic.Files.LineLength.TooLong */
     return RawServer::serve(<<<'PHP'
         $after = queryOf($head)['starting_after'] ?? null;
         $from = $after === null ? 0 : (int) substr((string) $after, 1) + 1;
@@ -122,7 +118,6 @@ function afterServer(): RawServer
         }
         replyJson($socket, 200, (string) json_encode(['data' => $data, 'has_more' => $to < 5, 'last_id' => 'p' . ($to - 1)]));
         PHP);
-    /* phpcs:enable Generic.Files.LineLength.TooLong */
 }
 
 /** Three pets, one to a page, each page with the URL of the next one in its body. */
@@ -202,7 +197,6 @@ test('the next request is sent only when the consumer asks for more items', func
     expect($server->hits())->toBe(2);
 })->group('pagination003');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an offset and limit operation advances the offset by the items received and ends on an empty page', function (): void {
     $server = offsetServer();
 
@@ -237,11 +231,9 @@ test('a Link next URL on another origin is refused and no credentials are sent t
     $elsewhere = RawServer::serve(<<<'PHP'
         replyJson($socket, 200, (string) json_encode([['id' => 1, 'name' => 'stolen', 'photoUrls' => []]]));
         PHP);
-    /* phpcs:disable Generic.Files.LineLength.TooLong */
     $origin = RawServer::serve(str_replace('ELSEWHERE', $elsewhere->url('/pet/feed?page=1'), <<<'PHP'
         replyJson($socket, 200, (string) json_encode([['id' => 1, 'name' => 'f0', 'photoUrls' => []]]), 'Link: <ELSEWHERE>; rel="next"');
         PHP));
-    /* phpcs:enable Generic.Files.LineLength.TooLong */
     $items = pagedApi($origin, 0, ['Authorization' => 'Bearer secret'])->listPetFeedPages()->items();
 
     $first = $items->current();
@@ -289,11 +281,9 @@ test('pages yield one page per response with its items status headers body and n
     expect($pages[1]->nextCursor)->toBeNull();
 })->group('pagination010');
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the cursor passed to the paged method is the starting position and the first request sends it', function (): void {
     $server = catalogServer(3, 1);
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(petNames(pagedApi($server)->listPetCatalogPages(new ListPetCatalogOptions(cursor: 'c1'))))->toBe(['p1-0', 'p2-0']);
     expect($server->query(0)['cursor'] ?? null)->toBe('c1');
 })->group('pagination011');
@@ -325,17 +315,17 @@ test('every other parameter including the page size is repeated unchanged on eac
 })->group('pagination013');
 
 test('a repeated cursor or an offset that does not advance raises a pagination error not a loop', function (): void {
-    /* phpcs:disable Generic.Files.LineLength.TooLong */
     $server = RawServer::serve(<<<'PHP'
         replyJson($socket, 200, (string) json_encode(['items' => [['id' => 1, 'name' => 'p' . $hit, 'photoUrls' => []]], 'next_cursor' => 'c1']));
         PHP);
-    /* phpcs:enable Generic.Files.LineLength.TooLong */
     $items = pagedApi($server)->listPetCatalogPages()->items();
 
     $first = $items->current();
+    assert($first instanceof Pet);
     expect($first->name)->toBe('p1');
     $items->next();
     $second = $items->current();
+    assert($second instanceof Pet);
     expect($second->name)->toBe('p2');
     try {
         $items->next();
@@ -349,7 +339,6 @@ test('a repeated cursor or an offset that does not advance raises a pagination e
 })->group('pagination014');
 
 test('an error on a later page is raised after the earlier items are delivered and ends iteration', function (): void {
-    /* phpcs:disable Generic.Files.LineLength.TooLong */
     $server = RawServer::serve(<<<'PHP'
         if (!isset(queryOf($head)['cursor'])) {
             replyJson($socket, 200, '{"items":[{"id":1,"name":"p0-0","photoUrls":[]},{"id":1,"name":"p0-1","photoUrls":[]}],"next_cursor":"c1"}');
@@ -357,12 +346,12 @@ test('an error on a later page is raised after the earlier items are delivered a
         }
         replyJson($socket, 404, '{}');
         PHP);
-    /* phpcs:enable Generic.Files.LineLength.TooLong */
     $items = pagedApi($server)->listPetCatalogPages()->items();
     $delivered = [];
 
     try {
         foreach ($items as $pet) {
+            assert($pet instanceof Pet);
             $delivered[] = $pet->name;
         }
         test()->fail('Expected the second page to fail');
@@ -376,7 +365,6 @@ test('an error on a later page is raised after the earlier items are delivered a
 })->group('pagination015');
 
 test('a 503 on the second page is retried under the retry rules and iteration continues', function (): void {
-    /* phpcs:disable Generic.Files.LineLength.TooLong */
     $server = RawServer::serve(<<<'PHP'
         if ($hit === 2) {
             replyJson($socket, 503, '{}', 'Retry-After: 0');
@@ -385,14 +373,12 @@ test('a 503 on the second page is retried under the retry rules and iteration co
         $first = !isset(queryOf($head)['cursor']);
         replyJson($socket, 200, '{"items":[{"id":1,"name":"' . ($first ? 'p0-0' : 'p1-0') . '","photoUrls":[]}]' . ($first ? ',"next_cursor":"c1"' : '') . '}');
         PHP);
-    /* phpcs:enable Generic.Files.LineLength.TooLong */
 
     expect(petNames(pagedApi($server, 2)->listPetCatalogPages()))->toBe(['p0-0', 'p1-0']);
     expect(cursorsSeen($server))->toBe([null, 'c1', 'c1']);
 })->group('pagination016');
 
 test('the per call timeout headers and retry count apply to each page request', function (): void {
-    /* phpcs:disable Generic.Files.LineLength.TooLong */
     $flaky = RawServer::serve(<<<'PHP'
         if ($hit % 2 === 1) {
             replyJson($socket, 503, '{}', 'Retry-After: 0');
@@ -401,9 +387,7 @@ test('the per call timeout headers and retry count apply to each page request', 
         $first = !isset(queryOf($head)['cursor']);
         replyJson($socket, 200, '{"items":[{"id":1,"name":"' . ($first ? 'p0-0' : 'p1-0') . '","photoUrls":[]}]' . ($first ? ',"next_cursor":"c1"' : '') . '}');
         PHP);
-    /* phpcs:enable Generic.Files.LineLength.TooLong */
 
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     petNames(pagedApi($flaky, 0)->listPetCatalogPages(new ListPetCatalogOptions(headers: ['X-Trace' => 't1'], maxRetries: 1)));
 
     expect($flaky->hits())->toBe(4);
@@ -421,6 +405,7 @@ test('the per call timeout headers and retry count apply to each page request', 
         PHP);
     $items = pagedApi($slow, 0)->listPetCatalogPages(new ListPetCatalogOptions(timeout: 300))->items();
     $first = $items->current();
+    assert($first instanceof Pet);
     expect($first->name)->toBe('p0-0');
     expect(fn () => $items->next())->toThrow(NetworkTimeoutException::class);
 })->group('pagination017');
@@ -431,6 +416,7 @@ test('stopping early sends no further request and leaves nothing to close', func
 
     $items = $paginator->items();
     $first = $items->current();
+    assert($first instanceof Pet);
     expect($first->name)->toBe('p0-0');
     unset($items);
     expect($server->hits())->toBe(1);
@@ -455,9 +441,9 @@ test('cancelling mid iteration aborts the in flight page request and is not a ti
         gone();
         PHP);
     $token = new CancellationToken();
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $items = pagedApi($server, 0)->listPetCatalogPages(new ListPetCatalogOptions(timeout: 20000, cancellationToken: $token))->items();
     $first = $items->current();
+    assert($first instanceof Pet);
     expect($first->name)->toBe('p0-0');
     CancellationScope::cancelAfter($token, 300);
     $started = microtime(true);
@@ -499,6 +485,7 @@ test('a page that does not decode fails with a serialization error after the ear
     $items = pagedApi($server)->listPetCatalogPages()->items();
 
     $first = $items->current();
+    assert($first instanceof Pet);
     expect($first->name)->toBe('p0-0');
     expect(fn () => $items->next())->toThrow(SerializationException::class);
     expect($items->valid())->toBeFalse();
@@ -508,8 +495,8 @@ test('a refreshed credential is used for the next page', function (): void {
     $server = catalogServer(3, 1);
     $issued = new \stdClass();
     $issued->count = 0;
-    $rotating = new readonly class ($issued) implements Authenticator {
-        public function __construct(private \stdClass $issued)
+    $rotating = new class ($issued) implements Authenticator {
+        public function __construct(private readonly \stdClass $issued)
         {
         }
 
@@ -544,7 +531,6 @@ test('a refreshed credential is used for the next page', function (): void {
 })->group('pagination022');
 
 test('an error from a Link driven page request carries the path without the query', function (): void {
-    /* phpcs:disable Generic.Files.LineLength.TooLong */
     $server = RawServer::serve(<<<'PHP'
         if (isset(queryOf($head)['page'])) {
             replyJson($socket, 500, '{}');
@@ -552,10 +538,10 @@ test('an error from a Link driven page request carries the path without the quer
         }
         replyJson($socket, 200, '[{"id":1,"name":"f0","photoUrls":[]}]', 'Link: </pet/feed?page=1&secret=s3>; rel="next"');
         PHP);
-    /* phpcs:enable Generic.Files.LineLength.TooLong */
     $items = pagedApi($server)->listPetFeedPages()->items();
 
     $first = $items->current();
+    assert($first instanceof Pet);
     expect($first->name)->toBe('f0');
     try {
         $items->next();
@@ -582,9 +568,7 @@ function methodsOf(string $class): array
     );
 }
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $paged = array_values(array_filter(methodsOf(PetApi::class), static fn (string $name): bool => str_ends_with($name, 'Pages')));
     sort($paged);
 
@@ -610,7 +594,6 @@ test('a paged method has the same parameters in the same order as the base metho
         $pages = new \ReflectionMethod(PetApi::class, $name);
         $base = new \ReflectionMethod(PetApi::class, substr($name, 0, -strlen('Pages')));
         $describe = static fn (\ReflectionMethod $method): array => array_map(
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             static fn (\ReflectionParameter $parameter): string => $parameter->getName() . ':' . $parameter->getType() . ':' . ($parameter->isOptional() ? 'optional' : 'required'),
             $method->getParameters()
         );
@@ -642,7 +625,6 @@ test('headers and options given to the paged method are sent on every page reque
 })->group('pagination027');
 
 test('the next pages cursor comes from the accepted response never from a retried attempt', function (): void {
-    /* phpcs:disable Generic.Files.LineLength.TooLong */
     $server = RawServer::serve(<<<'PHP'
         if ($hit === 1) {
             replyJson($socket, 503, '{"items":[],"next_cursor":"WRONG"}', 'Retry-After: 0');
@@ -651,7 +633,6 @@ test('the next pages cursor comes from the accepted response never from a retrie
         $first = !isset(queryOf($head)['cursor']);
         replyJson($socket, 200, '{"items":[{"id":1,"name":"' . ($first ? 'p0-0' : 'p1-0') . '","photoUrls":[]}]' . ($first ? ',"next_cursor":"c1"' : '') . '}');
         PHP);
-    /* phpcs:enable Generic.Files.LineLength.TooLong */
 
     expect(petNames(pagedApi($server, 2)->listPetCatalogPages()))->toBe(['p0-0', 'p1-0']);
     expect(cursorsSeen($server))->toBe([null, null, 'c1']);
@@ -672,6 +653,7 @@ test('a next URL in the body is followed and a next URL on another origin is ref
     $items = pagedApi($origin, 0, ['Authorization' => 'Bearer secret'])->listPetNextUrlPages()->items();
 
     $first = $items->current();
+    assert($first instanceof Pet);
     expect($first->name)->toBe('f0');
     try {
         $items->next();
@@ -801,20 +783,19 @@ test('the text form of a page shows its item count and status and never its item
 
 test('a request url is the first page only and the next pages are found as the document says', function (): void {
     $server = catalogServer(3, 1);
-    $options = new ListPetCatalogOptions(omitHeaders: ['X-Team'], requestUrl: $server->url('/saved/list?cursor=c1'));
+    $options = new ListPetCatalogOptions(requestUrl: $server->url('/saved/list?cursor=c1'), omitHeaders: ['X-Team']);
     $pages = pagedApi($server, headers: ['X-Team' => 'core'])->listPetCatalogPages($options);
     /* Every read starts again from the URL. */
     expect(petNames($pages->items()))->toBe(['p1-0', 'p2-0']);
     expect(petNames($pages->items()))->toBe(['p1-0', 'p2-0']);
     expect(cursorsSeen($server))->toBe(['c1', 'c2', 'c1', 'c2']);
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(array_map($server->path(...), range(0, 3)))->toBe(['/saved/list', '/pet/catalog', '/saved/list', '/pet/catalog']);
     foreach (range(0, 3) as $connection) {
         expect($server->header('X-Team', $connection))->toBeNull();
     }
 
     $links = nextUrlServer();
-    $first = new ListPetNextUrlOptions(rawQuery: 'extra=1', requestUrl: $links->url('/saved/feed?p=1'));
+    $first = new ListPetNextUrlOptions(requestUrl: $links->url('/saved/feed?p=1'), rawQuery: 'extra=1');
     expect(petNames(pagedApi($links)->listPetNextUrlPages($first)))->toBe(['f1', 'f2']);
     expect([$links->path(0), $links->path(1)])->toBe(['/saved/feed', '/pet/next']);
     expect([$links->query(0), $links->query(1)])->toBe([['p' => '1', 'extra' => '1'], ['p' => '2']]);

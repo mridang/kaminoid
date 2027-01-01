@@ -20,8 +20,10 @@ pub struct AccessRefusal {
 
 impl AccessRefusal {
     /// Creates a new AccessRefusal instance with required parameters.
-    pub fn new(error: AccessRefusalError) -> Self {
-        Self { error }
+    pub fn new(error: AccessRefusalError, ) -> Self {
+        Self {
+            error,
+        }
     }
 
     /// Returns this value with `error` replaced, every other field kept.

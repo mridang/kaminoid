@@ -19,7 +19,7 @@ import (
 // AttachPetImageRequest is a model class generated from the OpenAPI schema.
 type AttachPetImageRequest struct {
 	Image io.Reader `json:"image"`
-	Note  *string   `json:"note,omitempty"`
+	Note *string `json:"note,omitempty"`
 }
 
 // Equal reports whether this AttachPetImageRequest is value-equal to other.

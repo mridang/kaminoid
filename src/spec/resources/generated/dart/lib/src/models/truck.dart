@@ -47,17 +47,11 @@ class Truck extends Vehicle {
       throw missingField(json, 'plate', 'Truck');
     }
     try {
-      return Truck(
-        vehicleType: decodeAt(
-          'vehicleType',
-          () => json['vehicleType'] as String,
-        ),
-        plate: decodeAt('plate', () => json['plate'] as String),
-        payloadKg: decodeAt(
-          'payloadKg',
-          () => readInt32OrNull(json['payloadKg']),
-        ),
-      );
+    return Truck(
+      vehicleType: decodeAt('vehicleType', () => json['vehicleType'] as String),
+      plate: decodeAt('plate', () => json['plate'] as String),
+      payloadKg: decodeAt('payloadKg', () => readInt32OrNull(json['payloadKg'])),
+    );
     } on TypeError catch (e) {
       throw invalidValue('Truck', e);
     }
@@ -118,6 +112,5 @@ class Truck extends Vehicle {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'Truck(vehicleType: $vehicleType, plate: $plate, payloadKg: $payloadKg)';
+  String toString() => 'Truck(vehicleType: $vehicleType, plate: $plate, payloadKg: $payloadKg)';
 }

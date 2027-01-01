@@ -43,9 +43,7 @@ impl<'de> serde::Deserialize<'de> for Priority {
             1 => Ok(Priority::Number1),
             2 => Ok(Priority::Number2),
             3 => Ok(Priority::Number3),
-            _ => Err(serde::de::Error::custom(format!(
-                "Unexpected value '{value}' for enum Priority"
-            ))),
+            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Priority"))),
         }
     }
 }
@@ -53,6 +51,10 @@ impl<'de> serde::Deserialize<'de> for Priority {
 impl Priority {
     /// Returns all allowed values of Priority.
     pub fn all_values() -> Vec<Priority> {
-        vec![Priority::Number1, Priority::Number2, Priority::Number3]
+        vec![
+            Priority::Number1,
+            Priority::Number2,
+            Priority::Number3,
+        ]
     }
 }

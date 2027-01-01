@@ -40,19 +40,15 @@ class PetKennelUpdate extends PetHousingUpdate {
       throw missingField(json, 'kind', 'PetKennelUpdate');
     }
     try {
-      return PetKennelUpdate(
-        kind: decodeAt('kind', () => json['kind'] as String),
-        address: json.containsKey('address')
-            ? PatchValue.ofNullable(
-                decodeAt('address', () => json['address'] as String?),
-              )
-            : const PatchValue.absent(),
-        doors: json.containsKey('doors')
-            ? PatchValue.ofNullable(
-                decodeAt('doors', () => readInt32OrNull(json['doors'])),
-              )
-            : const PatchValue.absent(),
-      );
+    return PetKennelUpdate(
+      kind: decodeAt('kind', () => json['kind'] as String),
+      address: json.containsKey('address')
+          ? PatchValue.ofNullable(decodeAt('address', () => json['address'] as String?))
+          : const PatchValue.absent(),
+      doors: json.containsKey('doors')
+          ? PatchValue.ofNullable(decodeAt('doors', () => readInt32OrNull(json['doors'])))
+          : const PatchValue.absent(),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PetKennelUpdate', e);
     }
@@ -121,6 +117,5 @@ class PetKennelUpdate extends PetHousingUpdate {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() =>
-      'PetKennelUpdate(kind: $kind, address: $address, doors: $doors)';
+  String toString() => 'PetKennelUpdate(kind: $kind, address: $address, doors: $doors)';
 }

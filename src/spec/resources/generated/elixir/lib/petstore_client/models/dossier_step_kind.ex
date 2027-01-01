@@ -17,12 +17,12 @@ defmodule PetstoreClient.Models.DossierStepKind do
   """
 
   @typedoc "One of the allowed enum atoms for DossierStepKind."
-  @type t :: :review | :approve
+  @type t :: :"review" | :"approve"
   @doc "Represents the value \"review\"."
-  def review, do: :review
+  def review, do: :"review"
 
   @doc "Represents the value \"approve\"."
-  def approve, do: :approve
+  def approve, do: :"approve"
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -32,8 +32,8 @@ defmodule PetstoreClient.Models.DossierStepKind do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:review), do: "review"
-  def value(:approve), do: "approve"
+  def value(:"review"), do: "review"
+  def value(:"approve"), do: "approve"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -45,7 +45,7 @@ defmodule PetstoreClient.Models.DossierStepKind do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("review"), do: :review
-  def from_value("approve"), do: :approve
+  def from_value("review"), do: :"review"
+  def from_value("approve"), do: :"approve"
   def from_value(value), do: {:error, value}
 end

@@ -13,14 +13,16 @@ import '../object_serializer.dart';
 class AllowanceBadge {
   final String? code;
 
-  const AllowanceBadge({this.code});
+  const AllowanceBadge({
+    this.code,
+  });
 
   /// Creates a [AllowanceBadge] from a JSON map.
   factory AllowanceBadge.fromJson(Map<String, dynamic> json) {
     try {
-      return AllowanceBadge(
-        code: decodeAt('code', () => json['code'] as String?),
-      );
+    return AllowanceBadge(
+      code: decodeAt('code', () => json['code'] as String?),
+    );
     } on TypeError catch (e) {
       throw invalidValue('AllowanceBadge', e);
     }
@@ -40,8 +42,12 @@ class AllowanceBadge {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  AllowanceBadge copyWith({Object? code = copyUnset}) {
-    return AllowanceBadge(code: copyField<String>(code, this.code));
+  AllowanceBadge copyWith({
+    Object? code = copyUnset,
+  }) {
+    return AllowanceBadge(
+      code: copyField<String>(code, this.code),
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -51,7 +57,8 @@ class AllowanceBadge {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is AllowanceBadge && code == other.code;
+    return other is AllowanceBadge &&
+        code == other.code;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

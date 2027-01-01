@@ -54,8 +54,7 @@ defmodule PetstoreClient.Paginator do
   @doc false
   @spec of_cursor(
           String.t() | integer() | nil,
-          (String.t() | integer() | nil ->
-             {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}),
+          (String.t() | integer() | nil -> {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}),
           (term() -> [term()] | nil),
           (term() -> String.t() | integer() | nil),
           (term() -> boolean() | nil) | nil,
@@ -63,39 +62,17 @@ defmodule PetstoreClient.Paginator do
         ) :: t()
   # `has_more` reads the has_more flag of an id list, and is nil for a list that declares none.
   def of_cursor(start, fetch, items, next, has_more, path) do
-    %__MODULE__{
-      kind: :cursor,
-      start: start,
-      fetch: fetch,
-      items: items,
-      next: next,
-      has_more: has_more,
-      path: path
-    }
+    %__MODULE__{kind: :cursor, start: start, fetch: fetch, items: items, next: next, has_more: has_more, path: path}
   end
 
   @doc false
   def of_offset(start, fetch, items, has_more, path) do
-    %__MODULE__{
-      kind: :offset,
-      start: start,
-      fetch: fetch,
-      items: items,
-      has_more: has_more,
-      path: path
-    }
+    %__MODULE__{kind: :offset, start: start, fetch: fetch, items: items, has_more: has_more, path: path}
   end
 
   @doc false
   def of_page(start, fetch, items, has_more, path) do
-    %__MODULE__{
-      kind: :page,
-      start: start,
-      fetch: fetch,
-      items: items,
-      has_more: has_more,
-      path: path
-    }
+    %__MODULE__{kind: :page, start: start, fetch: fetch, items: items, has_more: has_more, path: path}
   end
 
   @doc false
@@ -113,14 +90,7 @@ defmodule PetstoreClient.Paginator do
 
   @doc false
   def of_link(base_url, fetch, items, path) do
-    %__MODULE__{
-      kind: :link,
-      base_url: base_url,
-      fetch: fetch,
-      items: items,
-      next: &next_link(&1.headers),
-      path: path
-    }
+    %__MODULE__{kind: :link, base_url: base_url, fetch: fetch, items: items, next: &next_link(&1.headers), path: path}
   end
 
   @doc """
@@ -148,8 +118,7 @@ defmodule PetstoreClient.Paginator do
   defp next_page(_paginator, %{done: true} = state), do: {:halt, state}
   defp next_page(_paginator, %{repeated: %PaginationException{} = error}), do: raise(error)
 
-  defp next_page(%__MODULE__{kind: kind} = paginator, state)
-       when kind in [:cursor, :offset, :page] do
+  defp next_page(%__MODULE__{kind: kind} = paginator, state) when kind in [:cursor, :offset, :page] do
     result = fetch!(paginator, state.position)
     body = result.data
     list = items_of(paginator, body)
@@ -163,17 +132,14 @@ defmodule PetstoreClient.Paginator do
         # The page itself is good: it is delivered, and the next read raises.
         repeated =
           PaginationException.exception(
-            message:
-              "The server returned the cursor that was just sent, so the list cannot advance",
+            message: "The server returned the cursor that was just sent, so the list cannot advance",
             request_path: paginator.path
           )
 
-        {[%Page{items: list, next_cursor: following, result: result}],
-         %{state | repeated: repeated}}
+        {[%Page{items: list, next_cursor: following, result: result}], %{state | repeated: repeated}}
 
       true ->
-        {[%Page{items: list, next_cursor: following, result: result}],
-         %{state | position: following}}
+        {[%Page{items: list, next_cursor: following, result: result}], %{state | position: following}}
     end
   end
 
@@ -191,16 +157,8 @@ defmodule PetstoreClient.Paginator do
       link ->
         # The page itself is good: it is delivered, and the next read raises.
         case resolve(paginator, state.position, link) do
-          {:ok, target} ->
-            {[page], %{state | position: target}}
-
-          {:error, message} ->
-            {[page],
-             %{
-               state
-               | repeated:
-                   PaginationException.exception(message: message, request_path: paginator.path)
-             }}
+          {:ok, target} -> {[page], %{state | position: target}}
+          {:error, message} -> {[page], %{state | repeated: PaginationException.exception(message: message, request_path: paginator.path)}}
         end
     end
   end
@@ -231,8 +189,7 @@ defmodule PetstoreClient.Paginator do
     list != [] and more?(paginator, body)
   end
 
-  defp more?(paginator, body),
-    do: is_nil(paginator.has_more) or paginator.has_more.(body) != false
+  defp more?(paginator, body), do: is_nil(paginator.has_more) or paginator.has_more.(body) != false
 
   defp items_of(_paginator, nil), do: []
   defp items_of(paginator, body), do: paginator.items.(body) || []
@@ -283,16 +240,10 @@ defmodule PetstoreClient.Paginator do
         {relations || [], remaining}
 
       [?; | rest] ->
-        {name, after_name} =
-          rest |> drop_blanks() |> Enum.split_while(&(&1 not in [?=, ?;, ?,, ?\s, ?\t]))
-
+        {name, after_name} = rest |> drop_blanks() |> Enum.split_while(&(&1 not in [?=, ?;, ?,, ?\s, ?\t]))
         {value, remaining} = parse_value(after_name)
         named = name |> to_string() |> String.downcase()
-
-        parse_params(
-          remaining,
-          if(named == "rel" and is_nil(relations), do: split_relations(value), else: relations)
-        )
+        parse_params(remaining, if(named == "rel" and is_nil(relations), do: split_relations(value), else: relations))
 
       other ->
         {relations || [], skip_to_comma(other, false, false)}
@@ -321,10 +272,7 @@ defmodule PetstoreClient.Paginator do
 
   # Skips to the next comma that is outside brackets and quotes.
   defp skip_to_comma([], _quoted, _bracketed), do: []
-
-  defp skip_to_comma([?\\, _char | rest], true, bracketed),
-    do: skip_to_comma(rest, true, bracketed)
-
+  defp skip_to_comma([?\\, _char | rest], true, bracketed), do: skip_to_comma(rest, true, bracketed)
   defp skip_to_comma([?" | rest], true, bracketed), do: skip_to_comma(rest, false, bracketed)
   defp skip_to_comma([_char | rest], true, bracketed), do: skip_to_comma(rest, true, bracketed)
   defp skip_to_comma([?" | rest], false, bracketed), do: skip_to_comma(rest, true, bracketed)
@@ -347,18 +295,10 @@ defmodule PetstoreClient.Paginator do
       end
 
     cond do
-      is_nil(target) ->
-        {:error, "The next link is not a valid URI"}
-
-      not same_origin?(base, URI.parse(target)) ->
-        {:error, "The next link leaves the origin of the request and was not followed"}
-
-      target == current ->
-        {:error,
-         "The server returned a next link to the page that was just read, so the list cannot advance"}
-
-      true ->
-        {:ok, target}
+      is_nil(target) -> {:error, "The next link is not a valid URI"}
+      not same_origin?(base, URI.parse(target)) -> {:error, "The next link leaves the origin of the request and was not followed"}
+      target == current -> {:error, "The server returned a next link to the page that was just read, so the list cannot advance"}
+      true -> {:ok, target}
     end
   end
 
@@ -373,15 +313,11 @@ defmodule PetstoreClient.Paginator do
   end
 
   defp port(%URI{port: port}) when is_integer(port), do: port
-
-  defp port(%URI{scheme: scheme}),
-    do: if(String.downcase(scheme || "") == "https", do: 443, else: 80)
+  defp port(%URI{scheme: scheme}), do: if(String.downcase(scheme || "") == "https", do: 443, else: 80)
 end
 
 defimpl Enumerable, for: PetstoreClient.Paginator do
-  def reduce(paginator, acc, fun),
-    do: Enumerable.reduce(PetstoreClient.Paginator.items(paginator), acc, fun)
-
+  def reduce(paginator, acc, fun), do: Enumerable.reduce(PetstoreClient.Paginator.items(paginator), acc, fun)
   def count(_paginator), do: {:error, __MODULE__}
   def member?(_paginator, _element), do: {:error, __MODULE__}
   def slice(_paginator), do: {:error, __MODULE__}

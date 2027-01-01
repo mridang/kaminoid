@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test
 import java.util.LinkedList
 
 class OAuth2PasswordAuthenticatorTest {
+
     private class FakeApiClient : ApiClient {
         private val responses = LinkedList<ApiHttpResponse>()
         var lastBody: String? = null
@@ -30,10 +31,7 @@ class OAuth2PasswordAuthenticatorTest {
         var lastHeaders: Map<String, String> = emptyMap()
             private set
 
-        fun enqueue(
-            body: String,
-            statusCode: Int = 200,
-        ) {
+        fun enqueue(body: String, statusCode: Int = 200) {
             responses.add(ApiHttpResponse(statusCode, body, ResponseHeaders.of(emptyMap())))
         }
 
@@ -42,7 +40,7 @@ class OAuth2PasswordAuthenticatorTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean,
+            noRedirect: Boolean
         ): ApiHttpResponse {
             lastUrl = url
             lastHeaders = headers
@@ -51,8 +49,8 @@ class OAuth2PasswordAuthenticatorTest {
         }
     }
 
-    private fun createAuthenticator(): OAuth2PasswordAuthenticator =
-        OAuth2PasswordAuthenticator(
+    private fun createAuthenticator(): OAuth2PasswordAuthenticator {
+        return OAuth2PasswordAuthenticator(
             host = "https://api.example.com",
             clientId = "my-client-id",
             clientSecret = "my-client-secret",
@@ -60,8 +58,9 @@ class OAuth2PasswordAuthenticatorTest {
             refreshUrl = null,
             username = "testuser",
             password = "testpass",
-            scopes = listOf("read", "write"),
+            scopes = listOf("read", "write")
         )
+    }
 
     @Test
     @Tag("authoauthtwopassword004")
@@ -93,17 +92,10 @@ class OAuth2PasswordAuthenticatorTest {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok1","refresh_token":"r1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
-        val auth =
-            OAuth2PasswordAuthenticator(
-                "https://api.example.com",
-                "id",
-                "secret",
-                "https://auth.example.com/token",
-                "user",
-                "pw",
-                listOf("read"),
-                "https://auth.example.com/refresh",
-            )
+        val auth = OAuth2PasswordAuthenticator(
+            "https://api.example.com", "id", "secret",
+            "https://auth.example.com/token", "user", "pw", listOf("read"),
+            "https://auth.example.com/refresh")
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
@@ -116,15 +108,13 @@ class OAuth2PasswordAuthenticatorTest {
     @Tag("authoauthtwopassword951")
     @DisplayName("a client id, client secret, username or password with a control character is refused when the authenticator is built")
     fun aClientIdClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
-        for (
-        case in
-        listOf(
-            listOf("a\r\nb", "secret", "user", "pass", "client id"),
-            listOf("id", "a\nb", "user", "pass", "client secret"),
-            listOf("id", "secret", "a\u0000b", "pass", "username"),
-            listOf("id", "secret", "user", "a\r\nb", "password"),
-        )
-        ) {
+        for (case in
+            listOf(
+                listOf("a\r\nb", "secret", "user", "pass", "client id"),
+                listOf("id", "a\nb", "user", "pass", "client secret"),
+                listOf("id", "secret", "a\u0000b", "pass", "username"),
+                listOf("id", "secret", "user", "a\r\nb", "password"),
+            )) {
             val refused =
                 org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
                     OAuth2PasswordAuthenticator(
@@ -256,18 +246,17 @@ class OAuth2PasswordAuthenticatorTest {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"at","expires_in":3600}""")
 
-        val auth =
-            OAuth2PasswordAuthenticator(
-                host = "https://api.example.com",
-                clientId = "id+with/special",
-                clientSecret = "secret&with=stuff",
-                tokenUrl = "https://auth.example.com/token",
-                refreshUrl = null,
-                username = "testuser",
-                password = "testpass",
-                scopes = listOf("read"),
-                clientAuthMethod = ClientAuthMethod.BASIC,
-            )
+        val auth = OAuth2PasswordAuthenticator(
+            host = "https://api.example.com",
+            clientId = "id+with/special",
+            clientSecret = "secret&with=stuff",
+            tokenUrl = "https://auth.example.com/token",
+            refreshUrl = null,
+            username = "testuser",
+            password = "testpass",
+            scopes = listOf("read"),
+            clientAuthMethod = ClientAuthMethod.BASIC
+        )
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
@@ -275,13 +264,10 @@ class OAuth2PasswordAuthenticatorTest {
         val authHeader = client.lastHeaders["Authorization"]
         assertNotNull(authHeader)
         assertTrue(authHeader!!.startsWith("Basic "))
-        val decoded =
-            String(
-                java.util.Base64
-                    .getDecoder()
-                    .decode(authHeader.substring("Basic ".length)),
-                Charsets.UTF_8,
-            )
+        val decoded = String(
+            java.util.Base64.getDecoder().decode(authHeader.substring("Basic ".length)),
+            Charsets.UTF_8
+        )
         // Expected: form-urlencoded id ':' form-urlencoded secret
         assertEquals("id%2Bwith%2Fspecial:secret%26with%3Dstuff", decoded)
     }
@@ -315,18 +301,17 @@ class OAuth2PasswordAuthenticatorTest {
     fun thePasswordTokenBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"at","expires_in":3600}""")
-        val auth =
-            OAuth2PasswordAuthenticator(
-                host = "https://api.example.com",
-                clientId = "id-._~*!'()",
-                clientSecret = "sec-._~*!'()",
-                tokenUrl = "https://auth.example.com/token",
-                refreshUrl = null,
-                username = "testuser",
-                password = "testpass",
-                scopes = listOf("read"),
-                clientAuthMethod = ClientAuthMethod.BODY,
-            )
+        val auth = OAuth2PasswordAuthenticator(
+            host = "https://api.example.com",
+            clientId = "id-._~*!'()",
+            clientSecret = "sec-._~*!'()",
+            tokenUrl = "https://auth.example.com/token",
+            refreshUrl = null,
+            username = "testuser",
+            password = "testpass",
+            scopes = listOf("read"),
+            clientAuthMethod = ClientAuthMethod.BODY
+        )
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
@@ -344,17 +329,10 @@ class OAuth2PasswordAuthenticatorTest {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok1","refresh_token":"r1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
-        val auth =
-            OAuth2PasswordAuthenticator(
-                "https://api.example.com",
-                "id",
-                "secret",
-                "https://auth.example.com/token",
-                "user",
-                "pw",
-                listOf("read"),
-                null,
-            )
+        val auth = OAuth2PasswordAuthenticator(
+            "https://api.example.com", "id", "secret",
+            "https://auth.example.com/token", "user", "pw", listOf("read"),
+            null)
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
@@ -390,30 +368,26 @@ class OAuth2PasswordAuthenticatorTest {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"at","expires_in":3600}""")
 
-        val auth =
-            OAuth2PasswordAuthenticator(
-                host = "https://api.example.com",
-                clientId = "id-._~*!'()",
-                clientSecret = "sec-._~*!'()",
-                tokenUrl = "https://auth.example.com/token",
-                refreshUrl = null,
-                username = "testuser",
-                password = "testpass",
-                scopes = listOf("read"),
-                clientAuthMethod = ClientAuthMethod.BASIC,
-            )
+        val auth = OAuth2PasswordAuthenticator(
+            host = "https://api.example.com",
+            clientId = "id-._~*!'()",
+            clientSecret = "sec-._~*!'()",
+            tokenUrl = "https://auth.example.com/token",
+            refreshUrl = null,
+            username = "testuser",
+            password = "testpass",
+            scopes = listOf("read"),
+            clientAuthMethod = ClientAuthMethod.BASIC
+        )
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
 
         val authHeader = client.lastHeaders["Authorization"]!!
-        val decoded =
-            String(
-                java.util.Base64
-                    .getDecoder()
-                    .decode(authHeader.substring("Basic ".length)),
-                Charsets.UTF_8,
-            )
+        val decoded = String(
+            java.util.Base64.getDecoder().decode(authHeader.substring("Basic ".length)),
+            Charsets.UTF_8
+        )
         assertEquals("id-._~%2A%21%27%28%29:sec-._~%2A%21%27%28%29", decoded)
     }
 
@@ -460,17 +434,16 @@ class OAuth2PasswordAuthenticatorTest {
         client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
 
-        val auth =
-            OAuth2PasswordAuthenticator(
-                host = "https://api.example.com",
-                clientId = "my-client-id",
-                clientSecret = "my-client-secret",
-                tokenUrl = "https://auth.example.com/token",
-                username = "testuser",
-                password = "testpass",
-                scopes = listOf("read"),
-                clientAuthMethod = ClientAuthMethod.BASIC,
-            )
+        val auth = OAuth2PasswordAuthenticator(
+            host = "https://api.example.com",
+            clientId = "my-client-id",
+            clientSecret = "my-client-secret",
+            tokenUrl = "https://auth.example.com/token",
+            username = "testuser",
+            password = "testpass",
+            scopes = listOf("read"),
+            clientAuthMethod = ClientAuthMethod.BASIC
+        )
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
@@ -524,12 +497,10 @@ class OAuth2PasswordAuthenticatorTest {
     @Test
     @Tag("auth051")
     @DisplayName("the password grant posts to the token URL and refreshes at the refresh URL")
-    fun thePasswordGrantPostsToTheTokenURLAndRefreshesAtTheRefreshURL() = thePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL()
+    fun thePasswordGrantPostsToTheTokenURLAndRefreshesAtTheRefreshURL() =
+        thePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL()
 
-    private fun <T> withEnvironment(
-        values: Map<String, String>,
-        body: () -> T,
-    ): T {
+    private fun <T> withEnvironment(values: Map<String, String>, body: () -> T): T {
         val saved = CredentialEnvironment.lookup
         CredentialEnvironment.lookup = { name -> values[name] }
         try {
@@ -545,13 +516,12 @@ class OAuth2PasswordAuthenticatorTest {
     fun aGeneratedOAuth2PasswordWrapperReadsEveryCredentialFromItsOwnVariable() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok","expires_in":3600}""")
-        val env =
-            mapOf(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID" to "env-id",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET" to "env-" + "secret",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME" to "env-user",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD" to "env-" + "pw",
-            )
+        val env = mapOf(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID" to "env-id",
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET" to "env-" + "secret",
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME" to "env-user",
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD" to "env-" + "pw",
+        )
         val auth =
             withEnvironment(env) { LegacyAuthPasswordAuthenticator("https://api.example.com", username = "arg-user") }
         auth.setApiClient(client)
@@ -565,17 +535,15 @@ class OAuth2PasswordAuthenticatorTest {
     @Tag("authoauthtwoauthcode020")
     @DisplayName("the password scheme wrapper sends the spec scopes and urls")
     fun thePasswordSchemeWrapperSendsTheSpecScopesAndUrls() {
-        val env =
-            mapOf(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID" to "env-id",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET" to "x",
-            )
-        val ex =
-            withEnvironment(env) {
-                assertThrows(IllegalArgumentException::class.java) {
-                    LegacyAuthPasswordAuthenticator("https://api.example.com")
-                }
+        val env = mapOf(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID" to "env-id",
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET" to "x",
+        )
+        val ex = withEnvironment(env) {
+            assertThrows(IllegalArgumentException::class.java) {
+                LegacyAuthPasswordAuthenticator("https://api.example.com")
             }
+        }
         assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME"), ex.message)
     }
 
@@ -583,19 +551,17 @@ class OAuth2PasswordAuthenticatorTest {
     @Tag("authscheme014")
     @DisplayName("an empty password scheme environment variable counts as unset and fails naming it")
     fun anEmptyPasswordSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt() {
-        val env =
-            mapOf(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID" to "env-id",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET" to "x",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME" to "",
-                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD" to "pw",
-            )
-        val ex =
-            withEnvironment(env) {
-                assertThrows(IllegalArgumentException::class.java) {
-                    LegacyAuthPasswordAuthenticator("https://api.example.com")
-                }
+        val env = mapOf(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID" to "env-id",
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET" to "x",
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME" to "",
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD" to "pw",
+        )
+        val ex = withEnvironment(env) {
+            assertThrows(IllegalArgumentException::class.java) {
+                LegacyAuthPasswordAuthenticator("https://api.example.com")
             }
+        }
         assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME"), ex.message)
     }
 
@@ -618,25 +584,24 @@ class OAuth2PasswordAuthenticatorTest {
     @Test
     @Tag("authoauthtwopassword950")
     @DisplayName("the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication")
-    fun sendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt() =
-        runBlocking<Unit> {
-            val client = FakeApiClient()
-            client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-            client.enqueue("")
-            val auth = createAuthenticator()
-            auth.setApiClient(client)
-            auth.setTokenParams(mapOf("audience" to "a"))
-            val saved = mutableListOf<String>()
-            auth.setTokenListener { saved.add(it.accessToken.expose()) }
+    fun sendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt() = runBlocking<Unit> {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
+        client.enqueue("")
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+        auth.setTokenParams(mapOf("audience" to "a"))
+        val saved = mutableListOf<String>()
+        auth.setTokenListener { saved.add(it.accessToken.expose()) }
 
-            auth.getAuthHeaders()
-            val grant = client.lastBody!!
-            auth.revokeToken("https://auth.example.com/revoke")
+        auth.getAuthHeaders()
+        val grant = client.lastBody!!
+        auth.revokeToken("https://auth.example.com/revoke")
 
-            assertEquals(listOf("tok1"), saved)
-            assertTrue(grant.endsWith("&audience=a"), grant)
-            assertEquals("https://auth.example.com/revoke", client.lastUrl)
-            assertEquals("client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token", client.lastBody)
-            assertEquals(null, client.lastHeaders["Authorization"])
-        }
+        assertEquals(listOf("tok1"), saved)
+        assertTrue(grant.endsWith("&audience=a"), grant)
+        assertEquals("https://auth.example.com/revoke", client.lastUrl)
+        assertEquals("client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token", client.lastBody)
+        assertEquals(null, client.lastHeaders["Authorization"])
+    }
 }

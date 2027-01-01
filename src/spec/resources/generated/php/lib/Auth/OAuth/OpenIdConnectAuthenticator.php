@@ -1,8 +1,6 @@
 <?php
-
 /**
  * Swagger Petstore - OpenAPI 3.0
- * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -167,10 +165,8 @@ class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareA
      */
     private function getDelegate(): OAuth2AuthorizationCodeAuthenticator
     {
-        if (
-            $this->delegate instanceof OAuth2AuthorizationCodeAuthenticator
-            && $this->clock()->now()->getTimestamp() < $this->discoveryExpiry
-        ) {
+        if ($this->delegate instanceof OAuth2AuthorizationCodeAuthenticator
+            && $this->clock()->now()->getTimestamp() < $this->discoveryExpiry) {
             return $this->delegate;
         }
 
@@ -247,7 +243,6 @@ class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareA
         /* The authorization code and the client secret travel to these
          * endpoints: refuse clear text unless the host is a loopback address
          * (RFC 8252 section 8.3). */
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         foreach (['authorization_endpoint' => $authorizationEndpoint, 'token_endpoint' => $tokenEndpoint] as $name => $endpoint) {
             if (!$this->isSecureOrLoopback($endpoint)) {
                 throw new SerializationException("OIDC discovery document '" . $name . "' must be an https URL");
@@ -261,8 +256,7 @@ class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareA
          * discovery cache never discards the code exchange, and a token restored
          * before the first discovery is used. */
         $endpoints = $authorizationEndpoint . "\n" . $tokenEndpoint;
-        /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        if (!$this->delegate instanceof \PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator || $endpoints !== $this->discoveredEndpoints) {
+        if ($this->delegate === null || $endpoints !== $this->discoveredEndpoints) {
             $previous = $this->delegate;
             $this->delegate = new OAuth2AuthorizationCodeAuthenticator(
                 $this->host,
@@ -275,7 +269,7 @@ class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareA
                 null,
                 $this->tokenManager
             );
-            if ($previous instanceof \PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator) {
+            if ($previous !== null) {
                 $this->delegate->adoptPkceVerifier($previous);
             }
         }
@@ -373,7 +367,7 @@ class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareA
         if ($idToken === null) {
             return;
         }
-        $claims = $this->decodeIdToken($idToken);
+        $claims = self::decodeIdToken($idToken);
         if ($nonce !== null && ($claims->nonce ?? null) !== $nonce) {
             throw new OAuth2TokenException('The id_token nonce does not match the authorization request');
         }
@@ -400,7 +394,7 @@ class OpenIdConnectAuthenticator extends BaseAuthenticator implements HttpAwareA
      *
      * @throws OAuth2TokenException when the id_token is not such a JWS
      */
-    private function decodeIdToken(string $idToken): \stdClass
+    private static function decodeIdToken(string $idToken): \stdClass
     {
         $parts = explode('.', $idToken);
         if (count($parts) !== 3) {

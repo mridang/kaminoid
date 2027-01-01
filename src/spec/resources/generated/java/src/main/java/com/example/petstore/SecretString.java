@@ -1,6 +1,5 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
-// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -23,51 +22,51 @@ import java.util.Objects;
  */
 public final class SecretString {
 
-  private final String value;
+    private final String value;
 
-  /**
-   * Wraps a sensitive value.
-   *
-   * @param value the raw value; it must not be {@code null}
-   */
-  public SecretString(String value) {
-    this.value = Objects.requireNonNull(value, "value");
-  }
-
-  /**
-   * Returns the raw value. This is the only call that reveals it.
-   *
-   * @return the raw value
-   */
-  public String expose() {
-    return value;
-  }
-
-  /**
-   * Compares the raw values in constant time, so the comparison does not reveal where two secrets
-   * differ.
-   */
-  @Override
-  public boolean equals(Object other) {
-    if (this == other) {
-      return true;
+    /**
+     * Wraps a sensitive value.
+     *
+     * @param value the raw value; it must not be {@code null}
+     */
+    public SecretString(String value) {
+        this.value = Objects.requireNonNull(value, "value");
     }
-    if (!(other instanceof SecretString that)) {
-      return false;
+
+    /**
+     * Returns the raw value. This is the only call that reveals it.
+     *
+     * @return the raw value
+     */
+    public String expose() {
+        return value;
     }
-    return MessageDigest.isEqual(
-        value.getBytes(StandardCharsets.UTF_8), that.value.getBytes(StandardCharsets.UTF_8));
-  }
 
-  /** The hash of the raw value; it does not print the value. */
-  @Override
-  public int hashCode() {
-    return value.hashCode();
-  }
+    /**
+     * Compares the raw values in constant time, so the comparison does not reveal where two
+     * secrets differ.
+     */
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof SecretString that)) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                value.getBytes(StandardCharsets.UTF_8), that.value.getBytes(StandardCharsets.UTF_8));
+    }
 
-  /** Always the placeholder, never the value. */
-  @Override
-  public String toString() {
-    return "***";
-  }
+    /** The hash of the raw value; it does not print the value. */
+    @Override
+    public int hashCode() {
+        return value.hashCode();
+    }
+
+    /** Always the placeholder, never the value. */
+    @Override
+    public String toString() {
+        return "***";
+    }
 }

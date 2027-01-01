@@ -11,146 +11,146 @@ import Foundation
 
 /// One of the success responses of countShelves.
 public struct CountShelvesResponse: Codable, @unchecked Sendable {
-  private let _value: Any
+    private let _value: Any
 
-  /// Wraps a `ShelfCounts` as this union's value, so a request body can be
-  /// built in code and not only decoded from JSON.
-  public init(_ value: ShelfCounts) {
-    self._value = value
-  }
-
-  /// Wraps a `[String: ShelfSlot]` as this union's value, so a request body can be
-  /// built in code and not only decoded from JSON.
-  public init(_ value: [String: ShelfSlot]) {
-    self._value = value
-  }
-
-  /// Wraps a `ShelfCounts` as this union's value; the named form of `init(_:)`.
-  public static func fromShelfCounts(_ value: ShelfCounts) -> CountShelvesResponse {
-    return CountShelvesResponse(value)
-  }
-
-  /// Whether this union holds a `ShelfCounts`.
-  public var isShelfCounts: Bool {
-    return _value is ShelfCounts
-  }
-
-  /// The held value as a `ShelfCounts`, or nil when this union holds another variant.
-  public var asShelfCounts: ShelfCounts? {
-    return _value as? ShelfCounts
-  }
-
-  /// Wraps a `[String: ShelfSlot]` as this union's value; the named form of `init(_:)`.
-  public static func fromStringShelfSlotMap(_ value: [String: ShelfSlot]) -> CountShelvesResponse {
-    return CountShelvesResponse(value)
-  }
-
-  /// Whether this union holds a `[String: ShelfSlot]`.
-  public var isStringShelfSlotMap: Bool {
-    return _value is [String: ShelfSlot]
-  }
-
-  /// The held value as a `[String: ShelfSlot]`, or nil when this union holds another variant.
-  public var asStringShelfSlotMap: [String: ShelfSlot]? {
-    return _value as? [String: ShelfSlot]
-  }
-
-  /// Calls the function of the variant this union holds and returns its result.
-  /// There is one function per variant, so a variant that the document gains
-  /// later is a compile error here and never a case that is silently missed.
-  /// The first declared variant that holds is the one called.
-  ///
-  /// - Parameters:
-  ///   - onShelfCounts: Called with a `ShelfCounts`.
-  ///   - onStringShelfSlotMap: Called with a `[String: ShelfSlot]`.
-  /// - Returns: What the called function returned.
-  /// - Throws: What the called function threw.
-  public func match<R>(
-    onShelfCounts: (ShelfCounts) throws -> R,
-    onStringShelfSlotMap: ([String: ShelfSlot]) throws -> R
-  ) rethrows -> R {
-    if let value = asShelfCounts {
-      return try onShelfCounts(value)
+    /// Wraps a `ShelfCounts` as this union's value, so a request body can be
+    /// built in code and not only decoded from JSON.
+    public init(_ value: ShelfCounts) {
+        self._value = value
     }
-    if let value = asStringShelfSlotMap {
-      return try onStringShelfSlotMap(value)
-    }
-    preconditionFailure("The CountShelvesResponse union holds no declared variant")
-  }
 
-  public init(from decoder: Decoder) throws {
-    let container = try decoder.singleValueContainer()
-    let data = try container.decode(AnyCodable.self)
-    let rawData = try ObjectSerializer.encodeToData(data)
-
-    /* Try each oneOf type in declaration order */
-    if let v = try? ObjectSerializer.decodeFromData(rawData, as: ShelfCounts.self) {
-      self._value = v
-      return
+    /// Wraps a `[String: ShelfSlot]` as this union's value, so a request body can be
+    /// built in code and not only decoded from JSON.
+    public init(_ value: [String: ShelfSlot]) {
+        self._value = value
     }
-    if let v = try? ObjectSerializer.decodeFromData(rawData, as: [String: ShelfSlot].self) {
-      self._value = v
-      return
-    }
-    throw DecodingError.dataCorrupted(
-      DecodingError.Context(
-        codingPath: decoder.codingPath,
-        debugDescription: "Data does not match any oneOf schemas for CountShelvesResponse"
-      )
-    )
-  }
 
-  public func encode(to encoder: Encoder) throws {
-    var container = encoder.singleValueContainer()
-    /* A `format: byte` variant is represented as Data (scalar) or [Data]
-       (array). Encoding Data through its own Encodable conformance
-       (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
-       encoder's base64 data strategy. Routing it through the single-value
-       container instead applies the configured .base64 strategy, so a byte
-       variant rides the wire as a base64 string (and an array of byte values
-       as an array of base64 strings), matching the bare format:byte field. */
-    switch _value {
-    case let bytes as Data:
-      try container.encode(bytes)
-    case let byteArrays as [Data]:
-      try container.encode(byteArrays)
-    case let encodable as Encodable:
-      try encodable.encode(to: encoder)
-    default:
-      throw EncodingError.invalidValue(
-        self,
-        EncodingError.Context(
-          codingPath: encoder.codingPath,
-          debugDescription: "CountShelvesResponse holds no value and cannot be encoded"
+    /// Wraps a `ShelfCounts` as this union's value; the named form of `init(_:)`.
+    public static func fromShelfCounts(_ value: ShelfCounts) -> CountShelvesResponse {
+        return CountShelvesResponse(value)
+    }
+
+    /// Whether this union holds a `ShelfCounts`.
+    public var isShelfCounts: Bool {
+        return _value is ShelfCounts
+    }
+
+    /// The held value as a `ShelfCounts`, or nil when this union holds another variant.
+    public var asShelfCounts: ShelfCounts? {
+        return _value as? ShelfCounts
+    }
+
+    /// Wraps a `[String: ShelfSlot]` as this union's value; the named form of `init(_:)`.
+    public static func fromStringShelfSlotMap(_ value: [String: ShelfSlot]) -> CountShelvesResponse {
+        return CountShelvesResponse(value)
+    }
+
+    /// Whether this union holds a `[String: ShelfSlot]`.
+    public var isStringShelfSlotMap: Bool {
+        return _value is [String: ShelfSlot]
+    }
+
+    /// The held value as a `[String: ShelfSlot]`, or nil when this union holds another variant.
+    public var asStringShelfSlotMap: [String: ShelfSlot]? {
+        return _value as? [String: ShelfSlot]
+    }
+
+    /// Calls the function of the variant this union holds and returns its result.
+    /// There is one function per variant, so a variant that the document gains
+    /// later is a compile error here and never a case that is silently missed.
+    /// The first declared variant that holds is the one called.
+    ///
+    /// - Parameters:
+    ///   - onShelfCounts: Called with a `ShelfCounts`.
+    ///   - onStringShelfSlotMap: Called with a `[String: ShelfSlot]`.
+    /// - Returns: What the called function returned.
+    /// - Throws: What the called function threw.
+    public func match<R>(
+        onShelfCounts: (ShelfCounts) throws -> R,
+        onStringShelfSlotMap: ([String: ShelfSlot]) throws -> R
+    ) rethrows -> R {
+        if let value = asShelfCounts {
+            return try onShelfCounts(value)
+        }
+        if let value = asStringShelfSlotMap {
+            return try onStringShelfSlotMap(value)
+        }
+        preconditionFailure("The CountShelvesResponse union holds no declared variant")
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let data = try container.decode(AnyCodable.self)
+        let rawData = try ObjectSerializer.encodeToData(data)
+
+        /* Try each oneOf type in declaration order */
+        if let v = try? ObjectSerializer.decodeFromData(rawData, as: ShelfCounts.self) {
+            self._value = v
+            return
+        }
+        if let v = try? ObjectSerializer.decodeFromData(rawData, as: [String: ShelfSlot].self) {
+            self._value = v
+            return
+        }
+        throw DecodingError.dataCorrupted(
+            DecodingError.Context(
+                codingPath: decoder.codingPath,
+                debugDescription: "Data does not match any oneOf schemas for CountShelvesResponse"
+            )
         )
-      )
     }
-  }
 
-  /// Returns the matched value of the union type.
-  public func actualInstance() -> Any {
-    return _value
-  }
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        /* A `format: byte` variant is represented as Data (scalar) or [Data]
+           (array). Encoding Data through its own Encodable conformance
+           (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
+           encoder's base64 data strategy. Routing it through the single-value
+           container instead applies the configured .base64 strategy, so a byte
+           variant rides the wire as a base64 string (and an array of byte values
+           as an array of base64 strings), matching the bare format:byte field. */
+        switch _value {
+        case let bytes as Data:
+            try container.encode(bytes)
+        case let byteArrays as [Data]:
+            try container.encode(byteArrays)
+        case let encodable as Encodable:
+            try encodable.encode(to: encoder)
+        default:
+            throw EncodingError.invalidValue(
+                self,
+                EncodingError.Context(
+                    codingPath: encoder.codingPath,
+                    debugDescription: "CountShelvesResponse holds no value and cannot be encoded"
+                )
+            )
+        }
+    }
 
-  /// Returns the matched value cast to the specified type.
-  public func actualInstance<T>(as type: T.Type) -> T? {
-    return _value as? T
-  }
+    /// Returns the matched value of the union type.
+    public func actualInstance() -> Any {
+        return _value
+    }
+
+    /// Returns the matched value cast to the specified type.
+    public func actualInstance<T>(as type: T.Type) -> T? {
+        return _value as? T
+    }
 }
 
 /* Union wrappers compare by value: two wrappers are equal when they encode to
    the same canonical JSON, and hash the same bytes. */
 extension CountShelvesResponse: Hashable {
-  private var canonicalJson: Data? {
-    return try? ObjectSerializer.encodeToData(self)
-  }
+    private var canonicalJson: Data? {
+        return try? ObjectSerializer.encodeToData(self)
+    }
 
-  public static func == (lhs: CountShelvesResponse, rhs: CountShelvesResponse) -> Bool {
-    guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
-    return left == right
-  }
+    public static func == (lhs: CountShelvesResponse, rhs: CountShelvesResponse) -> Bool {
+        guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
+        return left == right
+    }
 
-  public func hash(into hasher: inout Hasher) {
-    hasher.combine(canonicalJson)
-  }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(canonicalJson)
+    }
 }

@@ -97,4 +97,5 @@ defmodule PetstoreClient.Models.NullableBalance do
       balance: "DecimalString"
     }
   end
+
 end

@@ -13,41 +13,42 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 @Serializable(with = Rank.Serializer::class)
-enum class Rank(
-    val value: Int,
-) {
-    /** The lowest rank. */
-    LOW(1),
-    MEDIUM(2),
+enum class Rank(val value: Int) {
+  /** The lowest rank. */
+  LOW(1),
+  MEDIUM(2),
+  /** The highest rank. */
+  HIGH(3);
 
-    /** The highest rank. */
-    HIGH(3),
-    ;
+  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+  override fun toString(): String = value.toString()
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+  companion object {
+    fun fromValue(value: Int): Rank =
+      entries.firstOrNull { it.value == value }
+        ?: throw IllegalArgumentException("Unexpected value '$value' for enum Rank")
+  }
 
-    companion object {
-        fun fromValue(value: Int): Rank =
-            entries.firstOrNull { it.value == value }
-                ?: throw IllegalArgumentException("Unexpected value '$value' for enum Rank")
-    }
+  internal object Serializer : kotlinx.serialization.KSerializer<Rank> {
+    private val wire = serializer<Int>()
 
-    internal object Serializer : kotlinx.serialization.KSerializer<Rank> {
-        private val wire = serializer<Int>()
+    override val descriptor = wire.descriptor
 
-        override val descriptor = wire.descriptor
+    override fun serialize(
+      encoder: kotlinx.serialization.encoding.Encoder,
+      value: Rank,
+    ) = encoder.encodeSerializableValue(wire, value.value)
 
-        override fun serialize(
-            encoder: kotlinx.serialization.encoding.Encoder,
-            value: Rank,
-        ) = encoder.encodeSerializableValue(wire, value.value)
-
-        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Rank = fromValue(decoder.decodeSerializableValue(wire))
-    }
+    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Rank =
+      fromValue(decoder.decodeSerializableValue(wire))
+  }
 }

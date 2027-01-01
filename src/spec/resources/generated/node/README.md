@@ -27,15 +27,15 @@ npm install petstore-client
 ## Usage
 
 ```typescript statements
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 const host = process.env.SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL;
 if (host === undefined) {
-  throw new Error("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL is not set");
+  throw new Error('SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL is not set');
 }
 const token = process.env.SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN;
 if (token === undefined) {
-  throw new Error("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN is not set");
+  throw new Error('SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN is not set');
 }
 const client = Client.withToken(host, token);
 try {
@@ -102,35 +102,20 @@ An OAuth2 or OpenID Connect authenticator keeps its token in memory. To use it a
 An API can refuse a call and say what would make it succeed: `insufficient_user_authentication` asks the user to sign in again, with a stronger method or more recently (RFC 9470), and `insufficient_scope` asks for a token with more scopes (RFC 6750). Set a challenge callback on the authenticator to answer it. The callback is given the challenge of the `WWW-Authenticate` header, the description of the call and a client for the authorization server. When it returns an authenticator, the SDK sends the call once more with those credentials and keeps them for later calls. When it returns nothing, the caller gets the error of the API.
 
 ```typescript file
-import { BearerAuthenticator, Client } from "petstore-client";
+import { BearerAuthenticator, Client } from 'petstore-client';
 
 /** Your own sign-in: it sends the user to the authorization server and returns the new access token. */
-type SignIn = (
-  acrValues: string | null,
-  maxAge: number | null,
-  scope: string | null,
-) => Promise<string>;
+type SignIn = (acrValues: string | null, maxAge: number | null, scope: string | null) => Promise<string>;
 
-function createStepUpClient(
-  host: string,
-  token: string,
-  signIn: SignIn,
-): Client {
+function createStepUpClient(host: string, token: string, signIn: SignIn): Client {
   const authenticator = new BearerAuthenticator(host, token);
   authenticator.setChallengeCallback(async (challenge) => {
     const error = challenge.error;
     // Any other challenge keeps its error.
-    if (
-      error !== "insufficient_user_authentication" &&
-      error !== "insufficient_scope"
-    ) {
+    if (error !== 'insufficient_user_authentication' && error !== 'insufficient_scope') {
       return null;
     }
-    const newToken = await signIn(
-      challenge.acrValues,
-      challenge.maxAge,
-      challenge.scope,
-    );
+    const newToken = await signIn(challenge.acrValues, challenge.maxAge, challenge.scope);
     return new BearerAuthenticator(host, newToken);
   });
   return new Client(authenticator);
@@ -144,11 +129,7 @@ Calls that meet the same challenge at the same time wait for one run of the call
 With CIBA the user approves a sign-in on another device, such as a phone, while the call waits. The SDK has no authenticator for it, because an OpenAPI document cannot describe it, but a challenge callback is enough to build one. The callback below asks the authorization server to contact the user, then polls the token endpoint at the pace the server sets and returns the new token. Set it on the authenticator as in the section above. The client it is given posts forms over the transport of the SDK, with its proxy, TLS and timeout settings, sends each form once and raises the OAuth 2 server error for a refusal. The recipe waits through the call, so a test can replace the wait.
 
 ```typescript file
-import {
-  BearerAuthenticator,
-  OAuth2ServerException,
-  type ChallengeCallback,
-} from "petstore-client";
+import { BearerAuthenticator, OAuth2ServerException, type ChallengeCallback } from 'petstore-client';
 
 function backchannelSignIn(
   host: string,
@@ -156,11 +137,11 @@ function backchannelSignIn(
   tokenUrl: string,
   clientId: string,
   clientSecret: string,
-  loginHint: string,
+  loginHint: string
 ): ChallengeCallback {
   return async (challenge, call, authServer) => {
     // Any other challenge keeps its error.
-    if (challenge.error !== "insufficient_user_authentication") {
+    if (challenge.error !== 'insufficient_user_authentication') {
       return null;
     }
 
@@ -169,8 +150,8 @@ function backchannelSignIn(
       client_id: clientId,
       client_secret: clientSecret,
       login_hint: loginHint,
-      scope: "openid",
-      binding_message: `Approve ${call.operationId}`,
+      scope: 'openid',
+      binding_message: `Approve ${call.operationId}`
     };
     if (challenge.acrValues !== null) {
       request.acr_values = challenge.acrValues;
@@ -179,27 +160,26 @@ function backchannelSignIn(
 
     // Poll the token endpoint until the user has answered.
     const poll = {
-      grant_type: "urn:openid:params:grant-type:ciba",
+      grant_type: 'urn:openid:params:grant-type:ciba',
       auth_req_id: String(started.auth_req_id),
       client_id: clientId,
-      client_secret: clientSecret,
+      client_secret: clientSecret
     };
-    let interval = typeof started.interval === "number" ? started.interval : 5;
+    let interval = typeof started.interval === 'number' ? started.interval : 5;
     while (true) {
       await call.clock.sleep(interval * 1000);
       try {
         const token = await authServer.postForm(tokenUrl, poll);
         return new BearerAuthenticator(host, String(token.access_token));
       } catch (refusal) {
-        const code =
-          refusal instanceof OAuth2ServerException ? refusal.code : null;
-        if (code === "slow_down") {
+        const code = refusal instanceof OAuth2ServerException ? refusal.code : null;
+        if (code === 'slow_down') {
           // The server asks for five more seconds between two polls.
           interval += 5;
-        } else if (code === "expired_token") {
+        } else if (code === 'expired_token') {
           // The user did not answer in time, so the caller gets the error of the API.
           return null;
-        } else if (code !== "authorization_pending") {
+        } else if (code !== 'authorization_pending') {
           // Any other refusal, such as access_denied, reaches the caller.
           throw refusal;
         }
@@ -222,13 +202,11 @@ An operation with optional parameters takes them before the signal: pass `undefi
 them. The cancelled call rejects with the signal's reason (an `AbortError` by default).
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function searchDocumentsCancelled(client: Client): Promise<void> {
   const controller = new AbortController();
-  const pending = client.documents.searchDocuments(undefined, {
-    signal: controller.signal,
-  });
+  const pending = client.documents.searchDocuments(undefined, { signal: controller.signal });
   controller.abort();
   await pending;
 }
@@ -246,14 +224,14 @@ either one cancels the call. Cancellation is distinct from the timeout, which st
 An operation whose success response is binary (an octet stream, an image, `type: string, format: binary`) returns a `ByteStream` instead of the whole body in memory, so a large download never has to fit in memory. The call returns as soon as the response headers arrive, and the body is read as you consume it. A `ByteStream` has the status code, the lower-cased headers and an idempotent `close()` that aborts the connection instead of draining it, so close it when you stop early (`try`/`finally`). `readAll()` reads the rest into memory and leaves the stream closed.
 
 ```typescript file
-import { createWriteStream } from "node:fs";
-import { Writable } from "node:stream";
-import { Client } from "petstore-client";
+import { createWriteStream } from 'node:fs';
+import { Writable } from 'node:stream';
+import { Client } from 'petstore-client';
 
 async function saveTo(
   client: Client,
   path: string,
-  ...args: Parameters<Client["pet"]["downloadPetDocument"]>
+  ...args: Parameters<Client['pet']['downloadPetDocument']>
 ): Promise<void> {
   const stream = await client.pet.downloadPetDocument(...args);
   try {
@@ -272,11 +250,11 @@ An operation whose request body is raw binary (`type: string, format: binary`) t
 An operation whose success response is JSON Lines (`application/x-ndjson`, `application/jsonl`, `application/jsonlines`), a JSON text sequence (`application/json-seq`, or a `+json-seq` type such as `application/geo+json-seq`) or server-sent events (`text/event-stream`) has no buffered method. It has a `<operation>Stream` method that takes the operation's parameters, its options object and a trailing `StreamOptions`, and returns a `JsonLinesStream<T>` of the schema type or an `SseStream<T>` of `ServerSentEvent<T>` (`id`, `event`, `data`, `retry` and the raw `data` text; `T` is the schema of the `data`, or a string). Iterate it, and close it when you stop early. A JSON Lines line or JSON sequence record that does not decode or is `null`, and a line or event longer than `maxEventBytes` (1 MiB), raise `SerializationException` and end the stream. A JSON sequence record starts with the RS byte (0x1E) and may span lines; a body with no RS byte is an error naming record 1.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function readFeed(
   client: Client,
-  ...args: Parameters<Client["store"]["exportOrderLinesStream"]>
+  ...args: Parameters<Client['store']['exportOrderLinesStream']>
 ): Promise<void> {
   const feed = await client.store.exportOrderLinesStream(...args);
   try {
@@ -290,11 +268,11 @@ async function readFeed(
 ```
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function readEvents(
   client: Client,
-  ...args: Parameters<Client["store"]["followOrdersStream"]>
+  ...args: Parameters<Client['store']['followOrdersStream']>
 ): Promise<void> {
   const feed = await client.store.followOrdersStream(...args);
   try {
@@ -314,11 +292,11 @@ An event stream reconnects when the connection ends, fails or stays silent for t
 An operation that returns a list one page at a time has a `<operation>Pages` method next to its plain method. It takes the same parameters in the same order and returns a `Paginator<T, C>`, where `T` is the item type and `C` is the type of the cursor parameter. The method sends no request: the first request goes out when you first read an item or a page, and each next request goes out only when you ask for more, so stopping early sends nothing further and leaves nothing to close. Iterate the paginator with `for await` for the items (or call `items()`), call `pages()` for `Page<T, C>` values with `items`, `nextCursor` and `result`, the same `ApiResult` that the `WithHttpInfo` variant returns, so the status and headers stay reachable. Iterating again starts again from the starting position.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function listEverything(
   client: Client,
-  ...args: Parameters<Client["pet"]["listPetCatalogPages"]>
+  ...args: Parameters<Client['pet']['listPetCatalogPages']>
 ): Promise<void> {
   const list = client.pet.listPetCatalogPages(...args);
   for await (const item of list) {
@@ -358,17 +336,7 @@ An `https` URL uses HTTP/2 when the server offers it, and HTTP/1.1 otherwise. A 
 Every API group has an interface (`AdoptionsApiInterface`) and the client has one (`ClientInterface`), so a test can replace the SDK with a hand-written fake: no mocking library, no network.
 
 ```typescript file
-import type {
-  AdoptionsApiInterface,
-  DocumentsApiInterface,
-  HealthApiInterface,
-  NoticesApiInterface,
-  PetApiInterface,
-  ProblemsApiInterface,
-  StoreApiInterface,
-  TasksApiInterface,
-  ClientInterface,
-} from "petstore-client";
+import type { AdoptionsApiInterface, DocumentsApiInterface, HealthApiInterface, NoticesApiInterface, PetApiInterface, ProblemsApiInterface, StoreApiInterface, TasksApiInterface, ClientInterface } from 'petstore-client';
 
 // Code under test takes the group interface, never the generated class.
 function use(api: AdoptionsApiInterface): void {}
@@ -388,7 +356,7 @@ const client: ClientInterface = {
   store: fake as unknown as StoreApiInterface,
   tasks: fake as unknown as TasksApiInterface,
   close: async () => {
-    calls.push("close");
+    calls.push('close');
   },
 };
 void client;
@@ -410,14 +378,10 @@ characters and complete percent-encodings, and anything else is refused before t
 request is sent. A value that is not valid throws a `TypeError` before anything is sent.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function searchDocumentsWithinTwoSeconds(client: Client): Promise<void> {
-  await client.documents.searchDocuments(undefined, {
-    timeout: 2000,
-    maxRetries: 0,
-    headers: { "X-Trace-Id": "abc" },
-  });
+  await client.documents.searchDocuments(undefined, { timeout: 2000, maxRetries: 0, headers: { 'X-Trace-Id': 'abc' } });
 }
 ```
 
@@ -426,20 +390,18 @@ async function searchDocumentsWithinTwoSeconds(client: Client): Promise<void> {
 Send a field the document does not declare with `rawBody` in the per-call options: it is merged into the top level of a JSON object body after the documented properties, and a key with the name of a documented property replaces its value. Send a request to an endpoint the document does not describe with `request` on the client: it goes through the same authentication, retries, hooks, timeout and errors as a documented call and returns the status, headers, raw body and decoded JSON of the response. An absolute URL gets the credential of the client only when its scheme, host and port are those of the base URL; `credentialOrigins` allows other origins for one call.
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function searchDocumentsWithAnExtraField(client: Client): Promise<void> {
-  await client.documents.searchDocuments(undefined, {
-    rawBody: { "x-experimental": true },
-  });
+  await client.documents.searchDocuments(undefined, { rawBody: { 'x-experimental': true } });
 }
 ```
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 async function readBetaStatus(client: Client): Promise<unknown> {
-  const result = await client.request("GET", "/beta/status", { verbose: true });
+  const result = await client.request('GET', '/beta/status', { verbose: true });
   return result.data;
 }
 ```
@@ -459,23 +421,16 @@ async function readBetaStatus(client: Client): Promise<unknown> {
 A call hook is one small, optional object that runs around every operation call. Before the request is sent it can read and edit the request headers, and when the call ends it is told the status or the error. A client with no hook does nothing extra. The hook runs once per call, however many sends happen inside it (transport retries, the one replay after a 401), and also when you supply the transport.
 
 ```typescript file
-import { BearerAuthenticator, Client, type CallHook } from "petstore-client";
+import { BearerAuthenticator, Client, type CallHook } from 'petstore-client';
 
-const authenticator = new BearerAuthenticator(
-  "https://api.example.com",
-  "your-token",
-);
+const authenticator = new BearerAuthenticator('https://api.example.com', 'your-token');
 
 const timing: CallHook = {
   start(info, headers) {
-    headers["X-Caller"] = "billing";
+    headers['X-Caller'] = 'billing';
     return {
       finish(outcome) {
-        console.log(
-          info.operationId,
-          outcome.statusCode,
-          outcome.duration.total({ unit: "milliseconds" }),
-        );
+        console.log(info.operationId, outcome.statusCode, outcome.duration.total({ unit: 'milliseconds' }));
       },
     };
   },
@@ -489,17 +444,12 @@ const client = new Client(authenticator, undefined, { callHook: timing });
 For OpenTelemetry, the `petstore-client/opentelemetry` entry point provides `createOpenTelemetryCallHook()`. It records one span named with the operation id (kind client), one `http.client.request.count` and one `http.client.request.duration` (seconds) per call, with `http.request.method`, `url.template`, `server.address`, `http.response.status_code` and `error.type` attributes, and writes `traceparent` itself. The duration is the call's `duration`, so it follows the clock the client was built with. It is built on `@opentelemetry/api`, an optional peer dependency, and records nothing when no provider is registered. Pass `{ tracerProvider, meterProvider }` to use providers other than the global ones.
 
 ```typescript file
-import { BearerAuthenticator, Client } from "petstore-client";
-import { createOpenTelemetryCallHook } from "petstore-client/opentelemetry";
+import { BearerAuthenticator, Client } from 'petstore-client';
+import { createOpenTelemetryCallHook } from 'petstore-client/opentelemetry';
 
-const authenticator = new BearerAuthenticator(
-  "https://api.example.com",
-  "your-token",
-);
+const authenticator = new BearerAuthenticator('https://api.example.com', 'your-token');
 
-const traced = new Client(authenticator, undefined, {
-  callHook: createOpenTelemetryCallHook(),
-});
+const traced = new Client(authenticator, undefined, { callHook: createOpenTelemetryCallHook() });
 ```
 
 #### Retry notifications
@@ -517,40 +467,31 @@ Every operation carries what the specification says about it: the operation id, 
 To refuse the calls of operations with a tag such as `unsafe`, add a hook that throws when the call starts. Nothing is sent, and the caller receives the error.
 
 ```typescript file
-import { BearerAuthenticator, Client, type CallHook } from "petstore-client";
+import { BearerAuthenticator, Client, type CallHook } from 'petstore-client';
 
 const refuseUnsafe: CallHook = {
   start(info) {
-    if (info.tags?.includes("unsafe")) {
+    if (info.tags?.includes('unsafe')) {
       throw new Error(`${info.operationId} is tagged unsafe`);
     }
   },
 };
 
-const authenticator = new BearerAuthenticator(
-  "https://api.example.com",
-  "your-token",
-);
+const authenticator = new BearerAuthenticator('https://api.example.com', 'your-token');
 const client = new Client(authenticator, undefined, { callHook: refuseUnsafe });
 ```
 
 To read the annotation:
 
 ```typescript file
-import {
-  BearerAuthenticator,
-  Client,
-  operationMetadataOf,
-} from "petstore-client";
+import { BearerAuthenticator, Client, operationMetadataOf } from 'petstore-client';
 
-const client = new Client(
-  new BearerAuthenticator("https://api.example.com", "your-token"),
-);
+const client = new Client(new BearerAuthenticator('https://api.example.com', 'your-token'));
 const api = client.documents;
 for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(api))) {
   const operation = operationMetadataOf(Reflect.get(api, name));
   if (operation !== undefined) {
-    console.log(operation.operationId, operation.tags.join(","));
+    console.log(operation.operationId, operation.tags.join(','));
   }
 }
 ```
@@ -561,127 +502,127 @@ Each operation is listed with the OAuth scopes its security requirement declares
 
 `REFERENCE.md` has an example of every operation.
 
-| Operation                | Method and path                             | OAuth scopes                             |
-| ------------------------ | ------------------------------------------- | ---------------------------------------- |
-| `createAdoption`         | `POST /adoptions`                           | `adoptions:write` of `adoptionAuth`      |
-| `findPetsByStatus`       | `GET /pet/findByStatus`                     | none                                     |
-| `getAdoption`            | `GET /adoptions/{adoptionId}`               | `adoptions:read` of `adoptionClientAuth` |
-| `uploadAdoptionContract` | `PUT /adoptions/{adoptionId}/contract`      | none                                     |
-| `searchDocuments`        | `GET /search/documents`                     | none                                     |
-| `pingHealth`             | `GET /health/ping`                          | none                                     |
-| `probeHealth`            | `GET /health/probe/{probe}`                 | none                                     |
-| `acknowledgeNotice`      | `POST /notices/acknowledgement`             | none                                     |
-| `attachNoticeImage`      | `PUT /notices/attachment`                   | none                                     |
-| `addPet`                 | `POST /pet`                                 | none                                     |
-| `addPetLabel`            | `POST /pet/{petId}/label`                   | none                                     |
-| `addPetLabelForm`        | `POST /pet/{petId}/label`                   | none                                     |
-| `addPetPhotos`           | `POST /pet/{petId}/photos`                  | none                                     |
-| `addPetTreatment`        | `POST /pet/{petId}/treatment`               | none                                     |
-| `appendPetNote`          | `POST /pet/{petId}/notes/append`            | none                                     |
-| `attachPetFiles`         | `POST /pet/{petId}/attachments`             | none                                     |
-| `attachPetImage`         | `POST /pet/{petId}/images`                  | none                                     |
-| `createAdoption`         | `POST /adoptions`                           | `adoptions:write` of `adoptionAuth`      |
-| `deletePet`              | `DELETE /pet/{petId}`                       | `pets:write` of `machineAuth`            |
-| `downloadPetDocument`    | `GET /pet/{petId}/documents/{documentId}`   | none                                     |
-| `findPetsBornOn`         | `GET /pet/born-on/{bornOn}`                 | none                                     |
-| `findPetsByStatus`       | `GET /pet/findByStatus`                     | none                                     |
-| `getExternalPetInfo`     | `GET /pet/{petId}/external`                 | none                                     |
-| `getMultiServerPetInfo`  | `GET /pet/{petId}/multi`                    | none                                     |
-| `getPetAvatar`           | `GET /pet/{petId}/avatar`                   | none                                     |
-| `getPetAvatarThumbnail`  | `GET /pet/{petId}/avatar/thumbnail`         | none                                     |
-| `getPetById`             | `GET /pet/{petId}`                          | none                                     |
-| `getPetByName`           | `GET /pet/byName/{name}`                    | none                                     |
-| `getPetByNote`           | `GET /pet/byNote`                           | none                                     |
-| `getPetPassport`         | `GET /pet/{petId}/passport`                 | none                                     |
-| `getPetPhoto`            | `GET /pet/{petId}/photos/{photoId}`         | none                                     |
-| `getPetPhotoJpeg`        | `GET /pet/{petId}/photos/{photoId}`         | none                                     |
-| `getPetPhotoPng`         | `GET /pet/{petId}/photos/{photoId}`         | none                                     |
-| `getPetSummary`          | `GET /pet/{petId}/summary/{asOf}`           | none                                     |
-| `getPetTag`              | `GET /pet/{petId}/tag/{tagName}`            | none                                     |
-| `getStagingPetInfo`      | `GET /pet/{petId}/staging`                  | none                                     |
-| `listPetArchive`         | `GET /pet/archive`                          | none                                     |
-| `listPetCatalog`         | `GET /pet/catalog`                          | none                                     |
-| `listPetEvents`          | `GET /pet/events`                           | none                                     |
-| `listPetFeed`            | `GET /pet/feed`                             | none                                     |
-| `listPetMatches`         | `GET /pet/matches`                          | none                                     |
-| `listPetNextUrl`         | `GET /pet/next`                             | none                                     |
-| `listPetNotes`           | `GET /pet/notes`                            | none                                     |
-| `listPetOffsets`         | `GET /pet/offsets`                          | none                                     |
-| `listPetPageNumbers`     | `GET /pet/pages`                            | none                                     |
-| `listPetsAfter`          | `GET /pet/after`                            | none                                     |
-| `postNote`               | `POST /notes`                               | none                                     |
-| `postNoteXml`            | `POST /notes`                               | none                                     |
-| `readPetAsMachine`       | `GET /pet/{petId}/machine-read`             | `pets:read` of `machineAuth`             |
-| `recordPetCatalogEntry`  | `POST /pet/{petId}/catalog-entries`         | none                                     |
-| `registerPetWebhook`     | `POST /pet/{petId}/webhooks`                | none                                     |
-| `schedulePetReminder`    | `POST /pet/{petId}/reminder`                | none                                     |
-| `searchPetsByOwner`      | `GET /pet/search`                           | none                                     |
-| `setPetAvatar`           | `PUT /pet/{petId}/avatar`                   | none                                     |
-| `setPetAvatarJpeg`       | `PUT /pet/{petId}/avatar`                   | none                                     |
-| `setPetAvatarPng`        | `PUT /pet/{petId}/avatar`                   | none                                     |
-| `setPetAvatarThumbnail`  | `PUT /pet/{petId}/avatar/thumbnail`         | none                                     |
-| `setPetPreferences`      | `POST /pet/{petId}/preferences`             | none                                     |
-| `updatePet`              | `PUT /pet/{petId}`                          | none                                     |
-| `updatePetProfile`       | `PATCH /pet/{petId}/profile`                | none                                     |
-| `uploadPetCertificate`   | `POST /pet/{petId}/certificate`             | none                                     |
-| `uploadPetDocument`      | `POST /pet/{petId}/documents`               | none                                     |
-| `uploadPetDocumentOctet` | `POST /pet/{petId}/documents`               | none                                     |
-| `uploadPetScan`          | `PUT /pet/{petId}/scan`                     | none                                     |
-| `getFallback`            | `GET /fallbacks/{fallbackId}`               | none                                     |
-| `getMember`              | `GET /members/{memberId}`                   | none                                     |
-| `getProject`             | `GET /projects/{projectId}`                 | none                                     |
-| `getRange`               | `GET /ranges/{rangeId}`                     | none                                     |
-| `getUpstream`            | `GET /upstreams/{upstreamId}`               | none                                     |
-| `takeLock`               | `PUT /locks/{lockId}`                       | none                                     |
-| `auditShelves`           | `GET /store/shelf-audit`                    | none                                     |
-| `auditr153`              | `GET /store/tickets/audits`                 | none                                     |
-| `countShelves`           | `GET /store/shelf-count`                    | none                                     |
-| `createAccount`          | `POST /store/account`                       | none                                     |
-| `deleteOrder`            | `DELETE /store/order/{orderId}`             | none                                     |
-| `exportOrderLines`       | `GET /store/orders/lines`                   | none                                     |
-| `exportOrderParts`       | `GET /store/orders/parts`                   | none                                     |
-| `exportOrders`           | `GET /store/orders/export`                  | none                                     |
-| `exportOrdersSequence`   | `GET /store/orders/sequence`                | none                                     |
-| `exportShelves`          | `GET /store/shelf-export`                   | none                                     |
-| `followOrders`           | `GET /store/orders/feed`                    | none                                     |
-| `followOrders`           | `GET /store/orders/feed`                    | none                                     |
-| `getAuditTrail`          | `GET /store/audit`                          | none                                     |
-| `getBySwatch`            | `GET /store/by-swatch/{pathSwatch}`         | none                                     |
-| `getDefaults`            | `GET /store/defaults`                       | none                                     |
-| `getDepartment`          | `GET /store/department`                     | none                                     |
-| `getGroupedCategories`   | `GET /store/grouped-categories`             | none                                     |
-| `getInventory`           | `GET /store/inventory`                      | none                                     |
-| `getLedgerEntry`         | `GET /store/ledgers/{accountId}/{path}`     | none                                     |
-| `getMatrix`              | `GET /store/matrix`                         | none                                     |
-| `getMemo`                | `GET /store/memos/{memoId}`                 | none                                     |
-| `getNativeAmount`        | `GET /store/native-values/amount`           | none                                     |
-| `getNativeValues`        | `GET /store/native-values`                  | none                                     |
-| `getOrderById`           | `GET /store/order/{orderId}`                | none                                     |
-| `getOrderByTrackingId`   | `GET /store/order/by-tracking/{trackingId}` | none                                     |
-| `getStockItem`           | `GET /store/stock-item`                     | none                                     |
-| `getSwatch`              | `GET /store/swatch`                         | none                                     |
-| `getSwatchGroups`        | `GET /store/swatch-groups`                  | none                                     |
-| `getTimestampGroups`     | `GET /store/timestamp-groups`               | none                                     |
-| `getTree`                | `GET /store/tree`                           | none                                     |
-| `getWorkspace`           | `GET /store/workspaces/{quote}`             | none                                     |
-| `headMemo`               | `HEAD /store/memos/{memoId}/revisions`      | none                                     |
-| `listNativeAmounts`      | `GET /store/native-values/amounts`          | none                                     |
-| `lookupAccount`          | `GET /store/account/lookup`                 | none                                     |
-| `optionsMemo`            | `OPTIONS /store/memos/{memoId}/revisions`   | none                                     |
-| `patchMemo`              | `PATCH /store/memos/{memoId}/revisions`     | none                                     |
-| `placeOrder`             | `POST /store/order`                         | none                                     |
-| `planShelves`            | `POST /store/shelf-plan`                    | none                                     |
-| `reserveStock`           | `POST /store/reservation`                   | none                                     |
-| `searchStore`            | `GET /store/search`                         | none                                     |
-| `submitAllowance`        | `POST /store/allowance`                     | none                                     |
-| `submitTicket`           | `POST /store/tickets`                       | none                                     |
-| `submitTicket_0`         | `POST /store/tickets/resubmissions`         | none                                     |
-| `ticketsSettings`        | `GET /store/tickets/settings/{ticketCode}`  | none                                     |
-| `traceMemo`              | `TRACE /store/memos/{memoId}/revisions`     | none                                     |
-| `watchNotices`           | `GET /store/notices`                        | none                                     |
-| `watchOrderEnvelopes`    | `GET /store/orders/envelopes`               | none                                     |
-| `watchOrders`            | `GET /store/orders/events`                  | none                                     |
-| `getCurrentTask`         | `GET /tasks/current`                        | none                                     |
+| Operation | Method and path | OAuth scopes |
+| --- | --- | --- |
+| `createAdoption` | `POST /adoptions` | `adoptions:write` of `adoptionAuth` |
+| `findPetsByStatus` | `GET /pet/findByStatus` | none |
+| `getAdoption` | `GET /adoptions/{adoptionId}` | `adoptions:read` of `adoptionClientAuth` |
+| `uploadAdoptionContract` | `PUT /adoptions/{adoptionId}/contract` | none |
+| `searchDocuments` | `GET /search/documents` | none |
+| `pingHealth` | `GET /health/ping` | none |
+| `probeHealth` | `GET /health/probe/{probe}` | none |
+| `acknowledgeNotice` | `POST /notices/acknowledgement` | none |
+| `attachNoticeImage` | `PUT /notices/attachment` | none |
+| `addPet` | `POST /pet` | none |
+| `addPetLabel` | `POST /pet/{petId}/label` | none |
+| `addPetLabelForm` | `POST /pet/{petId}/label` | none |
+| `addPetPhotos` | `POST /pet/{petId}/photos` | none |
+| `addPetTreatment` | `POST /pet/{petId}/treatment` | none |
+| `appendPetNote` | `POST /pet/{petId}/notes/append` | none |
+| `attachPetFiles` | `POST /pet/{petId}/attachments` | none |
+| `attachPetImage` | `POST /pet/{petId}/images` | none |
+| `createAdoption` | `POST /adoptions` | `adoptions:write` of `adoptionAuth` |
+| `deletePet` | `DELETE /pet/{petId}` | `pets:write` of `machineAuth` |
+| `downloadPetDocument` | `GET /pet/{petId}/documents/{documentId}` | none |
+| `findPetsBornOn` | `GET /pet/born-on/{bornOn}` | none |
+| `findPetsByStatus` | `GET /pet/findByStatus` | none |
+| `getExternalPetInfo` | `GET /pet/{petId}/external` | none |
+| `getMultiServerPetInfo` | `GET /pet/{petId}/multi` | none |
+| `getPetAvatar` | `GET /pet/{petId}/avatar` | none |
+| `getPetAvatarThumbnail` | `GET /pet/{petId}/avatar/thumbnail` | none |
+| `getPetById` | `GET /pet/{petId}` | none |
+| `getPetByName` | `GET /pet/byName/{name}` | none |
+| `getPetByNote` | `GET /pet/byNote` | none |
+| `getPetPassport` | `GET /pet/{petId}/passport` | none |
+| `getPetPhoto` | `GET /pet/{petId}/photos/{photoId}` | none |
+| `getPetPhotoJpeg` | `GET /pet/{petId}/photos/{photoId}` | none |
+| `getPetPhotoPng` | `GET /pet/{petId}/photos/{photoId}` | none |
+| `getPetSummary` | `GET /pet/{petId}/summary/{asOf}` | none |
+| `getPetTag` | `GET /pet/{petId}/tag/{tagName}` | none |
+| `getStagingPetInfo` | `GET /pet/{petId}/staging` | none |
+| `listPetArchive` | `GET /pet/archive` | none |
+| `listPetCatalog` | `GET /pet/catalog` | none |
+| `listPetEvents` | `GET /pet/events` | none |
+| `listPetFeed` | `GET /pet/feed` | none |
+| `listPetMatches` | `GET /pet/matches` | none |
+| `listPetNextUrl` | `GET /pet/next` | none |
+| `listPetNotes` | `GET /pet/notes` | none |
+| `listPetOffsets` | `GET /pet/offsets` | none |
+| `listPetPageNumbers` | `GET /pet/pages` | none |
+| `listPetsAfter` | `GET /pet/after` | none |
+| `postNote` | `POST /notes` | none |
+| `postNoteXml` | `POST /notes` | none |
+| `readPetAsMachine` | `GET /pet/{petId}/machine-read` | `pets:read` of `machineAuth` |
+| `recordPetCatalogEntry` | `POST /pet/{petId}/catalog-entries` | none |
+| `registerPetWebhook` | `POST /pet/{petId}/webhooks` | none |
+| `schedulePetReminder` | `POST /pet/{petId}/reminder` | none |
+| `searchPetsByOwner` | `GET /pet/search` | none |
+| `setPetAvatar` | `PUT /pet/{petId}/avatar` | none |
+| `setPetAvatarJpeg` | `PUT /pet/{petId}/avatar` | none |
+| `setPetAvatarPng` | `PUT /pet/{petId}/avatar` | none |
+| `setPetAvatarThumbnail` | `PUT /pet/{petId}/avatar/thumbnail` | none |
+| `setPetPreferences` | `POST /pet/{petId}/preferences` | none |
+| `updatePet` | `PUT /pet/{petId}` | none |
+| `updatePetProfile` | `PATCH /pet/{petId}/profile` | none |
+| `uploadPetCertificate` | `POST /pet/{petId}/certificate` | none |
+| `uploadPetDocument` | `POST /pet/{petId}/documents` | none |
+| `uploadPetDocumentOctet` | `POST /pet/{petId}/documents` | none |
+| `uploadPetScan` | `PUT /pet/{petId}/scan` | none |
+| `getFallback` | `GET /fallbacks/{fallbackId}` | none |
+| `getMember` | `GET /members/{memberId}` | none |
+| `getProject` | `GET /projects/{projectId}` | none |
+| `getRange` | `GET /ranges/{rangeId}` | none |
+| `getUpstream` | `GET /upstreams/{upstreamId}` | none |
+| `takeLock` | `PUT /locks/{lockId}` | none |
+| `auditShelves` | `GET /store/shelf-audit` | none |
+| `auditr153` | `GET /store/tickets/audits` | none |
+| `countShelves` | `GET /store/shelf-count` | none |
+| `createAccount` | `POST /store/account` | none |
+| `deleteOrder` | `DELETE /store/order/{orderId}` | none |
+| `exportOrderLines` | `GET /store/orders/lines` | none |
+| `exportOrderParts` | `GET /store/orders/parts` | none |
+| `exportOrders` | `GET /store/orders/export` | none |
+| `exportOrdersSequence` | `GET /store/orders/sequence` | none |
+| `exportShelves` | `GET /store/shelf-export` | none |
+| `followOrders` | `GET /store/orders/feed` | none |
+| `followOrders` | `GET /store/orders/feed` | none |
+| `getAuditTrail` | `GET /store/audit` | none |
+| `getBySwatch` | `GET /store/by-swatch/{pathSwatch}` | none |
+| `getDefaults` | `GET /store/defaults` | none |
+| `getDepartment` | `GET /store/department` | none |
+| `getGroupedCategories` | `GET /store/grouped-categories` | none |
+| `getInventory` | `GET /store/inventory` | none |
+| `getLedgerEntry` | `GET /store/ledgers/{accountId}/{path}` | none |
+| `getMatrix` | `GET /store/matrix` | none |
+| `getMemo` | `GET /store/memos/{memoId}` | none |
+| `getNativeAmount` | `GET /store/native-values/amount` | none |
+| `getNativeValues` | `GET /store/native-values` | none |
+| `getOrderById` | `GET /store/order/{orderId}` | none |
+| `getOrderByTrackingId` | `GET /store/order/by-tracking/{trackingId}` | none |
+| `getStockItem` | `GET /store/stock-item` | none |
+| `getSwatch` | `GET /store/swatch` | none |
+| `getSwatchGroups` | `GET /store/swatch-groups` | none |
+| `getTimestampGroups` | `GET /store/timestamp-groups` | none |
+| `getTree` | `GET /store/tree` | none |
+| `getWorkspace` | `GET /store/workspaces/{quote}` | none |
+| `headMemo` | `HEAD /store/memos/{memoId}/revisions` | none |
+| `listNativeAmounts` | `GET /store/native-values/amounts` | none |
+| `lookupAccount` | `GET /store/account/lookup` | none |
+| `optionsMemo` | `OPTIONS /store/memos/{memoId}/revisions` | none |
+| `patchMemo` | `PATCH /store/memos/{memoId}/revisions` | none |
+| `placeOrder` | `POST /store/order` | none |
+| `planShelves` | `POST /store/shelf-plan` | none |
+| `reserveStock` | `POST /store/reservation` | none |
+| `searchStore` | `GET /store/search` | none |
+| `submitAllowance` | `POST /store/allowance` | none |
+| `submitTicket` | `POST /store/tickets` | none |
+| `submitTicket_0` | `POST /store/tickets/resubmissions` | none |
+| `ticketsSettings` | `GET /store/tickets/settings/{ticketCode}` | none |
+| `traceMemo` | `TRACE /store/memos/{memoId}/revisions` | none |
+| `watchNotices` | `GET /store/notices` | none |
+| `watchOrderEnvelopes` | `GET /store/orders/envelopes` | none |
+| `watchOrders` | `GET /store/orders/events` | none |
+| `getCurrentTask` | `GET /tasks/current` | none |
 
 ### Security schemes
 
@@ -724,13 +665,10 @@ is built, never at the first call. `BearerAuthenticator` and `withToken` also ta
 of the token; it is called for every request, so a token that rotates is always current:
 
 ```typescript file
-import { Client } from "petstore-client";
+import { Client } from 'petstore-client';
 
 function clientWithRotatingToken(readToken: () => Promise<string>): Client {
-  return Client.withToken(
-    "https://api.example.com",
-    async () => await readToken(),
-  );
+  return Client.withToken('https://api.example.com', async () => await readToken());
 }
 ```
 
@@ -743,11 +681,9 @@ HTTP Digest schemes get a DigestAuthenticator built from a username and a passwo
 `Client` takes one optional credential for each security scheme of the API, named after the scheme: `petStoreBasic`, `adminBasic`, `archiveDigest`, `petStoreBearer`, `serviceToken`, `apiKeyHeader`, `internalApiKey`, `apiKeyQuery`, `sessionCookie`, `apiKey`, `machineAuth`, `legacyAuth`, `userAuth`, `browserAuth`, `deviceAuth`, `adoptionAuth`, `pkceAuth`, `adoptionClientAuth`, `ssoAuth`, `partnerAuth`. Pass them as an object in place of the authenticator:
 
 ```typescript file
-import { Client, type Authenticator } from "petstore-client";
+import { Client, type Authenticator } from 'petstore-client';
 
-function clientWithSchemeCredential(
-  schemeAuthenticator: Authenticator,
-): Client {
+function clientWithSchemeCredential(schemeAuthenticator: Authenticator): Client {
   return new Client({ petStoreBasic: schemeAuthenticator });
 }
 ```
@@ -767,20 +703,9 @@ When a body fails to decode inside a nested value, the error text ends with the 
 A call that handles its errors looks like this:
 
 ```typescript file
-import {
-  ApiException,
-  ClientException,
-  Client,
-  NotFoundException,
-  ServerException,
-  OpenAPIException,
-  Adoption,
-} from "petstore-client";
+import { ApiException, ClientException, Client, NotFoundException, ServerException, OpenAPIException, Adoption } from 'petstore-client';
 
-async function createAdoptionOrReport(
-  client: Client,
-  adoption: Adoption,
-): Promise<void> {
+async function createAdoptionOrReport(client: Client, adoption: Adoption): Promise<void> {
   try {
     const result = await client.adoptions.createAdoption(adoption);
     console.log(result);
@@ -814,7 +739,7 @@ nothing: the constructor accepts any value and never throws, so the types you wr
 check until the model is decoded (see "Unknown enum values and discriminators").
 
 ```typescript file
-import { AccessRefusal } from "petstore-client";
+import { AccessRefusal } from 'petstore-client';
 
 function copyOf(original: AccessRefusal): AccessRefusal {
   return original.with({});

@@ -23,8 +23,8 @@ import (
 type OrderStatusEnum string
 
 const (
-	OrderStatusEnumPlaced    OrderStatusEnum = "placed"
-	OrderStatusEnumApproved  OrderStatusEnum = "approved"
+	OrderStatusEnumPlaced OrderStatusEnum = "placed"
+	OrderStatusEnumApproved OrderStatusEnum = "approved"
 	OrderStatusEnumDelivered OrderStatusEnum = "delivered"
 )
 
@@ -87,13 +87,13 @@ type Order struct {
 	// Example: 198772
 	PetId *int64 `json:"petId,omitempty"`
 	// Example: 7
-	Quantity   *int32     `json:"quantity,omitempty"`
+	Quantity *int32 `json:"quantity,omitempty"`
 	TrackingId *uuid.UUID `json:"trackingId,omitempty"`
-	ShipDate   *DateTime  `json:"shipDate,omitempty"`
+	ShipDate *DateTime `json:"shipDate,omitempty"`
 	/* Status Order Status */
 	// Example: approved
-	Status   *OrderStatusEnum `json:"status,omitempty"`
-	Complete *bool            `json:"complete,omitempty"`
+	Status *OrderStatusEnum `json:"status,omitempty"`
+	Complete *bool `json:"complete,omitempty"`
 }
 
 // Equal reports whether this Order is value-equal to other.

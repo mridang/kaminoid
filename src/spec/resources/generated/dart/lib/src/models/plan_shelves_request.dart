@@ -17,7 +17,9 @@ import 'shelf_slot.dart';
 class PlanShelvesRequest {
   final Map<String, ShelfSlot> slots;
 
-  const PlanShelvesRequest({required this.slots});
+  const PlanShelvesRequest({
+    required this.slots,
+  });
 
   /// Creates a [PlanShelvesRequest] from a JSON map.
   factory PlanShelvesRequest.fromJson(Map<String, dynamic> json) {
@@ -30,15 +32,9 @@ class PlanShelvesRequest {
       throw missingField(json, 'slots', 'PlanShelvesRequest');
     }
     try {
-      return PlanShelvesRequest(
-        slots: decodeAt(
-          'slots',
-          () => deserializeMap(
-            json['slots'] as Map<String, dynamic>,
-            (Object? e) => ShelfSlot.fromJson(e as Map<String, dynamic>),
-          ),
-        ),
-      );
+    return PlanShelvesRequest(
+      slots: decodeAt('slots', () => deserializeMap(json['slots'] as Map<String, dynamic>, (Object? e) => ShelfSlot.fromJson(e as Map<String, dynamic>))),
+    );
     } on TypeError catch (e) {
       throw invalidValue('PlanShelvesRequest', e);
     }
@@ -56,8 +52,12 @@ class PlanShelvesRequest {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  PlanShelvesRequest copyWith({Map<String, ShelfSlot>? slots}) {
-    return PlanShelvesRequest(slots: slots ?? this.slots);
+  PlanShelvesRequest copyWith({
+    Map<String, ShelfSlot>? slots,
+  }) {
+    return PlanShelvesRequest(
+      slots: slots ?? this.slots,
+    );
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -77,8 +77,7 @@ class PlanShelvesRequest {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode =>
-      Object.hashAll([const DeepCollectionEquality().hash(slots)]);
+  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(slots)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
