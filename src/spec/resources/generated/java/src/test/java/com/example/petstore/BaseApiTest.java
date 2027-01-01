@@ -676,7 +676,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a per call authorization header replaces authenticators and a 401 renews nothing")
-    void aPerCallAuthorizationHeaderReplacesAuthenticatorsAndA401RenewsNothing() {
+    void perCallAuthorizationHeaderReplacesAuthenticatorsAndA401RenewsNothing() {
       var client = new ScriptedApiClient(401);
       var auth = new RotatingTokenAuthenticator(true);
       assertThrowsExactly(
@@ -861,7 +861,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a multipart body of replayable parts is replayed after a 401 response")
-    void aMultipartBodyOfReplayablePartsIsReplayedAfterA401Response() throws ApiException {
+    void multipartBodyOfReplayablePartsIsReplayedAfterA401Response() throws ApiException {
       var client = new ScriptedApiClient(401, 200);
       var auth = new RotatingTokenAuthenticator(true);
       callWith(
@@ -895,7 +895,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a status outside the retryable set is sent once and not replayed")
-    void aStatusOutsideTheRetryableSetIsSentOnceAndNotReplayed() {
+    void statusOutsideTheRetryableSetIsSentOnceAndNotReplayed() {
       for (int status : new int[] {400, 403, 404, 422, 501}) {
         var client = new ScriptedApiClient(status, 200);
         var auth = new RotatingTokenAuthenticator(true);
@@ -1580,7 +1580,7 @@ public class BaseApiTest {
     @DisplayName(
         "a timeout inside the challenge callback is its error and the calls that wait for it share"
             + " it")
-    void aTimeoutInsideTheChallengeCallbackIsItsErrorAndTheCallsThatWaitForItShareIt()
+    void timeoutInsideTheChallengeCallbackIsItsErrorAndTheCallsThatWaitForItShareIt()
         throws Exception {
       int calls = 2;
       int runsBefore = runs.get();
@@ -1817,7 +1817,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a header of refused credentials that the new credentials lack is not sent again")
-    void aHeaderOfRefusedCredentialsThatTheNewCredentialsLackIsNotSentAgain() throws Exception {
+    void headerOfRefusedCredentialsThatTheNewCredentialsLackIsNotSentAgain() throws Exception {
       try (var server =
           new ChallengingServer(received -> accepting(received, "new", 401, STEP_UP))) {
         var key = new ApiKeyAuthenticator(server.url, "X-Api-Key", "old", ApiKeyLocation.HEADER);
@@ -2165,7 +2165,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a scoped view of an authenticator shares the challenge callback")
-    void aScopedViewOfAnAuthenticatorSharesTheChallengeCallback() throws Exception {
+    void scopedViewOfAnAuthenticatorSharesTheChallengeCallback() throws Exception {
       try (var server =
           new ChallengingServer(
               received ->
@@ -2200,7 +2200,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a retry that should retry forces for a 403 goes before the challenge callback")
-    void aRetryThatShouldRetryForcesForA403GoesBeforeTheChallengeCallback() throws Exception {
+    void retryThatShouldRetryForcesForA403GoesBeforeTheChallengeCallback() throws Exception {
       List<String> events = new java.util.concurrent.CopyOnWriteArrayList<>();
       try (var server =
           new ChallengingServer(received -> accepting(received, "new", 403, MORE_SCOPE))) {
@@ -3237,7 +3237,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a query key from a provider function is obtained once per call")
-    void aQueryKeyFromAProviderFunctionIsObtainedOncePerCall() throws Exception {
+    void queryKeyFromAProviderFunctionIsObtainedOncePerCall() throws Exception {
       int[] reads = {0};
       ApiKeyAuthenticator query =
           new ApiKeyAuthenticator(
@@ -3271,7 +3271,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a query key from a provider function is asked again on every attempt")
-    void aQueryKeyFromAProviderFunctionIsAskedAgainOnEveryAttempt() throws Exception {
+    void queryKeyFromAProviderFunctionIsAskedAgainOnEveryAttempt() throws Exception {
       int[] reads = {0};
       ApiKeyAuthenticator query =
           new ApiKeyAuthenticator(
@@ -3795,7 +3795,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a scheme slot sends whatever authenticator the client holds for it")
-    void aSchemeSlotSendsWhateverAuthenticatorTheClientHoldsForIt() {
+    void schemeSlotSendsWhateverAuthenticatorTheClientHoldsForIt() {
       List<String> sent = new java.util.ArrayList<>();
       ApiClient client =
           (method, url, headers, body) -> {
@@ -3904,7 +3904,7 @@ public class BaseApiTest {
     @Test
     @DisplayName(
         "a scheme name equal to a built in member name such as toString resolves to no credential")
-    void aSchemeNameEqualToABuiltInMemberNameSuchAsToStringResolvesToNoCredential() {
+    void schemeNameEqualToABuiltInMemberNameSuchAsToStringResolvesToNoCredential() {
       Authenticator bearer =
           new TestAuthenticator(Map.of("X-Credential", "bearer-cred"), Map.of(), Map.of());
       var api =
@@ -4064,7 +4064,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a plain text body that is not a string is written as canonical text")
-    void aPlainTextBodyThatIsNotAStringIsWrittenAsCanonicalText() throws ApiException {
+    void plainTextBodyThatIsNotAStringIsWrittenAsCanonicalText() throws ApiException {
       var client = new CapturingApiClient();
       var testApi = new TestableApi(client, "http://localhost");
       testApi.call(
@@ -4135,7 +4135,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a text plain body is serialized as text")
-    void aTextPlainBodyIsSerializedAsText() throws ApiException {
+    void textPlainBodyIsSerializedAsText() throws ApiException {
       var client = new CapturingApiClient();
       var testApi = new TestableApi(client, "http://localhost");
       testApi.call(
@@ -4169,7 +4169,7 @@ public class BaseApiTest {
     @DisplayName(
         "a string body of a text type is sent as its text whatever the casing and parameters of the"
             + " type")
-    void aStringBodyOfATextTypeIsSentAsItsTextWhateverTheCasingAndParametersOfTheType()
+    void stringBodyOfATextTypeIsSentAsItsTextWhateverTheCasingAndParametersOfTheType()
         throws ApiException {
       for (String contentType :
           new String[] {"text/plain; charset=utf-8", "Text/Plain", "text/csv"}) {
@@ -4189,7 +4189,7 @@ public class BaseApiTest {
     @DisplayName(
         "a request body that is a list or map of durations decimals or bytes is written in the"
             + " canonical forms")
-    void aRequestBodyThatIsAListOrMapOfDurationsDecimalsOrBytesIsWrittenInTheCanonicalForms()
+    void requestBodyThatIsAListOrMapOfDurationsDecimalsOrBytesIsWrittenInTheCanonicalForms()
         throws ApiException {
       var decimal = new java.math.BigDecimal("1234567890.12345678901234567890");
       Object[][] cases = {
@@ -4233,7 +4233,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a request body of dates is written as dates without a time")
-    void aRequestBodyOfDatesIsWrittenAsDatesWithoutATime() throws ApiException {
+    void requestBodyOfDatesIsWrittenAsDatesWithoutATime() throws ApiException {
       var date = java.time.LocalDate.of(2024, 1, 2);
       assertEquals("\"2024-01-02\"", bodySentAs(date, "application/json"));
       assertEquals("[\"2024-01-02\"]", bodySentAs(List.of(date), "application/json"));
@@ -4361,7 +4361,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a form urlencoded body rejects a lone surrogate character")
-    void aFormUrlencodedBodyRejectsALoneSurrogateCharacter() {
+    void formUrlencodedBodyRejectsALoneSurrogateCharacter() {
       List<Map<String, Object>> forms =
           List.of(
               Map.of("name", "a\uD800b"),
@@ -4390,7 +4390,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a form value with a non ASCII character is encoded as UTF-8 percent sequences")
-    void aFormValueWithANonAsciiCharacterIsEncodedAsUtf8PercentSequences() throws ApiException {
+    void formValueWithANonAsciiCharacterIsEncodedAsUtf8PercentSequences() throws ApiException {
       var client = new CapturingApiClient();
       var testApi = new TestableApi(client, "http://localhost");
       Map<String, Object> formParams = new LinkedHashMap<>();
@@ -5013,7 +5013,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a binary result keeps the bytes of any JSON body that is not a string")
-    void aBinaryResultKeepsTheBytesOfAnyJsonBodyThatIsNotAString() throws Exception {
+    void binaryResultKeepsTheBytesOfAnyJsonBodyThatIsNotAString() throws Exception {
       for (String body : List.of("{\"id\":7}", "  \n[1,2]", "5", "true", "null")) {
         var client =
             new CapturingApiClient() {
@@ -5723,7 +5723,7 @@ public class BaseApiTest {
 
   @Test
   @DisplayName("a plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes")
-  void aPlusSignIsSentAs2BAndNonAsciiTextAsPercentEncodedUtf8Bytes() throws Exception {
+  void plusSignIsSentAs2BAndNonAsciiTextAsPercentEncodedUtf8Bytes() throws Exception {
     assertEquals("a%2Bb%20%C3%A9", encodeQueryComponent("a+b é"));
   }
 
@@ -5903,7 +5903,7 @@ public class BaseApiTest {
     @Test
     @DisplayName(
         "a streaming 401 refreshes the OAuth2 token and replays once before the stream returns")
-    void aStreaming401RefreshesTheOAuth2TokenAndReplaysOnceBeforeTheStreamReturns()
+    void streaming401RefreshesTheOAuth2TokenAndReplaysOnceBeforeTheStreamReturns()
         throws Exception {
       var client =
           new ScriptedStreamingClient(
@@ -6929,7 +6929,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a plain call and its with http info variant each call the hook once")
-    void aPlainCallAndItsWithHttpInfoVariantEachCallTheHookOnce() {
+    void plainCallAndItsWithHttpInfoVariantEachCallTheHookOnce() {
       var hook = new RecordingHook();
       var client = new FixedApiClient(200, "{}", JSON);
       var api = new StoreApi(client, new Configuration("http://localhost", Map.of(), hook));
@@ -6946,7 +6946,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a call hook is told the duration measured on the injected clock")
-    void aCallHookIsToldTheDurationMeasuredOnTheInjectedClock() throws Exception {
+    void callHookIsToldTheDurationMeasuredOnTheInjectedClock() throws Exception {
       var hook = new RecordingHook();
       hookedCall(
           new FixedApiClient(200, "{}", JSON).takes(java.time.Duration.ofMillis(2500)), hook);
@@ -7944,7 +7944,7 @@ public class BaseApiTest {
 
   @Test
   @DisplayName("a query time of day keeps non zero milliseconds and drops finer precision")
-  void aQueryTimeOfDayKeepsNonZeroMillisecondsAndDropsFinerPrecision() throws ApiException {
+  void queryTimeOfDayKeepsNonZeroMillisecondsAndDropsFinerPrecision() throws ApiException {
     var client = new CapturingApiClient();
     var testApi = new TestableApi(client, "http://localhost");
     Map<String, Object> query = new HashMap<>();
@@ -8120,7 +8120,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a string length counts code points so astral characters are within the maximum")
-    void aStringLengthCountsCodePointsSoAstralCharactersAreWithinTheMaximum() {
+    void stringLengthCountsCodePointsSoAstralCharactersAreWithinTheMaximum() {
       ScriptedApiClient client = new ScriptedApiClient(204);
       com.example.petstore.models.AllowanceTier astral =
           com.example.petstore.models.AllowanceTier.builder().level(1).name("😀😀😀").build();
@@ -8233,7 +8233,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a trailing line feed breaks an anchored pattern")
-    void aTrailingLineFeedBreaksAnAnchoredPattern() {
+    void trailingLineFeedBreaksAnAnchoredPattern() {
       ScriptedApiClient client = new ScriptedApiClient(204);
       storeApi(client, true).submitAllowance(valid().label("abc").build());
       IllegalArgumentException refused =
@@ -8263,7 +8263,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a body within every constraint is sent")
-    void aBodyWithinEveryConstraintIsSent() {
+    void bodyWithinEveryConstraintIsSent() {
       ScriptedApiClient client = new ScriptedApiClient(204);
       StoreApi api = storeApi(client, true);
       api.submitAllowance(valid().build());
@@ -8278,7 +8278,7 @@ public class BaseApiTest {
 
     @Test
     @DisplayName("a body within every constraint is sent and null or absent values are not checked")
-    void aBodyWithinEveryConstraintIsSentAndNullOrAbsentValuesAreNotChecked() {
+    void bodyWithinEveryConstraintIsSentAndNullOrAbsentValuesAreNotChecked() {
       ScriptedApiClient client = new ScriptedApiClient(204);
       StoreApi api = storeApi(client, true);
       api.submitAllowance(valid().build());
@@ -8511,7 +8511,7 @@ public class BaseApiTest {
 
   @Test
   @DisplayName("a requirement that names several schemes sends the credentials of every one")
-  void aRequirementThatNamesSeveralSchemesSendsTheCredentialsOfEveryOne() {
+  void requirementThatNamesSeveralSchemesSendsTheCredentialsOfEveryOne() {
     Authenticator key =
         new TestAuthenticator(Map.of("X-Key", "k"), Map.of("a", "1"), Map.of("s", "x"));
     Authenticator token =
@@ -8559,7 +8559,7 @@ public class BaseApiTest {
 
   @Test
   @DisplayName("a multipart body other than form data keeps its parts and content type")
-  void aMultipartBodyOtherThanFormDataKeepsItsPartsAndContentType() throws ApiException {
+  void multipartBodyOtherThanFormDataKeepsItsPartsAndContentType() throws ApiException {
     for (String declared : List.of("multipart/mixed", "multipart/related")) {
       CapturingApiClient client = new CapturingApiClient();
       Map<String, Object> parts = new LinkedHashMap<>();
@@ -8575,7 +8575,7 @@ public class BaseApiTest {
 
   @Test
   @DisplayName("a form-encoded boolean is written as lowercase true or false")
-  void aFormEncodedBooleanIsWrittenAsLowercaseTrueOrFalse() throws ApiException {
+  void formEncodedBooleanIsWrittenAsLowercaseTrueOrFalse() throws ApiException {
     CapturingApiClient client = new CapturingApiClient();
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("nickname", "rex");
@@ -8620,7 +8620,7 @@ public class BaseApiTest {
 
   @Test
   @DisplayName("a string result is the body text under every non-JSON media type")
-  void aStringResultIsTheBodyTextUnderEveryNonJsonMediaType() throws Exception {
+  void stringResultIsTheBodyTextUnderEveryNonJsonMediaType() throws Exception {
     for (String type :
         new String[] {
           "text/plain",
@@ -8640,7 +8640,7 @@ public class BaseApiTest {
 
   @Test
   @DisplayName("a byte result decodes only a JSON string and keeps any other body")
-  void aByteResultDecodesOnlyAJsonStringAndKeepsAnyOtherBody() throws Exception {
+  void byteResultDecodesOnlyAJsonStringAndKeepsAnyOtherBody() throws Exception {
     String[][] rows = {
       {null, "\"aGk=\"", "hi"},
       {"application/json", "\"aGk=\"", "hi"},
@@ -8670,7 +8670,7 @@ public class BaseApiTest {
   @Test
   @DisplayName(
       "a text body with an unknown charset is decoded as UTF-8 with replacement characters")
-  void aTextBodyWithAnUnknownCharsetIsDecodedAsUtf8WithReplacementCharacters() throws Exception {
+  void textBodyWithAnUnknownCharsetIsDecodedAsUtf8WithReplacementCharacters() throws Exception {
     String type = "text/plain; charset=x-unknown-8";
     try (var server = answering(type, new byte[] {(byte) 0xE9, 0x74, (byte) 0xE9})) {
       assertEquals("\uFFFDt\uFFFD", BaseApiTest.<String>fetch(server.url(""), String.class));
@@ -8859,7 +8859,7 @@ public class BaseApiTest {
 
   @Test
   @DisplayName("a null required request body is refused before anything is sent")
-  void aNullRequiredRequestBodyIsRefusedBeforeAnythingIsSent() throws Exception {
+  void nullRequiredRequestBodyIsRefusedBeforeAnythingIsSent() throws Exception {
     CapturingApiClient transport = new CapturingApiClient();
     Configuration config = Configuration.builder().baseUrl("http://localhost").build();
     for (java.lang.reflect.Field group : Client.class.getFields()) {

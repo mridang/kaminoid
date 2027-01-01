@@ -148,7 +148,7 @@ class ApiKeyAuthenticatorTest {
 
   @Test
   @DisplayName("a credential made only of control or whitespace characters is reported as empty")
-  void aCredentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty() {
+  void credentialMadeOnlyOfControlOrWhitespaceCharactersIsReportedAsEmpty() {
     for (ApiKeyLocation location : ApiKeyLocation.values()) {
       for (String blank : new String[] {"\n", "\r\n", "\t", "\013", "\f"}) {
         IllegalArgumentException ex =
@@ -189,7 +189,7 @@ class ApiKeyAuthenticatorTest {
 
   @Test
   @DisplayName("a key that a provider function returns is refused when it is unusable")
-  void aKeyThatAProviderFunctionReturnsIsRefusedWhenItIsUnusable() {
+  void keyThatAProviderFunctionReturnsIsRefusedWhenItIsUnusable() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
             "https://api.example.com", "X-API-Key", () -> "  ", ApiKeyLocation.HEADER);
@@ -388,7 +388,7 @@ class ApiKeyAuthenticatorTest {
 
   @Test
   @DisplayName("a credential given as a secret is sent plain and never printed")
-  void aCredentialGivenAsASecretIsSentPlainAndNeverPrinted() {
+  void credentialGivenAsASecretIsSentPlainAndNeverPrinted() {
     ApiKeyAuthenticator auth =
         new ApiKeyAuthenticator(
             "https://api.example.com",

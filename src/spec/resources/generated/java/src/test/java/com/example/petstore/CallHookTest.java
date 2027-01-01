@@ -388,7 +388,7 @@ class CallHookTest {
 
   @Test
   @DisplayName("a chain of call hooks is itself a call hook")
-  void aChainOfCallHooksIsItselfACallHook() {
+  void chainOfCallHooksIsItselfACallHook() {
     CallHook chained = CallHook.chain();
     assertNotNull(chained);
     assertNull(CallHook.chain(chained).start(INFO, new HashMap<>()));

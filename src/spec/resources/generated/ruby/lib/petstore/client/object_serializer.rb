@@ -418,7 +418,7 @@ module Petstore::Client
     # @param variant [Boolean] whether +type+ is a variant of a union
     # @return [Boolean] whether +value+ fits +type+; without +variant+ a union it does not fit raises
     # @raise [Errors::SerializationException] naming the union
-    def self.check_union(value, type, variant = false)
+    def self.check_union(value, type, variant: false)
       return true if !variant && (value.nil? || SCALAR_TYPES.include?(type))
 
       case type
@@ -437,12 +437,12 @@ module Petstore::Client
         item_type = ::Regexp.last_match(1).to_s
         return !variant unless value.is_a?(Array) || value.is_a?(Set)
 
-        value.all? { |item| item.nil? || check_union(item, item_type, variant) }
+        value.all? { |item| item.nil? || check_union(item, item_type, variant: variant) }
       when /\AHash<String,\s*(.+)>\z/
         item_type = ::Regexp.last_match(1).to_s
         return !variant unless value.is_a?(Hash)
 
-        value.each_value.all? { |item| item.nil? || check_union(item, item_type, variant) }
+        value.each_value.all? { |item| item.nil? || check_union(item, item_type, variant: variant) }
       else
         klass = begin
           ::Petstore::Client::Models.const_get(type)
@@ -455,7 +455,7 @@ module Petstore::Client
           variants = (klass.respond_to?(:openapi_one_of) ? klass.openapi_one_of : klass.openapi_any_of).map(&:to_s)
           free_form = klass.respond_to?(:openapi_discriminator_name) && variants.delete('Object')
           held = value.respond_to?(:anyof_matched_instances) ? value.anyof_matched_instances : [value]
-          fits = held.all? { |item| (free_form && item.is_a?(Hash)) || variants.any? { |name| check_union(item, name, true) } }
+          fits = held.all? { |item| (free_form && item.is_a?(Hash)) || variants.any? { |name| check_union(item, name, variant: true) } }
           raise Errors::SerializationException, "#{type} holds a value that is not one of its variants" unless fits || variant
 
           fits

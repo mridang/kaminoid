@@ -1391,8 +1391,8 @@ describe Petstore::Client::Api::BaseApi do
            'client auth header must be suppressed for a security:[] operation'
     refute client.captured_headers.key?('Cookie'),
            'client auth cookie must be suppressed for a security:[] operation'
-    refute client.captured_url.include?('api_key='),
-           'client auth query param must be suppressed for a security:[] operation'
+    refute_includes client.captured_url, 'api_key=',
+                    'client auth query param must be suppressed for a security:[] operation'
   end
 
   # ── Body serialization ──
@@ -1667,7 +1667,7 @@ describe Petstore::Client::Api::BaseApi do
         sent = format ? Petstore::Client::ValueSerializer.formatted_body(body, format, 'application/json') : body
         _(body_sent_as(sent)).must_equal json
         # An answer in the same form is read back as the same value.
-        _(Petstore::Client::ObjectSerializer.deserialize(json, shape)).must_equal body
+        _(Petstore::Client::ObjectSerializer.deserialize(json.to_s, shape)).must_equal body
       end
     end
     _(Petstore::Client::ValueSerializer.formatted_body([[bytes], nil], 'byte', 'application/json')).must_equal [['+/8='], nil]

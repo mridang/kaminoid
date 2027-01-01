@@ -374,7 +374,7 @@ defmodule PetstoreClient.ObjectSerializer do
     members = MapSet.to_list(set)
 
     # A number that is not finite has no place in an order and no JSON form.
-    for %Decimal{} = member <- members, do: json_decimal(member)
+    _ = for %Decimal{} = member <- members, do: json_decimal(member)
 
     if members != [] and Enum.all?(members, &is_struct(&1, Decimal)),
       do: Enum.sort(members, Decimal),
@@ -2258,9 +2258,11 @@ defmodule PetstoreClient.ObjectSerializer do
 
     # A defaulted one may be absent, but an explicit null is not its default.
     if function_exported?(module, :required_defaulted_fields, 0) do
-      for json_key <- module.required_defaulted_fields(), Map.has_key?(data, json_key) do
-        decode_at(json_key, fn -> check_not_null!(Map.get(data, json_key), json_key, module) end)
-      end
+      Enum.each(module.required_defaulted_fields(), fn json_key ->
+        if Map.has_key?(data, json_key) do
+          decode_at(json_key, fn -> check_not_null!(Map.get(data, json_key), json_key, module) end)
+        end
+      end)
     end
 
     # A required, nullable property must be present (an explicit null is fine).

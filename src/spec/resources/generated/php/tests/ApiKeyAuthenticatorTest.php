@@ -192,6 +192,8 @@ test('generated scheme wrappers emit their key at their spec location', function
         $auth = $reflection->newInstance('https://api.example.com', 'wrapper-key-1');
         $keyParamName = (new \ReflectionProperty(ApiKeyAuthenticator::class, 'keyParamName'))->getValue($auth);
         $location = (new \ReflectionProperty(ApiKeyAuthenticator::class, 'location'))->getValue($auth);
+        assert($location instanceof ApiKeyLocation);
+        assert(is_string($keyParamName));
         $slot = match ($location) {
             ApiKeyLocation::HEADER => 'header',
             ApiKeyLocation::QUERY => 'query',

@@ -1127,7 +1127,7 @@ public abstract class AbstractApiClient implements ApiClient {
         private boolean ended;
         @Nullable private Runnable disarmTimer;
         private final java.util.concurrent.locks.ReentrantLock turn =
-                new java.util.concurrent.locks.ReentrantLock();
+                new java.util.concurrent.locks.ReentrantLock(true);
 
         StreamBody(
                 String method,

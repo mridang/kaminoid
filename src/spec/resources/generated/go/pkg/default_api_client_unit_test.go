@@ -1488,7 +1488,7 @@ func TestDefaultApiClientUnit_ConcurrentReadsOfAStreamedBodyTakeTurnsAndEachGets
 		}()
 	}
 	first, second := <-reads, <-reads
-	if !((first == "one" && second == "two") || (first == "two" && second == "one")) {
+	if (first != "one" || second != "two") && (first != "two" || second != "one") {
 		t.Errorf("expected the two reads to get %q and %q between them, got %q and %q", "one", "two", first, second)
 	}
 }

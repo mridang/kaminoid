@@ -2680,7 +2680,7 @@ class OAuth2TokenManagerTest {
 
   @Test
   @DisplayName("a call waiting for a token request leaves when its own cancellation fires")
-  void aCallWaitingForATokenRequestLeavesWhenItsOwnCancellationFires() throws InterruptedException {
+  void callWaitingForATokenRequestLeavesWhenItsOwnCancellationFires() throws InterruptedException {
     CountDownLatch entered = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     ApiClient client =
@@ -2739,7 +2739,7 @@ class OAuth2TokenManagerTest {
 
   @Test
   @DisplayName("a call that waited for a failed exchange with no session fetches its own token")
-  void aCallThatWaitedForAFailedExchangeWithNoSessionFetchesItsOwnToken() throws Exception {
+  void callThatWaitedForAFailedExchangeWithNoSessionFetchesItsOwnToken() throws Exception {
     CountDownLatch arrived = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     ConcurrentLinkedQueue<String> requests = new ConcurrentLinkedQueue<>();
@@ -2794,7 +2794,7 @@ class OAuth2TokenManagerTest {
 
   @Test
   @DisplayName("a call that waited for a failed exchange is served the kept session")
-  void aCallThatWaitedForAFailedExchangeIsServedTheKeptSession() throws Exception {
+  void callThatWaitedForAFailedExchangeIsServedTheKeptSession() throws Exception {
     CountDownLatch arrived = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     AtomicInteger requests = new AtomicInteger();
@@ -2979,7 +2979,7 @@ class OAuth2TokenManagerTest {
 
   @Test
   @DisplayName("a token listener error fails the call and the obtained token is kept")
-  void aTokenListenerErrorFailsTheCallAndTheObtainedTokenIsKept() {
+  void tokenListenerErrorFailsTheCallAndTheObtainedTokenIsKept() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
     OAuth2TokenManager manager = new OAuth2TokenManager();
     manager.setApiClient(
@@ -3005,7 +3005,7 @@ class OAuth2TokenManagerTest {
 
   @Test
   @DisplayName("a call that joined a token request gets its token when the listener fails")
-  void aCallThatJoinedATokenRequestGetsItsTokenWhenTheListenerFails() throws InterruptedException {
+  void callThatJoinedATokenRequestGetsItsTokenWhenTheListenerFails() throws InterruptedException {
     IllegalStateException failure = new IllegalStateException("the disk is full");
     Map<String, String> grant = Map.of("grant_type", "client_credentials");
     /* A call that joined the request uses the token: the error belongs to the call that sent it. */
@@ -3367,7 +3367,7 @@ class OAuth2TokenManagerTest {
   @Test
   @Timeout(60)
   @DisplayName("a call cancelled while it waits for a token raises the cancellation error")
-  void aCallCancelledWhileItWaitsForATokenRaisesTheCancellationError() throws Exception {
+  void callCancelledWhileItWaitsForATokenRaisesTheCancellationError() throws Exception {
     CountDownLatch entered = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     AtomicInteger requests = new AtomicInteger();

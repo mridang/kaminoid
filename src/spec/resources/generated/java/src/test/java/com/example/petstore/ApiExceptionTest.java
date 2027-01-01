@@ -73,7 +73,7 @@ class ApiExceptionTest {
 
   @Test
   @DisplayName("a declared error schema exception holds no typed body until a body is decoded")
-  void aDeclaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded() {
+  void declaredErrorSchemaExceptionHoldsNoTypedBodyUntilABodyIsDecoded() {
     ApiException ex =
         new com.example.petstore.errors.NotFoundException(
             "missing", null, "{\"code\":\"denied\"}", null);
@@ -140,7 +140,7 @@ class ApiExceptionTest {
   @Test
   @DisplayName(
       "a typed error gives access to its status and message through each level of its family")
-  void aTypedErrorGivesAccessToItsStatusAndMessageThroughEachLevelOfItsFamily() {
+  void typedErrorGivesAccessToItsStatusAndMessageThroughEachLevelOfItsFamily() {
     BadRequestException badRequest = new BadRequestException("bad request", null, "{}", null);
     ClientException clientError = badRequest;
     ApiException apiError = clientError;
@@ -168,7 +168,7 @@ class ApiExceptionTest {
 
   @Test
   @DisplayName("a status with no specific class raises the generic server or api error")
-  void aStatusWithNoSpecificClassRaisesTheGenericServerOrApiError() {
+  void statusWithNoSpecificClassRaisesTheGenericServerOrApiError() {
     assertEquals(ServerException.class, ApiException.fromResponse(520, null, null).getClass());
     assertEquals(ApiException.class, ApiException.fromResponse(399, null, null).getClass());
   }
@@ -332,7 +332,7 @@ class ApiExceptionTest {
 
   @Test
   @DisplayName("a problem json error body deserializes into the requested type")
-  void aProblemJsonErrorBodyDeserializesIntoTheRequestedType() {
+  void problemJsonErrorBodyDeserializesIntoTheRequestedType() {
     ApiHttpResponse.ResponseHeaders headers =
         ApiHttpResponse.ResponseHeaders.of(
             Map.of("Content-Type", java.util.List.of("application/problem+json")));
@@ -374,7 +374,7 @@ class ApiExceptionTest {
 
   @Test
   @DisplayName("a typed error is found by its client or server error family check")
-  void aTypedErrorIsFoundByItsClientOrServerErrorFamilyCheck() {
+  void typedErrorIsFoundByItsClientOrServerErrorFamilyCheck() {
     ApiException[] typed = {
       new com.example.petstore.errors.UnauthorizedException(
           "nope", ApiHttpResponse.ResponseHeaders.empty(), null, null),
@@ -395,7 +395,7 @@ class ApiExceptionTest {
 
   @Test
   @DisplayName("a serialization error is not an API error")
-  void aSerializationErrorIsNotAnApiError() {
+  void serializationErrorIsNotAnApiError() {
     Throwable err = new SerializationException("failed");
     assertFalse(err instanceof ApiException);
   }
@@ -1379,7 +1379,7 @@ class ApiExceptionTest {
 
   @Test
   @DisplayName("a status at or above 600 yields the base error, not a server error")
-  void aStatusAtOrAbove600YieldsTheBaseErrorNotAServerError() {
+  void statusAtOrAbove600YieldsTheBaseErrorNotAServerError() {
     ApiException ex = ApiException.fromResponse(600, ApiHttpResponse.ResponseHeaders.empty(), null);
     assertEquals(ApiException.class, ex.getClass());
   }
@@ -1526,7 +1526,7 @@ class ApiExceptionTest {
 
   @Test
   @DisplayName("a wrapper error renders the same text as the api error it wraps")
-  void aWrapperErrorRendersTheSameTextAsTheApiErrorItWraps() {
+  void wrapperErrorRendersTheSameTextAsTheApiErrorItWraps() {
     ServerException wrapper = new ServerException(500, "boom");
     assertEquals(new ApiException(500, "boom", null, null).toString(), wrapper.toString());
   }
@@ -1606,7 +1606,7 @@ class ApiExceptionTest {
 
   @Test
   @DisplayName("a request target is reduced to its path whether it is a full URL or a bare path")
-  void aRequestTargetIsReducedToItsPathWhetherItIsAFullUrlOrABarePath() {
+  void requestTargetIsReducedToItsPathWhetherItIsAFullUrlOrABarePath() {
     assertEquals(
         "/items/7",
         ApiException.fromResponse("GET", "/items/7?x=1", 500, null, null).getRequestPath());

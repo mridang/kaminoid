@@ -790,6 +790,7 @@ defmodule PetstoreClient.DefaultApiClient do
   end
 
   # Raises the network error of a body that stops inside its compressed data.
+  @spec cut_short!(String.t()) :: no_return()
   @spec cut_short!(String.t(), Exception.t() | nil) :: no_return()
   defp cut_short!(label, cause \\ nil) do
     raise PetstoreClient.Errors.NetworkException,

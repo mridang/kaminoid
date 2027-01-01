@@ -67,7 +67,7 @@ class BearerAuthenticatorTest {
   // reaches the constructor and expects the same message as the empty token.
   @Test
   @DisplayName("a bearer authenticator refuses an empty or whitespace only token")
-  void aBearerAuthenticatorRefusesAnEmptyOrWhitespaceOnlyToken() {
+  void bearerAuthenticatorRefusesAnEmptyOrWhitespaceOnlyToken() {
     IllegalArgumentException ex =
         assertThrows(
             IllegalArgumentException.class,
@@ -341,7 +341,7 @@ class BearerAuthenticatorTest {
 
   @Test
   @DisplayName("a token provider may return its value asynchronously")
-  void aTokenProviderMayReturnItsValueAsynchronously() throws InterruptedException {
+  void tokenProviderMayReturnItsValueAsynchronously() throws InterruptedException {
     // The provider blocks on a queue that another thread fills, then returns what it took.
     java.util.concurrent.BlockingQueue<String> ready =
         new java.util.concurrent.ArrayBlockingQueue<>(1);
@@ -381,7 +381,7 @@ class BearerAuthenticatorTest {
 
   @Test
   @DisplayName("a credential given as a secret is sent plain and never printed")
-  void aCredentialGivenAsASecretIsSentPlainAndNeverPrinted() {
+  void credentialGivenAsASecretIsSentPlainAndNeverPrinted() {
     BearerAuthenticator auth = new BearerAuthenticator(HOST, new SecretString("tok-1"));
     assertEquals("Bearer tok-1", auth.getAuthHeaders().get("Authorization"));
     assertFalse(auth.toString().contains("tok-1"));
@@ -414,7 +414,7 @@ class BearerAuthenticatorTest {
       "a generic authenticator without credentials ignores the environment variables of the"
           + " security schemes and fails")
   void
-      aGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentVariablesOfTheSecuritySchemesAndFails() {
+      genericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentVariablesOfTheSecuritySchemesAndFails() {
     IllegalArgumentException ex =
         assertThrows(
             IllegalArgumentException.class,

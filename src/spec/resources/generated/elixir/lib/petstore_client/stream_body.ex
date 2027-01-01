@@ -518,7 +518,14 @@ defmodule PetstoreClient.StreamBody do
 
   @doc false
   # A decoder of a gzip body for `gzip_feed/4`. The caller closes its `zstream`.
-  @spec gzip_open() :: map()
+  @spec gzip_open() :: %{
+          zstream: reference(),
+          state: :member,
+          crc: 0,
+          size: 0,
+          fed: 0,
+          tail: <<>>
+        }
   def gzip_open do
     zstream = :zlib.open()
     :ok = :zlib.inflateInit(zstream, 31)

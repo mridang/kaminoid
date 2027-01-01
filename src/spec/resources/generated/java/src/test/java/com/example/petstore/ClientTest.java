@@ -1563,7 +1563,7 @@ class ClientTest {
 
   @Test
   @DisplayName("a cancel signal set on the client or on a call cancels the same in flight request")
-  void aCancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() throws Exception {
+  void cancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() throws Exception {
     try (RequestServer server = new RequestServer()) {
       server.delayMillis = 5000;
       CancellationToken token = new CancellationToken();
@@ -1793,7 +1793,7 @@ class ClientTest {
 
   @Test
   @DisplayName("a client constructor takes the credential of each scheme")
-  void aClientConstructorTakesTheCredentialOfEachScheme() throws Exception {
+  void clientConstructorTakesTheCredentialOfEachScheme() throws Exception {
     try (RequestServer server = new RequestServer();
         Client client =
             Client.builder(server.url())

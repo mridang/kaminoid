@@ -284,7 +284,7 @@ class SchemeAuthenticatorTest {
     @Test
     @DisplayName(
         "a bearer scheme wrapper prefers a passed token provider over the environment token")
-    void aBearerSchemeWrapperPrefersAPassedTokenProviderOverTheEnvironmentToken() {
+    void bearerSchemeWrapperPrefersAPassedTokenProviderOverTheEnvironmentToken() {
       PetStoreBearerAuthenticator auth =
           new PetStoreBearerAuthenticator(HOST, () -> "from-provider");
       assertEquals("Bearer from-provider", auth.getAuthHeaders().get("Authorization"));
@@ -764,7 +764,7 @@ class SchemeAuthenticatorTest {
 
   @Test
   @DisplayName("a missing credential error names the variable that should have supplied it")
-  void aMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
+  void missingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
     {
       IllegalArgumentException ex =
           assertThrows(
@@ -875,7 +875,7 @@ class SchemeAuthenticatorTest {
   /* The provider constructor takes no environment, so a token held there can never win. */
   @Test
   @DisplayName("a token provider is called for every request and wins over the environment token")
-  void aTokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken() {
+  void tokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken() {
     {
       java.util.Iterator<String> tokens = java.util.List.of("provided-1", "provided-2").iterator();
       PetStoreBearerAuthenticator auth =

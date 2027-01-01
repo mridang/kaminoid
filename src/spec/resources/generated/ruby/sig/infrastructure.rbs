@@ -1204,7 +1204,7 @@ module Petstore::Client
     private def self.raw_json_value: (untyped) -> untyped
     def self.encode_oneof_body: (untyped, String) -> untyped
     SCALAR_TYPES: Array[String]
-    private def self.check_union: (untyped, String, ?bool) -> bool
+    private def self.check_union: (untyped, String, ?variant: bool) -> bool
     def self.parse_json: (String, ?symbolize_names: bool, ?decimal: bool) -> untyped
     private def self.exact_number_pattern: () -> Regexp
     def self.decimal_to_plain: (BigDecimal) -> String

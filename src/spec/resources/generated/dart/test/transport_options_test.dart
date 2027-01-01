@@ -12,7 +12,6 @@ import 'package:http/testing.dart';
 import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
 import 'package:petstore_client/src/cancellation_token.dart' as internal;
-import 'package:petstore_client/src/clock.dart';
 
 void main() {
   group('cancellation handle', () {

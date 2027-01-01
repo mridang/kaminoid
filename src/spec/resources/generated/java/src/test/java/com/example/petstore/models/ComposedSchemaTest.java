@@ -89,7 +89,7 @@ class ComposedSchemaTest {
 
     @Test
     @DisplayName("a typed union factory accepts its own variant and refuses another type")
-    void aTypedUnionFactoryAcceptsItsOwnVariantAndRefusesAnotherType() throws Exception {
+    void typedUnionFactoryAcceptsItsOwnVariantAndRefusesAnotherType() throws Exception {
       Medication medication = new Medication("aspirin");
       assertSame(medication, PetTreatment.ofMedication(medication).getActualInstance());
 
@@ -152,7 +152,7 @@ class ComposedSchemaTest {
 
     @Test
     @DisplayName("a union given a value outside its variants is refused")
-    void aUnionGivenAValueOutsideItsVariantsIsRefused() {
+    void unionGivenAValueOutsideItsVariantsIsRefused() {
       SerializationException single =
           assertThrows(
               SerializationException.class,
@@ -175,7 +175,7 @@ class ComposedSchemaTest {
 
     @Test
     @DisplayName("a union with no instance is refused when serialized with an error naming it")
-    void aUnionWithNoInstanceIsRefusedWhenSerializedWithAnErrorNamingIt() {
+    void unionWithNoInstanceIsRefusedWhenSerializedWithAnErrorNamingIt() {
       SerializationException ex =
           assertThrows(
               SerializationException.class,
@@ -187,7 +187,7 @@ class ComposedSchemaTest {
 
     @Test
     @DisplayName("a union prints the value it holds")
-    void aUnionPrintsTheValueItHolds() {
+    void unionPrintsTheValueItHolds() {
       com.example.petstore.models.Medication aspirin =
           Objects.requireNonNull(
               serializer.deserialize(
@@ -215,7 +215,7 @@ class ComposedSchemaTest {
 
     @Test
     @DisplayName("a union wrapper built with no variant answers false for every variant check")
-    void aUnionWrapperBuiltWithNoVariantAnswersFalseForEveryVariantCheck() {
+    void unionWrapperBuiltWithNoVariantAnswersFalseForEveryVariantCheck() {
       com.example.petstore.models.PetTreatment empty =
           new com.example.petstore.models.PetTreatment((Object) null);
       assertFalse(empty.isMedication());
@@ -242,7 +242,7 @@ class ComposedSchemaTest {
 
     @Test
     @DisplayName("a payload breaking a variant schema is refused as that variant")
-    void aPayloadBreakingAVariantSchemaIsRefusedAsThatVariant() {
+    void payloadBreakingAVariantSchemaIsRefusedAsThatVariant() {
       for (String json :
           java.util.List.of(
               "{\"foodType\":3,\"weightKg\":2.5}",
@@ -423,7 +423,7 @@ class ComposedSchemaTest {
     @DisplayName(
         "a payload with a discriminator becomes the variant or subtype that the discriminator"
             + " names")
-    void aPayloadWithADiscriminatorBecomesTheVariantOrSubtypeThatTheDiscriminatorNames() {
+    void payloadWithADiscriminatorBecomesTheVariantOrSubtypeThatTheDiscriminatorNames() {
       Object food =
           Objects.requireNonNull(
               serializer.deserialize("{\"foodType\":\"dry\",\"weightKg\":2.5}", PET_FOOD_TYPE));
@@ -462,7 +462,7 @@ class ComposedSchemaTest {
     @Test
     @DisplayName(
         "a missing or unknown discriminator value is refused with an error naming the model")
-    void aMissingOrUnknownDiscriminatorValueIsRefusedWithAnErrorNamingTheModel() {
+    void missingOrUnknownDiscriminatorValueIsRefusedWithAnErrorNamingTheModel() {
       java.util.Set<String> messages = new java.util.HashSet<>();
       for (String json :
           new String[] {"{\"weightKg\":2.5}", "{\"foodType\":\"raw\",\"weightKg\":2.5}"}) {
@@ -498,7 +498,7 @@ class ComposedSchemaTest {
 
     @Test
     @DisplayName("a union wrapper serializes to its bare variant payload and reads back the value")
-    void aUnionWrapperSerializesToItsBareVariantPayloadAndReadsBackTheValue() {
+    void unionWrapperSerializesToItsBareVariantPayloadAndReadsBackTheValue() {
       PetTreatment original =
           PetTreatment.ofMedication(
               Medication.builder().drugName("Amoxicillin").dosage("500mg").build());
@@ -659,7 +659,7 @@ class ComposedSchemaTest {
     @ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {"\"YWJj\"", "[]"})
     @DisplayName("a union without a byte variant refuses base64 text and an empty array")
-    void aUnionWithoutAByteVariantRefusesBase64TextAndAnEmptyArray(String json) {
+    void unionWithoutAByteVariantRefusesBase64TextAndAnEmptyArray(String json) {
       assertThatThrownBy(() -> serializer.deserialize(json, SlotChoice.class))
           .isExactlyInstanceOf(SerializationException.class);
       assertThatThrownBy(() -> serializer.deserialize(json, PET_TREATMENT_TYPE))
@@ -1206,7 +1206,7 @@ class ComposedSchemaTest {
   @Test
   @DisplayName(
       "a union of variants with only numeric additional properties serializes as a JSON object")
-  void aUnionOfVariantsWithOnlyNumericAdditionalPropertiesSerializesAsAJsonObject() {
+  void unionOfVariantsWithOnlyNumericAdditionalPropertiesSerializesAsAJsonObject() {
     Metadata first = Metadata.builder().putAdditionalProperty("0", "x").build();
     Metadata second = Metadata.builder().putAdditionalProperty("1", "y").build();
 
@@ -1228,7 +1228,7 @@ class ComposedSchemaTest {
 
   @Test
   @DisplayName("a union wrapper built from its second variant holds that exact value")
-  void aUnionWrapperBuiltFromItsSecondVariantHoldsThatExactValue() {
+  void unionWrapperBuiltFromItsSecondVariantHoldsThatExactValue() {
     List<byte[]> value = List.of(new byte[] {'a'}, new byte[] {'b'});
 
     assertThat(SetPetAvatarThumbnailRequest.ofListOfByteArray(value).getActualInstance())

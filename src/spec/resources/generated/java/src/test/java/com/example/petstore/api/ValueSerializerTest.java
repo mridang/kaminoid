@@ -553,7 +553,7 @@ class ValueSerializerTest {
 
     @Test
     @DisplayName("a date only cookie value is written as a bare date")
-    void aDateOnlyCookieValueIsWrittenAsABareDate() {
+    void dateOnlyCookieValueIsWrittenAsABareDate() {
       assertEquals(
           "2024-01-01",
           ValueSerializer.serializeStyled(
@@ -713,7 +713,7 @@ class ValueSerializerTest {
 
     @Test
     @DisplayName("a pipe delimited array of enum values joins the wire values with pipes")
-    void aPipeDelimitedArrayOfEnumValuesJoinsTheWireValuesWithPipes() {
+    void pipeDelimitedArrayOfEnumValuesJoinsTheWireValuesWithPipes() {
       assertEquals(
           "blue|black",
           ValueSerializer.serializeStyled(
@@ -1106,7 +1106,7 @@ class ValueSerializerTest {
     @DisplayName(
         "a deep object parameter built from a model writes each property under its own name in"
             + " brackets")
-    void aDeepObjectParameterBuiltFromAModelWritesEachPropertyUnderItsOwnNameInBrackets() {
+    void deepObjectParameterBuiltFromAModelWritesEachPropertyUnderItsOwnNameInBrackets() {
       var result = ValueSerializer.serializeDeepObject("filter", new Kennel());
       assertEquals("3", result.get("filter[id]"));
       assertEquals("Dogs", result.get("filter[name]"));
@@ -1290,7 +1290,7 @@ class ValueSerializerTest {
 
   @Test
   @DisplayName("a date time for a date format parameter is written as its calendar date")
-  void aDateTimeForADateFormatParameterIsWrittenAsItsCalendarDate() {
+  void dateTimeForADateFormatParameterIsWrittenAsItsCalendarDate() {
     java.time.OffsetDateTime at = java.time.OffsetDateTime.parse("2024-05-06T07:08:09Z");
     assertEquals("2024-05-06", ValueSerializer.serialize(at, "query", "date", null));
     assertEquals("2024-05-06", ValueSerializer.serialize(List.of(at), "query", "date[]", null));
@@ -1351,7 +1351,7 @@ class ValueSerializerTest {
 
   @Test
   @DisplayName("a path value is percent encoded exactly once never twice")
-  void aPathValueIsPercentEncodedExactlyOnceNeverTwice() {
+  void pathValueIsPercentEncodedExactlyOnceNeverTwice() {
     // A space must become %20 (never %2520) and a slash %2F (never %252F).
     String space =
         String.valueOf(
@@ -1413,7 +1413,7 @@ class ValueSerializerTest {
 
   @Test
   @DisplayName("a date time has one canonical wire form in headers paths queries and bodies")
-  void aDateTimeHasOneCanonicalWireFormInHeadersPathsQueriesAndBodies() throws Exception {
+  void dateTimeHasOneCanonicalWireFormInHeadersPathsQueriesAndBodies() throws Exception {
     OffsetDateTime when = OffsetDateTime.of(2024, 1, 1, 12, 30, 45, 0, ZoneOffset.ofHours(-5));
     String canonical = "2024-01-01T12:30:45.000-05:00";
     String header = String.valueOf(ValueSerializer.serialize(when, "header", "string", null));
@@ -1665,7 +1665,7 @@ class ValueSerializerTest {
 
   @Test
   @DisplayName("a byte array parameter is sent as one padded base64 string")
-  void aByteArrayParameterIsSentAsOnePaddedBase64String() {
+  void byteArrayParameterIsSentAsOnePaddedBase64String() {
     assertEquals(
         "+/8=",
         ValueSerializer.serialize(new byte[] {(byte) 0xfb, (byte) 0xff}, "query", "string", null));
@@ -1833,7 +1833,7 @@ class ValueSerializerTest {
 
   @Test
   @DisplayName("a list parameter that holds an object or a list is refused")
-  void aListParameterThatHoldsAnObjectOrAListIsRefused() {
+  void listParameterThatHoldsAnObjectOrAListIsRefused() {
     Object[][] styles = {
       {"query", "form", true}, {"query", "form", false}, {"query", "spaceDelimited", false},
       {"query", "pipeDelimited", false}, {"path", "simple", false}, {"path", "label", false},
@@ -1894,7 +1894,7 @@ class ValueSerializerTest {
 
   @Test
   @DisplayName("a URI in a parameter or form field keeps its exact text")
-  void aUriInAParameterOrFormFieldKeepsItsExactText() {
+  void uriInAParameterOrFormFieldKeepsItsExactText() {
     String[][] rows = {
       {"https://example.com", "https%3A%2F%2Fexample.com"},
       {"http://Example.COM:80/Path", "http%3A%2F%2FExample.COM%3A80%2FPath"},

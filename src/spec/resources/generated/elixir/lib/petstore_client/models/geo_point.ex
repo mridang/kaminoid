@@ -37,7 +37,11 @@ defmodule PetstoreClient.Models.GeoPoint do
 
   @doc false
   # Whether each element can be null, in index order.
-  @spec null_elements() :: [boolean()]
+  @spec null_elements() :: [
+          false
+          | false
+          | false
+        ]
   def null_elements do
     [
       false,

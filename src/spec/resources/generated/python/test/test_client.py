@@ -735,8 +735,17 @@ class TestClientPoolManager:
                 super().__init__()
                 self.sent: list[tuple[str, str, dict[str, str]]] = []
 
-            def request(self, method: str, url: str, **kwargs: Any) -> Any:
-                self.sent.append((method, url, dict(kwargs.get("headers") or {})))
+            def request(
+                self,
+                method: str,
+                url: str,
+                body: Any = None,
+                fields: Any = None,
+                headers: Optional[Dict[str, str]] = None,
+                json: Any = None,
+                **kwargs: Any,
+            ) -> Any:
+                self.sent.append((method, url, dict(headers or {})))
                 return _Reply()
 
         pool = _OwnedPool()

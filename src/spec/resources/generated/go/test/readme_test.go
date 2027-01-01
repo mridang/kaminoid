@@ -824,7 +824,7 @@ func TestReadme_ThePackageDescriptionKeepsTheQuotesAmpersandsAndHashMarksOfTheDo
 			t.Errorf("expected the package comment to keep %q, got %q", kept, comment)
 		}
 	}
-	for _, escaped := range []string{"&amp;", "&quot;", "&#"} {
+	for _, escaped := range []string{"&" + "amp;", "&" + "quot;", "&" + "#"} {
 		if strings.Contains(comment, escaped) {
 			t.Errorf("expected no %q in the package comment, got %q", escaped, comment)
 		}

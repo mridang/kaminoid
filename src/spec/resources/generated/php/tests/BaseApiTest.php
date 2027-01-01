@@ -805,9 +805,12 @@ test('a 401 on several schemes renews the cached token and replays the request',
 
     expect($refused->getArrayCopy())->toBe(['t1']);
     expect($requests)->toHaveCount(2);
-    expect($requests[0]['headers']['Authorization'])->toBe('Bearer t1');
-    expect($requests[1]['headers']['Authorization'])->toBe('Bearer t2');
-    expect($requests[1]['headers']['X-Key'])->toBe('api-key-cred');
+    $none = ['url' => '', 'headers' => []];
+    $firstRequest = $requests[0] ?? $none;
+    $secondRequest = $requests[1] ?? $none;
+    expect($firstRequest['headers']['Authorization'] ?? null)->toBe('Bearer t1');
+    expect($secondRequest['headers']['Authorization'] ?? null)->toBe('Bearer t2');
+    expect($secondRequest['headers']['X-Key'] ?? null)->toBe('api-key-cred');
 });
 
 test('a per call HTTP aware authenticator is given the APIs client', function (): void {

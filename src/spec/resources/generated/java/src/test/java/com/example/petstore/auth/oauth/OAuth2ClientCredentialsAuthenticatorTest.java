@@ -89,7 +89,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
   @Test
   @DisplayName("a client credentials authenticator refuses a missing token url")
-  void aClientCredentialsAuthenticatorRefusesAMissingTokenUrl() {
+  void clientCredentialsAuthenticatorRefusesAMissingTokenUrl() {
     NullPointerException ex =
         assertThrows(
             NullPointerException.class,
@@ -105,7 +105,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
 
   @Test
   @DisplayName("a client credentials authenticator refuses a missing client id or secret")
-  void aClientCredentialsAuthenticatorRefusesAMissingClientIdOrSecret() {
+  void clientCredentialsAuthenticatorRefusesAMissingClientIdOrSecret() {
     assertThrows(
         IllegalArgumentException.class,
         () ->
@@ -534,7 +534,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   @Test
   @DisplayName(
       "a client credentials wrapper reads both credentials from its own environment variables")
-  void aSchemeReadsItsOwnCredentialVariablesFromTheEnvironment() {
+  void schemeReadsItsOwnCredentialVariablesFromTheEnvironment() {
     MachineAuthClientCredentialsAuthenticator auth =
         new MachineAuthClientCredentialsAuthenticator(
             "https://api.example.com",

@@ -26,7 +26,7 @@ class ServerConfigurationTest {
 
   @Test
   @DisplayName("a server without a description is allowed")
-  void aServerWithoutADescriptionIsAllowed() {
+  void serverWithoutADescriptionIsAllowed() {
     org.junit.jupiter.api.Assertions.assertNull(
         new ServerConfiguration("https://api.example.com").getDescription());
   }
@@ -353,7 +353,7 @@ class ServerConfigurationTest {
 
   @Test
   @DisplayName("a server variable without an override uses its default value in the url")
-  void aServerVariableWithoutAnOverrideUsesItsDefaultValueInTheUrl() {
+  void serverVariableWithoutAnOverrideUsesItsDefaultValueInTheUrl() {
     ServerConfiguration config =
         new ServerConfiguration(
             "https://{env}.example.com",

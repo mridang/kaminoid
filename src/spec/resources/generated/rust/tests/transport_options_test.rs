@@ -277,8 +277,7 @@ fn a_proxy_url_error_drops_the_query_string_and_the_fragment() {
     let err = TransportOptionsBuilder::new()
         .proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part")
         .build()
-        .err()
-        .expect("the proxy URL is rejected");
+        .expect_err("the proxy URL is rejected");
     assert!(
         matches!(err, ConfigurationException::InvalidProxy(_)),
         "{}",

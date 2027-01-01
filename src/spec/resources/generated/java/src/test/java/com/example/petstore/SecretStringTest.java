@@ -51,7 +51,7 @@ class SecretStringTest {
 
   @Test
   @DisplayName("a secret held in a nested value prints as the placeholder at any depth")
-  void aSecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
+  void secretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
     SecretString secret = new SecretString("hunter2");
     assertEquals("[[***]]", java.util.List.of(java.util.List.of(secret)).toString());
     assertFalse(Map.of("k", java.util.List.of(Map.of("v", secret))).toString().contains("hunter2"));
@@ -59,7 +59,7 @@ class SecretStringTest {
 
   @Test
   @DisplayName("a copy of a secret keeps its value")
-  void aCopyOfASecretKeepsItsValue() {
+  void copyOfASecretKeepsItsValue() {
     SecretString secret = new SecretString("hunter2");
     SecretString copy = new SecretString(secret.expose());
     assertEquals("hunter2", copy.expose());
@@ -69,7 +69,7 @@ class SecretStringTest {
   @Test
   @SuppressWarnings("NullAway")
   @DisplayName("a secret string refuses a null value")
-  void aSecretStringRefusesANullValue() {
+  void secretStringRefusesANullValue() {
     assertThrows(NullPointerException.class, () -> new SecretString(null));
   }
 
@@ -92,7 +92,7 @@ class SecretStringTest {
 
   @Test
   @DisplayName("a secret is built from a plain string and equality compares the values")
-  void aSecretIsBuiltFromAPlainStringAndEqualityComparesTheValues() {
+  void secretIsBuiltFromAPlainStringAndEqualityComparesTheValues() {
     assertEquals(new SecretString("a"), new SecretString("a"));
     assertEquals(new SecretString("a").hashCode(), new SecretString("a").hashCode());
     assertNotEquals(new SecretString("a"), new SecretString("b"));

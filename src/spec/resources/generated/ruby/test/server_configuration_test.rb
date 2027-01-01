@@ -222,7 +222,9 @@ describe Petstore::Client::ServerConfiguration, 'variables are not shared with t
       url_template: 'https://{env}.example.com',
       variables: { 'env' => Petstore::Client::ServerVariable.new(default_value: 'prod', enum_values: %w[prod staging]) }
     )
-    _ { config.url({ 'env' => nil }) }.must_raise ArgumentError
+    # @type var overrides: untyped
+    overrides = { 'env' => nil }
+    _ { config.url(overrides) }.must_raise ArgumentError
 
     err = _(lambda {
       Petstore::Client::Api::GetMultiServerPetInfoServerRegional.new(region: nil) # steep:ignore ArgumentTypeMismatch

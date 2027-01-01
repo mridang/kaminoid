@@ -242,7 +242,7 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @DisplayName("a discovery request answered with a 503 is retried and the authorization url built")
-  void aDiscoveryRequestAnsweredWith503IsRetriedAndTheAuthorizationUrlBuilt() throws Exception {
+  void discoveryRequestAnsweredWith503IsRetriedAndTheAuthorizationUrlBuilt() throws Exception {
     java.util.concurrent.atomic.AtomicInteger sent =
         new java.util.concurrent.atomic.AtomicInteger();
     com.sun.net.httpserver.HttpServer server =
@@ -422,7 +422,7 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @DisplayName("a discovery response with a failing status raises the matching error class")
-  void aDiscoveryResponseWithAFailingStatusRaisesTheMatchingErrorClass() {
+  void discoveryResponseWithAFailingStatusRaisesTheMatchingErrorClass() {
     Map<Integer, Class<?>> expected =
         Map.of(
             401, UnauthorizedException.class,
@@ -1265,7 +1265,7 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @DisplayName("a non-object json discovery document raises a serialization error without the body")
-  void aNonObjectJsonDiscoveryDocumentRaisesASerializationErrorWithoutTheBody() {
+  void nonObjectJsonDiscoveryDocumentRaisesASerializationErrorWithoutTheBody() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(200, "[\"leaked-body\"]", ApiHttpResponse.ResponseHeaders.empty());
@@ -1283,7 +1283,7 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @DisplayName(
       "a discovery document that does not parse raises a serialization error without parser detail")
-  void aDiscoveryDocumentThatDoesNotParseRaisesASerializationErrorWithoutParserDetail() {
+  void discoveryDocumentThatDoesNotParseRaisesASerializationErrorWithoutParserDetail() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(200, "{leaked-body", ApiHttpResponse.ResponseHeaders.empty());
@@ -1589,7 +1589,7 @@ class OpenIdConnectAuthenticatorTest {
   @Test
   @Timeout(60)
   @DisplayName("a call waiting for discovery leaves when its own cancellation fires")
-  void aCallWaitingForDiscoveryLeavesWhenItsOwnCancellationFires() throws InterruptedException {
+  void callWaitingForDiscoveryLeavesWhenItsOwnCancellationFires() throws InterruptedException {
     CountDownLatch entered = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     ApiClient client =
@@ -1642,7 +1642,7 @@ class OpenIdConnectAuthenticatorTest {
 
   @Test
   @DisplayName("a cancelled code exchange keeps the discovery document for later calls")
-  void aCancelledCodeExchangeKeepsTheDiscoveryDocumentForLaterCalls() throws InterruptedException {
+  void cancelledCodeExchangeKeepsTheDiscoveryDocumentForLaterCalls() throws InterruptedException {
     var gets = new java.util.concurrent.atomic.AtomicInteger(0);
     CountDownLatch posted = new CountDownLatch(1);
     ApiClient client =

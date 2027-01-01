@@ -106,7 +106,7 @@ class StoreApiTest {
 
   @Test
   @DisplayName("a json lines stream asks the server for the json lines media type")
-  void aJsonLinesStreamAsksTheServerForTheJsonLinesMediaType() throws Exception {
+  void jsonLinesStreamAsksTheServerForTheJsonLinesMediaType() throws Exception {
     java.util.concurrent.atomic.AtomicReference<String> accept =
         new java.util.concurrent.atomic.AtomicReference<>();
     com.sun.net.httpserver.HttpServer server =
@@ -149,7 +149,7 @@ class StoreApiTest {
 
   @Test
   @DisplayName("a map operation that receives a bare JSON null body raises an API error")
-  void aMapOperationThatReceivesABareJsonNullBodyRaisesAnAPIError() throws Exception {
+  void mapOperationThatReceivesABareJsonNullBodyRaisesAnAPIError() throws Exception {
     StoreApi mockApi = newStoreApiForMock(200, "application/json", "null");
 
     assertThatThrownBy(() -> mockApi.getInventory())
@@ -178,7 +178,7 @@ class StoreApiTest {
 
   @Test
   @DisplayName("a call with an order sends the order as a json body")
-  void aCallWithAnOrderSendsTheOrderAsAJsonBody() throws Exception {
+  void callWithAnOrderSendsTheOrderAsAJsonBody() throws Exception {
     Object[] capturedBody = new Object[] {"unset"};
     ApiClient recording =
         (method, url, headers, body) -> {
@@ -236,7 +236,7 @@ class StoreApiTest {
 
   @Test
   @DisplayName("a success response with an empty body returns no data for any success status")
-  void aSuccessResponseWithAnEmptyBodyReturnsNoDataForAnySuccessStatus() throws Exception {
+  void successResponseWithAnEmptyBodyReturnsNoDataForAnySuccessStatus() throws Exception {
     for (int status : new int[] {200, 201, 204}) {
       ApiClient answering =
           (method, url, headers, body) ->
@@ -968,7 +968,7 @@ class StoreApiTest {
 
   @Test
   @DisplayName("a null required argument raises an argument error naming it and sends nothing")
-  void aNullRequiredArgumentRaisesAnArgumentErrorNamingItAndSendsNothing() {
+  void nullRequiredArgumentRaisesAnArgumentErrorNamingItAndSendsNothing() {
     int[] sends = new int[1];
     ApiClient counting =
         (method, url, headers, body) -> {
@@ -1027,7 +1027,7 @@ class StoreApiTest {
 
   @Test
   @DisplayName("a per call options object carries the call settings and no authenticator")
-  void aPerCallOptionsObjectCarriesTheCallSettingsAndNoAuthenticator() {
+  void perCallOptionsObjectCarriesTheCallSettingsAndNoAuthenticator() {
     var options =
         new com.example.petstore.api.options.GetInventoryOptions()
             .timeout(2500)

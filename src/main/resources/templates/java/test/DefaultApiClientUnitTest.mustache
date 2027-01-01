@@ -6156,8 +6156,14 @@ class DefaultApiClientUnitTest {
         started.await();
         java.util.concurrent.Future<byte[]> second =
             reads.submit(() -> response.body().readNBytes(3));
-        assertEquals("one", text(first.get(10, java.util.concurrent.TimeUnit.SECONDS)));
-        assertEquals("two", text(second.get(10, java.util.concurrent.TimeUnit.SECONDS)));
+        // Which reader gets its turn first depends on thread scheduling; each must get a whole chunk.
+        java.util.List<String> got =
+            new java.util.ArrayList<>(
+                java.util.List.of(
+                    text(first.get(10, java.util.concurrent.TimeUnit.SECONDS)),
+                    text(second.get(10, java.util.concurrent.TimeUnit.SECONDS))));
+        java.util.Collections.sort(got);
+        assertEquals(java.util.List.of("one", "two"), got);
       } finally {
         reads.shutdownNow();
       }

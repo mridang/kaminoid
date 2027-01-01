@@ -412,7 +412,7 @@ class OpenTelemetryCallHookTest {
 
   @Test
   @DisplayName("a propagator handed to the adapter writes trace headers instead of the global one")
-  void aPropagatorHandedToTheAdapterWritesTraceHeadersInsteadOfTheGlobalOne() {
+  void propagatorHandedToTheAdapterWritesTraceHeadersInsteadOfTheGlobalOne() {
     GlobalOpenTelemetry.set(otel);
     OpenTelemetrySdk marked =
         OpenTelemetrySdk.builder()

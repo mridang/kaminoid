@@ -83,7 +83,7 @@ class MetadataTest {
   @Test
   @DisplayName(
       "a model with an additional properties map keeps those entries and its copy compares equal")
-  void aModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
+  void modelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
     Metadata metadata = Metadata.builder().putAdditionalProperty("k", "v").build();
     assertThat(metadata.getAdditionalProperties().get("k")).isEqualTo("v");
 
@@ -597,7 +597,7 @@ class MetadataTest {
 
   @Test
   @DisplayName("a copy keeps an omitted optional field and clears it when null is passed")
-  void aCopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
+  void copyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
     java.time.OffsetDateTime when = java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z");
     com.example.petstore.models.Metadata set =
         com.example.petstore.models.Metadata.builder().createdAt(when).build();

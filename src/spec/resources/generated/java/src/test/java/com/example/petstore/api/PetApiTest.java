@@ -379,7 +379,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a file upload parameter is typed as the body source")
-  void aFileUploadParameterIsTypedAsTheBodySource() {
+  void fileUploadParameterIsTypedAsTheBodySource() {
     List<Class<?>> parameters =
         java.util.Arrays.stream(PetApi.class.getMethods())
             .filter(method -> method.getName().equals("uploadPetScan"))
@@ -595,7 +595,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a binary download declares a byte stream as its result type")
-  void aBinaryDownloadDeclaresAByteStreamAsItsResultType() throws Exception {
+  void binaryDownloadDeclaresAByteStreamAsItsResultType() throws Exception {
     assertThat(
             PetApi.class
                 .getMethod(
@@ -873,7 +873,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a path value containing replacement patterns is inserted literally")
-  void aPathValueContainingReplacementPatternsIsInsertedLiterally() throws Exception {
+  void pathValueContainingReplacementPatternsIsInsertedLiterally() throws Exception {
     for (String name : List.of("a$&b", "US$$", "x$'y", "$1")) {
       CapturingApiClient capturing = new CapturingApiClient();
       PetApi petApi =
@@ -1137,7 +1137,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a list operation that receives a bare json null body raises an api error")
-  void aListOperationThatReceivesABareJsonNullBodyRaisesAnApiError() throws Exception {
+  void listOperationThatReceivesABareJsonNullBodyRaisesAnApiError() throws Exception {
     PetApi mockApi = newPetApiForMock(200, "application/json", "null");
 
     assertThatThrownBy(
@@ -2074,7 +2074,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a null required form field raises an argument error naming the field")
-  void aNullRequiredFormFieldRaisesAnArgumentErrorNamingTheField() {
+  void nullRequiredFormFieldRaisesAnArgumentErrorNamingTheField() {
     CapturingApiClient capturing = new CapturingApiClient();
     PetApi petApi =
         new PetApi(capturing, Configuration.builder().baseUrl("http://localhost").build());
@@ -2116,7 +2116,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a server variant documents itself with the operation server description")
-  void aServerVariantDocumentsItselfWithTheOperationServerDescription() throws java.io.IOException {
+  void serverVariantDocumentsItselfWithTheOperationServerDescription() throws java.io.IOException {
     String source =
         java.nio.file.Files.readString(
             java.nio.file.Path.of(
@@ -2616,7 +2616,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a raw body for a non json object request body is refused before sending")
-  void aRawBodyForANonJsonObjectRequestBodyIsRefusedBeforeSending() {
+  void rawBodyForANonJsonObjectRequestBodyIsRefusedBeforeSending() {
     UrlRecording recording = new UrlRecording("");
     PetApi petApi =
         new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());
@@ -2801,7 +2801,7 @@ class PetApiTest {
   @Test
   @DisplayName(
       "a multipart file part given as a raw file object instead of a body source is refused")
-  void aMultipartFilePartGivenAsARawFileObjectInsteadOfABodySourceIsRefused() throws Exception {
+  void multipartFilePartGivenAsARawFileObjectInsteadOfABodySourceIsRefused() throws Exception {
     /* The compiler refuses the file, so the options are built the way a caller without static types does. */
     java.lang.reflect.Constructor<?> constructor =
         AttachPetFilesOptions.class.getConstructor(BodySource.class);
@@ -3051,7 +3051,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a call without per call options keeps the client timeout retry limit and headers")
-  void aCallWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders() throws Exception {
+  void callWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders() throws Exception {
     PerCallRecording recording = new PerCallRecording();
     PetApi plain =
         new PetApi(
@@ -3281,7 +3281,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a date only parameter is a bare date in form query header and path")
-  void aDateOnlyParameterIsABareDateInFormQueryHeaderAndPath() throws Exception {
+  void dateOnlyParameterIsABareDateInFormQueryHeaderAndPath() throws Exception {
     SummaryRecording recording = new SummaryRecording();
     PetApi petApi =
         new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());
@@ -3363,7 +3363,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a bare json null response gives no data in the variant with headers")
-  void aBareJsonNullResponseGivesNoDataInTheVariantWithHeaders() {
+  void bareJsonNullResponseGivesNoDataInTheVariantWithHeaders() {
     ApiClient nullBody =
         (method, url, headers, body) ->
             new ApiHttpResponse(200, "null", ApiHttpResponse.ResponseHeaders.empty());
@@ -3395,7 +3395,7 @@ class PetApiTest {
   @DisplayName(
       "a body that cannot be serialized is refused before sending and the error never quotes its"
           + " values")
-  void aBodyThatCannotBeSerializedIsRefusedBeforeSendingAndTheErrorNeverQuotesItsValues() {
+  void bodyThatCannotBeSerializedIsRefusedBeforeSendingAndTheErrorNeverQuotesItsValues() {
     int[] sends = new int[1];
     ApiClient counting =
         (method, url, headers, body) -> {
@@ -3617,7 +3617,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a default header named in omit headers is left out of that call and its retries")
-  void aDefaultHeaderNamedInOmitHeadersIsLeftOutOfThatCallAndItsRetries() throws Exception {
+  void defaultHeaderNamedInOmitHeadersIsLeftOutOfThatCallAndItsRetries() throws Exception {
     try (PetRecorder server = new PetRecorder(503)) {
       Configuration config =
           Configuration.builder()
@@ -4232,7 +4232,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a required path parameter is marked as required in the operation's documentation")
-  void aRequiredPathParameterIsMarkedAsRequiredInTheOperationsDocumentation()
+  void requiredPathParameterIsMarkedAsRequiredInTheOperationsDocumentation()
       throws java.io.IOException {
     assertThat(petApiProse())
         .contains("@param asOf Summary date, sent as a matrix-style path segment (required)");
@@ -4288,7 +4288,7 @@ class PetApiTest {
 
   @Test
   @DisplayName("a request to the multi-server operation goes to the chosen regional server")
-  void aRequestToTheMultiServerOperationGoesToTheChosenRegionalServer() throws Exception {
+  void requestToTheMultiServerOperationGoesToTheChosenRegionalServer() throws Exception {
     CapturingApiClient capturing = new CapturingApiClient();
     PetApi petApi =
         new PetApi(capturing, Configuration.builder().baseUrl("http://localhost").build());

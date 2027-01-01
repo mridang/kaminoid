@@ -142,7 +142,7 @@ class DefaultApiClientTest {
     @DisplayName(
         "a configured CA certificate replaces the system trust store so an unrelated CA is"
             + " rejected")
-    void aConfiguredCACertificateReplacesTheSystemTrustStoreSoAnUnrelatedCAIsRejected(
+    void configuredCACertificateReplacesTheSystemTrustStoreSoAnUnrelatedCAIsRejected(
         @org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) throws Exception {
       /* A root of the system store, which did not sign the certificate of the server. */
       javax.net.ssl.TrustManagerFactory factory =
@@ -203,7 +203,7 @@ class DefaultApiClientTest {
 
     @Test
     @DisplayName("a pinned CA holding only a root accepts a server sending the intermediate")
-    void aPinnedCaHoldingOnlyARootAcceptsAServerSendingTheIntermediate() throws Exception {
+    void pinnedCaHoldingOnlyARootAcceptsAServerSendingTheIntermediate() throws Exception {
       String pem = java.nio.file.Files.readString(java.nio.file.Path.of(CA_CERT_PATH));
       assertEquals(1, pem.split("BEGIN CERTIFICATE", -1).length - 1);
 
@@ -1026,7 +1026,7 @@ class DefaultApiClientTest {
 
     @Test
     @DisplayName("a compressed body is decoded the same whether it is read buffered or streamed")
-    void aCompressedBodyIsDecodedTheSameWhetherItIsReadBufferedOrStreamed() throws Exception {
+    void compressedBodyIsDecodedTheSameWhetherItIsReadBufferedOrStreamed() throws Exception {
       String content = "{\"text\":\"" + "x".repeat(200_000) + "\"}";
       byte[] plain = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
       java.io.ByteArrayOutputStream gzip = new java.io.ByteArrayOutputStream();
@@ -1287,7 +1287,7 @@ class DefaultApiClientTest {
     @Test
     @DisplayName(
         "a missing ca certificate file is rejected even when verification is off naming the file")
-    void aMissingCaCertificateFileIsRejectedEvenWhenVerificationIsOffNamingTheFile() {
+    void missingCaCertificateFileIsRejectedEvenWhenVerificationIsOffNamingTheFile() {
       TransportOptions transport =
           TransportOptions.builder().verifySsl(false).caCertPath("/nonexistent/ca.pem").build();
 
@@ -1440,7 +1440,7 @@ class DefaultApiClientTest {
 
     @Test
     @DisplayName("a repeated response header is returned with every value in order")
-    void aRepeatedResponseHeaderIsReturnedWithEveryValueInOrder() throws Exception {
+    void repeatedResponseHeaderIsReturnedWithEveryValueInOrder() throws Exception {
       ChasmContainer.Mount server =
           ChasmContainer.mount(
               exchange -> {

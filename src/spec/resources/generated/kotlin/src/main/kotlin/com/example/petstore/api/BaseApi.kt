@@ -1492,7 +1492,7 @@ abstract class BaseApi {
      * @param options the timeout, the retries, the credential origins, the omitted default headers and the retry decision of this call
      * @return the status code, headers and raw body, and the decoded JSON as `data`
      * @throws IllegalArgumentException if the method or the path is not accepted
-     * @throws SerializationException if a query value is an object, or a list of objects or lists
+     * Throws `com.example.petstore.errors.SerializationException` if a query value is an object, or a list of objects or lists
      * @throws ApiException if the call fails
      */
     internal suspend fun sendUndocumented(
@@ -2224,7 +2224,7 @@ abstract class BaseApi {
      *
      * @param value the string to encode
      * @return URL-encoded string
-     * @throws SerializationException if the text holds a lone surrogate
+     * Throws `com.example.petstore.errors.SerializationException` if the text holds a lone surrogate
      */
     internal fun encode(value: String): String {
         requireWellFormed(value)

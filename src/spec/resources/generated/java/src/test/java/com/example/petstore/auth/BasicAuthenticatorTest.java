@@ -285,7 +285,7 @@ class BasicAuthenticatorTest {
 
   @Test
   @DisplayName("a credential given as a secret is sent plain and never printed")
-  void aCredentialGivenAsASecretIsSentPlainAndNeverPrinted() {
+  void credentialGivenAsASecretIsSentPlainAndNeverPrinted() {
     BasicAuthenticator auth =
         new BasicAuthenticator("https://api.example.com", "alice", new SecretString("s3cret"));
     assertEquals("Basic YWxpY2U6czNjcmV0", auth.getAuthHeaders().get("Authorization"));
@@ -294,7 +294,7 @@ class BasicAuthenticatorTest {
 
   @Test
   @DisplayName("a refused basic credential names the username or password in its error")
-  void aRefusedBasicCredentialNamesTheUsernameOrPasswordInItsError() {
+  void refusedBasicCredentialNamesTheUsernameOrPasswordInItsError() {
     Map<String[], String> cases =
         Map.of(
             new String[] {"alice\r\n", "s3cret"},
