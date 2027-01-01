@@ -30,7 +30,7 @@ jobs:
     env:
       # One small spec per language is enough to start each container and run its setup; pass
       # groups and a broader filter to run more.
-      SPEC_FILTER: ${{ inputs.filter || '*ClientSpec' }}
+      SPEC_FILTER: ${{ inputs.filter || '*Spec' }}
       GROUPS_TO_RUN: ${{ inputs.groups || 'csharp,dart,elixir,go,java,kotlin,node,php,python,ruby,rust,swift' }}
 
     steps:
@@ -242,7 +242,26 @@ jobs:
         # A failing spec must not stop the caches from being saved: the path and Docker
         # caches save only when the job succeeds.
         continue-on-error: true
-        run: gradle integrationTest -Pgroups="$GROUPS_TO_RUN" --tests "$SPEC_FILTER" --no-daemon --console=plain
+        timeout-minutes: 55
+        run: |
+          # A watchdog prints what the run is doing every ten minutes after the first 25: the
+          # threads of the test JVM, the containers and the disk, and the last commands that
+          # were started. A hang then shows where it is stuck.
+          (
+            sleep 1500
+            while true; do
+              echo "=== WATCHDOG $(date -u +%H:%M)"
+              df -h / | tail -1
+              docker ps -a --format '{{.Image}} {{.Status}}' | head -20
+              tail -5 build/setup-network.log 2>/dev/null | cut -c1-200
+              for p in $(pgrep -f 'Gradle Test Executor'); do
+                echo "--- threads of $p"
+                jcmd "$p" Thread.print 2>/dev/null | grep -A14 -E '"(Test worker|junit-jupiter|ForkJoinPool)' | head -150
+              done
+              sleep 600
+            done
+          ) &
+          gradle integrationTest -Pgroups="$GROUPS_TO_RUN" --tests "$SPEC_FILTER" --no-daemon --console=plain
 
       # The test containers run as root and write into the mounted cache directories. The
       # runner user cannot read those files, so the cache save fails with "Permission denied".
