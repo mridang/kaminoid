@@ -302,6 +302,10 @@ final class SharedRuntimeContainer {
         });
   }
 
+  private static String tail(String text, int length) {
+    return text.length() <= length ? text : text.substring(text.length() - length);
+  }
+
   /** The bytes the container has received on its network interfaces, loopback left out. */
   private static long receivedBytes(GenericContainer<?> container) throws Exception {
     String output =
@@ -363,14 +367,28 @@ final class SharedRuntimeContainer {
           output.append("TIMED OUT after ").append(COMMAND_TIMEOUT_SECONDS).append(" seconds\n");
         }
         logger.info("Exit code: {}", result.getExitCode());
+        long commandKiB = (receivedBytes(container) - commandReceivedBefore) / 1024;
+        String tailOf =
+            commandKiB > 50 * 1024
+                ? "\nBIG-OUTPUT-BEGIN\n"
+                    + result.getStdout().substring(0, Math.min(4000, result.getStdout().length()))
+                    + "\n--- (start of stderr)\n"
+                    + result.getStderr().substring(0, Math.min(4000, result.getStderr().length()))
+                    + "\n--- (end of stdout)\n"
+                    + tail(result.getStdout(), 6000)
+                    + "\n--- stderr\n"
+                    + tail(result.getStderr(), 3000)
+                    + "\nBIG-OUTPUT-END"
+                : "";
         java.nio.file.Files.writeString(
             Path.of("build", "setup-network.log"),
             "Command network: "
                 + container.getDockerImageName()
                 + " received "
-                + (receivedBytes(container) - commandReceivedBefore) / 1024
+                + commandKiB
                 + " KiB: "
                 + shown.replace('\n', ' ')
+                + tailOf
                 + System.lineSeparator(),
             java.nio.file.StandardOpenOption.CREATE,
             java.nio.file.StandardOpenOption.APPEND);

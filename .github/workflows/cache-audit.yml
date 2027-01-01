@@ -31,7 +31,7 @@ jobs:
       # One small spec per language is enough to start each container and run its setup; pass
       # groups and a broader filter to run more.
       SPEC_FILTER: ${{ inputs.filter || '*ClientSpec' }}
-      GROUPS_TO_RUN: ${{ inputs.groups || 'csharp,dart,elixir,go,java,kotlin,node,php,python,ruby,rust,swift' }}
+      GROUPS_TO_RUN: ${{ inputs.groups || 'swift,ruby' }}
 
     steps:
       # Checkout comes first so that cache-key-files can hash the manifest templates.
@@ -264,6 +264,8 @@ jobs:
           grep '^Setup network' build/setup-network.log | sort -u || true
           echo '--- the largest commands:'
           grep '^Command network' build/setup-network.log | sort -t' ' -k5 -rn | head -40 | cut -c1-230 || true
+          echo '--- output of the commands that fetched more than 50 MiB:'
+          sed -n '/^BIG-OUTPUT-BEGIN/,/^BIG-OUTPUT-END/p' build/setup-network.log | cut -c1-200 || true
 
       - name: Show what each language cached
         if: always()
