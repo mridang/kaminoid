@@ -369,7 +369,7 @@ final class SharedRuntimeContainer {
         logger.info("Exit code: {}", result.getExitCode());
         long commandKiB = (receivedBytes(container) - commandReceivedBefore) / 1024;
         String tailOf =
-            commandKiB > 50 * 1024
+            commandKiB > 50 * 1024 || command.contains("DIAG")
                 ? "\nBIG-OUTPUT-BEGIN\n"
                     + result.getStdout().substring(0, Math.min(4000, result.getStdout().length()))
                     + "\n--- (start of stderr)\n"
