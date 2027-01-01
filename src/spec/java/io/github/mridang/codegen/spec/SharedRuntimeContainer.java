@@ -251,6 +251,7 @@ final class SharedRuntimeContainer {
                         container.copyFileToContainer(
                             MountableFile.forClasspathResource(resource), path));
 
+            long receivedBefore = receivedBytes(container);
             List<String> setupCommands = spec.getSetupCommands();
             for (String command : setupCommands) {
               logger.info("Running setup command for {}: {}", name, command);
@@ -276,6 +277,12 @@ final class SharedRuntimeContainer {
                         + result.getStderr());
               }
             }
+            /* What the setup fetched over the network: with warm caches this is the
+             * number to bring to zero. */
+            logger.info(
+                "Setup network: {} received {} KiB",
+                name,
+                (receivedBytes(container) - receivedBefore) / 1024);
             container.execInContainer("sh", "-c", "cp -a /work /work-snapshot");
           } catch (RuntimeException e) {
             throw e;
@@ -285,6 +292,19 @@ final class SharedRuntimeContainer {
 
           return container;
         });
+  }
+
+  /** The bytes the container has received on its network interfaces, loopback left out. */
+  private static long receivedBytes(GenericContainer<?> container) throws Exception {
+    String output =
+        container
+            .execInContainer(
+                "sh",
+                "-c",
+                "awk 'NR>2 && $1!=\"lo:\" {s+=$2} END {print s+0}' /proc/net/dev")
+            .getStdout()
+            .trim();
+    return output.isEmpty() ? 0 : Long.parseLong(output);
   }
 
   /* Every command a spec runs in a runtime container is bounded, so a stalled tool (an elixirc
