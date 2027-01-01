@@ -1,5 +1,6 @@
 package io.github.mridang.codegen.generators.elixir;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import static io.github.mridang.codegen.generators.OptionalBlock.isSet;
 
 import io.github.mridang.codegen.generators.auth.AuthenticatorCall;
@@ -449,6 +450,7 @@ public final class ElixirOperationBlocks {
     }
 
     @Nullable
+    @SuppressFBWarnings(value = "IMPROPER_UNICODE", justification = "HTTP status codes are ASCII")
     private CodegenProperty returnedWith(String code) {
         for (final CodegenResponse response : op.responses) {
             if (code.equalsIgnoreCase(response.code)) {
