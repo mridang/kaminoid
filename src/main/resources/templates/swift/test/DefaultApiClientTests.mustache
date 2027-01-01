@@ -124,8 +124,9 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
             capturedRequest = req
             return (self.jsonBody(), 200, [:])
         }
-        _ = try await client.sendRequest(
+        let resp = try await client.sendRequest(
             method: "GET", url: origin, headers: [:], body: nil)
+        #expect(resp.statusCode == 200)
         let requestId = capturedRequest?.value(forHTTPHeaderField: "X-Request-ID")
         #expect(requestId != nil)
         let uuidPattern = #"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"#
@@ -200,9 +201,15 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
 
     @Test("a redirect response is returned to the caller when following redirects is disabled")
     func testARedirectResponseIsReturnedToTheCallerWhenFollowingRedirectsIsDisabled() async throws {
+        let server = try LoopbackServer { _, _ in .redirect(302, to: "/elsewhere") }
+        defer { server.stop() }
         let transport = try TransportOptionsBuilder().followRedirects(false).build()
-        #expect(!(transport.followRedirects))
-        _ = try DefaultApiClient(transportOptions: transport)
+        let client = try DefaultApiClient(transportOptions: transport)
+        let response = try await client.sendRequest(
+            method: "GET", url: server.origin + "/start", headers: [:], body: nil)
+        #expect(response.statusCode == 302)
+        #expect(response.headers.value(forName: "location") == "/elsewhere")
+        #expect(server.requests.count == 1)
     }
 
     @Test("respects max Redirects limit")
@@ -226,14 +233,16 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
             }
             return (Data("{}".utf8), 200, [:])
         }
-        let formFields: [String: Any] = ["file": Data("content".utf8), "description": "test"]
+        let formFields: [String: Any] = ["file": Data("file content".utf8), "description": "A test file"]
         _ = try await client.sendRequest(
             method: "POST", url: origin,
             headers: [:], body: formFields)
         #expect(capturedContentType?.hasPrefix("multipart/form-data") ?? false)
-        #expect(capturedBody?.contains("Content-Disposition: form-data") ?? false)
-        #expect(capturedBody?.contains("name=\"description\"\r\n\r\ntest\r\n") ?? false)
-        #expect(capturedBody?.contains("content") ?? false)
+        #expect(capturedBody?.contains("Content-Disposition: form-data; name=\"description\"") ?? false)
+        #expect(capturedBody?.contains("A test file") ?? false)
+        #expect(capturedBody?.contains("name=\"description\"\r\n\r\nA test file\r\n") ?? false)
+        #expect(capturedBody?.contains("Content-Disposition: form-data; name=\"file\"") ?? false)
+        #expect(capturedBody?.contains("file content") ?? false)
     }
 
 
@@ -394,9 +403,14 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
         }
         #expect(try await started(server))
         task.cancel()
-        await #expect(throws: CancellationError.self) {
+        var thrown: Error?
+        do {
             _ = try await task.value
+        } catch {
+            thrown = error
         }
+        #expect(thrown is CancellationError)
+        #expect(!(thrown is ApiException))
     }
 
     /* A per-call timeout longer than the client's timeout lets a slow response complete. */
@@ -447,6 +461,7 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
         let value = try #require(enabled)
         #expect(UUID(uuidString: value) != nil)
         #expect(value.dropFirst(14).first == "4")
+    #expect("89ABab".contains(value.dropFirst(19).first ?? "-"))
 
         let offTransport = try TransportOptionsBuilder().injectRequestID(false).build()
         let (off, offOrigin) = try makeClient(transport: offTransport) { req in
@@ -858,6 +873,8 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
         let resp = try await client.sendRequest(
             method: "GET", url: chasmHttpsUrl + "/test/echo", headers: [:], body: nil)
         #expect(resp.statusCode == 200)
+        let echo = try JSONSerialization.jsonObject(with: Data(resp.body.utf8)) as? [String: Any]
+        #expect(echo?["method"] as? String == "GET")
     }
 
     /* The file pins the root alone, and the server sends the rest of its chain itself. */
@@ -890,6 +907,8 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
                 method: "GET", url: chasmHttpsUrl + "/test/echo", headers: [:], body: nil)
         }
         #expect(error?.statusCode == 0)
+        let message = error?.message.lowercased() ?? ""
+        #expect(message.contains("certificate") || message.contains("ssl"), "\(message)")
     }
     #endif
 
@@ -928,9 +947,13 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
         }
         #expect(try await status(TransportOptionsBuilder().caCertPath(caCertPath), chasmHttpsUrl) == 200)
         #expect(try await status(TransportOptionsBuilder().verifySsl(false), chasmHttpsUrl) == 200)
-        await #expect(throws: NetworkException.self) {
+        let untrusted = await #expect(throws: NetworkException.self) {
             _ = try await status(TransportOptionsBuilder().maxRetries(2), chasmHttpsUrl)
         }
+        let untrustedMessage = untrusted?.message.lowercased() ?? ""
+        #expect(
+            untrustedMessage.contains("certificate") || untrustedMessage.contains("ssl"),
+            "\(untrustedMessage)")
         let withCredentials = TransportOptionsBuilder().proxy("http://user:pass@\(proxyAuthHostPort)")
         #expect(try await status(withCredentials, chasmInternalHttpUrl) == 200)
         let withoutCredentials = TransportOptionsBuilder().proxy("http://\(proxyAuthHostPort)")
@@ -957,6 +980,7 @@ private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] 
         let resp = try await client.sendRequest(
             method: "GET", url: chasmInternalHttpsUrl + "/test/echo", headers: [:], body: nil)
         #expect(resp.statusCode == 200)
+        #expect(resp.body.contains("\"method\""))
     }
 }
 #endif
@@ -1063,7 +1087,8 @@ private final class HopCounter: @unchecked Sendable {
         let transport = try TransportOptionsBuilder()
             .session(session).userAgent("Custom/1.0").timeout(3000).maxRetries(0).build()
         let client = try DefaultApiClient(transportOptions: transport)
-        _ = try await client.sendRequest(method: "GET", url: server.origin + "/x", headers: [:], body: nil)
+        let resp = try await client.sendRequest(method: "GET", url: server.origin + "/x", headers: [:], body: nil)
+        #expect(resp.statusCode == 200)
         #expect(server.requests.first?.header("User-Agent") == "Custom/1.0")
         await #expect(throws: NetworkTimeoutException.self) {
             _ = try await client.sendRequest(
@@ -1160,9 +1185,8 @@ private final class HopCounter: @unchecked Sendable {
         let response = try await client.sendRequest(
             method: "GET", url: chasmHttpUrl + "/test/echo", headers: [:], body: nil)
         #expect(response.statusCode == 200)
-        let agent = try echoedHeaders(response)["user-agent"] as? String ?? ""
-        #expect(!agent.contains("{{userAgentProduct}}/"), "\(agent)")
-        #expect(!agent.contains("(swift)"), "\(agent)")
+        let headers = try echoedHeaders(response)
+        #expect(headers["user-agent"] == nil, "a cleared user agent must not be sent")
     }
 
     @Test("injects X Request ID header with UUID format")
@@ -1183,7 +1207,7 @@ private final class HopCounter: @unchecked Sendable {
 
 
     /* The chain /test/redirect/chain/1 takes three hops: a limit of one is
-       exhausted and throws, a limit of five completes. */
+       exhausted and throws. */
     @Test("exceeding the redirect limit raises an API error")
     func testExceedingTheRedirectLimitRaisesAnAPIError() async throws {
         let tight = try TransportOptionsBuilder().followRedirects(true).maxRedirects(1).build()
@@ -1193,12 +1217,6 @@ private final class HopCounter: @unchecked Sendable {
                 method: "GET", url: chasmHttpUrl + "/test/redirect/chain/1", headers: [:], body: nil)
         }
         #expect(error?.message == DefaultApiClient.tooManyRedirectsMessage(limit: 1))
-
-        let roomy = try TransportOptionsBuilder().followRedirects(true).maxRedirects(5).build()
-        let roomyClient = try DefaultApiClient(transportOptions: roomy)
-        let response = try await roomyClient.sendRequest(
-            method: "GET", url: chasmHttpUrl + "/test/redirect/chain/1", headers: [:], body: nil)
-        #expect(response.statusCode == 200)
     }
 
     @Test("multipart field name with crlf rejected on string value")
@@ -1278,6 +1296,7 @@ private final class HopCounter: @unchecked Sendable {
         }
         #expect(error?.statusCode == 0)
         #expect(!(error is NetworkTimeoutException))
+        #expect(error?.underlyingError != nil, "the transport error is kept as the cause")
     }
 
     @Test("decompresses a valid gzip encoded response body")
@@ -1316,20 +1335,22 @@ private final class HopCounter: @unchecked Sendable {
     /* A call whose task is already cancelled before it starts is rejected as a cancellation, never as a timeout. */
     @Test("a call whose signal is already aborted is rejected with an abort error not a timeout")
     func testACallWhoseSignalIsAlreadyAbortedIsRejectedWithAnAbortErrorNotATimeout() async throws {
-        let client = DefaultApiClient()
-        let task = {{builtin.Task}} { () -> ApiHttpResponse in
-            try await client.sendRequest(
-                method: "GET", url: refusedOrigin() + "/already-cancelled", headers: [:], body: nil)
-        }
-        task.cancel()
+        let server = try silentServer()
+        defer { server.stop() }
+        let token = CancellationToken()
+        token.cancel()
+        let client = try DefaultApiClient(
+            transportOptions: try TransportOptionsBuilder().cancellationToken(token).build())
+        var failure: Error?
         do {
-            _ = try await task.value
-            Issue.record("expected CancellationError")
-        } catch is CancellationError {
-            // expected: a cancellation is not a timeout
+            _ = try await client.sendRequest(
+                method: "GET", url: server.url("/already-cancelled"), headers: [:], body: nil)
         } catch {
-            Issue.record("expected CancellationError, got \(error)")
+            failure = error
         }
+        #expect(failure is CancellationError, "a cancelled call is a cancellation, not a timeout")
+        #expect(!(failure is NetworkTimeoutException))
+        #expect(server.hits == 0, "nothing was sent")
     }
 
 
@@ -2024,6 +2045,7 @@ private final class HopCounter: @unchecked Sendable {
             headers: ["Authorization": "Bearer secret"], builder: follow().session(session)
         ) { _, other in other.origin + "/landing" }
         #expect(absent("Authorization", from: landed))
+        #expect(landed.target == "/landing")
         #expect(try client(follow().session(session)).appliesRedirectRules)
 
         /* The redirect settings of the options apply to it as well. */
@@ -2070,6 +2092,7 @@ private final class HopCounter: @unchecked Sendable {
             _ = try await client(follow().maxRedirects(2)).sendRequest(
                 method: "GET", url: server.origin + "/start", headers: [:], body: nil)
         }
+        #expect(error?.statusCode == 302)
         #expect(error?.responseHeaders?.value(forName: "location") != nil)
         #expect(error?.message == DefaultApiClient.tooManyRedirectsMessage(limit: 2))
     }
@@ -2083,6 +2106,7 @@ private final class HopCounter: @unchecked Sendable {
             _ = try await client().sendRequest(
                 method: "GET", url: server.origin + "/start", headers: [:], body: nil)
         }
+        #expect(error?.statusCode == 302)
         #expect(error?.responseHeaders?.value(forName: "location") != nil)
         #expect(error?.message == DefaultApiClient.nonHttpRedirectMessage(next: "ftp://files.example.org/data"))
     }

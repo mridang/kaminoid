@@ -210,6 +210,7 @@ defmodule {{moduleName}}.Auth.BearerAuthenticatorTest do
       auth = BearerAuthenticator.new("https://api.example.com", "super-secret-token")
 
       assert inspect(auth) =~ ~s(host: "https://api.example.com")
+      assert inspect(auth) =~ ~s(token: "***")
       refute inspect(auth) =~ "super-secret-token"
     end
 

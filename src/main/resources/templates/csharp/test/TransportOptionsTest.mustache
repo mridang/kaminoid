@@ -91,6 +91,10 @@ public class TransportOptionsTest
         Assert.Equal(
             "{{idempotency.exampleHeader}}",
             TransportOptions.Builder().IdempotencyHeader("{{idempotency.exampleHeader}}").Build().IdempotencyHeader);
+        Assert.Contains(
+            "IdempotencyHeader={{idempotency.exampleHeader}}",
+            TransportOptions.Builder().IdempotencyHeader("{{idempotency.exampleHeader}}").Build().ToString(),
+            StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "an attempt header is off by default and a name that is not a valid header name is refused")]
@@ -128,6 +132,8 @@ public class TransportOptionsTest
 
         Assert.DoesNotContain(password, text, StringComparison.Ordinal);
         Assert.DoesNotContain(bearer, text, StringComparison.Ordinal);
+        Assert.Contains("Proxy=http://user:***@proxy.example.com:8080, ", text, StringComparison.Ordinal);
+        Assert.Contains("Authorization=***", text, StringComparison.Ordinal);
         Assert.Contains("X-Custom=value", text, StringComparison.Ordinal);
     }
 
@@ -485,6 +491,7 @@ public class TransportOptionsTest
     [Fact(DisplayName = "an injected HTTP client is none unless supplied and a supplied one is kept as the same instance")]
     public void AnInjectedHTTPClientIsNoneUnlessSuppliedAndASuppliedOneIsKeptAsTheSameInstance()
     {
+        Assert.Null(TransportOptions.Builder().Build().HttpClient);
         using var client = new HttpClient();
         var opts = TransportOptions.Builder().HttpClient(client).Build();
         Assert.Same(client, opts.HttpClient);

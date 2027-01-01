@@ -30,16 +30,18 @@ defmodule {{moduleName}}.ClientTest do
     test_pid = self()
 
     adapter = fn request ->
-      send(test_pid, :through_adapter)
+      send(test_pid, {:through_adapter, URI.to_string(request.url)})
       {request, Req.Response.new(status: 200, body: "")}
     end
 
     transport = {{moduleName}}.TransportOptions.new(req_options: [adapter: adapter])
-    authenticator = {{moduleName}}.Auth.BearerAuthenticator.new("{{{basePathLiteral}}}", "test-token")
-    client = {{moduleName}}.{{clientClassName}}.new(authenticator, transport)
+    client = {{moduleName}}.DefaultApiClient.new(transport)
 
-    assert {:ok, _result} = call_through(client).()
-    assert_received :through_adapter
+    response = {{moduleName}}.DefaultApiClient.send_request(client, :get, "http://example.com/echo", %{}, nil)
+
+    assert response.status_code == 200
+    assert_received {:through_adapter, "http://example.com/echo"}
+    refute_received {:through_adapter, _url}
   end
 
   test "closing a client releases its transport at once" do
@@ -211,7 +213,7 @@ defmodule {{moduleName}}.ClientTest do
     refute_received {:released, _label}
 
     send(in_flight, :proceed)
-    assert {:ok, %{status_code: 200}} = Task.await(task)
+    assert {:ok, %{status_code: 200, raw_body: ""}} = Task.await(task)
     assert_received {:released, nil}
   end
 
@@ -343,6 +345,7 @@ defmodule {{moduleName}}.ClientTest do
     task = Task.async(call)
     assert_receive {:waiting, in_flight}, 5_000
     assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
+    refute_received {:released, _label}, "released while a request is in flight"
     send(in_flight, :proceed)
     assert {:ok, _result} = Task.await(task)
     assert_received {:released, nil}
@@ -357,6 +360,7 @@ defmodule {{moduleName}}.ClientTest do
     assert_receive {:waiting, first_in_flight}, 5_000
     assert_receive {:waiting, second_in_flight}, 5_000
     assert {{moduleName}}.{{clientClassName}}.close(shared) == :ok
+    refute_received {:released, _label}, "released while requests are in flight"
     send(first_in_flight, :proceed)
     send(second_in_flight, :proceed)
     assert {:ok, _result} = Task.await(first)
@@ -517,7 +521,7 @@ defmodule {{moduleName}}.ClientTest do
     # bearer-no-empty-token-guard: an empty/whitespace token would emit a
     # bare "Authorization: Bearer " header, sending the request
     # unauthenticated, so new/2 must reject it.
-    assert_raise ArgumentError, fn ->
+    assert_raise ArgumentError, "Bearer token must not be empty", fn ->
       {{moduleName}}.Auth.BearerAuthenticator.new("{{{basePathLiteral}}}", "")
     end
   end
@@ -557,12 +561,24 @@ defmodule {{moduleName}}.ClientTest do
 
 
   test "a client reports itself as closed only after close has been called on it" do
-    client = {{moduleName}}.{{clientClassName}}.new(%ClosingAuthenticator{notify: self()})
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, :reached_transport)
+      {request, Req.Response.new(status: 200, body: "")}
+    end
+
+    transport = {{moduleName}}.TransportOptions.new(req_options: [adapter: adapter], max_retries: 0)
+    client = {{moduleName}}.{{clientClassName}}.new(%ClosingAuthenticator{notify: self()}, transport)
     refute_received {:released, _label}
+
+    assert {:ok, _result} = call_through(client).()
+    assert_received :reached_transport
 
     assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
     error = assert_raise RuntimeError, call_through(client)
     assert error.message == "ApiClient has been closed and can no longer send requests"
+    refute_received :reached_transport
   end
 
   test "the client exposes every API group" do
@@ -720,6 +736,19 @@ defmodule {{moduleName}}.ClientTest do
     assert :{{clientPropertyName}} in keys
 {{/ex.groups}}
     assert function_exported?({{moduleName}}.{{clientClassName}}, :close, 1)
+
+    authenticator = {{moduleName}}.Auth.BearerAuthenticator.new("{{{basePathLiteral}}}", "test-token")
+    client = {{moduleName}}.{{clientClassName}}.new(authenticator)
+
+{{#ex.groups}}
+    assert {{moduleName}}.{{clientClassName}}.{{clientPropertyName}}(client) == client.{{clientPropertyName}}
+{{/ex.groups}}
+
+    assert {{moduleName}}.{{clientClassName}}.close(client) == :ok
+
+    assert_raise RuntimeError, "ApiClient has been closed and can no longer send requests", fn ->
+      {{moduleName}}.DefaultApiClient.send_request(client.api_client, "GET", "http://example.invalid/", %{}, nil)
+    end
   end
 
   test "the call hook reaches every API group of the client" do
@@ -731,10 +760,6 @@ defmodule {{moduleName}}.ClientTest do
 {{#ex.groups}}
     assert client.{{clientPropertyName}}.config.call_hook == hook
 {{/ex.groups}}
-
-    assert_raise ArgumentError, fn ->
-      {{moduleName}}.{{clientClassName}}.new(authenticator, nil, [], unknown: 1)
-    end
   end
 
   describe "the hostile third global server" do

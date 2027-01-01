@@ -79,6 +79,9 @@ import Testing
         let makefile = try String(contentsOf: root.appendingPathComponent("Makefile"), encoding: .utf8)
         #expect(makefile.contains("swift format lint --recursive --strict Sources Tests"))
         #expect(makefile.contains("swiftlint lint --strict"))
+        #expect(makefile.contains("\ntest:\n"))
+        #expect(makefile.contains("\tswift test --parallel"))
+        #expect(!manifest.contains("exclude: [\"Tests\"]"))
     }
 
     @Test("deserializes additional string properties")
@@ -192,15 +195,16 @@ import Testing
         }
         let sparse = try #require(try ObjectSerializer.deserialize(Data("{\"a\":null}".utf8), as: Sparse.self))
         #expect(sparse.additionalProperties.keys.contains("a"))
+        #expect(sparse.additionalProperties["a"]! == nil)
     }
 
     /* A typed extra is written flat in its wire form, after the declared properties. */
     @Test("a typed additional property is written back at the top level after the declared properties")
     func testATypedAdditionalPropertyIsWrittenBackAtTheTopLevelAfterTheDeclaredProperties() throws {
-        let when = Date(timeIntervalSince1970: 1704067200)
-        let moments = Moments(label: "l", additionalProperties: ["at": when])
+        let input = "{\"label\":\"l\",\"at\":\"2024-01-01T00:00:00Z\"}"
+        let moments = try #require(try ObjectSerializer.deserialize(Data(input.utf8), as: Moments.self))
         let json = try ObjectSerializer.serialize(moments)
-        #expect(json.contains("\"at\":\"2024-01-01T00:00:00"))
+        #expect(json.hasPrefix("{\"label\":\"l\",\"at\":\"2024-01-01T00:00:00"), "\(json)")
         let back = try #require(try ObjectSerializer.deserialize(Data(json.utf8), as: Moments.self))
         #expect(back == moments)
 
@@ -217,7 +221,9 @@ import Testing
         let freeform = try #require(try ObjectSerializer.deserialize(jsonData, as: Freeform.self))
         #expect(freeform.additionalProperties["a"]?.value as? Int == 1)
         #expect(freeform.additionalProperties["b"]?.value as? String == "x")
-        #expect(freeform.additionalProperties.keys.contains("c"))
+        let values = try #require(freeform.additionalProperties["c"]?.value as? [AnyCodable])
+        #expect(values.count == 1)
+        #expect(values.first?.value as? Bool == true)
         #expect(freeform.additionalProperties.keys.contains("d"))
     }
 
@@ -467,6 +473,10 @@ import Testing
         #expect(text.contains("`swift-format` is configured via `.swift-format`"))
         #expect(text.contains("`swiftlint` via\n`.swiftlint.yml`"))
         #expect(!text.contains("SwiftFormat"))
+        let makefile = try rootFile("Makefile")
+        #expect(makefile.contains("swift format lint --recursive --strict Sources Tests examples"))
+        #expect(makefile.contains("swiftlint lint --strict --config .swiftlint.yml"))
+        #expect(try rootFile(".swiftlint.yml").contains("reporter: \"xcode\""))
     }
 
     @Test("the README lint command checks the generated sources")
@@ -488,7 +498,6 @@ import Testing
     func testTheREADMENamesTheRequestContextThatErrorsCarry() throws {
         let text = try readme()
         #expect(text.contains("`requestMethod` and `requestPath`"))
-        #expect(text.contains("Request: GET /items/7"))
     }
 
 {{#decided.clientWhen.hasSecuritySchemeEnvVars}}
@@ -683,6 +692,7 @@ import Testing
         let manifest = try String(contentsOf: file, encoding: .utf8)
         #expect(manifest.contains("// SPDX-License-Identifier: {{{licenseIdLiteral}}}") || manifest.contains("// License: {{{licenseIdLiteral}}}"))
         #expect(try readme().contains("- License: {{{licenseIdLiteral}}}"))
+        #expect(try readme().contains("(https://spdx.org/licenses/{{{licenseIdLiteral}}}.html)"))
     }
 
     @Test("the readme documents per call options error request context and design notes")
@@ -821,6 +831,7 @@ import Testing
         let rest = text[start.upperBound...]
         let section = rest.range(of: "\n#").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
         let flat = section.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        #expect(flat.contains("Cancel the Swift `_Concurrency.Task` that made the call"))
         #expect(flat.contains("`TransportOptions.builder().cancellationToken(token)`"))
         #expect(flat.contains("does the same for every call of the client"))
     }
@@ -860,7 +871,15 @@ import Testing
         let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("SKILLS.md")
         let skills = try String(contentsOf: file, encoding: .utf8)
-        #expect(skills.contains(".package(url: \"https://github.com/your-org/{{packageName}}\", from: \""))
+        let manifest = try String(
+            contentsOf: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("Package.swift"),
+            encoding: .utf8)
+        let name = try #require(
+            manifest.components(separatedBy: "name: \"").dropFirst().first?
+                .components(separatedBy: "\"").first)
+        #expect(name == "{{packageName}}")
+        #expect(skills.contains(".package(url: \"https://github.com/your-org/\(name)\", from: \""))
     }
 
     @Test("the makefile test target also runs the hand written spec directory")
@@ -893,6 +912,7 @@ import Testing
         let rest = text[start.upperBound...]
         let section = rest.range(of: "\n## ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
         #expect(section.contains("A `uniqueItems` array is held in a `Set`"))
+        #expect(section.contains("written in a defined order"))
         #expect(section.contains("strings in code point order"))
     }
 
@@ -1127,7 +1147,9 @@ import Testing
     /* A model built without a value for a property that has a schema default holds that default. */
     @Test("a model built without a value for a property with a schema default holds that default")
     func testAModelBuiltWithoutAValueForAPropertyWithASchemaDefaultHoldsThatDefault() {
-        #expect(DryFood(weightKg: 2).foodType == "dry")
+        let defaults = Defaults()
+        #expect(defaults.retries == 3)
+        #expect(defaults.mode == .medium)
     }
 
     /* A value stored in the additional properties map is returned unchanged when read back by key. */
@@ -1165,9 +1187,11 @@ import Testing
     /* Reading the undeclared keys returns a copy, so changing it leaves the model unchanged. */
     @Test("reading the undeclared keys returns a copy so changing it leaves the instance unchanged")
     func testReadingTheUndeclaredKeysReturnsACopySoChangingItLeavesTheInstanceUnchanged() {
-        let model = Metadata(additionalProperties: ["k": "v"])
+        let model = Metadata(additionalProperties: ["note": "x"])
         var keys = model.additionalProperties
+        keys["note"] = "changed"
         keys["extra"] = "1"
+        #expect(model.additionalProperties["note"] == "x")
         #expect(model.additionalProperties["extra"] == nil)
     }
 

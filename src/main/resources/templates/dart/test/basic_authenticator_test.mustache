@@ -242,6 +242,16 @@ void main() {
             .having((e) => e.invalidValue, 'invalidValue', isNull)
             .having((e) => e.toString(), 'text', isNot(contains('ali:ce')))),
       );
+
+      Object? bearerThrown;
+      try {
+        BearerAuthenticator(host: 'https://api.example.com', token: 'tok\r\nInjected: yes');
+      } on ArgumentError catch (e) {
+        bearerThrown = e;
+      }
+      final bearerError = bearerThrown as ArgumentError;
+      expect(bearerError.toString(), isNot(contains('Injected')));
+      expect(bearerError.invalidValue, isNull);
     });
 
 

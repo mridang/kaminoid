@@ -827,10 +827,10 @@ test('the pkce s256 challenge matches the rfc 7636 appendix b value', function (
     $authenticator = makePkceAuthenticator('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk');
 
     $url = $authenticator->buildAuthorizationUrl('s');
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $params);
 
-    expect($url)->toContain('code_challenge=' . pkceChallengeOf($authenticator));
-    expect(rtrim(strtr(base64_encode(hash('sha256', 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk', true)), '+/', '-_'), '='))
-        ->toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+    expect($params['code_challenge'] ?? null)->toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+    expect($params['code_challenge_method'] ?? null)->toBe('S256');
 });
 
 test('the sha256 digest matches the published known answers', function (string $input, string $hex): void {
@@ -932,6 +932,13 @@ test('the authorization code flow builds the exact authorize URL with the declar
         . '&redirect_uri=' . rawurlencode('https://app.example.com/callback')
         . '&scope=read%20write&state=csrf-state'
     );
+
+    $client = makeOAuth2AuthCodeMockClient('at');
+    $authenticator->setApiClient($client);
+    $authenticator->exchangeCode('code-1');
+
+    expect($client->capturedRequests)->toHaveCount(1);
+    expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/token');
 });
 
 test('exchanging a code discards any refresh token previously held', function (): void {

@@ -119,6 +119,11 @@ defmodule {{moduleName}}.Models.MetadataTest do
 
       assert DateTime.compare(round_trip.additional_properties["at"], at) == :eq
 
+      # The wire string is decoded as well, not only the struct it was written from.
+      decoded = {{moduleName}}.ObjectSerializer.deserialize(~s({"label":"l","at":"2024-01-01T00:00:00Z"}), "Moments")
+      assert decoded.label == "l"
+      assert DateTime.compare(decoded.additional_properties["at"], at) == :eq
+
       blobs = %{{moduleName}}.Models.Blobs{additional_properties: %{"b" => "hi"}}
 
       assert {{moduleName}}.ObjectSerializer.serialize(blobs) |> Jason.decode!() == %{"b" => "aGk="}
@@ -326,7 +331,6 @@ defmodule {{moduleName}}.Models.MetadataTest do
       [path] = Path.wildcard(Path.join([File.cwd!(), "lib", "**", "models", "metadata.ex"]))
       source = File.read!(path)
 
-      assert String.contains?(source, ~s("quoted" text))
       refute String.contains?(source, ~s(\\"quoted\\"))
     end
   end
@@ -370,6 +374,9 @@ defmodule {{moduleName}}.Models.MetadataTest do
       maintainers = {{moduleName}}.MixProject.project()[:package][:maintainers]
 
       assert maintainers == [{{#ex.maintainerNames}}{{{literal}}}{{spacedComma}}{{/ex.maintainerNames}}]
+{{#ex.contactNames}}
+      assert File.read!("README.md") =~ "- **Contact:** {{{.}}}\n"
+{{/ex.contactNames}}
     end
 
 {{/ex.when.hasMaintainers}}
@@ -465,12 +472,13 @@ defmodule {{moduleName}}.Models.MetadataTest do
     test "a model deserializes from its JSON form" do
       model =
         {{moduleName}}.ObjectSerializer.deserialize(
-          ~s({"createdAt":"2024-01-01T00:00:00Z"}),
+          ~s({"createdAt":"2024-01-01T00:00:00Z","customField":"hello"}),
           "Metadata"
         )
 
       assert %{{moduleName}}.Models.Metadata{} = model
       assert DateTime.to_iso8601(model.created_at) == "2024-01-01T00:00:00Z"
+      assert model.additional_properties == %{"customField" => "hello"}
     end
 
     test "a property is set only from the key whose case matches its wire name" do

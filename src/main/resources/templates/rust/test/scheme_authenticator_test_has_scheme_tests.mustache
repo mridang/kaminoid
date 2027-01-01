@@ -89,6 +89,14 @@ mod {{module}} {
         assert_eq!(explicit.auth_headers().await, expected.auth_headers().await);
         assert_eq!(explicit.query_params(), expected.query_params());
         assert_eq!(explicit.cookie_params(), expected.cookie_params());
+{{#rust.when.isBasic}}
+        {
+            use base64::Engine as _;
+            let pair: Vec<String> = vec![{{#envParams}}"explicit-{{name}}".to_string(), {{/envParams}}];
+            let expected_header = format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(pair.join(":")));
+            assert_eq!(Some(&expected_header), explicit.auth_headers().await.get("Authorization"), "the explicit credential is sent");
+        }
+{{/rust.when.isBasic}}
         assert_ne!(
             (explicit.auth_headers().await, explicit.query_params(), explicit.cookie_params()),
             (from_environment.auth_headers().await, from_environment.query_params(), from_environment.cookie_params())
@@ -105,11 +113,21 @@ mod {{module}} {
         }
     }
 
-    #[test]
-    fn a_credential_given_in_code_is_used_when_the_environment_variable_is_empty() {
-        with_variables(&empty_all(), || {
-            assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_credential_given_in_code_is_used_when_the_environment_variable_is_empty() {
+        let auth = with_variables(&empty_all(), || {
+            {{className}}::new({{{rust.explicitArgumentText}}}).expect("the explicit credential is accepted")
         });
+        let sent = auth.auth_headers().await.len() + auth.query_params().len() + auth.cookie_params().len();
+        assert!(sent > 0, "the explicit credential is sent although the environment variable is empty");
+{{#rust.when.isBasic}}
+        let expected = {
+            use base64::Engine as _;
+            let pair: Vec<String> = vec![{{#envParams}}"explicit-{{name}}".to_string(), {{/envParams}}];
+            format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(pair.join(":")))
+        };
+        assert_eq!(Some(&expected), auth.auth_headers().await.get("Authorization"), "the explicit credential is sent");
+{{/rust.when.isBasic}}
     }
 
     #[test]
@@ -129,12 +147,18 @@ mod {{module}} {
 {{/rust.when.explicitWinsOnce}}
 
 {{#rust.when.mixedOnce}}
-    #[test]
-    fn each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable() {
-        let rest: Vec<(&str, Option<&str>)> = vec![{{#restEnvParams}}("{{envName}}", Some("value-{{name}}")), {{/restEnvParams}}];
-        with_variables(&rest, || {
-            assert!({{className}}::new({{{rust.mixedArgumentText}}}).is_ok());
+    #[tokio::test(flavor = "multi_thread")]
+    async fn each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable() {
+        let rest: Vec<(&str, Option<&str>)> = vec![{{#restEnvParams}}("{{envName}}", Some("explicit-{{name}}")), {{/restEnvParams}}];
+        let mixed = with_variables(&rest, || {
+            {{className}}::new({{{rust.mixedArgumentText}}}).expect("the passed field and the environment fields construct")
         });
+        let expected = with_variables(&unset_all(), || {
+            {{className}}::new({{{rust.explicitArgumentText}}}).unwrap()
+        });
+        assert_eq!(mixed.auth_headers().await, expected.auth_headers().await);
+        assert_eq!(mixed.query_params(), expected.query_params());
+        assert_eq!(mixed.cookie_params(), expected.cookie_params());
         let rest_unset: Vec<(&str, Option<&str>)> = vec![{{#restEnvParams}}("{{envName}}", None), {{/restEnvParams}}];
         with_variables(&rest_unset, || {
             let text = invalid_argument_text({{className}}::new({{{rust.mixedArgumentText}}}));
@@ -178,14 +202,18 @@ mod {{module}} {
 {{/rust.when.commonBhvOnce}}
 
 {{#rust.when.explicitNotOverriddenTest}}
-    #[test]
-    fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
+    #[tokio::test]
+    async fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
         /* The variables hold values no authenticator accepts, so the call can
          * only succeed when they were never consulted. */
         let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
-        with_variables(&unusable, || {
-            assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
+        let auth = with_variables(&unusable, || {
+            {{className}}::new({{{rust.explicitArgumentText}}}).expect("explicit values need no environment variable")
         });
+        let expected = {{className}}::new({{{rust.explicitArgumentText}}}).unwrap();
+        assert_eq!(auth.auth_headers().await, expected.auth_headers().await);
+        assert_eq!(auth.query_params(), expected.query_params());
+        assert_eq!(auth.cookie_params(), expected.cookie_params());
     }
 {{/rust.when.explicitNotOverriddenTest}}
 

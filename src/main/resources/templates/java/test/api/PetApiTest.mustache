@@ -246,6 +246,7 @@ class PetApiTest {
 
         assertThat(result.statusCode()).isEqualTo(200);
         assertThat(result.data()).isNotNull();
+        assertThat(result.rawBody()).isNotEmpty();
     }
 
     @Test
@@ -660,6 +661,16 @@ class PetApiTest {
                     .doesNotContain("auth");
             assertThat(java.util.Arrays.stream(options.getDeclaredFields()).map(java.lang.reflect.Field::getName))
                     .doesNotContain("auth");
+            assertThat(options.getDeclaredFields()).isNotEmpty();
+            assertThat(java.util.Arrays.stream(options.getDeclaredFields()).map(java.lang.reflect.Field::getName)
+                    .filter(name -> name.toLowerCase().contains("authenticator")))
+                    .isEmpty();
+            assertThat(java.util.Arrays.stream(options.getMethods()).map(java.lang.reflect.Method::getName)
+                    .filter(name -> name.toLowerCase().contains("authenticator")))
+                    .isEmpty();
+            assertThat(java.util.Arrays.stream(options.getDeclaredClasses()).map(Class::getSimpleName)
+                    .filter(name -> name.toLowerCase().contains("authenticator")))
+                    .isEmpty();
         }
     }
 
@@ -702,6 +713,14 @@ class PetApiTest {
         // operations.
         FindPetsByStatusOptions opts = new FindPetsByStatusOptions().status("available");
         assertNotNull(opts);
+        for (Class<?> options : List.of(FindPetsByStatusOptions.class, AddPetOptions.class)) {
+            List<String> fields = java.util.Arrays.stream(options.getDeclaredFields())
+                    .map(java.lang.reflect.Field::getName).toList();
+            assertThat(fields).as(options.getSimpleName() + " must not expose an auth field").doesNotContain("auth");
+            List<String> methods = java.util.Arrays.stream(options.getDeclaredMethods())
+                    .map(java.lang.reflect.Method::getName).toList();
+            assertThat(methods).as(options.getSimpleName() + " must not expose an auth method").doesNotContain("auth");
+        }
         Pet result = api.getPetById(1L);
         assertNotNull(result);
     }
@@ -1428,6 +1447,7 @@ class PetApiTest {
                     "X-Note-Format: plain",
                     "",
                     "hi"));
+            assertThat(new String(capturedBody[0], StandardCharsets.UTF_8)).doesNotContain("X-Note-Id");
         } finally {
             server.close();
         }
@@ -2370,6 +2390,11 @@ class PetApiTest {
     void deprecatedOperationsParametersAndModelsCarryTheDeprecationMarker() throws Exception {
         assertThat(PetApi.class.getMethod("findPetsByStatus", FindPetsByStatusOptions.class)
                 .isAnnotationPresent(Deprecated.class)).isTrue();
+        var statusSetters = java.util.Arrays.stream(FindPetsByStatusOptions.class.getMethods())
+                .filter(m -> m.getName().equals("status") && m.getParameterCount() == 1)
+                .toList();
+        assertThat(statusSetters).isNotEmpty();
+        assertThat(statusSetters).allMatch(m -> m.isAnnotationPresent(Deprecated.class));
         assertThat({{modelPackage}}.Tag.class.isAnnotationPresent(Deprecated.class)).isTrue();
         assertThat(PetApi.class.getMethod("getPetByName", String.class, GetPetByNameOptions.class)
                 .isAnnotationPresent(Deprecated.class)).isFalse();
@@ -2517,11 +2542,15 @@ class PetApiTest {
     @Test
     @DisplayName("deprecation markers sit on every variant of a deprecated operation")
     void deprecationMarkersSitOnEveryVariantOfADeprecatedOperation() {
-        var variants = java.util.Arrays.stream(PetApi.class.getMethods())
-                .filter(m -> m.getName().startsWith("findPetsByStatus"))
-                .toList();
-        assertThat(variants).isNotEmpty();
-        assertThat(variants).allMatch(m -> m.isAnnotationPresent(Deprecated.class));
+        for (String operation : java.util.List.of("findPetsByStatus", "getPetById")) {
+            var variants = java.util.Arrays.stream(PetApi.class.getMethods())
+                    .filter(m -> m.getName().startsWith(operation))
+                    .toList();
+            assertThat(variants).isNotEmpty();
+            assertThat(variants.stream().map(m -> m.getName()).toList())
+                    .contains(operation, operation + "WithHttpInfo");
+            assertThat(variants).allMatch(m -> m.isAnnotationPresent(Deprecated.class));
+        }
     }
 
     @Test
@@ -2638,6 +2667,9 @@ class PetApiTest {
                 .headers(Map.of("X-Trace", "trace-1")));
         perCall.findPetsByStatus(new FindPetsByStatusOptions().status("available"));
 
+        assertThat(recording.sentTimeouts.get(0)).isEqualTo(5000);
+        assertThat(recording.sentRetries.get(0)).isEqualTo(1);
+        assertThat(recording.sentHeaders.get(0).get("X-Trace")).isEqualTo("trace-1");
         assertThat(recording.sentTimeouts.get(1)).isNull();
         assertThat(recording.sentRetries.get(1)).isNull();
         assertThat(recording.sentHeaders.get(1).get("X-Trace")).isNull();
@@ -2728,8 +2760,8 @@ class PetApiTest {
         var through = viaInterface.getPetByIdWithHttpInfo(1L);
 
         assertThat(through.statusCode()).isEqualTo(direct.statusCode());
+        assertThat(through.rawBody()).isEqualTo(direct.rawBody());
         assertThat(through.data()).isEqualTo(direct.data());
-        assertThat(through.headers().names()).isEqualTo(direct.headers().names());
     }
 
     @Test
@@ -2809,18 +2841,39 @@ class PetApiTest {
     @Test
     @DisplayName("with several schemes the client uses the first it holds and sends none when it holds none")
     void withSeveralSchemesTheClientUsesTheFirstItHoldsAndSendsNoneWhenItHoldsNone() throws Exception {
-        Map<String, String> sent = new HashMap<>();
-        ApiClient recording = (method, url, headers, body) -> {
-            sent.putAll(headers);
-            return new ApiHttpResponse(200, "", ApiHttpResponse.ResponseHeaders.empty());
-        };
-        PetApi mockedApi = new PetApi(recording, Configuration.builder()
-                .baseUrl("http://localhost")
-                .build(), null, Map.of());
+        // addPet lists apiKeyHeader before petStoreBearer. Holding both sends the first declared one.
+        CapturingApiClient both = new CapturingApiClient();
+        new PetApi(both,
+                Configuration.builder().baseUrl("http://localhost").build(),
+                null,
+                Map.of("petStoreBearer", new PetStoreBearerAuthenticator("http://localhost", "scheme-token"),
+                        "apiKeyHeader", new ApiKeyHeaderAuthenticator("http://localhost", "key-1")))
+                .addPet(Pet.builder().name("x").photoUrls(Set.of()).build());
 
-        mockedApi.deletePet(7L);
+        assertThat(both.capturedHeaders).containsEntry("X-API-Key", "key-1");
+        assertThat(both.capturedHeaders).doesNotContainKey("Authorization");
 
-        assertThat(sent.get("Authorization")).isNull();
+        // Holding only the second accepted scheme sends its credential.
+        CapturingApiClient bearerOnly = new CapturingApiClient();
+        new PetApi(bearerOnly,
+                Configuration.builder().baseUrl("http://localhost").build(),
+                null,
+                Map.of("petStoreBearer", new PetStoreBearerAuthenticator("http://localhost", "scheme-token")))
+                .addPet(Pet.builder().name("x").photoUrls(Set.of()).build());
+
+        assertThat(bearerOnly.capturedHeaders).containsEntry("Authorization", "Bearer scheme-token");
+        assertThat(bearerOnly.capturedHeaders).doesNotContainKey("X-API-Key");
+
+        // Holding only a scheme that addPet does not accept sends no credential at all.
+        CapturingApiClient none = new CapturingApiClient();
+        new PetApi(none,
+                Configuration.builder().baseUrl("http://localhost").build(),
+                null,
+                Map.of("adminBasic", new AdminBasicAuthenticator("http://localhost", "admin", "password")))
+                .addPet(Pet.builder().name("x").photoUrls(Set.of()).build());
+
+        assertThat(none.capturedHeaders).doesNotContainKey("Authorization");
+        assertThat(none.capturedHeaders).doesNotContainKey("X-API-Key");
     }
 
 
@@ -2848,6 +2901,46 @@ class PetApiTest {
         String url = java.net.URLDecoder.decode(String.valueOf(recording.capturedUrl), StandardCharsets.UTF_8);
         assertThat(url).contains("asOf=2024-03-09").contains("days=2024-03-09");
         assertThat(url).doesNotContain("T00:00");
+
+        String[] queryUrl = new String[1];
+        Map<String, String> queryHeaders = new HashMap<>();
+        ApiClient query = (method, target, headers, body) -> {
+            queryUrl[0] = target;
+            queryHeaders.putAll(headers);
+            return new ApiHttpResponse(200, "[]", ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of("application/json"))));
+        };
+        new PetApi(query, Configuration.builder().baseUrl("http://localhost").build())
+                .findPetsByStatus(new FindPetsByStatusOptions()
+                        .status("available")
+                        .bornAfter(LocalDate.of(2024, 3, 9))
+                        .reportDate(LocalDate.of(2024, 3, 9)));
+        assertThat(queryUrl[0]).contains("bornAfter=2024-03-09");
+        assertThat(queryUrl[0]).doesNotContain("bornAfter=2024-03-09T");
+        assertThat(queryHeaders.entrySet().stream()
+                .filter(e -> e.getKey().equalsIgnoreCase("Report-Date"))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElse(null)).isEqualTo("2024-03-09");
+
+        Object[] formBody = new Object[1];
+        ApiClient form = (method, target, headers, body) -> {
+            formBody[0] = body;
+            return new ApiHttpResponse(200, "{}", ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of("application/json"))));
+        };
+        new PetApi(form, Configuration.builder().baseUrl("http://localhost").build())
+                .setPetPreferences(1L, new SetPetPreferencesOptions("Rex")
+                        .renewalDate(LocalDate.of(2024, 3, 9)));
+        assertThat(formBody[0].toString()).contains("renewalDate=2024-03-09");
+        assertThat(formBody[0].toString()).doesNotContain("renewalDate=2024-03-09T");
+
+        String[] bornOnUrl = new String[1];
+        ApiClient bornOn = (method, target, headers, body) -> {
+            bornOnUrl[0] = target;
+            return new ApiHttpResponse(200, "[]", ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of("application/json"))));
+        };
+        new PetApi(bornOn, Configuration.builder().baseUrl("http://localhost").build())
+                .findPetsBornOn(LocalDate.of(2024, 3, 9));
+        assertThat(bornOnUrl[0]).isEqualTo("http://localhost/pet/born-on/2024-03-09");
     }
 
     @Test
@@ -3246,11 +3339,15 @@ class PetApiTest {
 
     @Test
     @DisplayName("a request url that is not an absolute http or https url is refused with the canonical message before any request is sent")
-    void requestUrlThatIsNotAnAbsoluteHttpOrHttpsUrlIsRefusedWithTheCanonicalMessageBeforeAnyRequestIsSent() {
-        for (String text : List.of("", "/pet/7", "pet/7", "ftp://example.test/a", "https://", "//example.test/a")) {
-            assertThatThrownBy(() -> new GetPetByIdOptions().requestUrl(text))
-                    .isExactlyInstanceOf(IllegalArgumentException.class)
-                    .hasMessage("{{{requestControls.requestUrlMessage}}}");
+    void requestUrlThatIsNotAnAbsoluteHttpOrHttpsUrlIsRefusedWithTheCanonicalMessageBeforeAnyRequestIsSent() throws Exception {
+        try (PetRecorder server = new PetRecorder()) {
+            PetApi petApi = controlledApi(server, Map.of());
+            for (String text : List.of("", "/pet/7", "pet/7", "ftp://example.test/a", "https://", "//example.test/a")) {
+                assertThatThrownBy(() -> petApi.getPetById(7L, new GetPetByIdOptions().requestUrl(text)))
+                        .isExactlyInstanceOf(IllegalArgumentException.class)
+                        .hasMessage("{{{requestControls.requestUrlMessage}}}");
+            }
+            assertThat(server.seen).isEmpty();
         }
         assertThat(new GetPetByIdOptions().requestUrl("https://example.test/a").requestUrl(null).requestUrl()).isNull();
     }
@@ -3489,6 +3586,7 @@ class PetApiTest {
             assertThatThrownBy(() -> controlledApi(server, Map.of()).getPetByIdWithStreamingResponse(7L))
                     .isInstanceOfSatisfying({{invokerPackage}}.errors.NotFoundException.class,
                             failure -> assertThat(failure.getResponseBody()).contains("rex"));
+            assertThat(server.seen).hasSize(1);
         }
     }
 

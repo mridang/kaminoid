@@ -560,15 +560,18 @@ class ObjectSerializerTest {
             {{modelPackage}}.Result outcome = java.util.Objects.requireNonNull(edge.outcome);
             assertTrue(Boolean.TRUE.equals(outcome.ok));
 
-            {{modelPackage}}.EdgeCases failed = java.util.Objects.requireNonNull(
-                serializer.deserialize(
-                    serializer.serialize(serializer.deserialize(
-                        "{\"lastError\":{\"code\":7,\"message\":\"boom\"}}",
-                        {{modelPackage}}.EdgeCases.class)),
-                    {{modelPackage}}.EdgeCases.class));
+            String wire = "{\"lastError\":{\"code\":7,\"message\":\"boom\"},\"outcome\":{\"ok\":true}}";
+            {{modelPackage}}.EdgeCases decoded = java.util.Objects.requireNonNull(
+                serializer.deserialize(wire, {{modelPackage}}.EdgeCases.class));
             {{modelPackage}}.ModelError error = assertInstanceOf(
-                {{modelPackage}}.ModelError.class, failed.lastError);
+                {{modelPackage}}.ModelError.class, decoded.lastError);
             assertEquals(Integer.valueOf(7), error.code);
+            assertEquals("boom", error.message);
+            assertTrue(Boolean.TRUE.equals(java.util.Objects.requireNonNull(decoded.outcome).ok));
+
+            String reEncoded = serializer.serialize(decoded);
+            assertTrue(reEncoded.contains("\"lastError\":{\"code\":7,\"message\":\"boom\"}"), reEncoded);
+            assertTrue(reEncoded.contains("\"outcome\":{\"ok\":true}"), reEncoded);
         }
 
         @Test
@@ -686,6 +689,8 @@ class ObjectSerializerTest {
             assertNotNull(decoded);
             assertEquals(2, decoded.size());
             assertInstanceOf({{modelPackage}}.Pet.class, decoded.get("a"));
+            assertInstanceOf({{modelPackage}}.Pet.class, decoded.get("b"));
+            assertEquals("a", java.util.Objects.requireNonNull(decoded.get("a")).name);
             assertEquals("b", java.util.Objects.requireNonNull(decoded.get("b")).name);
         }
 
@@ -867,8 +872,9 @@ class ObjectSerializerTest {
         void everyWireShapeFailureIsASerializationError() {
             for (String body : List.of(
                     "{", "[1,2]", "\"plain\"", "true", "{\"id\":\"x\"}", "{\"name\":5}", "{\"name\":1.5}")) {
-                assertThrowsExactly(SerializationException.class, () ->
+                SerializationException error = assertThrowsExactly(SerializationException.class, () ->
                     serializer.deserialize(body, {{modelPackage}}.Category.class), body);
+                assertInstanceOf({{rootErrorClassName}}.class, error, body);
             }
 
             SerializationException listError = assertThrowsExactly(SerializationException.class, () ->
@@ -1525,11 +1531,12 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("deserializing a payload that omits optional fields leaves them unset")
         void deserializingAPayloadThatOmitsOptionalFieldsLeavesThemUnset() {
-            {{modelPackage}}.Pet pet = serializer.deserialize(
-                "{\"name\":\"x\",\"photoUrls\":[]}", {{modelPackage}}.Pet.class);
-            assertNotNull(pet);
-            assertNull(pet.id);
-            assertNull(pet.tags);
+            {{modelPackage}}.Account account = serializer.deserialize(
+                "{\"username\":\"u\"}", {{modelPackage}}.Account.class);
+            assertNotNull(account);
+            assertEquals("u", account.username);
+            assertNull(account.id);
+            assertNull(account.password);
         }
 
         @Test
@@ -2462,6 +2469,11 @@ class ObjectSerializerTest {
                                     {{modelPackage}}.StockItem>() {}.getType());
             assertNotNull(decoded);
             assertEquals({{modelPackage}}.Availability.SOLD, decoded.availability);
+            {{modelPackage}}.Defaults defaults =
+                    java.util.Objects.requireNonNull(
+                            serializer.deserialize("{\"retries\":9}", {{modelPackage}}.Defaults.class));
+            assertEquals(9, defaults.retries);
+            assertEquals({{modelPackage}}.Defaults.ModeEnum.MEDIUM, defaults.mode);
         }
 
         @Test
@@ -3059,6 +3071,7 @@ class ObjectSerializerTest {
             {{modelPackage}}.Sparse sparse = java.util.Objects.requireNonNull(
                 serializer.deserialize("{\"a\":null}", {{modelPackage}}.Sparse.class));
             assertTrue(sparse.getAdditionalProperties().containsKey("a"));
+            assertNull(sparse.getAdditionalProperties().get("a"));
         }
 
         @Test
@@ -3796,6 +3809,9 @@ class ObjectSerializerTest {
         assertEquals("a-b", hyphenated.getValue());
         assertEquals("a_b", underscored.getValue());
         assertEquals(2, {{modelPackage}}.Priority.NUMBER_2.getValue());
+        assertThrowsExactly(
+                IllegalArgumentException.class,
+                () -> {{modelPackage}}.Separator.fromValue("not-a-separator"));
     }
 
     @Test
@@ -4398,9 +4414,9 @@ class ObjectSerializerTest {
         @Test
         @DisplayName("an ipv4 field decodes a dotted decimal address and writes it back the same way")
         void anIpv4FieldDecodesADottedDecimalAddressAndWritesItBackTheSameWay() {
-            assertEquals(
-                    "{\"address4\":\"192.0.2.1\"}",
-                    serializer.serialize(decode("{\"address4\":\"192.0.2.1\"}")));
+            {{modelPackage}}.NativeValues decoded = decode("{\"address4\":\"192.0.2.1\"}");
+            assertEquals("192.0.2.1", decoded.address4);
+            assertEquals("{\"address4\":\"192.0.2.1\"}", serializer.serialize(decoded));
         }
 
         @Test
@@ -4801,6 +4817,10 @@ class ObjectSerializerTest {
         {{modelPackage}}.Defaults nullLabel = decode("{\"label\":null}", {{modelPackage}}.Defaults.class);
         assertNull(nullLabel.label);
         assertEquals(Integer.valueOf(3), nullLabel.retries);
+        {{modelPackage}}.StockItem sold = decode("{\"priority\":2,\"availability\":\"Sold\"}", {{modelPackage}}.StockItem.class);
+        assertEquals({{modelPackage}}.Availability.SOLD, sold.availability);
+        {{modelPackage}}.StockItem soldNull = decode("{\"priority\":2,\"availability\":null}", {{modelPackage}}.StockItem.class);
+        assertNull(soldNull.availability);
     }
 
 
@@ -4903,6 +4923,18 @@ class ObjectSerializerTest {
         String json = serializer.serialize(edge);
         assertFalse(json.contains("permissionsNote"), json);
         assertFalse(json.contains("\"slug\""), json);
+
+        {{modelPackage}}.Pet pet = {{modelPackage}}.Pet.builder()
+                .name("fido")
+                .photoUrls(java.util.Set.of("http://example.com/fido.png"))
+                .category({{modelPackage}}.Category.builder().name("Dogs").build())
+                .build();
+        String petJson = serializer.serialize(pet);
+        assertTrue(petJson.contains("\"photoUrls\":[\"http://example.com/fido.png\"]"), petJson);
+        assertTrue(petJson.contains("\"category\":{\"name\":\"Dogs\"}"), petJson);
+        assertFalse(petJson.contains("\"tags\""), petJson);
+        assertFalse(petJson.contains("\"location\""), petJson);
+        assertFalse(petJson.contains("\"id\""), petJson);
     }
 
     private <T> T decode(String json, Class<T> type) {
@@ -5310,6 +5342,16 @@ class ObjectSerializerTest {
                         new com.fasterxml.jackson.core.type.TypeReference<
                                 {{modelPackage}}.Order>() {}.getType());
         assertEquals({{modelPackage}}.Order.StatusEnum.PLACED, order.status);
+        {{modelPackage}}.Defaults defaults =
+                java.util.Objects.requireNonNull(
+                        serializer.deserialize("{}", {{modelPackage}}.Defaults.class));
+        assertEquals(3, defaults.retries);
+        assertEquals({{modelPackage}}.Defaults.ModeEnum.MEDIUM, defaults.mode);
+        assertEquals({{modelPackage}}.Swatch.GREEN, defaults.swatch);
+        assertEquals(0, new java.math.BigDecimal("1.5").compareTo(defaults.ratio));
+        assertEquals(Float.valueOf(0.25f), defaults.scale);
+        assertEquals(Double.valueOf(2.0), defaults.weight);
+        assertEquals(Long.valueOf(9000000000L), defaults.ceiling);
     }
 
     @Test
@@ -5755,6 +5797,7 @@ class ObjectSerializerTest {
     @Test
     @DisplayName("a property written as null keeps its declared place in the JSON")
     void propertyWrittenAsNullKeepsItsDeclaredPlaceInTheJson() {
+        var checked = new java.util.concurrent.atomic.AtomicInteger();
         forEachSample((model, sample) -> {
             List<String> declared = wireNames(model);
             boolean open = java.util.Arrays.stream(model.getMethods())
@@ -5779,17 +5822,18 @@ class ObjectSerializerTest {
                 }
                 String json = serializer.serialize(built);
                 List<String> keys = keysOf(json);
-                if (!keys.contains(name)) {
-                    continue;
-                }
+                assertTrue(keys.contains(name), model + " " + json);
+                assertTrue(json.replace(" ", "").contains("\"" + name + "\":null"), model + " " + json);
                 List<String> expected = new java.util.ArrayList<>(declared);
                 expected.retainAll(keys);
-                assertEquals(expected, keys.stream().filter(declared::contains).toList(), model + " " + json);
                 if (open) {
-                    assertEquals("extra", keys.get(keys.size() - 1), model + " " + json);
+                    expected.add("extra");
                 }
+                assertEquals(expected, keys, model + " " + json);
+                checked.incrementAndGet();
             }
         });
+        assertTrue(checked.get() > 0, "no model writes a null before its last property");
     }
 
     @Test
@@ -6170,6 +6214,7 @@ class ObjectSerializerTest {
     @DisplayName("a duration serialized and read back keeps its value")
     void durationSerializedAndReadBackKeepsItsValue() {
         Duration original = Duration.ofHours(1);
+        assertEquals("3600s", ObjectSerializer.stringify(original));
         assertEquals(original, serializer.deserialize(serializer.serialize(original), Duration.class));
     }
 

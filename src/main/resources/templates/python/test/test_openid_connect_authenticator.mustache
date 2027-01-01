@@ -352,7 +352,12 @@ class TestOpenIdConnectAuthenticator:
         api_client = _ScriptedApiClient(gated_send)
         auth.set_api_client(api_client)
 
-        threads = [threading.Thread(target=auth.build_authorization_url) for _ in range(5)]
+        urls: list[str] = []
+
+        def build() -> None:
+            urls.append(auth.build_authorization_url())
+
+        threads = [threading.Thread(target=build) for _ in range(5)]
         for thread in threads:
             thread.start()
         assert entered.wait(5)
@@ -362,6 +367,8 @@ class TestOpenIdConnectAuthenticator:
             thread.join(5)
 
         assert len(discoveries) == 1
+        assert len(urls) == 5
+        assert all(url.startswith('https://auth.example.com/authorize?') for url in urls)
 
     def test_omits_an_empty_state_from_the_authorization_url(self) -> None:
         auth = _create_authenticator()
@@ -1042,6 +1049,7 @@ class TestOidcPkceAndInvalidation:
         auth.invalidate_access_token()
 
         assert auth.get_auth_headers() == {'Authorization': 'Bearer t2'}
+        assert 'grant_type=refresh_token' in api_client.requests[-1].body
         assert 'refresh_token=r1' in api_client.requests[-1].body
 
 

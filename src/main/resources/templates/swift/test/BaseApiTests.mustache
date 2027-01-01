@@ -678,9 +678,11 @@ import Testing
         let server = try scriptedStatuses([503, 200])
         defer { server.stop() }
         let clock = ManualClock()
-        let response = try await observedApi(server, clock: clock) { $0.jitter(true) }.invokeAPI(call("GET"))
+        let log = RetryLog()
+        let response = try await observedApi(server, hook: log, clock: clock) { $0.jitter(true) }.invokeAPI(call("GET"))
         #expect(response.statusCode == 200)
         #expect(server.requests.count == 2)
+        #expect(log.retries.get().count == 1, "exactly one retry wait is made")
         #expect(clock.uptime() >= .milliseconds(375))
         #expect(clock.uptime() <= .milliseconds(500))
     }
@@ -748,11 +750,10 @@ import Testing
         let api = try observedApi(server, hook: log, clock: clock) {
             $0.maxRetries(2).timeout(400)
         }
-        do {
+        let error = await #expect(throws: ApiException.self) {
             _ = try await api.invokeAPIForStream(call("GET"))
-        } catch let error as ApiException {
-            #expect(error.statusCode == 503)
         }
+        #expect(error?.statusCode == 503)
         #expect(server.requests.count == 1)
         #expect(log.retries.get().isEmpty)
     }
@@ -924,6 +925,7 @@ import Testing
                 _ = try await api.invokeAPI(sending("PUT", ["note": text]))
             }
             #expect(encodings(server) == ["gzip", "gzip"])
+            #expect(server.requests.map { $0.header("Content-Type") } == ["application/json", "application/json"])
             let body = server.requests[0].body
             #expect(try gunzipped(body) == plain)
             #expect(server.requests[1].body == body, "every attempt sends the same bytes")
@@ -1047,7 +1049,8 @@ import Testing
         #expect(transport.sent.map { $0["X-Config"] } == [nil, "c"])
         #expect(transport.sent.map { $0["X-Kept"] } == ["k", "k"])
         #expect(transport.sent.allSatisfy { $0["Content-Encoding"] == nil })
-        #expect(response.body.contains("\"name\":\"rex\""))
+        #expect(response.body == "{\"name\":\"rex\",\"photoUrls\":[]}")
+        #expect(try JSONDecoder().decode(Pet.self, from: Data(response.body.utf8)).name == "rex")
 
         /* An undocumented call leaves them out too. */
         let server = try scriptedStatuses([200])
@@ -1093,6 +1096,7 @@ import Testing
         ("a.zip", "application/zip"), ("a.txt", "text/plain"), ("a.csv", "text/csv"),
         ("a.html", "text/html"), ("a.mp4", "video/mp4"), ("a.mp3", "audio/mpeg"),
         ("a.xyz123", "application/octet-stream"), ("nodot", "application/octet-stream"),
+        ("avatar.png", "image/png"), ("picture.png", "image/png"),
         ("table.csv", "text/csv"),
         ("clip.MP4", "video/mp4"),
         ("page.html", "text/html"),
@@ -1126,7 +1130,7 @@ import Testing
     }
 
     @Test("an auth cookie with a forbidden character raises an argument error and not an api error")
-    func testAnAuthCookieWithAForbiddenCharacterRaisesAnArgumentErrorAndNotAnAPIError() {
+    func testAnAuthCookieWithAForbiddenCharacterRaisesAnArgumentErrorAndNotAnAPIError() async {
         for bad in ["a b", "a\"b", "a,b", "a;b", "a\\b", "a\tb", "a\r\nb", "café"] {
             let error = #expect(throws: ConfigurationException.self) {
                 _ = try BaseApi.cookieHeaderValue(["session": bad])
@@ -1151,6 +1155,22 @@ import Testing
             }
             #expect(message == expected)
         }
+        let mockClient = MockApiClient()
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let auth = MockAuth(cookies: ["session": "a;b"])
+        let api = PetApi(apiClient: mockClient, config: config, authenticator: auth)
+        let pet = Pet(name: "TestPet", photoUrls: [])
+        let error = await #expect(throws: ConfigurationException.self) {
+            _ = try await api.addPet(pet: pet)
+        }
+        guard case .invalidArgument(let message)? = error else {
+            Issue.record("expected ConfigurationException.invalidArgument, got \(String(describing: error))")
+            return
+        }
+        #expect(message.contains("RFC 6265"), "message must name the RFC, got: \(message)")
+        #expect(message.contains("session"), "message must name the cookie, got: \(message)")
+        #expect(mockClient.lastURL.isEmpty, "transport must NOT be called")
+        #expect(mockClient.calls == 0, "no request may be sent")
     }
 
 
@@ -1208,6 +1228,7 @@ import Testing
         } catch let error as NotFoundException {
             let _: ClientException = error
             let _: ApiException = error
+            let _: {{rootErrorClassName}} = error
             #expect(error.statusCode == 404)
         }
     }
@@ -1482,10 +1503,14 @@ import Testing
     }
 
     @Test("merging header layers replaces every spelling of a header name that differs only by case")
-    func testMergingHeaderLayersReplacesEverySpellingOfAHeaderNameThatDiffersOnlyByCase() {
-        let merged = BaseApi.mergeHeaders(
-            ["Accept": "a", "ACCEPT": "b", "X-Other": "o"], overriding: ["accept": "c"])
-        #expect(merged == ["accept": "c", "X-Other": "o"])
+    func testMergingHeaderLayersReplacesEverySpellingOfAHeaderNameThatDiffersOnlyByCase() async throws {
+        let mockClient = MockApiClient()
+        let builder = ConfigurationBuilder().baseURL("http://localhost")
+        _ = builder.defaultHeader(name: "X-Trace", value: "default")
+        let api = BaseApi(apiClient: mockClient, config: builder.build())
+        _ = try await api.invokeAPI(call("GET", headers: ["x-trace": "call"]))
+        let sent = mockClient.lastHeaders.filter { $0.key.caseInsensitiveCompare("x-trace") == .orderedSame }
+        #expect(Array(sent.values) == ["call"])
     }
 
     /* The names of one set are taken in ascending order, so the spelling that sorts last wins in every layer. */
@@ -2421,7 +2446,11 @@ import Testing
         }
         let api = try observedApi(server, authenticator: authenticator)
         #expect(try await api.invokeAPI(item()).statusCode == 200)
+        #expect(server.requests.count == 2)
+        let first = try #require(server.requests.first)
         let replay = try #require(server.requests.last)
+        #expect(first.header("X-Api-Key") == "old")
+        #expect(first.header("Authorization") == nil)
         #expect(replay.header("Authorization") == "Bearer new")
         #expect(replay.header("X-Api-Key") == nil)
     }
@@ -2697,7 +2726,7 @@ import Testing
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
         let api = PetApi(apiClient: client, config: config, authenticator: auth)
 
-        _ = try? await api.addPetPhotos(
+        _ = try await api.addPetPhotos(
             petId: 1,
             options: AddPetPhotosOptions(
                 files: [BodySource.of(Data("photo".utf8))], metadata: PhotoMetadata(caption: "test")))
@@ -2746,7 +2775,10 @@ import Testing
     @Test("start is called once per call with the operation id method and url without its query")
     func testStartIsCalledOncePerCallWithTheOperationIdMethodAndURLWithoutItsQuery() async throws {
         let hook = RecordingHook()
-        let api = hookedApi(hook, transport: ScriptedTransport([.status(200)]), baseURL: "https://example.com/v2")
+        let clock = ManualClock()
+        let api = hookedApi(
+            hook, transport: ScriptedTransport([.status(200)], clock: clock),
+            baseURL: "https://example.com/v2")
 
         _ = try await api.getPetById(petId: 7)
 
@@ -2756,6 +2788,8 @@ import Testing
         #expect(info.method == "GET")
         #expect(info.urlTemplate == "/pet/{petId}")
         #expect(info.url == "https://example.com/v2/pet/7")
+        #expect(info.serverAddress == "example.com")
+        #expect((info.clock as? ManualClock) === clock)
     }
 
     @Test("the server address is the host without the port and without the brackets of an ipv6 literal", arguments: [
@@ -2833,6 +2867,7 @@ import Testing
         #expect(transport.sent.count == 4)
         #expect(hook.infos.count == 1)
         #expect(hook.outcomes.count == 1)
+        #expect(hook.outcomes.first?.statusCode == 200, "the outcome carries the status of the answer")
     }
 
     @Test("a hook set on the configuration still fires when the caller supplied the transport")
@@ -2999,13 +3034,15 @@ import Testing
             contentType: "application/x-www-form-urlencoded", returnType: "String",
             auth: BaseApi.noAuthSentinel, operationId: "createItem", urlTemplate: "/items")
 
-        await #expect(throws: SerializationException.self) {
+        let thrown = await #expect(throws: SerializationException.self) {
             _ = try await api.invokeAPI(params)
         }
 
         #expect(hook.infos.count == 1)
         #expect(hook.outcomes.count == 1)
+        #expect(hook.outcomes.first?.statusCode == 0)
         #expect(hook.outcomes.first?.error is SerializationException)
+        #expect(String(describing: hook.outcomes.first?.error) == String(describing: thrown))
         #expect(transport.sent.isEmpty)
     }
 
@@ -3097,7 +3134,8 @@ import Testing
         let api = PetApi(apiClient: mockClient, config: config)
 
         let pet = Pet(name: "test", photoUrls: [])
-        _ = try? await api.addPet(pet: pet)
+        _ = try await api.addPet(pet: pet)
+        #expect(mockClient.calls == 1)
         #expect(mockClient.lastHeaders["Accept"] != nil, "Expected Accept header from selector")
         #expect(mockClient.lastHeaders["Content-Type"] != nil, "Expected Content-Type header from selector")
     }
@@ -3561,9 +3599,11 @@ import Testing
         let config = ConfigurationBuilder().baseURL("https://example.com").build()
         let api = StoreApi(apiClient: mockClient, config: config)
         try await api.submitAllowance(allowance: Allowance(label: "a", count: 0))
+        #expect(!config.validateConstraints)
         #expect(mockClient.calls == 1)
         let body = String(data: mockClient.lastBody ?? Data(), encoding: .utf8) ?? ""
         #expect(body.contains("\"label\":\"a\""), "body: \(body)")
+        #expect(body.contains("\"count\":0"), "body: \(body)")
     }
 
     @Test(arguments: [
@@ -3670,6 +3710,9 @@ import Testing
         ]
         for check in checks {
             #expect(!check.holds(.number(Double.nan)), "NaN must break \(check.kind)")
+            #expect(throws: ConfigurationException.invalidRequestBody("Invalid request body: ratio \(check.rule)")) {
+                try ConstraintValidator.check(Double.nan, path: "ratio", checks: [check])
+            }
         }
     }
 
@@ -3950,11 +3993,18 @@ import Testing
 
     // A field of an exploded object and a parameter of the same name are two pairs, each where it is declared.
     @Test("an exploded object field named like another query parameter is sent with both pairs in declaration order")
-    func testAnExplodedObjectFieldNamedLikeAnotherQueryParameterIsSentWithBothPairsInDeclarationOrder() throws {
+    func testAnExplodedObjectFieldNamedLikeAnotherQueryParameterIsSentWithBothPairsInDeclarationOrder() async throws {
+        let mockClient = MockApiClient()
+        let api = BaseApi(apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
         let criteria = ValueSerializer.ObjectParameter(
             fields: [(name: "breed", value: "pug"), (name: "limit", value: "1")], failure: nil)
-        let query = try BaseApi.buildQueryString(["criteria": criteria, "limit": 2])
-        #expect(query == "breed=pug&limit=1&limit=2", "got: \(query)")
+        let params = BaseApi.InvokeAPIParams(
+            method: "GET", path: "/test/echo", queryParams: ["criteria": criteria, "limit": 2], headerParams: [:], body: nil,
+            accepts: ["application/json"], contentType: "application/json",
+            returnType: "String", auth: nil)
+        _ = try await api.invokeAPI(params)
+        #expect(mockClient.lastURL == "http://localhost/test/echo?breed=pug&limit=1&limit=2",
+            "got: \(mockClient.lastURL)")
     }
 
     // Non-ASCII characters are percent-encoded even when the parameter allows
@@ -3987,14 +4037,23 @@ import Testing
     /* Query pairs, form fields and multipart parts are written in the order
        the spec declares them, not in a per-process random hash order. */
     @Test("an operation sends its query parameters in the order the specification declares them")
-    func testAnOperationSendsItsQueryParametersInTheOrderTheSpecificationDeclaresThem() throws {
+    func testAnOperationSendsItsQueryParametersInTheOrderTheSpecificationDeclaresThem() async throws {
+        let mockClient = MockApiClient()
+        let api = BaseApi(apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
         var params: OrderedParams<Any?> = [:]
         let names = ["zulu", "alpha", "mike", "bravo", "yankee", "charlie", "x", "delta", "kilo"]
         for (index, name) in names.enumerated() {
             params[name] = "\(index)"
         }
         let expected = names.enumerated().map { "\($1)=\($0)" }.joined(separator: "&")
-        #expect(try BaseApi.buildQueryString(params) == expected)
+        let invoke = BaseApi.InvokeAPIParams(
+            method: "GET", path: "/test/echo", queryParams: params,
+            headerParams: [:], body: nil,
+            accepts: ["application/json"], contentType: "application/json",
+            returnType: "String", auth: nil)
+        _ = try await api.invokeAPI(invoke)
+        #expect(mockClient.calls == 1)
+        #expect(mockClient.lastURL == "http://localhost/test/echo?" + expected)
     }
 
     /* A form-encoded body writes each date-time, number, integer and boolean in its canonical wire text. */
@@ -4944,8 +5003,9 @@ import Testing
         do {
             _ = try await api.getPetByIdWithHTTPInfo(petId: 1)
             Issue.record("expected a deserialize error to propagate for a malformed 2xx body")
-        } catch is SerializationException {
-            // Expected: the deserialize failure surfaces loudly.
+        } catch let error as SerializationException {
+            // Expected: the deserialize failure surfaces loudly, with a message that describes it.
+            #expect(!error.message.isEmpty)
         } catch {
             // Any thrown error is acceptable as long as the malformed body did
             // not silently succeed; SerializationException is the specific contract.
@@ -6067,7 +6127,9 @@ import Testing
         let api = try observedApi(server, authenticator: authenticator)
         let call = item()
         let innerStatus = LockedValue("")
+        let runs = LockedValue(0)
         authenticator.setChallengeCallback { _, _, _ in
+            runs.update { $0 += 1 }
             do {
                 _ = try await api.invokeAPI(call)
             } catch let refused as UnauthorizedException {
@@ -6078,6 +6140,8 @@ import Testing
 
         #expect(try await api.invokeAPI(call).statusCode == 200)
         #expect(innerStatus.get() == "401")
+        #expect(runs.get() == 1, "the callback runs once and the inner call does not replay it")
+        #expect(server.requests.count == 2, "the inner call is sent once and gets the error, never a replay")
     }
 }
 
@@ -6131,11 +6195,13 @@ extension TraceContextUtilTests {
     @Test("the adapter writes trace headers through the globally installed propagator")
     func testTheTraceHeadersAreWrittenByThePropagatorTheApplicationConfigured() async throws {
         TraceContextUtil.propagator = { headers in
-            headers["x-configured-trace"] = "from-propagator"
+            if let span = CallerScope.span {
+                headers["x-configured-trace"] = span
+            }
         }
         defer { TraceContextUtil.propagator = nil }
         let headers = try await call(under: Self.traceSpanA)
-        #expect(headers["x-configured-trace"] == "from-propagator")
+        #expect(headers["x-configured-trace"] == Self.traceSpanA)
         #expect(headers["traceparent"] == nil)
     }
 

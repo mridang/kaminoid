@@ -185,6 +185,9 @@ func TestOtelHook_A4xxOr5xxStatusBecomesTheErrorTypeAndMarksTheSpanFailed(t *tes
 		if got := attributeMap(span.Attributes())["error.type"]; got != fmt.Sprint(status) {
 			t.Errorf("expected error.type %d, got %q", status, got)
 		}
+		if got := attributeMap(span.Attributes())["http.response.status_code"]; got != fmt.Sprint(status) {
+			t.Errorf("expected http.response.status_code %d, got %q", status, got)
+		}
 		if span.Status().Code != codes.Error {
 			t.Errorf("expected an error status for %d, got %v", status, span.Status().Code)
 		}
@@ -252,12 +255,16 @@ func TestOtelHook_TheSpanIsAChildOfTheCallersActiveSpanAndTheTraceparentNamesItA
 	if client == nil || client.Parent().SpanID() != parent.SpanContext().SpanID() {
 		t.Fatalf("expected the client span to be a child of the caller's span")
 	}
+	if client.SpanContext().TraceID() != parent.SpanContext().TraceID() {
+		t.Errorf("expected the client span to share the caller's trace id %s, got %s", parent.SpanContext().TraceID(), client.SpanContext().TraceID())
+	}
 	count := 0
 	for name, value := range h.stub.sent[0] {
 		if strings.EqualFold(name, "traceparent") {
 			count++
-			if !strings.Contains(value, client.SpanContext().SpanID().String()) {
-				t.Errorf("expected the traceparent to name the client span, got %q", value)
+			want := "00-" + client.SpanContext().TraceID().String() + "-" + client.SpanContext().SpanID().String() + "-"
+			if !strings.HasPrefix(value, want) {
+				t.Errorf("expected the traceparent to name the client span with prefix %q, got %q", want, value)
 			}
 		}
 	}
@@ -600,6 +607,18 @@ func TestOtelHook_NoAttributeCarriesAQueryStringAHeaderValueOrACredential(t *tes
 				}
 			}
 		}
+	}
+	keys := map[string]bool{}
+	for _, text := range all {
+		keys[strings.SplitN(text, "=", 2)[0]] = true
+	}
+	for _, want := range []string{"http.request.method", "url.template", "server.address", "http.response.status_code"} {
+		if !keys[want] {
+			t.Errorf("expected attribute %q to be recorded, got %v", want, keys)
+		}
+	}
+	if len(keys) != 4 {
+		t.Errorf("expected exactly four attribute keys, got %d: %v", len(keys), keys)
 	}
 	for _, text := range all {
 		for _, forbidden := range []string{"?", "sold", "header-value-1", "secret-credential"} {

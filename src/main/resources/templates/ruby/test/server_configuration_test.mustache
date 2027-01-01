@@ -187,7 +187,10 @@ describe {{moduleName}}::ServerConfiguration do
     _(server.url_template).must_equal 'https://{tenant}.example.com/api'
     _(server.description).must_equal "Bob's \"sandbox\" & co: $5 \#{x} a*/b"
     _(server.variables['tenant'].default_value).must_equal "o'neil"
+    _(server.variables['tenant'].description).must_equal "Tenant's \"id\""
     _(server.variables['tenant'].enum_values).must_equal ["o'neil", 'a&b']
+    _(server.url({ 'tenant' => "o'neil" })).must_equal "https://o'neil.example.com/api"
+    _(server.url({ 'tenant' => 'a&b' })).must_equal 'https://a&b.example.com/api'
   end
 end
 

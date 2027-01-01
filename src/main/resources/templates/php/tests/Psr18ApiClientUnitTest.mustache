@@ -79,6 +79,9 @@ test('injected http client receives the request with sdk defaults applied', func
     expect($response->statusCode)->toBe(200);
     expect($response->body)->toContain('GET');
     expect($stub->requests[0]->getMethod())->toBe('GET');
+    expect($stub->requests)->toHaveCount(1);
+    expect($stub->requests[0]->hasHeader('User-Agent'))->toBeTrue();
+    expect($stub->requests[0]->getHeaderLine('User-Agent'))->not->toBe('');
 
     $transport = (new TransportOptionsBuilder())->defaultHeader('X-Custom', 'custom-value')->build();
     newPsr18Client($stub, $transport)->sendRequest('GET', 'http://example.com/test', [], null);
@@ -127,11 +130,12 @@ test('sends an empty User-Agent header when the option is the empty string', fun
 
 test('default headers the caller supplies replace the SDK user agent and request id on the wire', function (): void {
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    $transport = (new TransportOptionsBuilder())->injectRequestId(true)->build();
+    $transport = (new TransportOptionsBuilder())->userAgent('SdkDefault/9.9')->injectRequestId(true)->build();
     $client = newPsr18Client($stub, $transport);
 
-    $client->sendRequest('GET', 'http://example.com/test', ['X-Request-ID' => 'caller-id'], null);
+    $client->sendRequest('GET', 'http://example.com/test', ['User-Agent' => 'caller-agent', 'X-Request-ID' => 'caller-id'], null);
 
+    expect($stub->requests[0]->getHeaderLine('User-Agent'))->toBe('caller-agent');
     expect($stub->requests[0]->getHeaderLine('X-Request-ID'))->toBe('caller-id');
 });
 
@@ -265,9 +269,8 @@ test('a request after close fails with the closed client error and is never sent
     $client->close();
 
     expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/after-close', [], null))
-        ->toThrow(function (\Exception $e): void {
-            expect($e::class)->toBe(\LogicException::class);
-        });
+        ->toThrow(\LogicException::class, 'ApiClient has been closed and can no longer send requests');
+    expect($stub->requests)->toBe([]);
 });
 
 test('a timeout set on the callers own http client raises the network timeout error', function (): void {
@@ -289,6 +292,8 @@ test('a timeout set on the callers own http client raises the network timeout er
             expect($e::class)->toBe(\{{invokerPackage}}\Errors\NetworkTimeoutException::class);
             expect($e)->toBeInstanceOf(\{{invokerPackage}}\Errors\NetworkException::class);
             expect($e->getCode())->toBe(0);
+            /* The PSR-18 exception is the cause; the transport timeout is kept one level below it. */
+            expect($e->getPrevious()?->getPrevious())->toBeInstanceOf(\Symfony\Component\HttpClient\Exception\TimeoutException::class);
         });
 });
 
@@ -313,10 +318,17 @@ test('close never closes a caller supplied http client', function (): void {
     rewind($stream);
 
     $stub = new StubPsr18Client(psr18Response(200, '{}'));
-    newPsr18Client($stub)->sendRequest('POST', 'http://example.com/upload', [], ['file' => $stream]);
+    $client = newPsr18Client($stub);
+    $client->sendRequest('POST', 'http://example.com/upload', [], ['file' => $stream]);
+    $client->close();
+    $client->close();
 
     expect((string) $stub->requests[0]->getBody())->toContain('raw bytes');
     expect(is_resource($stream))->toBeTrue();
+    expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/after-close', [], null))
+        ->toThrow(\{{invokerPackage}}\Errors\ApiException::class);
+    $still = (new Psr17Factory())->createRequest('GET', 'http://example.com/still-open');
+    expect($stub->sendRequest($still)->getStatusCode())->toBe(200);
     if (is_resource($stream)) {
         fclose($stream);
     }
@@ -430,6 +442,20 @@ test('a redirect chain past the configured limit raises a too many redirects err
 
     expect($response->statusCode)->toBe(200);
     expect($response->body)->toBe('arrived');
+    expect($stub->requests)->toHaveCount(3);
+
+    $loop = new StubPsr18Client(
+        psr18Response(302, '', ['Location' => 'https://api.example.com/hop-1']),
+        psr18Response(302, '', ['Location' => 'https://api.example.com/hop-2'])
+    );
+    $limited = newPsr18Client($loop, TransportOptions::builder()->followRedirects(true)->maxRedirects(1)->build());
+
+    expect(fn (): mixed => $limited->sendRequest('GET', 'https://api.example.com/start', [], null))
+        ->toThrow(function (\Exception $e): void {
+            expect($e::class)->toBe(ApiException::class);
+            expect($e->getCode())->toBe(302);
+            expect($e->getMessage())->toBe('Too many redirects (exceeded 1)');
+        });
 });
 
 test('a redirect refusal in one request does not change the outcome of concurrent requests', function (): void {

@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"compress/zlib"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -89,6 +90,15 @@ func TestDefaultApiClient_ResponseHeaderNamesAreLowerCasedWhateverCaseTheServerS
 	}
 	if got := resp.Headers.Get("x-mixed-case"); got != "mixed" {
 		t.Errorf("expected the mixed case header under its lower-cased name, got %q", got)
+	}
+	names := resp.Headers.Names()
+	if !strings.Contains(strings.Join(names, ","), "x-mixed-case") {
+		t.Errorf("expected the header name x-mixed-case, got %v", names)
+	}
+	for _, name := range names {
+		if name != strings.ToLower(name) {
+			t.Errorf("expected every response header name in lower case, got %q", name)
+		}
 	}
 	custom := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Custom-Thing", "v")
@@ -497,6 +507,9 @@ func TestDefaultApiClient_ACallerHeaderInAnyCaseSuppressesTheInjectedUserAgentAn
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	if resp.StatusCode != 200 {
+		t.Errorf("expected status 200, got %d", resp.StatusCode)
+	}
 	if strings.Contains(resp.Body, sdkAgent) {
 		t.Errorf("SDK default User-Agent must not be sent, got %s", resp.Body)
 	}
@@ -525,6 +538,9 @@ func TestDefaultApiClient_InjectsRequestIdHeader(t *testing.T) {
 	resp, err := client.SendRequest("GET", chasmHTTPURL+"/test/echo", map[string]string{}, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Errorf("expected status 200, got %d", resp.StatusCode)
 	}
 	var parsed map[string]any
 	if err := json.Unmarshal([]byte(resp.Body), &parsed); err != nil {
@@ -596,6 +612,13 @@ func TestDefaultApiClient_AConnectDeadlineRaisesANetworkTimeoutError(t *testing.
 	var timeout *pkgerrors.NetworkTimeoutException
 	if !errors.As(err, &timeout) {
 		t.Fatalf("expected *NetworkTimeoutException, got %T: %v", err, err)
+	}
+	var network *pkgerrors.NetworkException
+	if !errors.As(err, &network) {
+		t.Fatalf("expected the timeout to also be a *NetworkException, got %T: %v", err, err)
+	}
+	if code := timeout.StatusCode(); code != 0 {
+		t.Errorf("expected status code 0 for a failure before any response, got %d", code)
 	}
 }
 
@@ -679,6 +702,9 @@ func TestDefaultApiClient_CallerHeadersOverrideTransportDefaults(t *testing.T) {
 	resp, err := client.SendRequest("GET", chasmHTTPURL+"/test/echo", callerHeaders, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Errorf("expected status 200, got %d", resp.StatusCode)
 	}
 	var parsed map[string]any
 	_ = json.Unmarshal([]byte(resp.Body), &parsed)
@@ -1073,7 +1099,9 @@ func TestDefaultApiClient_ARequestWithoutABodyCarriesNoContentLengthUnlessItsMet
 func TestDefaultApiClient_A308FromHttpsToHttpWithABodyRaisesAnErrorWithoutResendingIt(t *testing.T) {
 	t.Parallel()
 
+	var plainHits atomic.Int32
 	plainTarget := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		plainHits.Add(1)
 		w.WriteHeader(200)
 	}))
 	defer plainTarget.Close()
@@ -1130,6 +1158,9 @@ func TestDefaultApiClient_A308FromHttpsToHttpWithABodyRaisesAnErrorWithoutResend
 			if errors.As(err, &netErr) {
 				t.Errorf("a refused redirect must not be a *NetworkException, got %v", err)
 			}
+			if got := plainHits.Load(); got != 0 {
+				t.Errorf("expected nothing sent to the plaintext target for %d, got %d requests", status, got)
+			}
 		})
 	}
 }
@@ -1176,7 +1207,12 @@ func TestDefaultApiClient_A302FromHttpsToHttpWithABodyIsRefusedRatherThanReplaye
 // request without a body. 301 and 302 with a body are refused instead.
 func TestDefaultApiClient_A303FromHttpsToHttpIsFollowed301Or302WithBodyRefused(t *testing.T) {
 	t.Parallel()
+	var plainHits atomic.Int32
+	seen := make(chan string, 4)
 	plainTarget := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		plainHits.Add(1)
+		body, _ := io.ReadAll(r.Body)
+		seen <- r.Method + "|" + string(body)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer plainTarget.Close()
@@ -1204,6 +1240,12 @@ func TestDefaultApiClient_A303FromHttpsToHttpIsFollowed301Or302WithBodyRefused(t
 	}
 	if resp.StatusCode != 200 {
 		t.Errorf("expected status 200 from the plaintext target, got %d", resp.StatusCode)
+	}
+	if got := plainHits.Load(); got != 1 {
+		t.Errorf("expected exactly one request to the plaintext target, got %d", got)
+	}
+	if got := <-seen; got != "GET|" {
+		t.Errorf("expected the follow-up sent as GET with no body, got %q", got)
 	}
 }
 
@@ -1601,8 +1643,12 @@ func TestDefaultApiClient_InjectedHttpClientReceivesTheRequestWithSdkDefaultsApp
 		t.Fatal(err)
 	}
 	client := NewDefaultApiClient(transport)
-	if _, err := client.SendRequest("GET", server.URL+"/x", map[string]string{}, nil); err != nil {
+	resp, err := client.SendRequest("GET", server.URL+"/x", map[string]string{}, nil)
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Errorf("expected status 200, got %d", resp.StatusCode)
 	}
 	recorder.mu.Lock()
 	defer recorder.mu.Unlock()
@@ -1643,16 +1689,13 @@ func TestDefaultApiClient_CloseOnAClientWithASuppliedTransportLeavesThatTranspor
 	if err := client.Close(); err != nil {
 		t.Fatalf("unexpected error from Close: %v", err)
 	}
-	if _, err := client.SendRequest("GET", "http://example.invalid/pets", map[string]string{}, nil); !errors.Is(err, ErrClientClosed) {
-		t.Errorf("expected ErrClientClosed, got %v", err)
-	}
-	if len(doer.requests) != 0 {
-		t.Errorf("expected no request to reach the supplied doer after Close, got %d", len(doer.requests))
-	}
 	/* The supplied doer is still usable by its owner: Close never touches it. */
 	other := NewDefaultApiClient(transport)
 	if _, err := other.SendRequest("GET", "http://example.invalid/pets", map[string]string{}, nil); err != nil {
 		t.Errorf("expected the supplied doer to stay open, got %v", err)
+	}
+	if len(doer.requests) != 1 {
+		t.Errorf("expected the supplied doer to carry one request, got %d", len(doer.requests))
 	}
 }
 
@@ -1723,8 +1766,12 @@ func TestDefaultApiClient_InjectsXRequestIDHeaderWithUUIDFormat(t *testing.T) {
 	if buildErr != nil {
 		t.Fatal(buildErr)
 	}
-	if _, err := NewDefaultApiClient(transport).SendRequest("GET", server.URL+"/test", map[string]string{}, nil); err != nil {
+	resp, err := NewDefaultApiClient(transport).SendRequest("GET", server.URL+"/test", map[string]string{}, nil)
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Errorf("expected status 200, got %d", resp.StatusCode)
 	}
 	id := <-seen
 	uuidPattern := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -1887,6 +1934,12 @@ func TestDefaultApiClient_APerCallTimeoutReplacesTheTransportTimeout(t *testing.
 	if resp.StatusCode != 200 {
 		t.Errorf("expected status 200, got %d", resp.StatusCode)
 	}
+	shortBudget := 50 * time.Millisecond
+	_, err = client.SendRequestWithOptions("GET", server.URL+"/slow", map[string]string{}, nil, &RequestOptions{Timeout: &shortBudget})
+	var timeoutErr *pkgerrors.NetworkTimeoutException
+	if !errors.As(err, &timeoutErr) {
+		t.Errorf("expected *NetworkTimeoutException under a 50 ms per-call budget, got %T: %v", err, err)
+	}
 }
 
 
@@ -1999,6 +2052,9 @@ func TestDefaultApiClient_ClosingTheClientClosesTheKeptAliveConnectionItHolds(t 
 	}
 	if resp.StatusCode != 200 {
 		t.Fatalf("expected status 200, got %d", resp.StatusCode)
+	}
+	if closedConnections.Load() != 0 {
+		t.Fatal("expected the connection to be kept alive before Close")
 	}
 	if err := client.Close(); err != nil {
 		t.Fatalf("unexpected error from Close: %v", err)
@@ -2163,6 +2219,13 @@ func TestDefaultApiClient_RefusesToReplayPOSTBodyWhenRedirectedFromHTTPSToHTTP(t
 	_, err = client.SendRequest("POST", origin.URL+"/start", map[string]string{"Content-Type": "application/x-www-form-urlencoded"}, []byte("client_secret=hunter2"))
 	if err == nil {
 		t.Fatal("expected the 308 HTTPS→HTTP body replay to be refused, got nil")
+	}
+	var apiErr *pkgerrors.ApiException
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *ApiException for the refused replay, got %T: %v", err, err)
+	}
+	if apiErr.StatusCode() != http.StatusPermanentRedirect {
+		t.Errorf("expected StatusCode 308, got %d", apiErr.StatusCode())
 	}
 	if plainHits.Load() != 0 {
 		t.Errorf("expected no request to reach the plaintext target, got %d", plainHits.Load())
@@ -2559,7 +2622,7 @@ func TestDefaultApiClient_A307Or308RedirectKeepsTheMethodBodyAndContentType(t *t
 			return
 		}
 		body, _ := io.ReadAll(r.Body)
-		seen <- string(body) + "|" + r.Header.Get("Content-Type")
+		seen <- r.Method + "|" + string(body) + "|" + r.Header.Get("Content-Type")
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
@@ -2573,8 +2636,8 @@ func TestDefaultApiClient_A307Or308RedirectKeepsTheMethodBodyAndContentType(t *t
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got := <-seen; got != "payload|text/plain" {
-		t.Errorf("expected the body and Content-Type to reach the new location, got %q", got)
+	if got := <-seen; got != "POST|payload|text/plain" {
+		t.Errorf("expected the method, body and Content-Type to reach the new location, got %q", got)
 	}
 }
 
@@ -2721,29 +2784,50 @@ func TestDefaultApiClient_ARelativeLocationIsResolvedAgainstTheURLOfTheRequestTh
 
 func TestDefaultApiClient_OnACrossOriginRedirectTheSDKKeepsItsOwnProxyCredentialAndDropsAuthorizationHeaders(t *testing.T) {
 	t.Parallel()
-	seen := make(chan string, 1)
-	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen <- r.Header.Get("Authorization")
+	type proxied struct {
+		host, proxyAuth, authorization string
+	}
+	seen := make(chan proxied, 4)
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- proxied{host: r.URL.Host, proxyAuth: r.Header.Get("Proxy-Authorization"), authorization: r.Header.Get("Authorization")}
+		if r.URL.Host == "origin.example" {
+			w.Header().Set("Location", "http://target.example/landed")
+			w.WriteHeader(http.StatusFound)
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 	}))
-	defer target.Close()
-	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Location", target.URL+"/landed")
-		w.WriteHeader(http.StatusFound)
-	}))
-	defer origin.Close()
+	defer proxy.Close()
 
-	transport, err := NewTransportOptionsBuilder().FollowRedirects(true).Build()
+	transport, err := NewTransportOptionsBuilder().
+		Proxy("http://proxy-user:proxy-pass@" + strings.TrimPrefix(proxy.URL, "http://")).
+		FollowRedirects(true).
+		Build()
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = NewDefaultApiClient(transport).SendRequest("GET", origin.URL+"/start",
+	response, err := NewDefaultApiClient(transport).SendRequest("GET", "http://origin.example/start",
 		map[string]string{"Authorization": "Bearer caller-token"}, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got := <-seen; got != "" {
-		t.Errorf("expected the caller's authorization dropped on a cross-origin redirect, got %q", got)
+	if response.StatusCode != http.StatusOK {
+		t.Errorf("expected status 200 from the redirect target, got %d", response.StatusCode)
+	}
+
+	want := "Basic " + base64.StdEncoding.EncodeToString([]byte("proxy-user:proxy-pass"))
+	first, second := <-seen, <-seen
+	if first.host != "origin.example" || second.host != "target.example" {
+		t.Errorf("expected the origin then the target, got %q then %q", first.host, second.host)
+	}
+	if first.authorization != "Bearer caller-token" {
+		t.Errorf("expected the caller's authorization on the first request, got %q", first.authorization)
+	}
+	if first.proxyAuth != want || second.proxyAuth != want {
+		t.Errorf("expected the proxy credential %q on both requests, got %q and %q", want, first.proxyAuth, second.proxyAuth)
+	}
+	if second.authorization != "" {
+		t.Errorf("expected the caller's authorization dropped on a cross-origin redirect, got %q", second.authorization)
 	}
 }
 
@@ -2775,9 +2859,25 @@ func TestDefaultApiClient_ACallerTransportWithNoCloseOperationIsValidAndClosingR
 
 func TestDefaultApiClient_LeavingTheScopedDisposalConstructClosesTheClientAndItsTransport(t *testing.T) {
 	t.Parallel()
-	var closer io.Closer = NewDefaultApiClient(nil)
-	if err := closer.Close(); err != nil {
-		t.Errorf("expected the io.Closer hook to close the client, got %v", err)
+	doer := &recordingDoer{}
+	transport, err := NewTransportOptionsBuilder().HttpClient(doer).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := NewDefaultApiClient(transport)
+	if err := client.Close(); err != nil {
+		t.Fatalf("unexpected error from Close: %v", err)
+	}
+
+	_, err = client.SendRequest("GET", "http://example.invalid/items", map[string]string{}, nil)
+	if !errors.Is(err, ErrClientClosed) {
+		t.Errorf("expected ErrClientClosed after close, got %v", err)
+	}
+	if want := "API client has been closed and can no longer send requests"; err == nil || err.Error() != want {
+		t.Errorf("expected the canonical message %q, got %v", want, err)
+	}
+	if len(doer.requests) != 0 {
+		t.Errorf("expected the transport to see no request, got %d", len(doer.requests))
 	}
 }
 
@@ -2977,8 +3077,11 @@ func TestDefaultApiClient_ARedirectRefusalInOneRequestDoesNotChangeTheOutcomeOfC
 		go func(i int) {
 			defer wg.Done()
 			if i%2 == 0 {
-				if _, err := client.SendRequest("GET", server.URL+"/ok", nil, nil); err != nil {
+				resp, err := client.SendRequest("GET", server.URL+"/ok", nil, nil)
+				if err != nil {
 					errs <- fmt.Sprintf("redirect that should succeed failed: %v", err)
+				} else if resp.StatusCode != 200 {
+					errs <- fmt.Sprintf("redirect that should succeed returned status %d", resp.StatusCode)
 				}
 				return
 			}
@@ -3006,8 +3109,10 @@ func TestDefaultApiClient_ARequestBodyIsResentUnchangedWhenA307RedirectKeepsTheS
 // A redirect whose target uses a scheme other than http or https is refused with an error.
 func TestDefaultApiClient_ARedirectToASchemeOtherThanHttpOrHttpsIsRefusedWithAnError(t *testing.T) {
 	t.Parallel()
+	var hits atomic.Int32
 	mux := http.NewServeMux()
 	mux.HandleFunc("/start", func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
 		w.Header().Set("Location", "gopher://example.com/x")
 		w.WriteHeader(302)
 	})
@@ -3020,8 +3125,13 @@ func TestDefaultApiClient_ARedirectToASchemeOtherThanHttpOrHttpsIsRefusedWithAnE
 	client := NewDefaultApiClient(opts)
 	defer func() { _ = client.Close() }()
 
-	if _, err := client.SendRequest("GET", server.URL+"/start", nil, nil); err == nil || !strings.Contains(err.Error(), "refusing to follow redirect") {
-		t.Errorf("expected the non-http redirect refused, got %v", err)
+	_, err = client.SendRequest("GET", server.URL+"/start", nil, nil)
+	var apiErr *pkgerrors.ApiException
+	if !errors.As(err, &apiErr) || !strings.Contains(err.Error(), "refusing to follow redirect") {
+		t.Errorf("expected an ApiException refusing the non-http redirect, got %T: %v", err, err)
+	}
+	if got := hits.Load(); got != 1 {
+		t.Errorf("expected 1 request, the non-http target must not be requested, got %d", got)
 	}
 }
 
@@ -3571,6 +3681,16 @@ func TestDefaultApiClient_ACorruptCompressedBodyRaisesADecodingErrorNotAMissingL
 		if errors.As(err, &network) {
 			t.Errorf("%s: a body that is not zstd must not be a *NetworkException, got %v", path, err)
 		}
+		var apiErr *pkgerrors.ApiException
+		if !errors.As(err, &apiErr) {
+			t.Fatalf("%s: expected an *ApiException for a body that cannot be decoded, got %T: %v", path, err, err)
+		}
+		if apiErr.StatusCode() != 200 {
+			t.Errorf("%s: expected the response's real status 200, got %d", path, apiErr.StatusCode())
+		}
+		if !strings.HasPrefix(apiErr.Msg(), "failed to decompress zstd response body: ") {
+			t.Errorf("%s: expected a decompress failure message, got %q", path, apiErr.Msg())
+		}
 	}
 }
 
@@ -3704,6 +3824,11 @@ func TestDefaultApiClient_AHeaderOfAnHTTP2ResponseIsFoundByItsNameInAnyCase(t *t
 	for _, name := range []string{"x-protocol", "X-Protocol", "X-PROTOCOL"} {
 		if got := resp.Headers.Get(name); got != "HTTP/2.0" {
 			t.Errorf("Get(%q) = %q, want HTTP/2.0", name, got)
+		}
+	}
+	for _, name := range resp.Headers.Names() {
+		if strings.HasPrefix(name, ":") {
+			t.Errorf("expected no pseudo-header in the response, got %q", name)
 		}
 	}
 }

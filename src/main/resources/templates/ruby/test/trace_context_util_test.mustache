@@ -175,7 +175,11 @@ describe {{moduleName}}::TraceContextUtil, 'caller-registered propagator' do
         end
         injectors = Array.new(2) do
           Thread.new do
-            200.times { {{moduleName}}::TraceContextUtil.inject_trace_context({}) }
+            200.times do
+              headers = { 'Authorization' => 'Bearer racing' }
+              {{moduleName}}::TraceContextUtil.inject_trace_context(headers)
+              _(headers['Authorization']).must_equal('Bearer racing')
+            end
             :injected
           end
         end

@@ -263,6 +263,7 @@ test('default configuration is stateless', function (): void {
     $second = Configuration::defaultConfiguration();
 
     expect($second)->not->toBe($first);
+    expect($first->baseUrl)->toBe('{{{basePathLiteral}}}');
     expect($second->baseUrl)->toBe($first->baseUrl);
 });
 
@@ -283,7 +284,8 @@ test('the README names the builder setter that rejects a SOCKS proxy', function 
     $section = strpos($readme, '### SOCKS proxies');
 
     expect($section)->not->toBeFalse();
-    expect(substr($readme, (int) $section, 400))->toContain('`TransportOptions::builder()->proxy()`');
+    expect($readme)->toContain('`TransportOptions::builder()->proxy()` accepts only `http://` and `https://` URLs.');
+    expect($readme)->not->toContain('`TransportOptions::proxy()`');
 });
 
 test('the generated readme opens with an installation and a usage section', function (): void {
@@ -341,7 +343,8 @@ test('inspect masks sensitive default headers', function (): void {
     $dump = print_r($config, true);
 
     expect($dump)->not->toContain('s3cr3t');
-    expect($dump)->toContain('visible');
+    expect($dump)->toContain('[Authorization] => {{secretPlaceholder}}');
+    expect($dump)->toContain('[X-Trace] => visible');
     expect($config->defaultHeaders['Authorization'])->toBe('Bearer s3cr3t');
 });
 
@@ -463,6 +466,7 @@ test('the generated project runs its hand-written spec directory together with i
 
 test('the projects own build compiles runs and lints the hand written spec directory', function (): void {
     $root = dirname(__DIR__);
+    expect(is_dir($root . '/spec'))->toBeTrue();
     $makefile = (string) file_get_contents($root . '/Makefile');
     $analysis = (string) file_get_contents($root . '/phpstan.neon');
     $ruleset = (string) file_get_contents($root . '/phpcs.xml');
@@ -499,6 +503,7 @@ test('the skills guide documents the retries in its configuration section', func
     $section = substr($skills, $start, $end - $start);
 
     expect($section)->toContain("\n### Retries\n");
+    expect($section)->toContain('maxRetries(');
     expect($section)->toContain('`Retry-After`');
     expect($skills)->toContain('`offset`', '`page`', '`has_more`', '`next_url`');
 });
@@ -814,9 +819,11 @@ test('the readme documents per call options error request context and design not
 test('the readme documents the retry option and does not say requests are never retried', function (): void {
     $readme = (string) file_get_contents(dirname(__DIR__) . '/README.md');
 
+    expect($readme)->toContain('### Automatic retries');
     expect($readme)->toContain('`TransportOptions::builder()->maxRetries()` sets how many times');
     expect($readme)->toContain('`maxRetries(0)` disables retrying');
     expect($readme)->not->toContain('requests are never retried');
+    expect($readme)->not->toContain('never retries');
 });
 
 test('the readme lists the unsupported features by heading', function (): void {

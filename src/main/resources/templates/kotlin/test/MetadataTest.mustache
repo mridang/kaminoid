@@ -56,6 +56,9 @@ class MetadataTest {
         assertEquals(setOf("b"), metadata.additionalProperties.keys)
         metadata.additionalProperties["b"] = "3"
         assertEquals("3", metadata.additionalProperties["b"])
+        metadata.additionalProperties.clear()
+        metadata.additionalProperties.putAll(mapOf("c" to "3"))
+        assertEquals(mapOf("c" to "3"), metadata.additionalProperties)
     }
 
     @Test
@@ -461,11 +464,11 @@ class MetadataTest {
         // F1155: reflection, so the test itself does not call a deprecated member.
         val onInterface =
             Class.forName("{{apiPackage}}.PetApiInterface").declaredMethods
-                .filter { it.name == "findPetsByStatus" }
+                .filter { it.name.startsWith("findPetsByStatus") }
                 .map { it.getAnnotation(Deprecated::class.java)?.message }
         val onClass =
             Class.forName("{{apiPackage}}.PetApi").declaredMethods
-                .filter { it.name == "findPetsByStatus" && !it.isSynthetic }
+                .filter { it.name.startsWith("findPetsByStatus") && !it.isSynthetic }
                 .map { it.getAnnotation(Deprecated::class.java)?.message }
         assertTrue(onInterface.isNotEmpty(), "PetApiInterface.findPetsByStatus must exist")
         assertTrue(onInterface.all { it != null }, "every method of PetApiInterface.findPetsByStatus must be @Deprecated: $onInterface")
@@ -831,6 +834,7 @@ class MetadataTest {
     fun theReadmeNamesTheVersioningPolicyThePackageFollows() {
         val readme = java.io.File("README.md").readText()
         assertTrue(readme.contains("### Versioning"), "the README must have the Versioning section")
+        assertTrue(readme.contains("The package follows semantic versioning"), "the Versioning section must name semantic versioning")
     }
 
     @Test
@@ -873,7 +877,10 @@ class MetadataTest {
     fun theReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried() {
         val readme = java.io.File("README.md").readText()
         assertTrue(readme.contains("### Automatic retries"), "the README must document automatic retries")
+        assertTrue(readme.contains("TransportOptions.builder().maxRetries(0)"), "the README must document the maxRetries option")
+        assertTrue(readme.contains("`TransportOptions.maxRetries`"), "the README must name the maxRetries option in the retries section")
         assertFalse(readme.contains("requests are never retried"), "the README must not say requests are never retried")
+        assertFalse(readme.contains("never retries"), "the README must not say requests are never retried")
     }
 
     @Test
@@ -1328,7 +1335,10 @@ class MetadataTest {
         val license = Regex("license \\{\\s*name\\.set\\(\"([^\"]+)\"\\)\\s*url\\.set\\(\"([^\"]+)\"\\)").find(manifest)
         assertNotNull(license, "the manifest must declare a license name and url")
         val (name, url) = license!!.destructured
-        assertEquals("https://spdx.org/licenses/$name.html", url, "the license url must come from the same license choice as its name")
+        assertEquals("Apache-2.0", name, "the license name must be Apache-2.0")
+        assertEquals("https://spdx.org/licenses/Apache-2.0.html", url, "the license url must come from the same license choice as its name")
+        assertEquals(name, pomName!!.groupValues[1], "the POM license name must match the manifest license name")
+        assertEquals(url, pomUrl!!.groupValues[1], "the POM license url must match the manifest license url")
     }
 
     @Test

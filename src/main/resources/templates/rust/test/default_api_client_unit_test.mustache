@@ -332,13 +332,17 @@ async fn a_location_with_an_absolute_path_keeps_its_own_query_and_fragment() {
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
 
-    client
+    let response = client
         .send_request("GET", &format!("{}/v1/items/1?x=1", base_url), &HashMap::new(), None)
         .await
         .expect("unexpected error");
 
+    assert_eq!(200, response.status_code());
+    // The fragment is not part of the request target (RFC 9112 section 3.2), so the wire shows
+    // the resolved path and query only: the request line is exactly "GET /x/y?z=1 HTTP/1.1".
     let head = head.recv().expect("no follow-up request captured");
-    assert!(head.starts_with("GET /x/y?z=1 "), "{}", head);
+    assert!(head.starts_with("GET /x/y?z=1 HTTP/1.1\r\n"), "{}", head);
+    assert!(!head.contains('#'), "{}", head);
 }
 
 #[tokio::test]
@@ -1027,7 +1031,7 @@ async fn a_client_built_with_default_configuration_or_only_a_timeout_completes_a
 
 #[tokio::test]
 async fn does_not_override_caller_request_id() {
-    let base_url = start_echo_server();
+    let (base_url, head) = start_head_capture_server();
 
     let transport = TransportOptionsBuilder::new()
         .inject_request_id(true)
@@ -1035,7 +1039,7 @@ async fn does_not_override_caller_request_id() {
     let client = DefaultApiClient::new(Some(transport));
 
     let mut headers = HashMap::new();
-    headers.insert("X-Request-ID".to_string(), "my-custom-id".to_string());
+    headers.insert("X-Request-ID".to_string(), "caller-provided-id".to_string());
 
     let resp = client
         .send_request("GET", &format!("{}/test", base_url), &headers, None)
@@ -1043,6 +1047,18 @@ async fn does_not_override_caller_request_id() {
         .expect("unexpected error");
 
     assert_eq!(resp.status_code(), 200);
+    let head = head.recv().expect("no request captured");
+    let count = head
+        .lines()
+        .filter(|line| line.to_lowercase().starts_with("x-request-id:"))
+        .count();
+    assert_eq!(count, 1, "head: {}", head);
+    assert_eq!(
+        head_header(&head, "X-Request-ID").as_deref(),
+        Some("caller-provided-id"),
+        "head: {}",
+        head
+    );
 }
 
 /// A caller header in any letter case suppresses the injected User-Agent and
@@ -1060,9 +1076,11 @@ async fn a_caller_header_in_any_case_suppresses_the_injected_user_agent_and_requ
     let mut headers = HashMap::new();
     headers.insert("user-agent".to_string(), "MyApp".to_string());
     headers.insert("x-request-id".to_string(), "abc".to_string());
-    let _ = client
+    let response = client
         .send_request("GET", &format!("{}/test", base_url), &headers, None)
-        .await;
+        .await
+        .unwrap_or_else(|e| panic!("the request must succeed: {e}"));
+    assert_eq!(200, response.status_code());
 
     let head = rx.recv().expect("expected a captured request");
     let count = |name: &str| {
@@ -1092,7 +1110,12 @@ async fn leaves_proxy_auth_header_null_when_no_proxy_configured() {
         .await
         .expect("a direct connection must succeed");
     assert_eq!(resp.status_code(), 200);
-    assert!(rx.recv().is_ok(), "the local server must have received the request");
+    let head = rx.recv().expect("the local server must have received the request");
+    assert!(
+        head_header(&head, "Proxy-Authorization").is_none(),
+        "no Proxy-Authorization header may be sent without a proxy: {}",
+        head
+    );
 }
 
 /// Starts a server that echoes the HTTP method as JSON and includes a
@@ -1451,20 +1474,38 @@ async fn a_307_or_308_is_returned_verbatim_when_redirects_are_turned_off_for_the
     assert_eq!(1, sent, "no_redirect must prevent the follow-up request; got {} requests", sent);
 
     // The 308 case of the same rule: a 308 is returned as it is too, with no follow-up.
-    let base_url_308 = start_fixed_response_server(
-        "HTTP/1.1 308 Permanent Redirect\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-    );
+    let listener_308 = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let base_url_308 = format!("http://{}", listener_308.local_addr().unwrap());
+    let hits_308 = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counter_308 = hits_308.clone();
+    thread::spawn(move || {
+        for stream in listener_308.incoming() {
+            let mut stream = stream.unwrap();
+            counter_308.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let mut buf = [0u8; 8192];
+            let _ = stream.read(&mut buf);
+            let _ = std::io::Write::write_all(
+                &mut stream,
+                b"HTTP/1.1 308 Permanent Redirect\r\nLocation: /next\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        }
+    });
     let response_308 = client
         .send_request_with_options(
             "POST",
             &format!("{}/token", base_url_308),
             &HashMap::new(),
-            None,
+            Some(&body),
             &RequestOptions::new().no_redirect(true),
         )
         .await
         .expect("no_redirect must return the 3xx, not error");
     assert_eq!(308, response_308.status_code());
+    assert_eq!(
+        1,
+        hits_308.load(std::sync::atomic::Ordering::SeqCst),
+        "no_redirect must prevent the follow-up request for a 308"
+    );
 }
 
 #[tokio::test]
@@ -1897,7 +1938,13 @@ async fn a_missing_optional_library_raises_an_error_naming_the_package_to_instal
 
     let failure = err.downcast_ref::<ApiException>().unwrap_or_else(|| panic!("got: {err}"));
     assert_eq!(200, failure.status_code());
-    assert!(failure.message().contains("'snappy'"), "got: {}", failure.message());
+    // Rust has no run-time library to load: the build leaves a codec out, so the message names
+    // the codec and no package to install.
+    assert!(
+        failure.message().contains("Unsupported Content-Encoding 'snappy'"),
+        "got: {}",
+        failure.message()
+    );
 }
 
 /// No library is loaded at run time: a codec without a decoder is one the build left out or never
@@ -2118,7 +2165,8 @@ async fn a_compressed_body_is_decoded_the_same_whether_it_is_read_buffered_or_st
             .send_streaming("GET", &server.url("/items"), &HashMap::new(), None, &RequestOptions::default())
             .await
             .expect("the stream opens");
-        let (_, _, mut chunks) = streamed.into_parts();
+        let (_, streamed_headers, mut chunks) = streamed.into_parts();
+        assert_eq!(None, streamed_headers.get("content-encoding"), "{}", encoding);
         let mut read = Vec::new();
         while let Some(chunk) = chunks.next().await {
             read.extend_from_slice(&chunk.expect("a chunk"));
@@ -2311,6 +2359,12 @@ async fn wraps_a_body_read_failure_in_network_exception() {
     assert!(
         err.downcast_ref::<NetworkException>().is_some(),
         "body-read failure must be wrapped in the SDK NetworkException type, got: {}",
+        err
+    );
+    let network = err.downcast_ref::<NetworkException>().unwrap_or_else(|| panic!("got: {err}"));
+    assert!(
+        std::error::Error::source(network.api_error()).is_some(),
+        "the original body-read error must be kept as the cause, got: {}",
         err
     );
 }
@@ -2535,6 +2589,7 @@ async fn with_a_response_size_limit_a_larger_buffered_body_fails_with_the_too_la
     assert_eq!(200, too_large.api_error().status_code());
     assert_eq!(1024, too_large.limit());
     assert_eq!("Response body exceeds the limit of 1024 bytes", too_large.api_error().message());
+    assert!(!too_large.is_retryable());
 
     let unbounded = TransportOptionsBuilder::new()
         .max_retries(0)
@@ -2603,6 +2658,7 @@ async fn with_a_response_size_limit_a_small_compressed_body_that_inflates_past_i
         .unwrap_or_else(|| panic!("expected a ResponseTooLargeException, got: {err}"));
     assert_eq!(200, too_large.api_error().status_code());
     assert_eq!(1024, too_large.limit());
+    assert_eq!("Response body exceeds the limit of 1024 bytes", too_large.api_error().message());
 }
 
 /// The timeout is one end-to-end budget across every redirect hop: three
@@ -3179,10 +3235,11 @@ async fn injected_http_client_receives_the_request_with_sdk_defaults_applied() {
     let client = DefaultApiClient::with_client(http_client, Some(transport))
         .expect("no setting conflicts with a supplied client");
 
-    client
+    let response = client
         .send_request("GET", &format!("{}/test", base_url), &HashMap::new(), None)
         .await
         .expect("unexpected error");
+    assert_eq!(200, response.status_code());
 
     let head = head.recv().expect("no request captured");
     assert_eq!(Some("SdkAgent/1.0".to_string()), head_header(&head, "User-Agent"), "{}", head);
@@ -3409,6 +3466,10 @@ async fn closing_the_client_closes_the_kept_alive_connection_it_holds() {
         .await
         .expect("the request must succeed");
     assert_eq!(response.status_code(), 200);
+    assert!(
+        closed_rx.try_recv().is_err(),
+        "the connection is kept alive after the call"
+    );
 
     client.close();
     assert!(
@@ -3553,7 +3614,11 @@ async fn a_single_configured_timeout_applies_to_every_timed_phase_of_a_request_a
 
     let result = ApiClient::send_request(&client, "GET", &format!("{}/slow", base_url), &HashMap::new(), None).await;
 
-    assert!(result.is_err(), "a server that never answers must hit the timeout");
+    let failure = match result {
+        Err(failure) => failure,
+        Ok(_) => panic!("a server that never answers must hit the timeout"),
+    };
+    assert!(failure.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {failure}");
     assert!(started.elapsed() < std::time::Duration::from_secs(3), "the timeout must bound the wait");
 }
 
@@ -3867,7 +3932,7 @@ async fn closing_during_in_flight_requests_releases_resources_only_after_the_las
     started.recv().expect("the server never received the request");
 
     client.close();
-    assert!(client.is_closed());
+    assert!(client.is_closed(), "the close is recorded while the request is still in flight");
     release.send(()).expect("the server stopped waiting");
 
     let response = in_flight
@@ -3875,12 +3940,14 @@ async fn closing_during_in_flight_requests_releases_resources_only_after_the_las
         .expect("task should not panic")
         .expect("the in-flight request must finish");
     assert_eq!(200, response.status_code());
+    assert!(client.is_closed(), "the client stays closed once the last request has finished");
 
     client.close();
-    assert!(
-        client.send_request("GET", &base_url, &HashMap::new(), None).await.is_err(),
-        "a closed client refuses new requests"
-    );
+    let refused = match client.send_request("GET", &base_url, &HashMap::new(), None).await {
+        Ok(_) => panic!("a closed client refuses new requests"),
+        Err(error) => format!("{} {:?}", error, error),
+    };
+    assert!(refused.contains("ApiClient has been closed"), "unexpected refusal: {}", refused);
 }
 
 /// a chain within the redirect limit is followed to its target; a chain one past it fails with the canonical message.
@@ -4669,10 +4736,12 @@ async fn a_response_with_an_encoding_the_sdk_cannot_decode_is_refused_with_the_u
         .send_request("GET", &format!("{}/enc", base_url), &HashMap::new(), None)
         .await
         .expect_err("an undecodable Content-Encoding must fail the call");
+    let failure = err.downcast_ref::<ApiException>().unwrap_or_else(|| panic!("got: {err}"));
+    assert_eq!(200, failure.status_code());
     assert!(
-        err.to_string().contains("Unsupported Content-Encoding 'made-up-codec'"),
+        failure.message().contains("Unsupported Content-Encoding 'made-up-codec'"),
         "the exact unsupported-encoding message must be reported: {}",
-        err
+        failure.message()
     );
 }
 
@@ -4695,6 +4764,7 @@ async fn a_redirect_that_turns_the_follow_up_into_a_get_drops_the_body_and_its_l
     let head = head.recv().expect("no follow-up request captured");
     assert!(head.starts_with("GET /next "), "{}", head);
     assert_eq!(None, head_header(&head, "content-length"), "{}", head);
+    assert!(!head.contains("{\"a\":1}"), "the follow-up must carry no body: {}", head);
 }
 
 #[tokio::test]
@@ -4840,32 +4910,51 @@ async fn a_cancellation_supplied_at_client_level_aborts_a_request_that_is_alread
 
 
 
-/// A call whose future is dropped before it is first polled never reaches the
-/// transport.
+/// A client-level cancellation token that is already cancelled fails the call at
+/// once with `CancelledException`, never a timeout, and nothing is sent.
 #[tokio::test]
 async fn a_call_whose_signal_is_already_aborted_is_rejected_with_an_abort_error_not_a_timeout() {
     let (base_url, _closed, accepted) = start_observed_silent_server();
-    let client = DefaultApiClient::new(None);
-    let pending = client.send_request("GET", &format!("{}/x", base_url), &HashMap::new(), None);
-    drop(pending);
+    let token = CancellationToken::new();
+    token.cancel();
+    let transport = TransportOptionsBuilder::new()
+        .timeout(Some(5000))
+        .cancellation_token(Some(token))
+        .build()
+        .expect("valid options");
+    let client = DefaultApiClient::new(Some(transport));
+    let started = std::time::Instant::now();
+    let err = client
+        .send_request("GET", &format!("{}/never-answers", base_url), &HashMap::new(), None)
+        .await
+        .expect_err("an already aborted call must fail");
+    assert!(started.elapsed() < std::time::Duration::from_secs(2), "the aborted call must not wait for the timeout");
+    assert!(err.downcast_ref::<CancelledException>().is_some(), "got: {}", err);
+    assert!(err.downcast_ref::<NetworkTimeoutException>().is_none(), "got: {}", err);
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     assert_eq!(0, accepted.load(std::sync::atomic::Ordering::SeqCst));
 }
 
-/// Same rule through the per-request options path.
+/// A per-request cancellation token that is already cancelled rejects the call at
+/// once with `CancelledException`, and nothing is sent.
 #[tokio::test]
 async fn a_call_whose_cancel_signal_is_already_aborted_rejects_at_once_and_sends_nothing() {
     let (base_url, _closed, accepted) = start_observed_silent_server();
     let client = DefaultApiClient::new(None);
-    let options = RequestOptions::new();
-    let pending = client.send_request_with_options(
-        "GET",
-        &format!("{}/x", base_url),
-        &HashMap::new(),
-        None,
-        &options,
-    );
-    drop(pending);
+    let token = CancellationToken::new();
+    token.cancel();
+    let options = RequestOptions::new().cancellation_token(token);
+    let err = client
+        .send_request_with_options(
+            "GET",
+            &format!("{}/x", base_url),
+            &HashMap::new(),
+            None,
+            &options,
+        )
+        .await
+        .expect_err("an already cancelled call must fail");
+    assert!(err.downcast_ref::<CancelledException>().is_some(), "got: {}", err);
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     assert_eq!(0, accepted.load(std::sync::atomic::Ordering::SeqCst));
 }
@@ -4931,17 +5020,22 @@ async fn a_request_whose_deadline_has_already_passed_raises_a_timeout_error_and_
 /// cancellation, never as an SDK error.
 #[tokio::test]
 async fn cancelling_requests_on_the_underlying_http_client_surfaces_the_cancellation_unwrapped() {
-    let (base_url, _closed, _) = start_observed_silent_server();
+    let (base_url, closed, accepted) = start_observed_silent_server();
     let client = Arc::new(DefaultApiClient::new(None));
     let caller = client.clone();
     let task = tokio::spawn(async move {
         caller.send_request("GET", &format!("{}/x", base_url), &HashMap::new(), None).await
     });
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(1, accepted.load(std::sync::atomic::Ordering::SeqCst), "the request is waiting on the server");
     task.abort();
     let join_error = task.await.expect_err("the task was cancelled");
     assert!(join_error.is_cancelled());
     assert!(!join_error.is_panic());
+    assert!(
+        closed.recv_timeout(std::time::Duration::from_secs(5)).is_ok(),
+        "the cancelled request must close its connection to the server"
+    );
 }
 
 /* The streaming transport, against a scripted server on a raw socket: one that stalls a body,
@@ -4965,21 +5059,32 @@ fn byte_stream_of(response: ApiStreamResponse) -> ByteStream {
 
 #[tokio::test]
 async fn a_binary_stream_call_delivers_the_bytes_in_order_and_returns_before_the_body_has_ended() {
-    let server = RawServer::serve(|conn| {
+    let second_sent = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = second_sent.clone();
+    let server = RawServer::serve(move |conn| {
         let _ = conn.head(200, &["Content-Type: application/octet-stream", "Transfer-Encoding: chunked"]);
         let _ = conn.chunk("first-");
         conn.await_release();
+        flag.store(true, std::sync::atomic::Ordering::SeqCst);
         let _ = conn.chunk("second");
         let _ = conn.end();
     });
 
     let response = open_stream(&streaming_client(), &server.url("/items/blob")).await;
     assert_eq!(200, response.status_code());
+    assert!(
+        !second_sent.load(std::sync::atomic::Ordering::SeqCst),
+        "the call returned while the body was unfinished"
+    );
     let mut stream = byte_stream_of(response);
 
-    /* The server holds the rest of the body until it is released, so the call returned with the body unfinished. */
-    let first = stream.next().await.expect("a first chunk").expect("no failure");
-    assert_eq!(b"first-", first.as_ref(), "the first chunk arrives first");
+    /* The server holds the rest of the body until it is released: the first six bytes arrive before that. */
+    let mut first = Vec::new();
+    while first.len() < 6 {
+        let chunk = stream.next().await.expect("the first bytes").expect("no failure");
+        first.extend_from_slice(&chunk);
+    }
+    assert_eq!(b"first-".to_vec(), first, "the first chunk arrives first");
     server.release();
     assert_eq!(b"second".to_vec(), stream.read_all().await.expect("the rest"), "then the rest, in order");
 }
@@ -5090,6 +5195,7 @@ async fn a_stalled_streamed_body_fails_once_the_injected_clock_passes_its_idle_t
     assert!(failure.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {failure}");
     assert_eq!(std::time::Duration::from_millis(300), clock.elapsed(), "the silence was timed on the clock");
     assert!(started.elapsed() < std::time::Duration::from_secs(5), "the idle gap was not waited for");
+    assert_eq!(1, server.hits(), "a stalled body is not retried");
 }
 
 #[tokio::test]
@@ -5361,6 +5467,7 @@ async fn a_redirect_answered_after_the_clock_passes_the_timeout_is_not_followed(
         .expect_err("a redirect answered after the timeout is not followed");
 
     assert!(err.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {err}");
+    assert_eq!(1, redirecting.hits(), "the start URL is requested exactly once");
     assert_eq!(0, target.hits(), "the redirect target is never requested");
 }
 
@@ -5627,7 +5734,17 @@ async fn a_body_that_ends_early_after_the_headers_raises_a_network_error_buffere
     assert_eq!(0, network.api_error().status_code());
 
     let mut stream = byte_stream_of(open_stream(&streaming_client(), &url).await);
-    let failure = stream.read_all().await.expect_err("the streamed body did not arrive in full");
+    let mut first = Vec::new();
+    while first.len() < 5 {
+        let chunk = stream.next().await.expect("the bytes that arrived").expect("no failure yet");
+        first.extend_from_slice(&chunk);
+    }
+    assert_eq!(b"short".to_vec(), first, "the bytes that arrived before the body ended");
+    let failure = stream
+        .next()
+        .await
+        .expect("the truncation is reported")
+        .expect_err("the streamed body did not arrive in full");
     let stream_error = failure
         .downcast_ref::<StreamException>()
         .unwrap_or_else(|| panic!("streamed: expected a StreamException, got: {failure}"));
@@ -5947,6 +6064,10 @@ async fn a_timeout_set_on_the_callers_own_http_client_raises_the_network_timeout
         .downcast_ref::<NetworkTimeoutException>()
         .unwrap_or_else(|| panic!("expected NetworkTimeoutException, got: {}", err));
     assert_eq!(0, timeout.network_error().api_error().status_code());
+    assert!(
+        std::error::Error::source(timeout).is_some(),
+        "the timeout of the transport must be kept as the cause"
+    );
     assert!(started.elapsed() < std::time::Duration::from_secs(10), "the client's own timeout ends the call");
 }
 

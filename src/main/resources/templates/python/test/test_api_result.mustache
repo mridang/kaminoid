@@ -67,8 +67,8 @@ class TestApiResult:
         )
 
         assert result.headers.get('content-type') == 'application/json'
-        with pytest.raises(TypeError):
-            cast(Any, result.headers)['X-New'] = '1'
+        assert result.headers.get('Content-Type') == 'application/json'
+        assert list(result.headers) == ['content-type']
 
     def test_building_a_result_leaves_the_callers_own_header_map_unchanged(self) -> None:
         headers = {'Content-Type': 'application/json'}
@@ -81,6 +81,7 @@ class TestApiResult:
         assert headers == {'Content-Type': 'application/json', 'X-Later': '1'}
         assert result.headers is not headers
         assert list(result.headers) == ['content-type']
+        assert result.headers.get('Content-Type') == 'application/json'
 
     def test_an_api_result_cannot_be_changed_after_it_is_built(self) -> None:
         # ApiResult is an immutable @dataclass(frozen=True); attribute

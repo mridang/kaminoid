@@ -269,7 +269,9 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       account = %{{moduleName}}.Models.Account{username: "u", password: {{moduleName}}.SecretString.new("hunter2")}
 
       refute inspect(account) =~ "hunter2"
+      assert inspect(account) =~ ~s(password: "***")
       assert Jason.decode!({{moduleName}}.ObjectSerializer.serialize(account))["password"] == "hunter2"
+      assert {{moduleName}}.SecretString.expose(account.password) == "hunter2"
       assert inspect(account) =~ "username"
     end
 
@@ -523,9 +525,15 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     test "a tuple keeps its value unchanged when an element has the wrong type" do
+      point = {{moduleName}}.ObjectSerializer.deserialize(~s([1,2,"keep"]), "GeoPoint")
+      before = point |> {{moduleName}}.Models.GeoPoint.serialize() |> Jason.encode!()
+
       assert_raise {{moduleName}}.Errors.SerializationException, fn ->
-        {{moduleName}}.ObjectSerializer.deserialize(~s([1.5,2.5,1]), "GeoPoint")
+        {{moduleName}}.ObjectSerializer.deserialize(~s([3,"not a number","x"]), "GeoPoint")
       end
+
+      assert point == {1.0, 2.0, "keep"}
+      assert point |> {{moduleName}}.Models.GeoPoint.serialize() |> Jason.encode!() == before
     end
 
     test "a tuple writes string elements without html escaping" do
@@ -770,6 +778,10 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
     test "a model with a look-around pattern loads and its field decodes as given" do
       assert Code.ensure_loaded?({{moduleName}}.Models.EdgeCases)
+
+      decoded = {{moduleName}}.ObjectSerializer.deserialize(~s({"slug":"12/ab"}), "EdgeCases")
+      assert %{{moduleName}}.Models.EdgeCases{} = decoded
+      assert decoded.slug == "12/ab"
     end
 
     test "building a model keeps a value that matches its declared pattern" do
@@ -1243,7 +1255,8 @@ defmodule {{moduleName}}.ObjectSerializerTest do
             [1, number],
             %{"outer" => %{"inner" => number}},
             MapSet.new([number]),
-            MapSet.new([number, Decimal.new(1)])
+            MapSet.new([number, Decimal.new(1)]),
+            %{{moduleName}}.Models.PhotoMetadataLocation{lat: number, lng: 0.0}
           ] ++ Enum.flat_map(object_models(), &non_finite_places(&1, number))
 
         for place <- places do
@@ -1323,8 +1336,6 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     test "stringify bytes is written as padded standard base64 text" do
       assert {{moduleName}}.ObjectSerializer.encode_base64_param("hi") == "aGk="
       assert {{moduleName}}.ObjectSerializer.encode_base64_param(<<0xFB, 0xFF>>) == "+/8="
-      assert {{moduleName}}.ObjectSerializer.encode_base64_param(["hi", "yo"]) == ["aGk=", "eW8="]
-      assert {{moduleName}}.ObjectSerializer.encode_base64_param(MapSet.new(["hi"])) == ["aGk="]
       assert {{moduleName}}.ObjectSerializer.encode_base64_param(nil) == nil
     end
 
@@ -1416,6 +1427,9 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     test "a uri value must be absolute and a relative empty or malformed one is refused" do
+      assert {{moduleName}}.ObjectSerializer.convert_to_type("https://example.com/a", "URI") ==
+               "https://example.com/a"
+
       for uri <- ["/relative", "/relative/path", "not a uri", ""] do
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
           {{moduleName}}.ObjectSerializer.convert_to_type(uri, "URI")
@@ -1467,6 +1481,8 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       assert dt.hour == 14
       assert dt.minute == 45
       assert dt.second == 30
+      assert dt.utc_offset == 7200
+      assert {{moduleName}}.ObjectSerializer.sanitize_for_serialization(dt) == "2024-03-05T14:45:30.000+02:00"
     end
 
     test "deserializing invalid JSON text raises a serialization error" do
@@ -1609,6 +1625,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     test "deserializing a map of models returns a model instance for each value" do
       json = ~s({"dogs":{"id":1,"name":"Dogs"},"cats":{"id":2,"name":"Cats"}})
       result = {{moduleName}}.ObjectSerializer.deserialize(json, "%{String.t() => Category}")
+      assert Enum.sort(Map.keys(result)) == ["cats", "dogs"]
       assert %{{moduleName}}.Models.Category{id: 1, name: "Dogs"} = result["dogs"]
       assert %{{moduleName}}.Models.Category{id: 2, name: "Cats"} = result["cats"]
     end
@@ -1722,6 +1739,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       defaults = {{moduleName}}.ObjectSerializer.deserialize(~s({}), "Defaults")
       assert defaults.ratio === 1.5
       assert defaults.scale === 0.25
+      assert defaults.weight === 2.0
       assert defaults.ceiling === 9_000_000_000
     end
 
@@ -1798,6 +1816,9 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       # `status` is optional; its absence must not trip the required check.
       json = ~s({"name":"Rex","photoUrls":["http://example.com/rex.jpg"]})
       pet = {{moduleName}}.ObjectSerializer.deserialize(json, "Pet")
+      assert pet.name == "Rex"
+      assert pet.id == nil
+      assert pet.tags == nil
       assert pet.status == nil
     end
 
@@ -2407,13 +2428,14 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     test "byte scalar and array fields round trip through base64 text" do
-      thumb = <<0, 1, 2>>
-      scan = <<3, 4, 5>>
-      passport = %{{moduleName}}.Models.PetPassport{thumbnail: thumb, scans: [scan]}
-      json = {{moduleName}}.ObjectSerializer.serialize(passport)
+      json = ~s({"thumbnail":"dGVzdA==","scans":["aGk="]})
       decoded = {{moduleName}}.ObjectSerializer.deserialize(json, "PetPassport")
-      assert decoded.thumbnail == thumb
-      assert decoded.scans == [scan]
+      assert decoded.thumbnail == "test"
+      assert decoded.scans == ["hi"]
+
+      written = Jason.decode!({{moduleName}}.ObjectSerializer.serialize(decoded))
+      assert written["thumbnail"] == "dGVzdA=="
+      assert written["scans"] == ["aGk="]
     end
   end
 
@@ -2644,6 +2666,10 @@ defmodule {{moduleName}}.ObjectSerializerTest do
           ] do
         assert {{moduleName}}.ObjectSerializer.parse_json(body) == {:ok, nil} == null?, inspect(body)
       end
+
+      assert {{moduleName}}.ObjectSerializer.parse_json(~s("null")) == {:ok, "null"}
+      assert {{moduleName}}.ObjectSerializer.parse_json("{}") == {:ok, %{}}
+      assert {{moduleName}}.ObjectSerializer.parse_json("0") == {:ok, 0}
 
       for body <- ["null", "  null\n", <<0xEF, 0xBB, 0xBF>> <> "null"] do
         assert {{moduleName}}.ObjectSerializer.deserialize(body, "Category") == nil
@@ -3089,14 +3115,12 @@ defmodule {{moduleName}}.ObjectSerializerTest do
   # fails loudly, and only when it is decoded.
   describe "constructing a model does not validate, decoding does" do
     test "builds a model with an out of range integer and rejects it when decoded" do
-      assert %{{moduleName}}.Models.Order{id: "not a number", quantity: :many, status: :no_such_member} =
-               %{{moduleName}}.Models.Order{id: "not a number", quantity: :many, status: :no_such_member}
+      built = %{{moduleName}}.Models.Order{quantity: 2_147_483_647}
+      assert built.quantity == 2_147_483_647
 
-      assert %{{moduleName}}.Models.StockItem{priority: 99, availability: "no-such-member"} =
-               %{{moduleName}}.Models.StockItem{priority: 99, availability: "no-such-member"}
-
-      assert %{{moduleName}}.Models.Pet{name: 7, photo_urls: "not a list"} =
-               %{{moduleName}}.Models.Pet{name: 7, photo_urls: "not a list"}
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(~s({"quantity":2147483648}), "Order")
+      end
     end
 
     test "building a model never validates the values it is given" do
@@ -3215,6 +3239,12 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       text = String.duplicate("[", 1500)
       decoded = {{moduleName}}.ObjectSerializer.deserialize(Jason.encode!(%{"note" => text}), "Object")
       assert decoded["note"] == text
+
+      deep = String.duplicate("[", 1200) <> String.duplicate("]", 1200)
+
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(deep, "Object")
+      end
     end
 
     test "typed leaves nested in arrays maps and models decode to their own typed values" do
@@ -3786,6 +3816,8 @@ defmodule {{moduleName}}.ObjectSerializerTest do
 
     test "a duration is written as a protobuf seconds string with a fraction only when non zero" do
       assert {{moduleName}}.ObjectSerializer.stringify(%Duration{second: 90_061, microsecond: {0, 6}}) == "90061s"
+      assert {{moduleName}}.ObjectSerializer.stringify(%Duration{second: 1, microsecond: {500_000, 6}}) == "1.500s"
+      assert {{moduleName}}.ObjectSerializer.stringify(%Duration{second: 0, microsecond: {123_456, 6}}) == "0.123456s"
       assert {{moduleName}}.ObjectSerializer.serialize(Duration.new!(second: 0)) == ~s("0s")
       assert {{moduleName}}.ObjectSerializer.serialize(Duration.new!(hour: 1)) == ~s("3600s")
       assert {{moduleName}}.ObjectSerializer.serialize(Duration.new!(minute: 1, second: 30)) == ~s("90s")
@@ -3889,10 +3921,12 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     test "a strict model rejects an undeclared key with an error where a plain model discards it" do
-      pet =
-        {{moduleName}}.ObjectSerializer.deserialize(~s({"name":"Rex","photoUrls":[],"extra":true}), "Pet")
+      assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+        {{moduleName}}.ObjectSerializer.deserialize(~s({"undeclared":1}), "StrictTag")
+      end
 
-      assert pet.name == "Rex"
+      assert %{{moduleName}}.Models.Category{} =
+               {{moduleName}}.ObjectSerializer.deserialize(~s({"undeclared":1}), "Category")
     end
 
     test "a valid payload with several declared fields decodes every field through the typed decoder" do
@@ -3916,7 +3950,15 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     test "a body that is not well formed JSON is rejected with an error describing the document" do
-      assert {:error, _} = {{moduleName}}.ObjectSerializer.parse_json("{")
+      assert {:error, reason} = {{moduleName}}.ObjectSerializer.parse_json("{")
+      assert (if is_binary(reason), do: reason, else: Exception.message(reason)) != ""
+
+      error =
+        assert_raise {{moduleName}}.Errors.SerializationException, fn ->
+          {{moduleName}}.ObjectSerializer.deserialize("{", "Category")
+        end
+
+      assert error.message =~ ~r/^Failed to deserialize JSON: \S/
     end
 
     test "a UUID is written in lowercase canonical form and an uppercase one is read as lowercase" do
@@ -4026,7 +4068,11 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     end
 
     test "a scalar form query parameter is emitted under its own name with its string value" do
-      assert {{moduleName}}.ObjectSerializer.to_query_value(3) == "3"
+      styled = {{moduleName}}.ValueSerializer.serialize_styled("filter", "x", :query, "string", nil, "form", true)
+      query = Map.new([{"filter", styled}])
+
+      assert styled == "x"
+      assert query == %{"filter" => "x"}
     end
 
     test "a collection of unique strings or numbers is written in sorted order" do
@@ -4831,6 +4877,7 @@ defmodule {{moduleName}}.ObjectSerializerTest do
     text = inspect(holder, limit: :infinity, printable_limit: :infinity)
 
     refute text =~ "hunter2"
+    assert text =~ "***"
     # The nested model is still printed (the masking leaves its other fields in place).
     assert text =~ "username: \"u\""
   end

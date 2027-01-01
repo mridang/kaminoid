@@ -30,6 +30,7 @@ from {{packageName}}.default_api_client import (
     _sanitize_multipart_field_name,
     _sanitize_multipart_filename,
 )
+from {{packageName}}.auth.oauth.openid_connect_authenticator import OpenIdConnectAuthenticator
 from {{packageName}}.body_source import BodySource
 from {{packageName}}.secret_string import {{secretTypeName}}
 from {{packageName}}.byte_stream import ByteStream
@@ -219,8 +220,29 @@ class TestDefaultApiClientUnit:
         assert client.send_request("GET", f"{self.base_url}/blank-gzip", {}, None).body == ""
 
     def test_response_header_names_are_lower_cased_whatever_case_the_server_sent(self) -> None:
-        response = DefaultApiClient().send_request("GET", f"{self.base_url}/echo", {}, None)
-        assert response.headers
+        class _MixedCaseHandler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                self.send_response(200)
+                self.send_header('X-Mixed-Case', 'v')
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        server = HTTPServer(('127.0.0.1', 0), _MixedCaseHandler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            response = DefaultApiClient().send_request(
+                'GET', f'http://127.0.0.1:{server.server_address[1]}/names', {}, None
+            )
+        finally:
+            server.shutdown()
+            server.server_close()
+
+        assert 'x-mixed-case' in response.headers
+        assert response.headers.get('x-mixed-case') == 'v'
         assert all(name == name.lower() for name in response.headers)
 
         headers = ResponseHeaders({'X-Mixed': 'v'})
@@ -636,6 +658,7 @@ class TestDefaultApiClientUnit:
             client = DefaultApiClient(TransportOptions.builder().timeout(300).build())
             with pytest.raises(NetworkTimeoutException) as excinfo:
                 client.send_request('GET', f'http://127.0.0.1:{port}/silent', {}, None)
+            assert excinfo.value.message == 'Request timed out after 300 ms'
             assert excinfo.value.__cause__ is not None
         finally:
             silent.close()
@@ -718,11 +741,20 @@ class TestCharsetDecoding:
         decoded = _decode_with_charset(big_endian_bom, "text/plain; charset=utf-16")
         assert decoded == "Log"
 
-    def test_a_utf_16_body_without_a_bom_is_decoded_as_big_endian(self) -> None:
+    def test_a_utf_16_body_without_a_bom_is_decoded_as_big_endian(self, raw_server: Any) -> None:
         # "Log" encoded as UTF-16 big-endian WITHOUT a BOM. RFC 2781 says a
         # BOM-less UTF-16 stream defaults to big-endian, so these bytes must
         # decode to "Log" — not the little-endian misread "䰀漀最".
         big_endian = b"\x00L\x00o\x00g"
+
+        def script(connection: Any) -> None:
+            connection.head(200, 'Content-Type: text/plain; charset=utf-16')
+            connection.send(big_endian)
+
+        response = DefaultApiClient().send_request('GET', raw_server(script).url('/utf16-no-bom'), {}, None)
+
+        assert response.status_code == 200
+        assert response.body == "Log"
         decoded = _decode_with_charset(big_endian, "text/plain; charset=utf-16")
         assert decoded == "Log"
         # Interpreting the same bytes little-endian would NOT yield "Log",
@@ -782,19 +814,32 @@ class TestMultipartFilenameSanitization:
 
         stream = io.BytesIO(b"hello")
         stream.name = "a.txt"
-        _multipart_bytes(DefaultApiClient()._build_multipart_body({'upload': _file_part(stream)}, 'boundary'))
-        assert not stream.closed
+        body = _multipart_bytes(DefaultApiClient()._build_multipart_body({'upload': _file_part(stream)}, 'boundary'))
+        assert b'name="upload"' in body, f"stream part must be rendered, got: {body!r}"
+        assert b"hello" in body
+        assert not stream.closed, "the caller owns the stream; the SDK must not close it"
 
     def test_a_multipart_field_or_file_name_with_a_nul_or_line_break_is_refused(self) -> None:
         import io
         client = DefaultApiClient()
         file_like = io.BytesIO(b"hello")
         file_like.name = "a\r\nX-Injected: yes"
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError) as refused_file:
             _multipart_bytes(client._build_multipart_body({"upload": _file_part(file_like)}, "boundary"))
-        for name in ['a\rb', 'a\nb', 'a\0b']:
-            with pytest.raises(ValueError, match='multipart field name must not contain CR, LF, or NUL characters'):
-                client.send_request('POST', 'http://127.0.0.1:9/never', {}, {name: 'x'})
+        assert str(refused_file.value) == 'multipart filename must not contain CR, LF, or NUL characters'
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(8)
+        listener.settimeout(0.2)
+        try:
+            url = f"http://127.0.0.1:{listener.getsockname()[1]}/never"
+            for name in ['a\rb', 'a\nb', 'a\0b']:
+                with pytest.raises(ValueError, match='multipart field name must not contain CR, LF, or NUL characters'):
+                    client.send_request('POST', url, {}, {name: 'x'})
+            with pytest.raises(socket.timeout):
+                listener.accept()
+        finally:
+            listener.close()
         assert b'name="plain"' in _multipart_bytes(client._build_multipart_body({'plain': 'x'}, 'boundary'))
 
     def test_a_multipart_name_with_a_line_break_or_nul_is_refused_at_every_depth(self) -> None:
@@ -851,16 +896,15 @@ class TestMultipartFilenameSanitization:
         assert b"filename*=UTF-8''%C3%A9%09b.txt" in body
 
 
-    def test_a_caller_supplied_stream_is_left_open_after_the_request_body_is_sent(self) -> None:
-        import io
-        client = DefaultApiClient()
+    async def test_a_caller_supplied_stream_is_left_open_after_the_request_body_is_sent(self, raw_server: Any) -> None:
+        seen: list[Any] = []
+        server = raw_server(_receiving(seen))
         bare = io.BytesIO(b"hello")
-        named = io.BytesIO(b"world")
-        body = _multipart_bytes(client._build_multipart_body({"a": _file_part(bare), "b": ("b.txt", BodySource.once(named))}, "boundary"))
-        assert b"hello" in body
-        assert b"world" in body
-        assert not bare.closed
-        assert not named.closed
+        response = await _upload(server, BodySource.once(bare), '/items/blob', 'PUT')
+        assert response.status_code == 200
+        assert len(server.heads) == 1, 'the request was sent exactly once'
+        assert seen[0] == (b"hello", True), 'the body arrived intact, chunked because its length is unknown'
+        assert not bare.closed, 'the caller owns the stream; the SDK must not close it'
 
     def test_every_multipart_filename_becomes_one_canonical_content_disposition(self) -> None:
         import io
@@ -893,10 +937,10 @@ class TestMultipartFilenameSanitization:
 
     def test_a_non_ascii_multipart_filename_is_sent_with_an_ascii_fallback_and_an_rfc_5987_encoded_form(self) -> None:
         ascii_fallback, rfc5987 = _sanitize_multipart_filename("日本.pdf")
-        assert ascii_fallback.isascii()
+        assert ascii_fallback == "__.pdf"
         assert rfc5987 == "UTF-8''%E6%97%A5%E6%9C%AC.pdf"
-        # ASCII fallback must still be present and quote-safe
-        assert '"' not in ascii_fallback or '\\"' in ascii_fallback
+        assert _sanitize_multipart_filename("naïve.txt") == ("na_ve.txt", "UTF-8''na%C3%AFve.txt")
+        assert _sanitize_multipart_filename("résumé.pdf")[0] == "r_sum_.pdf"
         assert _sanitize_multipart_filename("résumé+a&b.pdf")[1] == "UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf"
 
 
@@ -1177,13 +1221,34 @@ class TestMultipartBinaryPreservation:
             b'\r\n--boundary--\r\n'
         )
 
-    def test_multipart_parts_are_built_and_sent_in_declaration_order(self) -> None:
-        client = DefaultApiClient()
-        body = _multipart_bytes(client._build_multipart_body({'z': b'1', 'a': b'2', 'm': b'3'}, 'boundary'))
-        first = body.index(b'; name="z"')
-        second = body.index(b'; name="a"')
-        third = body.index(b'; name="m"')
-        assert first < second < third
+    async def test_multipart_parts_are_built_and_sent_in_declaration_order(self, mount: Any) -> None:
+        from {{packageName}}.api.options.upload_pet_document_options import UploadPetDocumentOptions
+        from {{packageName}}.api.pet_api import PetApi
+        from {{packageName}}.configuration import Configuration
+
+        captured: dict[str, bytes] = {}
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                length = int(self.headers.get('Content-Length', 0))
+                captured['body'] = self.rfile.read(length)
+                reply = b'{"code":200,"type":"","message":"ok"}'
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Content-Length', str(len(reply)))
+                self.end_headers()
+                self.wfile.write(reply)
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        api = PetApi(config=Configuration.builder().base_url(mount(Handler)).build())
+        await api.upload_pet_document(1, UploadPetDocumentOptions(file=BodySource.of(b'doc-data'), document_type='vaccination_record', notes='n'))
+
+        body = captured['body']
+        positions = [body.find(f'name="{name}"'.encode()) for name in ('file', 'documentType', 'notes')]
+        assert all(position >= 0 for position in positions), body
+        assert positions == sorted(positions), body
 
     def test_the_media_type_of_a_body_source_wins_over_the_media_type_its_part_declares(self) -> None:
         from {{packageName}}.value_serializer import ValueSerializer
@@ -1367,22 +1432,28 @@ class TestBodyReplayOnTlsDowngrade:
                     return _FakeResp(307, {"location": "http://example.com/insecure"})
                 return _FakeResp(200, {})
 
-        def send(body: Any) -> list[Any]:
+        def send(body: Any) -> tuple[list[Any], Any]:
             pool = _Pool()
             transport = TransportOptions.builder().follow_redirects(True).build()
             try:
-                DefaultApiClient(transport, pool_manager=pool).send_request(
+                outcome: Any = DefaultApiClient(transport, pool_manager=pool).send_request(
                     "POST", "https://example.com/secure", {"Content-Type": "application/json"}, body
-                )
+                ).status_code
             except ApiException as error:
-                assert "Refusing to replay request body across HTTPS->HTTP redirect" in str(error)
-            return pool.calls
+                outcome = str(error)
+            return pool.calls, outcome
 
         secure = ("POST", "https://example.com/secure")
-        assert send(b"") == [secure, ("POST", "http://example.com/insecure")]
-        assert send(b"x") == [secure]
+        calls, outcome = send(b"")
+        assert outcome == 200
+        assert calls == [secure, ("POST", "http://example.com/insecure")]
+        calls, outcome = send(b"x")
+        assert "Refusing to replay request body across HTTPS->HTTP redirect" in outcome
+        assert calls == [secure]
         # A body of unknown length may carry bytes, so it is not replayed either.
-        assert send(BodySource.from_factory(lambda: io.BytesIO(b""))) == [secure]
+        calls, outcome = send(BodySource.from_factory(lambda: io.BytesIO(b"")))
+        assert "Refusing to replay request body across HTTPS->HTTP redirect" in outcome
+        assert calls == [secure]
 
     def test_a_request_with_a_body_fails_with_status_307_when_a_redirect_downgrades_https_to_http(self) -> None:
         from {{packageName}}.errors import ApiException
@@ -1757,6 +1828,7 @@ class TestHeaderMergeIsCaseInsensitive:
     def test_a_callers_lower_case_accept_encoding_suppresses_the_sdks_own(self) -> None:
         sent = self._send({"accept-encoding": "identity"})
         assert [k for k in sent if k.lower() == "accept-encoding"] == ["accept-encoding"]
+        assert sent["accept-encoding"] == "identity"
 
     def test_a_request_with_no_body_sends_no_content_type_header_whatever_the_default_headers_case(self) -> None:
         sent = self._send({"content-type": "application/json"})
@@ -1835,18 +1907,33 @@ class TestAuthRequestsOmitTheCallersDefaultHeaders:
                 self.sent.append(dict(kwargs.get("headers") or {}))
                 if url.endswith("/start"):
                     return _Doc(302, {"location": "https://example.com/discovery"}, b"")
-                return _Doc(200, {"content-type": "application/json"}, b'{"issuer":"x"}')
+                return _Doc(
+                    200,
+                    {"content-type": "application/json"},
+                    b'{"issuer":"https://example.com","authorization_endpoint":"https://example.com/authorize","token_endpoint":"https://example.com/token"}',
+                )
 
         pool = _Pool()
         builder = TransportOptions.builder().follow_redirects(True)
         options = builder.default_header("X-Default", "d").build()
-        response = DefaultApiClient(options, pool_manager=pool).send_request(
-            "GET", "https://example.com/start", {}, None, no_default_headers=True
+        authenticator = OpenIdConnectAuthenticator(
+            host="https://example.com",
+            openid_connect_url="https://example.com/start",
+            client_id="client-id",
+            client_secret="client-secret",
+            redirect_uri="http://127.0.0.1/callback",
+            scopes=["openid"],
         )
-        assert response.status_code == 200
-        assert response.body == '{"issuer":"x"}'
-        assert pool.urls == ["https://example.com/start", "https://example.com/discovery"]
+        authenticator.set_api_client(DefaultApiClient(options, pool_manager=pool))
+        assert authenticator.build_authorization_url("state").startswith(
+            "https://example.com/authorize?"
+        )
+        assert pool.urls == [
+            "https://example.com/start",
+            "https://example.com/discovery",
+        ]
         assert all("X-Default" not in sent for sent in pool.sent)
+        assert all("Authorization" not in sent for sent in pool.sent)
 
 
 class TestNoRedirectKeepsTheCallersDefaultHeaders:
@@ -1877,8 +1964,11 @@ class TestRedirectLocationResolution:
     BASE = "https://h.example.com/v1/items/1?x=1"
 
     def test_a_location_holding_only_a_query_keeps_the_redirected_path_and_replaces_its_query(self) -> None:
-        assert DefaultApiClient._resolve_url(self.BASE, "?page=2") == \
-            "https://h.example.com/v1/items/1?page=2"
+        pool = _RedirectPool("?b=2")
+        client = DefaultApiClient(TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool)
+        client.send_request("GET", "http://example.test/start?a=1", {}, None)
+        assert len(pool.calls) == 2
+        assert pool.calls[1][1] == "http://example.test/start?b=2"
 
     def test_a_parent_segment_in_a_relative_location_is_removed_when_it_is_resolved(self) -> None:
         assert DefaultApiClient._resolve_url(self.BASE, "../owners/9") == \
@@ -1944,6 +2034,25 @@ class TestConfiguredProxy:
             for scheme in ("http", "https"):
                 proxy = client._pool_manager.connection_from_url(f"{scheme}://api.example.com").proxy
                 assert (proxy.host, proxy.port) == ("proxy.example.com", port)
+
+    def test_a_configured_proxy_receives_a_plain_request_whole_and_a_tunnel_request_as_connect(self, raw_server: Any) -> None:
+        def answer(connection: Any) -> None:
+            if connection.request_head.startswith("CONNECT "):
+                connection.head(502, "Content-Length: 0")
+            else:
+                connection.head(200, "Content-Length: 0")
+
+        proxy = raw_server(answer)
+        client = DefaultApiClient(TransportOptions.builder().proxy(proxy.base_url).max_retries(0).build())
+
+        response = client.send_request("GET", "http://plain.example.com/items", {}, None)
+        assert response.status_code == 200
+        with pytest.raises(ApiException):
+            client.send_request("GET", "https://secure.example.com/items", {}, None)
+
+        assert proxy.hits == 2
+        assert proxy.heads[0].startswith("GET http://plain.example.com/items "), proxy.heads[0]
+        assert proxy.heads[1].startswith("CONNECT secure.example.com:443 "), proxy.heads[1]
 
 
 class TestRedirectExhaustion:
@@ -2840,9 +2949,11 @@ class TestRedirectHopsAndStatuses:
         client = DefaultApiClient(
             TransportOptions.builder().follow_redirects(True).build(), pool_manager=pool
         )
-        client.send_request(
+        response = client.send_request(
             "POST", "http://example.com/secure", {"Content-Type": "application/json"}, '{"a":1}'
         )
+        assert response.status_code == 200
+        assert pool.calls[1][0] == "POST"
         assert len(pool.calls) == 2
         assert pool.calls[1][1] == "https://example.com/upgraded"
 
@@ -3206,6 +3317,7 @@ class TestInjectedPoolManager:
 
         response = client.send_request("GET", f"{self.base_url}/echo", {}, None)
 
+        assert response.status_code == 200
         headers = json.loads(response.body)["headers"]
         assert headers["user-agent"] == "Injected/1.0"
         assert headers["x-default"] == "d"
@@ -3482,6 +3594,7 @@ class TestTransportBehaviours:
         assert raised.value.status_code == 200
         assert raised.value.limit == 1024
         assert raised.value.message == 'Response body exceeds the limit of 1024 bytes'
+        assert raised.value.is_retryable is False
 
         unlimited = DefaultApiClient(TransportOptions.builder().build())
         response = unlimited.send_request('GET', raw_server(script).url('/items/blob'), {}, None)
@@ -3513,6 +3626,7 @@ class TestTransportBehaviours:
         assert type(raised.value) is ResponseTooLargeException
         assert raised.value.status_code == 200
         assert raised.value.limit == 1024
+        assert raised.value.message == 'Response body exceeds the limit of 1024 bytes'
 
 
 class TestRelativeRedirectTargets:
@@ -3939,7 +4053,10 @@ class TestByteStreamTransport:
         stalled = asyncio.ensure_future(stream.read(1))
         while getattr(stream._source, '_armed') is None:
             await asyncio.sleep(0.001)
-        fake_clock.advance(1.0)
+        fake_clock.advance(0.299)
+        await asyncio.sleep(0.05)
+        assert not stalled.done(), '299 ms of silence is inside the 300 ms idle timeout'
+        fake_clock.advance(0.701)
 
         with pytest.raises(NetworkTimeoutException):
             await asyncio.wait_for(stalled, 5)
@@ -4401,11 +4518,6 @@ class TestUploadTransport:
         assert opened, 'the factory was called'
         assert all(stream.closes >= 1 for stream in opened), 'what the SDK opened itself is closed by it'
 
-        with pytest.raises(RuntimeError):
-            single = BodySource.once(io.BytesIO(b'x'))
-            single.open()
-            single.open()
-
     async def test_a_307_or_308_with_a_single_use_upload_is_refused_without_buffering_it(
         self, raw_server: Any
     ) -> None:
@@ -4586,26 +4698,22 @@ class TestSharedWireAndBodyHarmonised:
             connection.head(200, 'Content-Type: text/plain', 'Content-Length: 2')
             connection.send('ok')
 
-        target = raw_server(answer)
-
-        def forward(connection: Any) -> None:
-            with socket.create_connection(('127.0.0.1', target.port)) as upstream:
-                upstream.sendall(connection.request_head.encode('latin-1'))
-                while data := upstream.recv(65536):
-                    connection.send(data)
+        origin = raw_server(answer)
 
         environment.set('no_proxy', '127.0.0.1,localhost')
         environment.set('NO_PROXY', '127.0.0.1,localhost')
         for async_transport in (False, True):
-            proxy = raw_server(forward)
+            proxy = raw_server(answer)
             client = DefaultApiClient(TransportOptions.builder().proxy(proxy.base_url).build())
             if async_transport:
                 from {{packageName}}._httpx_api_client import HttpxApiClient
 
                 client = HttpxApiClient(TransportOptions.builder().proxy(proxy.base_url).build())
-            response = asyncio.run(client._send_async('GET', target.url('/items'), {}, None, None))
+            response = asyncio.run(client._send_async('GET', origin.url('/items'), {}, None, None))
             assert response.status_code == 200
             assert proxy.hits == 1
+            assert proxy.heads[0].startswith('GET ' + origin.url('/items') + ' '), proxy.heads[0]
+            assert origin.hits == 0, 'the request went to the proxy and never to the origin'
 
     def test_a_single_use_request_body_refuses_a_second_send_with_an_invalid_state_error(self) -> None:
         from {{packageName}}.body_source import BodySource

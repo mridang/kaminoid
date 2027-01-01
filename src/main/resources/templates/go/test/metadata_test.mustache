@@ -343,8 +343,14 @@ func TestFreeform_AFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSON
 	if freeform.AdditionalProperties["a"] != float64(1) || freeform.AdditionalProperties["b"] != "x" {
 		t.Errorf("unexpected values %v", freeform.AdditionalProperties)
 	}
+	if !reflect.DeepEqual(freeform.AdditionalProperties["c"], []any{true}) {
+		t.Errorf("expected c to be [true], got %#v", freeform.AdditionalProperties["c"])
+	}
 	if _, ok := freeform.AdditionalProperties["d"]; !ok {
 		t.Error("expected the null value to be kept")
+	}
+	if freeform.AdditionalProperties["d"] != nil {
+		t.Errorf("expected d to be null, got %#v", freeform.AdditionalProperties["d"])
 	}
 }
 
@@ -664,6 +670,24 @@ func TestMetadata_TwoModelsWithADifferentValueInAnyFieldCompareUnequal(t *testin
 	if first.Equal(&second) {
 		t.Error("expected models with different values to compare unequal")
 	}
+	var early, late models.DateTime
+	if err := json.Unmarshal([]byte(`"2024-01-15T10:30:00.000+00:00"`), &early); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if err := json.Unmarshal([]byte(`"2025-01-15T10:30:00.000+00:00"`), &late); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	a := models.Metadata{CreatedAt: &early}
+	b := models.Metadata{CreatedAt: &late}
+	if a.Equal(&b) {
+		t.Error("expected models whose declared createdAt differs to compare unequal")
+	}
+	if !a.Equal(&models.Metadata{CreatedAt: &early}) {
+		t.Error("expected models with the same declared createdAt to compare equal")
+	}
+	if a.Equal(&models.Metadata{}) {
+		t.Error("expected a set createdAt to compare unequal to an unset one")
+	}
 }
 
 func TestMetadata_UndeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties(t *testing.T) {
@@ -731,6 +755,19 @@ func TestMetadata_AdditionalPropertiesAreAddedBulkAddedRemovedAndReplacedInANewM
 	}
 	if _, ok := m.AdditionalProperties["a"]; ok {
 		t.Error("expected a removed")
+	}
+
+	m.AdditionalProperties = map[string]string{"d": "5"}
+	if got := len(m.AdditionalProperties); got != 1 {
+		t.Errorf("expected the replacement set to hold one property, got %d", got)
+	}
+	if got := m.AdditionalProperties["d"]; got != "5" {
+		t.Errorf("expected d to hold 5 after the replacement, got %q", got)
+	}
+	for _, gone := range []string{"a", "b", "c"} {
+		if _, ok := m.AdditionalProperties[gone]; ok {
+			t.Errorf("expected %s gone after the replacement", gone)
+		}
 	}
 }
 

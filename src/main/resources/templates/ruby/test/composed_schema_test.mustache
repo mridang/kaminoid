@@ -172,6 +172,7 @@ describe 'Composed Schema' do
     it 'a subtype whose discriminator key is absent is filled with the mapping default' do
       food = {{moduleName}}::ObjectSerializer.deserialize('{"weightKg":2.5}', 'DryFood')
 
+      _(food).must_be_kind_of {{moduleName}}::Models::DryFood
       _(food.food_type).must_equal('dry')
     end
 
@@ -468,6 +469,11 @@ describe 'Composed Schema' do
       _(reparsed['dosage']).must_equal('250mg')
       _(reparsed['procedureName']).must_equal('Spay')
       _(reparsed['durationMinutes']).must_equal(45)
+
+      # Each matching variant reports itself on the decoded value.
+      _({{moduleName}}::Models::PetTreatment.medication_variant?(result)).must_equal(true)
+      _({{moduleName}}::Models::PetTreatment.surgery_variant?(result)).must_equal(true)
+      _({{moduleName}}::Models::PetTreatment.matched_instances(result).length).must_equal(2)
     end
 
     it 'an any Of keeps all matching variants medication and surgery losslessly' do

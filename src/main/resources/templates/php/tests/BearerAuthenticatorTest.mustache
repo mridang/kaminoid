@@ -3,6 +3,7 @@
 namespace {{invokerPackage}}\Test;
 
 use {{invokerPackage}}\Auth\ApiKeyAuthenticator;
+use {{invokerPackage}}\Auth\Authenticator;
 use {{invokerPackage}}\Auth\BasicAuthenticator;
 use {{invokerPackage}}\Auth\BearerAuthenticator;
 use {{invokerPackage}}\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator;
@@ -21,6 +22,7 @@ test('every generated scheme authenticator can be loaded from the package', func
     foreach ($files as $file) {
         $class = '{{invokerPackage}}\\Auth\\' . strtr(substr($file, strlen($root), -4), '/', '\\');
         expect(class_exists($class) || interface_exists($class))->toBeTrue($class);
+        expect(is_a($class, Authenticator::class, true))->toBeTrue($class);
     }
 });
 
@@ -393,6 +395,7 @@ test('the string form of a bearer authenticator masks the token', function (): v
     $auth = new BearerAuthenticator('https://api.example.com', 'secret-xyz');
     expect(json_encode($auth))->not->toContain('secret-xyz');
     expect(print_r($auth, true))->not->toContain('secret-xyz');
+    expect(print_r($auth, true))->toContain('{{secretPlaceholder}}');
 });
 
 test('the bearer authenticator names itself with the token masked', function (): void {
@@ -542,11 +545,20 @@ test('a token providers value is sent as the bearer credential on the authentica
 });
 
 test('when a token provider raises an error the request fails with that same error', function (): void {
-    $auth = new BearerAuthenticator('https://api.example.com', null, function (): string {
-        throw new \RuntimeException('provider boom');
+    $failure = new \RuntimeException('provider boom');
+    $auth = new BearerAuthenticator('https://api.example.com', null, function () use ($failure): string {
+        throw $failure;
     });
 
     expect(fn () => $auth->getAuthHeaders())->toThrow(\RuntimeException::class, 'provider boom');
+
+    $thrown = null;
+    try {
+        $auth->getAuthHeaders();
+    } catch (\RuntimeException $e) {
+        $thrown = $e;
+    }
+    expect($thrown)->toBe($failure);
 });
 
 test('a credential given as a secret is sent plain and never printed', function (): void {

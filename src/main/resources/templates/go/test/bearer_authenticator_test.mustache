@@ -242,6 +242,9 @@ func TestBearerAuthenticator_GeneratedSchemeWrapperEmitsABearerHeaderAndMasksThe
 	if strings.Contains(w.String(), "super-secret-token") {
 		t.Errorf("expected the token to be masked, got %q", w.String())
 	}
+	if _, err := auth.NewPetStoreBearerAuthenticator("https://api.example.com", ""); err == nil {
+		t.Error("expected an empty bearer token to be rejected at construction")
+	}
 }
 
 func TestBearerAuthenticator_ABearerTokenWithCrlfOrNonAsciiCharactersIsRejectedAsRfc7230ForbidsThem(t *testing.T) {
@@ -273,16 +276,24 @@ func TestBearerAuthenticator_TokenProviderIsCalledForEveryRequest(t *testing.T) 
 		t.Fatalf("unexpected error: %v", err)
 	}
 	for i := 0; i < 3; i++ {
-		if _, err := a.AuthHeadersOrError(); err != nil {
+		headers, err := a.AuthHeadersOrError()
+		if err != nil {
 			t.Fatalf("request %d: unexpected error: %v", i+1, err)
+		}
+		if got, want := headers["Authorization"], "Bearer tok"; got != want {
+			t.Errorf("request %d: expected Authorization %q, got %q", i+1, want, got)
 		}
 	}
 	if calls != 3 {
 		t.Errorf("expected the provider to be asked 3 times, got %d", calls)
 	}
 	for range 2 {
-		if _, err := a.AuthHeadersOrErrorContext(context.Background()); err != nil {
+		headers, err := a.AuthHeadersOrErrorContext(context.Background())
+		if err != nil {
 			t.Fatalf("AuthHeadersOrErrorContext failed: %v", err)
+		}
+		if got, want := headers["Authorization"], "Bearer tok"; got != want {
+			t.Errorf("expected Authorization %q, got %q", want, got)
 		}
 	}
 	if calls != 5 {
@@ -370,9 +381,18 @@ func TestBearerAuthenticator_AnExplicitlyPassedEmptyCredentialIsRefusedAndNotRep
 func TestBearerAuthenticator_AConstructionErrorForRejectedCredentialsNeverIncludesTheRejectedValue(t *testing.T) {
 	t.Parallel()
 	const secret = "bad-token-value-42"
-	_, err := auth.NewBearerAuthenticator("https://api.example.com", "bad\n"+secret)
-	if err == nil || strings.Contains(err.Error(), secret) {
-		t.Errorf("expected a refusal that does not echo the value, got %v", err)
+	a, err := auth.NewBearerAuthenticator("https://api.example.com", "bad\n"+secret)
+	if err == nil {
+		t.Fatalf("expected a refusal for a token with a line break, got authenticator %v", a)
+	}
+	if !errors.Is(err, auth.ErrInvalidBearerToken) {
+		t.Errorf("expected ErrInvalidBearerToken, got %v", err)
+	}
+	if a != nil {
+		t.Errorf("expected no authenticator on refusal, got %v", a)
+	}
+	if strings.Contains(err.Error(), secret) {
+		t.Errorf("expected the rejected value not to be echoed, got %q", err.Error())
 	}
 }
 

@@ -128,6 +128,12 @@ class MetadataTest {
                         "putAdditionalProperty",
                         "putAllAdditionalProperties",
                         "removeAdditionalProperty");
+        Metadata.Builder builder = Metadata.builder().putAdditionalProperty("customField", "hello");
+        Metadata built = builder.build();
+        assertThat(built.getAdditionalProperties().get("customField")).isEqualTo("hello");
+        builder.putAdditionalProperty("later", "world");
+        assertThat(built.getAdditionalProperties()).doesNotContainKey("later");
+        assertThat(built.getAdditionalProperties()).hasSize(1);
     }
 
     @Test
@@ -345,7 +351,10 @@ class MetadataTest {
         }
         assertThat(found).hasSize(1);
         String source = Files.readString(found.get(0));
-        assertThat(source).contains("\"notes\" it's here");
+        // Javadoc escapes the angle brackets and ampersand with {@literal}; the text is otherwise verbatim.
+        assertThat(source).contains(
+                "@see <a href=\"https://example.com/docs/account\">Account {@literal <}docs{@literal >} {@literal &}");
+        assertThat(source).contains("\"notes\" it's here</a>");
         assertThat(source).doesNotContainPattern("&(lt|gt|quot|#)");
     }
 
@@ -430,7 +439,10 @@ class MetadataTest {
         assertThat(Path.of("src/spec/java")).isDirectory();
         assertThat(Files.readString(Path.of("pom.xml")))
                 .contains("<testSourceDirectory>src/spec/java</testSourceDirectory>")
-                .contains("<source>src/spec/java</source>");
+                .contains("<source>src/spec/java</source>")
+                .contains("<artifactId>maven-checkstyle-plugin</artifactId>")
+                .contains("<includeTestSourceDirectory>true</includeTestSourceDirectory>")
+                .contains("<failsOnError>true</failsOnError>");
     }
 
     @Test
@@ -755,6 +767,9 @@ class MetadataTest {
     @DisplayName("a nullable field with no value is unset")
     void nullableFieldWithNoValueIsUnset() {
         assertNull(Metadata.builder().build().createdAt);
+        Metadata read = Objects.requireNonNull(serializer.deserialize("{}", Metadata.class));
+        assertNull(read.createdAt);
+        assertEquals("{}", serializer.serialize(Metadata.builder().build()));
     }
 
     @Test

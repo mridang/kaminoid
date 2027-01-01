@@ -470,10 +470,6 @@ func TestValueSerializer_BooleanFalseReturnsFalseForAFormValue(t *testing.T) {
 
 func TestValueSerializer_MatrixScalarReturnsSemicolonPrefixedNameValue(t *testing.T) {
 	t.Parallel()
-	result := serializeStyled("id", "5", "path", "string", "", "matrix", false)
-	if result != ";id=5" {
-		t.Errorf("expected ';id=5', got %v", result)
-	}
 	if got := serializeStyled("color", "blue", "path", "string", "", "matrix", true); got != ";color=blue" {
 		t.Errorf("expected ';color=blue', got %v", got)
 	}
@@ -1327,6 +1323,8 @@ func TestValueSerializer_AnObjectValuedPathOrQueryParameterIsWrittenWithThePrefi
 		{"label", "path", "label", false, ".breed,lab,min_age,3"},
 		{"matrix exploded", "path", "matrix", true, ";breed=lab;min_age=3"},
 		{"pipe delimited", "query", "pipeDelimited", false, "breed|lab|min_age|3"},
+		{"matrix non-exploded", "path", "matrix", false, ";criteria=breed,lab,min_age,3"},
+		{"label exploded", "path", "label", true, ".breed=lab.min_age=3"},
 	}
 	for _, tc := range cases {
 		if got := serializeStyled("criteria", criteria, tc.location, "styledCriteria", "", tc.style, tc.explode); got != tc.want {
@@ -1373,6 +1371,9 @@ func TestValueSerializer_APathValueKeepsUnreservedAndSubDelimiterCharactersLiter
 	t.Parallel()
 	if got := encodePathSegment("a-._~b"); got != "a-._~b" {
 		t.Errorf("expected unreserved characters literal, got %q", got)
+	}
+	if got := encodePathSegment("!$&'()*+,;=:@"); got != "!$&'()*+,;=:@" {
+		t.Errorf("expected sub-delimiter characters literal, got %q", got)
 	}
 	if got := encodePathSegment("a b/c?d#e"); got != "a%20b%2Fc%3Fd%23e" {
 		t.Errorf("expected space, slash, question mark and hash percent-encoded, got %q", got)
@@ -1487,6 +1488,9 @@ func TestValueSerializer_AStringPathParameterIsPercentEncodedExactlyOnceInTheFin
 	if got := encodePathSegment("a b/c"); got != "a%20b%2Fc" {
 		t.Errorf("expected a single encoding, got %q", got)
 	}
+	if got := encodePathSegment("a%b"); got != "a%25b" {
+		t.Errorf("expected a lone percent sign encoded once, got %q", got)
+	}
 	if got := encodePathSegment("a%20b"); got != "a%2520b" {
 		t.Errorf("expected an existing percent sign encoded once more, got %q", got)
 	}
@@ -1569,8 +1573,16 @@ func TestValueSerializer_ASetOptionalScalarParameterSendsItsValueInEveryLocation
 // A scalar form query parameter is emitted with its own name and its string value.
 func TestValueSerializer_AScalarFormQueryParameterIsEmittedUnderItsOwnNameWithItsStringValue(t *testing.T) {
 	t.Parallel()
-	if got := serializeStyled("filter", "x", "query", "string", "", "form", true); got != "x" {
-		t.Errorf("expected form scalar x, got %v", got)
+	styled := serializeStyled("filter", "x", "query", "string", "", "form", true)
+	if got, ok := styled.(string); !ok || got != "x" {
+		t.Errorf("expected form scalar x, got %v", styled)
+	}
+	query, err := presentQuery(map[string]any{"filter": styled})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := map[string]any{"filter": "x"}; !reflect.DeepEqual(query, want) {
+		t.Errorf("expected %v, got %v", want, query)
 	}
 }
 
@@ -1621,11 +1633,8 @@ func TestValueSerializer_ArrayItemsContainingACommaKeepTheLiteralCommaAcrossPath
 // An allowReserved query value still percent-encodes hash and bracket characters.
 func TestValueSerializer_AnAllowReservedQueryValueStillPercentEncodesHashAndBracketCharacters(t *testing.T) {
 	t.Parallel()
-	got := encodeQueryValue("a/b#[c]", true)
-	for _, want := range []string{"a/b", "%23", "%5B", "%5D"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("expected %q in %q", want, got)
-		}
+	if got, want := encodeQueryValue("a/b#c[d]", true), "a/b%23c%5Bd%5D"; got != want {
+		t.Errorf("expected %q, got %q", want, got)
 	}
 }
 

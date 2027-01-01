@@ -348,10 +348,20 @@ fn changing_the_variables_map_a_server_configuration_was_built_from_does_not_cha
         variables.clone(),
     );
     variables.insert(
+        "env".to_string(),
+        ServerVariable::new("changed".to_string(), "environment".to_string(), vec!["changed".to_string()]),
+    );
+    variables.insert(
         "extra".to_string(),
         ServerVariable::new("x".to_string(), "extra".to_string(), vec!["x".to_string()]),
     );
+    assert_eq!(config.url_template(), "https://{env}.example.com", "the URL template must not change");
     assert_eq!(config.variables().len(), 1, "the built configuration must not see the later change");
+    assert_eq!(
+        config.variables().get("env").map(|variable| variable.default_value()),
+        Some("prod"),
+        "the built configuration must keep the default it was built with"
+    );
 }
 
 #[test]
@@ -517,5 +527,9 @@ fn editing_the_variables_map_from_a_server_configuration_does_not_change_the_con
     assert_eq!(2, server.variables().len());
     assert!(server.variables().contains_key("env"));
     assert!(!server.variables().contains_key("extra"));
+    assert_eq!(
+        "https://api.example.com/api/v3",
+        server.url(&HashMap::new()).expect("defaults are used")
+    );
 }
 

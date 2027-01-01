@@ -39,6 +39,13 @@ func TestComposedSchema_AnAllOfBaseDecodesToTheSubtypeItsExplicitDiscriminatorMa
 	if car.Plate != "AB-12" || car.DoorCount != 4 {
 		t.Errorf("unexpected Car: %+v", car)
 	}
+	var truck models.Vehicle
+	if err := json.Unmarshal([]byte(`{"vehicleType":"truck","plate":"T-1"}`), &truck); err != nil {
+		t.Fatalf("failed to deserialize Vehicle as Truck: %v", err)
+	}
+	if _, ok := truck.AsTruck(); !ok {
+		t.Errorf("expected Truck for vehicleType truck, got %T", truck.ActualInstance())
+	}
 }
 
 func TestComposedSchema_AnAllOfBaseDecodesToTheSubtypeItsImplicitSchemaNameMappingNames(t *testing.T) {
@@ -63,8 +70,8 @@ func TestComposedSchema_AnUnknownAllOfDiscriminatorValueFailsAndTheErrorNamesThe
 	if err == nil {
 		t.Fatal("expected an error for the unknown discriminator value")
 	}
-	if !strings.Contains(err.Error(), "'boat'") {
-		t.Errorf("expected the unknown value named in the error, got: %v", err)
+	if got, want := err.Error(), "unknown discriminator value 'boat' for Vehicle"; got != want {
+		t.Errorf("error = %q, want %q", got, want)
 	}
 }
 
@@ -212,8 +219,15 @@ func TestComposedSchema_AUnionGivenAValueOutsideItsVariantsIsRefused(t *testing.
 func TestComposedSchema_ADiscriminatorMappingEntryThatNamesASchemaOutsideTheUnionIsIgnored(t *testing.T) {
 	t.Parallel()
 	var food models.PetFood
-	if err := json.Unmarshal([]byte(`{"foodType":"medication","drugName":"Amoxicillin"}`), &food); err == nil {
-		t.Error("expected an error for a mapping entry that names a schema outside the union")
+	err := json.Unmarshal([]byte(`{"foodType":"medication","drugName":"Amoxicillin"}`), &food)
+	if err == nil {
+		t.Fatal("expected an error for a mapping entry that names a schema outside the union")
+	}
+	if err.Error() != "unknown discriminator value 'medication' for PetFood" {
+		t.Errorf("expected the unknown value and the union named in the error, got: %v", err)
+	}
+	if food.ActualInstance() != nil {
+		t.Errorf("expected the union to hold no variant, got %T", food.ActualInstance())
 	}
 }
 
@@ -326,8 +340,15 @@ func TestComposedSchema_ADiscriminatorSetToNullInsideAVariantPayloadIsRefused(t 
 		t.Errorf("expected the null discriminator refused by the variant, got %+v", dry)
 	}
 	var food models.PetFood
-	if err := json.Unmarshal([]byte(`{"foodType":null,"weightKg":2.5}`), &food); err == nil {
-		t.Errorf("expected the null discriminator refused by the union, got %+v", food)
+	err := json.Unmarshal([]byte(`{"foodType":null,"weightKg":2.5}`), &food)
+	if err == nil {
+		t.Fatalf("expected the null discriminator refused by the union, got %+v", food)
+	}
+	if err.Error() != "missing discriminator property 'foodType' in PetFood" {
+		t.Errorf("expected the missing discriminator named in the error, got: %v", err)
+	}
+	if food.ActualInstance() != nil {
+		t.Errorf("expected the union to hold no variant, got %T", food.ActualInstance())
 	}
 }
 
@@ -378,6 +399,13 @@ func TestComposedSchema_ASingleVariantAnyOfIsItsOwnActualAndMatchedInstance(t *t
 	matched := treatment.MatchedInstances()
 	if len(matched) != 1 {
 		t.Fatalf("expected exactly one matched variant, got %d", len(matched))
+	}
+	actual, ok := treatment.ActualInstance().(models.Medication)
+	if !ok {
+		t.Fatalf("expected the actual instance to be a Medication, got %#v", treatment.ActualInstance())
+	}
+	if actual.DrugName != "Amoxicillin" {
+		t.Errorf("expected drugName %q, got %q", "Amoxicillin", actual.DrugName)
 	}
 	if !reflect.DeepEqual(treatment.ActualInstance(), matched[0]) {
 		t.Errorf("expected the actual instance %#v to be the matched instance %#v", treatment.ActualInstance(), matched[0])
@@ -1017,7 +1045,10 @@ func TestComposedSchema_EachVariantOfAUnionHasATypedConstructorOrFactoryAndAType
 // The accessor of a value type variant that is not held reports false, not a zero that looks held.
 func TestComposedSchema_TheAccessorOfAValueTypeVariantNotHeldIsEmptyRatherThanZero(t *testing.T) {
 	t.Parallel()
-	level := models.NewReadingLevelFromString("advanced")
+	level := models.NewReadingLevelFromString("high")
+	if s, ok := level.AsString(); !ok || s != "high" {
+		t.Errorf("expected the held string to read back as %q, got %q and %v", "high", s, ok)
+	}
 	if _, ok := level.AsInt64(); ok {
 		t.Error("expected AsInt64 to report false for a string variant")
 	}

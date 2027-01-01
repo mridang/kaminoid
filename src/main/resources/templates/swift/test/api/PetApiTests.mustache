@@ -219,10 +219,10 @@ final class PetApiTests {
 
     @Test("deprecation markers sit on every variant of a deprecated operation")
     func testDeprecationMarkersSitOnEveryVariantOfADeprecatedOperation() throws {
-        let block = try leadingDocBlock(before: "public func getPetById(", in: "PetApi.swift")
-        #expect(block.contains(where: { $0.hasPrefix("///   - petId: ID of pet to return") }))
-        #expect(block.contains("///   - server: The server to send the request to, or nil for the default."))
-        #expect(block.last == "@available(*, deprecated, message: \"This operation is deprecated.\")")
+        for signature in ["public func findPetsByStatus(", "public func findPetsByStatusWithHTTPInfo("] {
+            let block = try leadingDocBlock(before: signature, in: "PetApi.swift")
+            #expect(block.contains(where: { $0.contains("*, deprecated") }), "\(signature)")
+        }
     }
 
     /* A deprecated operation carries the same marker on its interface type as on its class. */
@@ -274,13 +274,14 @@ final class PetApiTests {
         #expect(lines[marker - 1] == "/// pet status in the store")
     }
 
-    @Test(arguments: ["addPet", "getPetById"])
-    func testNoOperationOptionsObjectOffersAPerCallAuthenticator(operation: String) throws {
+    @Test(arguments: [
+        ("addPet", "///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision."),
+        ("deletePet", "///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision."),
+    ])
+    func testNoOperationOptionsObjectOffersAPerCallAuthenticator(operation: String, optionsDoc: String) throws {
         let block = try leadingDocBlock(before: "public func \(operation)(", in: "PetApi.swift")
-        #expect(
-            block.contains(
-                "///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision."
-            ))
+        #expect(block.contains(optionsDoc))
+        #expect(!block.contains { $0.contains("authenticator") })
     }
 
     // MARK: - Transport failures
@@ -310,10 +311,10 @@ final class PetApiTests {
     func testAddingAPetSendsThePetAndReturnsTheStoredPet() async throws {
         let api = petApiForIntegration(schemes: ["petStoreBearer": TestAuthenticator()])
 
-        let pet = Pet(name: "Fido", photoUrls: ["http://example.com/fido.jpg"])
+        let pet = Pet(name: "TestDog", photoUrls: ["http://example.com/photo.jpg"], id: 12345, status: .available)
 
         let result = try await api.addPet(pet: pet)
-        _ = result
+        #expect(!result.name.isEmpty)
     }
 
     @Test("add pet with http info returns the full result with its status code")
@@ -325,6 +326,7 @@ final class PetApiTests {
         let result = try await api.addPetWithHTTPInfo(pet: pet)
         #expect(result.statusCode >= 200)
         #expect(result.statusCode < 300)
+        #expect(result.data != nil)
         #expect(!result.rawBody.isEmpty)
     }
 
@@ -333,7 +335,8 @@ final class PetApiTests {
         let api = petApiForIntegration()
 
         let result = try await api.getPetById(petId: 1)
-        _ = result
+        #expect(result.id != nil)
+        #expect(!result.name.isEmpty)
     }
 
     @Test("get pet by id with http info returns the full result with its status code")
@@ -343,6 +346,7 @@ final class PetApiTests {
         let result = try await api.getPetByIdWithHTTPInfo(petId: 1)
         #expect(result.statusCode == 200)
         #expect(!result.rawBody.isEmpty)
+        #expect(result.data != nil)
     }
 
     @Test("updating a pet sends the pet and returns the updated pet")
@@ -387,7 +391,9 @@ final class PetApiTests {
         let api = petApiForIntegration()
 
         let result = try await api.findPetsByStatus(options: FindPetsByStatusOptions(status: "available"))
-        _ = result
+        #expect(!result.isEmpty)
+        let first = try #require(result.first)
+        #expect(type(of: first) == Pet.self)
     }
 
     @Test("find pets by status with http info returns the full result with its status code")
@@ -403,7 +409,10 @@ final class PetApiTests {
         let api = petApiForIntegration()
 
         let result = try await api.getPetPassport(petId: 1)
-        _ = result
+        #expect(result.pet != nil)
+        #expect(result.thumbnail != nil)
+        #expect(result.scans != nil)
+        #expect(result.issuedAt != nil)
     }
 
     @Test("get pet passport with http info returns the full result with its status code")
@@ -412,14 +421,23 @@ final class PetApiTests {
 
         let result = try await api.getPetPassportWithHTTPInfo(petId: 1)
         #expect(result.statusCode == 200)
+        #expect(result.data != nil)
     }
 
     @Test("setting a pet avatar uploads the avatar bytes")
     func testSettingAPetAvatarUploadsTheAvatarBytes() async throws {
-        let api = petApiForIntegration()
+        let mockClient = MockApiClient()
+        mockClient.responseStatusCode = 200
+        mockClient.responseBody = ""
+        mockClient.responseHeaders = ["Content-Type": "image/jpeg"]
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let api = PetApi(apiClient: mockClient, config: config)
         let imageData = Data([0xFF, 0xD8, 0xFF, 0xE0])
 
-        try await api.setPetAvatarJpeg(petId: 1, body: BodySource.of(imageData))
+        try? await api.setPetAvatarJpeg(petId: 1, body: BodySource.of(imageData))
+
+        #expect(mockClient.lastBody == imageData)
+        #expect(mockClient.lastHeaders["Content-Type"] == "image/jpeg")
     }
 
 
@@ -633,7 +651,7 @@ final class PetApiTests {
         let fakeCert = Data("fake-pdf-data".utf8)
 
         let result = try await api.uploadPetCertificate(petId: 1, options: UploadPetCertificateOptions(file: BodySource.of(fakeCert)))
-        _ = result
+        #expect(type(of: result) == ApiResponse.self)
     }
 
     @Test("uploading a pet document sends the document and returns the result")
@@ -645,16 +663,27 @@ final class PetApiTests {
             petId: 1,
             options: UploadPetDocumentOptions(file: BodySource.of(fakeDoc), documentType: "vaccination_record", notes: "Annual checkup")
         )
-        _ = result
+        #expect(type(of: result) == ApiResponse.self)
     }
 
     @Test("adding pet photos sends the photos and returns the pet")
     func testAddingPetPhotosSendsThePhotosAndReturnsThePet() async throws {
-        let api = petApiForIntegration()
+        let client = MockApiClient()
+        client.responseStatusCode = 200
+        client.responseBody = "[{\"id\":1,\"url\":\"u\"}]"
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let api = PetApi(apiClient: client, config: config)
         let photoData = Data("fake-photo-bytes".utf8)
-        let metadata = PhotoMetadata(caption: "test")
+        let metadata = PhotoMetadata(caption: "Test photo", isPrimary: true)
         let options = AddPetPhotosOptions(files: [BodySource.of(photoData)], metadata: metadata)
-        _ = try await api.addPetPhotos(petId: 1, options: options)
+
+        let result = try await api.addPetPhotos(petId: 1, options: options)
+
+        #expect(result.count == 1)
+        let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
+        #expect(body.contains("fake-photo-bytes"), "\(body)")
+        #expect(body.contains("name=\"caption\"\r\n\r\nTest photo\r\n"), "\(body)")
+        #expect(body.contains("name=\"isPrimary\"\r\n\r\ntrue\r\n"), "\(body)")
     }
 
     @Test("downloading a pet document returns the document stream")
@@ -668,7 +697,9 @@ final class PetApiTests {
     @Test("getting a pet photo returns the photo bytes")
     func testGettingAPetPhotoReturnsThePhotoBytes() async throws {
         let api = petApiForIntegration()
-        _ = try await api.getPetPhoto(petId: 1, photoId: 1).readAll()
+        let photo = try await api.getPetPhoto(petId: 1, photoId: 1)
+        let bytes = try await photo.readAll()
+        #expect(!bytes.isEmpty)
     }
 
     /* A per-call Accept header replaces the media types the operation declares, so exactly one Accept header is sent. */
@@ -728,7 +759,8 @@ final class PetApiTests {
     func testGettingAPetTagReturnsTheTag() async throws {
         let api = petApiForIntegration()
         let options = GetPetTagOptions(colors: ["blue", "black"], sizes: ["S", "M"])
-        _ = try await api.getPetTag(petId: 5, tagName: "cute", options: options)
+        let result = try await api.getPetTag(petId: 5, tagName: "cute", options: options)
+        #expect(!result.name.isEmpty)
     }
 
     @Test("a file upload parameter is typed as the body source")
@@ -1232,7 +1264,7 @@ final class PetApiTests {
         let error = await #expect(throws: ApiException.self) {
             _ = try await mockApi.getPetById(petId: 1)
         }
-        #expect(error?.message.contains("getPetById") == true)
+        #expect(error?.message.contains("Expected a response body for getPetById but received none") == true)
     }
 
     @Test("a list operation that receives a bare json null body raises an api error")
@@ -1363,11 +1395,18 @@ final class PetApiTests {
     // auth on unsecured operations.
     @Test("unsecured operation options has no auth field")
     func testUnsecuredOperationOptionsHasNoAuthField() async throws {
-        let opts = FindPetsByStatusOptions(status: "available")
+        let opts = FindPetsByStatusOptions(status: "available", timeout: 2500, headers: ["X-Tenant": "a"], maxRetries: 0)
         #expect(opts.status == "available")
+        #expect(opts.timeout == 2500)
+        #expect(opts.headers == ["X-Tenant": "a"])
+        #expect(opts.maxRetries == 0)
+        #expect(
+            !Mirror(reflecting: opts).children.contains {
+                $0.label?.lowercased().contains("auth") == true
+            })
         let mockApi = petApiForMock(statusCode: 200, body: "{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}")
         let result = try await mockApi.getPetById(petId: 1)
-        _ = result
+        #expect(result.id == 1)
     }
 
     // form-array-repeated-keys: an x-www-form-urlencoded array field must be
@@ -1393,6 +1432,8 @@ final class PetApiTests {
         #expect(!body.contains("%5B"), "form array must not be bracketed, got: \(body)")
         #expect(!body.contains("tags=a%2Cb") && !body.contains("tags=a,b"),
             "form array must not be comma-joined, got: \(body)")
+        #expect(pairs.contains("nickname=Rex"), "expected nickname=Rex, got: \(body)")
+        #expect(body == "nickname=Rex&tags=a&tags=b", "wire body, got: \(body)")
     }
 
     // form-optional-omitted: an optional form field left nil must be omitted
@@ -2048,7 +2089,7 @@ final class PetApiTests {
         let treatment = try JSONDecoder().decode(
             PetTreatment.self, from: Data("{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\"}".utf8))
 
-        _ = try await api.addPetTreatment(petId: 5, petTreatment: treatment)
+        let result = try await api.addPetTreatment(petId: 5, petTreatment: treatment)
 
         #expect(mockClient.lastMethod == "POST")
         #expect(mockClient.lastURL == "https://example.com/pet/5/treatment")
@@ -2056,6 +2097,8 @@ final class PetApiTests {
         let sent = try JSONSerialization.jsonObject(with: mockClient.lastBody ?? Data()) as? [String: Any]
         #expect(sent?["drugName"] as? String == "Amoxicillin")
         #expect(sent?["dosage"] as? String == "250mg")
+        #expect(result.asMedication != nil)
+        #expect(result.asMedication?.drugName == "Amoxicillin")
     }
 
     // MARK: - Response shapes through the mock server
@@ -2289,8 +2332,14 @@ final class PetApiTests {
     func testAHandWrittenFakeOfAGroupIsAcceptedWhereverTheGroupInterfaceIs() async throws {
         let fake = FakePetApi()
 
-        _ = try? await lookUp(fake, petId: 42)
+        var thrown: Error?
+        do {
+            _ = try await lookUp(fake, petId: 42)
+        } catch {
+            thrown = error
+        }
 
+        #expect(thrown is NotFoundException)
         #expect(fake.calls.count == 1)
         #expect(fake.calls.first?.hasPrefix("getPetById(42") == true)
     }
@@ -2302,9 +2351,16 @@ final class PetApiTests {
 
         let fromFake = await classify { _ = try await lookUp(fake, petId: 1) }
         let fromReal = await classify { _ = try await lookUp(real, petId: 1) }
+        var fakeIsBaseError = false
+        do {
+            _ = try await lookUp(fake, petId: 1)
+        } catch is ApiException {
+            fakeIsBaseError = true
+        } catch {}
 
         #expect(fromFake == "not found")
         #expect(fromReal == fromFake)
+        #expect(fakeIsBaseError)
     }
 
     @Test("an operation called through the interface sends the same request and returns the same result")
@@ -2323,9 +2379,12 @@ final class PetApiTests {
     func testCallingAnOperationWithoutPerCallOptionsReachesTheFakeWithTheOptionsAbsent() async throws {
         let fake = FakePetApi()
 
-        _ = try? await lookUp(fake, petId: 7)
+        _ = await #expect(throws: NotFoundException.self) {
+            _ = try await lookUp(fake, petId: 7)
+        }
 
         #expect(fake.calls.count == 1)
+        #expect(fake.calls.first?.hasPrefix("getPetById(7") == true)
         #expect(fake.calls.first?.contains("options=set") != true)
     }
 
@@ -2435,7 +2494,7 @@ final class PetApiTests {
         let mockApi = petApiForMock(statusCode: 200, body: "aGVsbG8=", contentType: "application/octet-stream")
         let result = try await mockApi.getPetAvatarWithHTTPInfo(petId: 1)
         #expect(try await #require(result.data).readAll() == Data("hello".utf8))
-        #expect(result.rawBody.isEmpty)
+        #expect(result.rawBody == "aGVsbG8=")
     }
 
     /* A binary upload accepts in-memory bytes and a stream as input without writing a temporary file. */
@@ -2769,6 +2828,8 @@ final class PetApiTests {
         let error = await #expect(throws: ApiException.self) {
             _ = try await api.getPetById(petId: 1)
         }
+        #expect(error?.statusCode == 404)
+        #expect(error?.responseHeaders?.value(forName: "Content-Type") == "application/json")
         #expect(error?.responseHeaders?.value(forName: "x-trace") == "abc")
     }
 
@@ -2938,6 +2999,7 @@ final class PetApiTests {
         _ = try await api.addPet(
             pet: Pet(name: "tom", photoUrls: []), options: AddPetOptions(requestUrl: server.origin + "/saved"))
         #expect(server.requests[2].method == "POST")
+        #expect(server.requests[2].target == "/saved")
         #expect(String(decoding: server.requests[2].body, as: UTF8.self).contains("\"name\":\"tom\""))
     }
 
@@ -3089,11 +3151,17 @@ final class PetApiTests {
         #expect(requests[0].method + requests[0].target == requests[1].method + requests[1].target)
         #expect(requests[0].body == requests[1].body && !requests[0].body.isEmpty)
         #expect(requests[0].header("Content-Type") == requests[1].header("Content-Type"))
+        #expect(String(decoding: requests[0].body, as: UTF8.self).contains("tom"))
 
         #expect(try await api.getPetByIdAsRequest(petId: 7).body == nil)
         let upload = try await api.attachPetFilesAsRequest(
             petId: 1, options: AttachPetFilesOptions(file: BodySource.of(Data("x".utf8))))
         #expect(upload.body is BodySource)
+        #expect(upload.headers["Content-Type"]?.hasPrefix("multipart/mixed; boundary=") == true)
+        _ = try await api.attachPetFiles(
+            petId: 1, options: AttachPetFilesOptions(file: BodySource.of(Data("x".utf8))))
+        let uploaded = String(decoding: server.requests[2].body, as: UTF8.self)
+        #expect(uploaded.contains("name=\"file\"; filename=\"file\"\r\nContent-Type: application/octet-stream\r\n\r\nx\r\n"))
         await #expect(throws: ConfigurationException.invalidTimeout(0)) {
             _ = try await api.getPetByIdAsRequest(petId: 7, options: GetPetByIdOptions(timeout: 0))
         }
@@ -3105,7 +3173,7 @@ final class PetApiTests {
         #expect(events.headers["Cache-Control"] == "no-cache")
         #expect(events.headers["Accept-Encoding"] == "identity")
         #expect(events.headers["Last-Event-ID"] == "e7")
-        #expect(server.requests.count == 2)
+        #expect(server.requests.count == 3)
     }
 
     @Test("the printed form of a built request shows its method and url without the query and never a header or the body")
@@ -3170,6 +3238,7 @@ final class PetApiTests {
         }
         #expect(error?.statusCode == 404)
         #expect(error?.responseBody?.contains("rex") == true)
+        #expect(server.hits == 1)
     }
     /// Keeps what it is told of each call, and refuses the calls of the tag it names.
     private final class MetadataHook: CallHook, @unchecked Sendable {

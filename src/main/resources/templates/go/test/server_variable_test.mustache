@@ -11,6 +11,12 @@ func TestServerVariable_ANullDescriptionIsAllowed(t *testing.T) {
 	t.Parallel()
 	v := {{packageName}}.NewServerVariable("api", "", nil)
 
+	if got, want := v.DefaultValue(), "api"; got != want {
+		t.Errorf("DefaultValue = %q, want %q", got, want)
+	}
+	if got := v.Description(); got != "" {
+		t.Errorf("Description = %q, want empty for a null description", got)
+	}
 	if enum := v.EnumValues(); enum != nil {
 		t.Errorf("EnumValues = %v, want nil for an unconstrained variable", enum)
 	}

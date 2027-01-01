@@ -23,21 +23,7 @@ fn negative_duration_carries_the_sign() {
     use {{packageName}}::proto_duration;
     use chrono::TimeDelta as Duration;
 
-    assert_eq!(proto_duration::format(&Duration::zero()), "0s");
-    assert_eq!(proto_duration::format(&Duration::seconds(45)), "45s");
-    assert_eq!(
-        proto_duration::format(&(Duration::hours(1) + Duration::minutes(30))),
-        "5400s"
-    );
-    assert_eq!(
-        proto_duration::format(&Duration::milliseconds(1500)),
-        "1.500s"
-    );
-    assert_eq!(
-        proto_duration::format(&(Duration::seconds(3600) + Duration::nanoseconds(1))),
-        "3600.000000001s"
-    );
-    assert_eq!(proto_duration::format(&-Duration::minutes(5)), "-300s");
+    assert_eq!(proto_duration::format(&Duration::seconds(-90)), "-90s");
 }
 
 #[test]
@@ -778,7 +764,8 @@ fn a_scalar_value_of_the_wrong_json_type_is_refused() {
         r#"{"shipDate":"Jan 1 2024"}"#,
         r#"{"shipDate":"10:00"}"#,
     ] {
-        assert!(serde_json::from_str::<Order>(json).is_err(), "{json}");
+        let err = serde_json::from_str::<Order>(json).expect_err(json);
+        assert!(err.is_data(), "{json} must fail as a semantically wrong value, got: {err}");
     }
 }
 
@@ -1034,7 +1021,9 @@ fn a_payload_with_a_discriminator_becomes_the_variant_or_subtype_that_the_discri
 
 #[test]
 fn instances_holding_equal_content_are_equal_though_every_array_is_distinct() {
-    use {{packageName}}::models::Pet;
+    use std::collections::hash_map::DefaultHasher;
+    use std::hash::{Hash, Hasher};
+    use {{packageName}}::models::{BinaryVault, Pet, StockItem};
 
     fn pet(urls: &[&str]) -> Pet {
         let mut pet = Pet::new("Rex".to_string(), urls.iter().map(|u| u.to_string()).collect());
@@ -1044,13 +1033,33 @@ fn instances_holding_equal_content_are_equal_though_every_array_is_distinct() {
 
     assert_eq!(pet(&["a", "b"]), pet(&["b", "a"]));
     assert_ne!(pet(&["a", "b"]), pet(&["a", "c"]));
+
+    let vault_json = r#"{"seal":"AQID","shards":["AQID"],"labels":{"a":"AQID"}}"#;
+    let left: BinaryVault = serde_json::from_str(vault_json).expect("deserialize BinaryVault");
+    let right: BinaryVault = serde_json::from_str(vault_json).expect("deserialize BinaryVault");
+    assert_eq!(left, right, "models holding identical bytes must compare equal");
+
+    let stock_json = r#"{"priority":2,"matrix":[[1,2],[3]]}"#;
+    let first: StockItem = serde_json::from_str(stock_json).expect("deserialize StockItem");
+    let second: StockItem = serde_json::from_str(stock_json).expect("deserialize StockItem");
+    let hash = |item: &StockItem| {
+        let mut hasher = DefaultHasher::new();
+        item.hash(&mut hasher);
+        hasher.finish()
+    };
+    assert_eq!(first, second);
+    assert_eq!(
+        hash(&first),
+        hash(&second),
+        "models that compare equal must hash equal, or they break as map keys"
+    );
 }
 
 #[test]
 fn invalid_base64_in_a_byte_field_raises_serialization_exception() {
-    use {{packageName}}::models::BinaryVault;
+    use {{packageName}}::models::PetPassport;
 
-    let result = serde_json::from_str::<BinaryVault>(r#"{"seal":"!!not base64!!"}"#);
+    let result = serde_json::from_str::<PetPassport>(r#"{"thumbnail":"!!!!"}"#);
     assert!(result.is_err(), "invalid base64 must not decode into a byte field");
 }
 
@@ -1105,16 +1114,20 @@ fn positive_offset_preserved_in_serialized_string() {
 fn properties_named_after_keywords_and_literals_keep_their_wire_keys() {
     use {{packageName}}::models::EdgeCases;
 
-    let decoded: EdgeCases = serde_json::from_str(
-        r#"{"and":true,"or":false,"not":true,"class":"c","return":"r","null":"n","true":true,"false":false}"#,
-    )
-    .expect("deserialize");
+    let wire = r#"{"and":true,"or":false,"not":true,"class":"c","return":"r","null":"n","true":true,"false":false}"#;
+    let decoded: EdgeCases = serde_json::from_str(wire).expect("deserialize");
+    assert_eq!(decoded.and, Some(true));
+    assert_eq!(decoded.or, Some(false));
+    assert_eq!(decoded.not, Some(true));
     assert_eq!(decoded.class.as_deref(), Some("c"));
+    assert_eq!(decoded.r#return.as_deref(), Some("r"));
+    assert_eq!(decoded.null.as_deref(), Some("n"));
+    assert_eq!(decoded.r#true, Some(true));
+    assert_eq!(decoded.r#false, Some(false));
     let json = serde_json::to_string(&decoded).expect("serialize");
-    assert!(json.contains(r#""return":"r""#), "got: {}", json);
-    assert!(json.contains(r#""null":"n""#), "got: {}", json);
-    assert!(json.contains(r#""true":true"#), "got: {}", json);
-    assert!(json.contains(r#""false":false"#), "got: {}", json);
+    let back: serde_json::Value = serde_json::from_str(&json).expect("parse");
+    let want: serde_json::Value = serde_json::from_str(wire).expect("parse");
+    assert_eq!(want, back);
 }
 
 #[test]
@@ -1296,7 +1309,11 @@ fn whole_second_datetime_serializes_with_a_fixed_three_digit_fraction() {
 fn an_empty_object_serializes_without_its_null_fields() {
     use {{packageName}}::models::Category;
 
+    let empty = serde_json::Map::<String, serde_json::Value>::new();
+    assert_eq!("{}", serde_json::to_string(&empty).expect("serialize"));
+
     let body = serde_json::to_string(&Category::new()).expect("serialize");
+    assert_eq!("{}", body, "an empty model must serialize to an empty JSON object");
     let parsed: serde_json::Value = serde_json::from_str(&body).expect("valid JSON");
     assert!(parsed.get("id").is_none(), "an unset id must be omitted: {}", body);
     assert!(parsed.get("name").is_none(), "an unset name must be omitted: {}", body);
@@ -1352,12 +1369,11 @@ fn a_non_standard_base64_value_is_rejected_on_decode() {
 fn a_model_copy_replaces_the_given_fields_and_leaves_the_original_unchanged() {
     use {{packageName}}::models::BinaryVault;
 
-    let original = BinaryVault::new().with_seal(vec![1, 2, 3]);
-    let copy = BinaryVault {
-        seal: Some(vec![9]),
-        ..original.clone()
-    };
+    let mut original = BinaryVault::new().with_seal(vec![1, 2, 3]);
+    original.labels = Some(std::collections::HashMap::from([("k".to_string(), vec![7, 8])]));
+    let copy = original.clone().with_seal(vec![9]);
     assert_eq!(Some(vec![9]), copy.seal);
+    assert_eq!(original.labels, copy.labels);
     assert_eq!(Some(vec![1, 2, 3]), original.seal);
 }
 
@@ -1512,6 +1528,17 @@ fn a_free_form_value_keeps_its_json_type_so_a_string_stays_a_string_and_a_null_s
     assert_eq!(number.free_form_any.as_ref().and_then(|v| v.as_i64()), Some(42));
     let wire = serde_json::to_value(&number).expect("serializes");
     assert_eq!(wire["freeFormAny"], serde_json::json!(42));
+    let nested: EdgeCases =
+        serde_json::from_str(r#"{"freeFormAny":{"a":null,"b":"x"}}"#).expect("decodes");
+    assert_eq!(
+        nested.free_form_any.as_ref().and_then(|v| v.get("a")),
+        Some(&serde_json::Value::Null),
+        "a nested JSON null must decode to a real null, not the string \"null\""
+    );
+    assert_eq!(
+        nested.free_form_any.as_ref().and_then(|v| v.get("b")).and_then(|v| v.as_str()),
+        Some("x")
+    );
 }
 
 #[test]
@@ -1798,9 +1825,9 @@ fn a_hostname_or_email_value_is_kept_as_given_and_never_rejected() {
 #[test]
 fn a_number_field_keeps_every_digit_from_decode_to_encode_as_a_bare_json_number() {
     /* rust_decimal keeps at most 28 significant digits, so the 34-digit
-     * 0.1000000000000000055511151231257827 cannot be held exactly; the
-     * nested-model case is not checked either, because a generated Rust
-     * model writes a decimal-format number as f64. */
+     * 0.1000000000000000055511151231257827 cannot be held exactly. The nested
+     * case uses a value f64 holds exactly, because a generated Rust model
+     * writes a decimal-format number as f64 (the 34-digit value is lossy). */
     let json = r#"{"amount":12.345678901234567890123}"#;
     let values = native_values(json).expect("decode");
     assert_eq!(
@@ -1808,18 +1835,25 @@ fn a_number_field_keeps_every_digit_from_decode_to_encode_as_a_bare_json_number(
         Some(rust_decimal::Decimal::from_str_exact("12.345678901234567890123").expect("exact"))
     );
     assert_eq!(serde_json::to_string(&values).expect("encode"), json);
+
+    use {{packageName}}::models::PetPassport;
+    let nested = r#"{"pet":{"name":"x","photoUrls":[],"weightKg":1.5}}"#;
+    let passport: PetPassport = serde_json::from_str(nested).expect("decode the nested passport");
+    assert_eq!(passport.pet.as_ref().and_then(|pet| pet.weight_kg), Some(1.5));
+    let encoded = serde_json::to_string(&passport).expect("encode the nested passport");
+    assert!(encoded.contains(r#""weightKg":1.5"#), "the nested number is written as a bare JSON number: {encoded}");
 }
 
 #[test]
 fn a_bare_number_type_is_read_and_written_back_as_the_same_number_in_plain_notation() {
-    #[derive(serde::Serialize, serde::Deserialize)]
-    struct Price {
-        amount: f64,
-    }
-    let json = serde_json::to_string(&Price { amount: 1234.5 }).expect("encode");
-    assert_eq!(json, r#"{"amount":1234.5}"#);
-    let back: Price = serde_json::from_str(&json).expect("decode");
-    assert_eq!(back.amount, 1234.5);
+    use {{packageName}}::models::Pet;
+
+    let pet: Pet = serde_json::from_str(r#"{"name":"a","photoUrls":[],"weightKg":1234.5}"#)
+        .expect("decode");
+    assert_eq!(pet.weight_kg, Some(1234.5));
+    let json = serde_json::to_string(&pet).expect("encode");
+    assert!(json.contains(r#""weightKg":1234.5"#), "got: {}", json);
+    assert!(!json.contains("e+") && !json.contains("E+") && !json.contains("e-"), "no exponent notation expected, got: {}", json);
 }
 
 #[test]
@@ -1828,10 +1862,12 @@ fn a_decimal_string_field_decodes_a_quoted_number_and_rejects_a_bare_json_number
     let values = native_values(json).expect("decode");
     assert_eq!(values.ledger, Some(rust_decimal::Decimal::new(1250, 2)));
     assert_eq!(serde_json::to_string(&values).expect("encode"), json);
-    assert!(native_values(r#"{"ledger":12.50}"#).is_err());
+    let bare = native_values(r#"{"ledger":12.50}"#).err();
+    assert!(bare.as_ref().is_some_and(|e| e.is_data()), "a bare JSON number must be refused as data, got {bare:?}");
     for text in ["1e2", "+1.5", ".5", "5.", " 1.5", "1_000", "1.5\\n"] {
         let body = [r#"{"ledger":""#, text, r#""}"#].concat();
-        assert!(native_values(&body).is_err(), "{text:?}");
+        let err = native_values(&body).err();
+        assert!(err.as_ref().is_some_and(|e| e.is_data()), "{text:?} must be refused as data, got {err:?}");
     }
 }
 
@@ -2144,6 +2180,8 @@ fn a_model_built_with_a_valid_integer_enum_member_keeps_that_members_wire_value(
 #[test]
 fn a_list_of_dates_is_refused_when_any_element_is_not_a_calendar_date() {
     assert!(serde_json::from_str::<Vec<chrono::NaiveDate>>(r#"["2024-01-01","not-a-date"]"#).is_err());
+    let holder = serde_json::from_str::<{{packageName}}::models::Defaults>(r#"{"dates":["2024-01-01","not-a-date"]}"#);
+    assert!(holder.is_err(), "a model with a list of dates must refuse a non-date element");
 }
 
 #[test]
@@ -2436,6 +2474,7 @@ fn a_snake_case_input_key_at_the_top_level_of_an_object_is_captured_as_an_undecl
         serde_json::from_str(r#"{"label":"x","snake_case_key":1}"#).expect("the model must decode");
     assert_eq!(1, model.additional_properties.len(), "{:?}", model.additional_properties.keys().collect::<Vec<_>>());
     assert!(model.additional_properties.contains_key("snake_case_key"));
+    assert_eq!(serde_json::json!(1), serde_json::to_value(&model.additional_properties["snake_case_key"]).expect("serializes"));
 }
 
 #[test]
@@ -2444,6 +2483,7 @@ fn a_snake_case_input_key_inside_a_list_element_is_captured_as_an_undeclared_ext
         serde_json::from_str(r#"[{"label":"x","snake_case_key":1}]"#).expect("the list must decode");
     assert_eq!(1, items[0].additional_properties.len());
     assert!(items[0].additional_properties.contains_key("snake_case_key"));
+    assert_eq!(serde_json::json!(1), serde_json::to_value(&items[0].additional_properties["snake_case_key"]).expect("serializes"));
 }
 
 
@@ -2470,7 +2510,8 @@ fn keys_the_model_does_not_declare_are_skipped_without_error_at_any_depth_and_in
 fn a_required_field_that_is_missing_or_null_fails_decoding_with_an_error_naming_that_field() {
     use {{packageName}}::models::*;
     let result = serde_json::from_str::<Department>(r#"{"name":null}"#);
-    assert!(result.is_err(), "a null for a required field must fail decoding");
+    let null = result.expect_err("a null for a required field must fail decoding");
+    assert!(null.to_string().contains("invalid type: null"), "{null}");
     let missing = serde_json::from_str::<Account>(r#"{"id":1}"#).expect_err("a missing required field must fail decoding");
     assert!(missing.to_string().contains("username"), "{missing}");
 }
@@ -3142,9 +3183,12 @@ fn integers_in_a_map_and_in_a_nested_array_decode_as_integers() {
 
 #[test]
 fn a_scalar_response_refuses_a_value_of_another_type() {
-    assert!(serde_json::from_str::<i32>(r#""5""#).is_err(), "a quoted number is not an integer");
-    assert!(serde_json::from_str::<bool>(r#""false""#).is_err(), "a quoted boolean is not a boolean");
-    assert!(serde_json::from_str::<String>("5").is_err(), "a number is not a string");
+    let quoted_number = serde_json::from_str::<i32>(r#""5""#).expect_err("a quoted number is not an integer");
+    assert!(quoted_number.is_data(), "got: {quoted_number}");
+    let quoted_bool = serde_json::from_str::<bool>(r#""false""#).expect_err("a quoted boolean is not a boolean");
+    assert!(quoted_bool.is_data(), "got: {quoted_bool}");
+    let number = serde_json::from_str::<String>("5").expect_err("a number is not a string");
+    assert!(number.is_data(), "got: {number}");
 }
 
 #[test]

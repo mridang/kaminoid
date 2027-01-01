@@ -75,6 +75,13 @@ describe 'scheme authenticators' do
   end
 
   it 'scheme authenticators accept the same arguments as their base authenticators' do
+    wrappers = authenticator_classes.select { |klass| klass.superclass < {{moduleName}}::Auth::Authenticator }
+    _(wrappers).wont_be_empty
+    mismatched = wrappers.reject do |klass|
+      base = klass.superclass
+      klass.instance_method(:initialize).parameters.map(&:first) == base.instance_method(:initialize).parameters.map(&:first)
+    end
+    _(mismatched.map(&:name)).must_equal([])
     offenders = authenticator_classes.select do |klass|
       klass.instance_method(:initialize).parameters.any? { |kind, _name| kind == :keyreq }
     end
@@ -154,6 +161,7 @@ describe 'scheme authenticators' do
       auth = klass.new('https://api.example.com', 'wrapper-token')
       _(auth.auth_headers).must_equal({ 'Authorization' => 'Bearer wrapper-token' }, klass.name)
       _(auth.inspect).wont_include 'wrapper-token'
+      _(-> { klass.new('https://api.example.com', '') }).must_raise ArgumentError
     end
   end
 
@@ -162,6 +170,7 @@ describe 'scheme authenticators' do
       auth = klass.new('https://api.example.com', 'alice', 's3cret')
       _(auth.auth_headers).must_equal({ 'Authorization' => 'Basic YWxpY2U6czNjcmV0' }, klass.name)
       _(auth.inspect).wont_include 's3cret'
+      _(-> { klass.new('https://api.example.com', 'ali:ce', 's3cret') }).must_raise ArgumentError
     end
   end
 
@@ -231,9 +240,19 @@ describe 'scheme authenticators' do
   end
 
   it 'a scheme reads its own credential variables from the environment' do
-    environment_schemes.each do |name, _base, credentials|
+    environment_schemes.each do |name, base, credentials|
       env = credentials.values.to_h { |variable| [variable, "value-#{variable}"] }
-      _(scheme_class(name).new('https://api.example.com', env: env)).wont_be_nil
+      authenticator = scheme_class(name).new('https://api.example.com', env: env)
+      _(authenticator).wont_be_nil
+      values = credentials.values.map { |variable| "value-#{variable}" }
+      case base
+      when 'BearerAuthenticator'
+        _(authenticator.auth_headers['Authorization']).must_equal "Bearer #{values[0]}"
+      when 'BasicAuthenticator'
+        _(authenticator.auth_headers['Authorization']).must_equal "Basic #{["#{values[0]}:#{values[1]}"].pack('m0')}"
+      when 'ApiKeyAuthenticator'
+        _(authenticator.send(:current_key)).must_equal values[0]
+      end
       credentials.each_value do |missing|
         error = _(-> { scheme_class(name).new('https://api.example.com', env: env.except(missing)) }).must_raise ArgumentError
         _(error.message).must_include missing
@@ -507,8 +526,8 @@ describe 'scheme authenticators' do
       auth = klass.new('https://api.example.com', 'wrapper_id', 'wrapper_secret', 'wrapper_user', 'wrapper_pass')
       auth.api_client = client
       auth.auth_headers
-      _(client.url).must_match(%r{\Ahttps://}, klass.name)
-      _(client.body).must_match(/scope=\S+/, klass.name)
+      _(client.url).must_equal('https://auth.example.com/oauth/token', klass.name)
+      _(client.body.split('&')).must_include('scope=read', klass.name)
     end
   end
 

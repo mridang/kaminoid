@@ -522,7 +522,7 @@ mod tests {
                     Box::pin(async move {
                         Ok(ApiResult::new(
                             200,
-                            Some(vec!["item".to_string()]),
+                            Some(vec!["i0".to_string()]),
                             String::new(),
                             ResponseHeaders::default(),
                         ))
@@ -536,7 +536,7 @@ mod tests {
             let items: Vec<_> = futures_util::StreamExt::collect(pages.items()).await;
 
             assert_eq!(1, items.len());
-            assert!(items[0].is_ok());
+            assert_eq!(Some(&"i0".to_string()), items[0].as_ref().ok());
             assert_eq!(1, *requests.lock().unwrap(), "for {:?}", next);
         }
     }
