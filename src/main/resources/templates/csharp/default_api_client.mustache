@@ -783,7 +783,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
     }
 
     /// <summary>The text of a call that used up its timeout.</summary>
-    private static string TimedOutText(int? timeout)
+    private static string TimedOut(int? timeout)
     {
         return timeout is int budget ? $"Request timed out after {budget} ms" : "Request timed out";
     }
@@ -1239,7 +1239,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                 }
                 catch (OperationCanceledException ex) when (timeoutSource?.IsCancellationRequested == true)
                 {
-                    throw new Errors.NetworkTimeoutException(TimedOutText(effectiveTimeout), ex);
+                    throw new Errors.NetworkTimeoutException(TimedOut(effectiveTimeout), ex);
                 }
                 attempt++;
                 /* Every retry is a fresh request: the headers are rebuilt, so a
@@ -1268,7 +1268,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
                 /* A deadline that passed while the headers were obtained refuses the retry. */
                 if (timeoutSource?.IsCancellationRequested == true)
                 {
-                    throw new Errors.NetworkTimeoutException(TimedOutText(effectiveTimeout));
+                    throw new Errors.NetworkTimeoutException(TimedOut(effectiveTimeout));
                 }
             }
             finally
@@ -1704,7 +1704,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         catch (OperationCanceledException ex) when (
             timeoutSource?.IsCancellationRequested == true || ex.InnerException is TimeoutException)
         {
-            throw new Errors.NetworkTimeoutException(TimedOutText(state.Timeout), ex);
+            throw new Errors.NetworkTimeoutException(TimedOut(state.Timeout), ex);
         }
 
         return response;
@@ -1803,7 +1803,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             /* Only our own timeout becomes NetworkTimeoutException. Any other
                cancellation is the caller's and propagates untouched. */
             response.Dispose();
-            throw new Errors.NetworkTimeoutException(TimedOutText(state.Timeout), ex);
+            throw new Errors.NetworkTimeoutException(TimedOut(state.Timeout), ex);
         }
 
         /* Gap AL (cont.): a real HttpClientHandler strips the Content-Encoding
@@ -2255,7 +2255,7 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         catch (OperationCanceledException ex) when (
             timeoutSource?.IsCancellationRequested == true || ex.InnerException is TimeoutException)
         {
-            throw new Errors.NetworkTimeoutException(TimedOutText(state.Timeout), ex);
+            throw new Errors.NetworkTimeoutException(TimedOut(state.Timeout), ex);
         }
         finally
         {
@@ -3381,11 +3381,17 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             }
             try
             {
-                return Checked(_decoder.Read(buffer));
+                int count = _decoder.Read(buffer);
+                return _source.CutShort || (count > 0 && _source.Marked)
+                    ? throw new EndOfStreamException(CutShortMessage)
+                    : count;
             }
-            catch (Exception ex) when (ex is InvalidDataException || IsCorruptBrotli(ex))
+            catch (Exception ex) when (ex is InvalidDataException
+                || (_decoder is BrotliStream && ex is InvalidOperationException and not ObjectDisposedException))
             {
-                throw Failed(ex);
+                throw _source.CutShort || _source.Marked
+                    ? new EndOfStreamException(CutShortMessage, ex)
+                    : ex as InvalidDataException ?? new InvalidDataException(ex.Message, ex);
             }
         }
         public override {{builtin.Task}}<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
@@ -3398,39 +3404,22 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             }
             try
             {
-                return Checked(await _decoder.ReadAsync(buffer, cancellationToken).ConfigureAwait(false));
+                int count = await _decoder.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+                return _source.CutShort || (count > 0 && _source.Marked)
+                    ? throw new EndOfStreamException(CutShortMessage)
+                    : count;
             }
-            catch (Exception ex) when (ex is InvalidDataException || IsCorruptBrotli(ex))
+            catch (Exception ex) when (ex is InvalidDataException
+                || (_decoder is BrotliStream && ex is InvalidOperationException and not ObjectDisposedException))
             {
-                throw Failed(ex);
+                throw _source.CutShort || _source.Marked
+                    ? new EndOfStreamException(CutShortMessage, ex)
+                    : ex as InvalidDataException ?? new InvalidDataException(ex.Message, ex);
             }
         }
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        /* A decoder asks for input only when it has nothing left to give, so what it gives after the
-           end of the body is made of the marker. */
-        private int Checked(int count)
-        {
-            return _source.CutShort || (count > 0 && _source.Marked)
-                ? throw new EndOfStreamException(CutShortMessage)
-                : count;
-        }
-
-        /* A decoder that fails after the end of the body failed on the marker or on the missing bytes. */
-        private SystemException Failed(Exception failure)
-        {
-            return _source.CutShort || _source.Marked
-                ? new EndOfStreamException(CutShortMessage, failure)
-                : failure as InvalidDataException ?? new InvalidDataException(failure.Message, failure);
-        }
-
-        /* BrotliStream reports corrupt data with this error, and the other decoders with InvalidDataException. */
-        private bool IsCorruptBrotli(Exception failure)
-        {
-            return _decoder is BrotliStream && failure is InvalidOperationException and not ObjectDisposedException;
-        }
 
         protected override void Dispose(bool disposing)
         {
@@ -3474,24 +3463,28 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
         public override int Read(Span<byte> buffer)
         {
             int read = Marked ? 0 : encoded.Read(buffer);
-            return read > 0 ? Took(read) : AtEnd(buffer);
+            if (read > 0)
+            {
+                _any = true;
+                return read;
+            }
+            return AtEnd(buffer);
         }
         public override {{builtin.Task}}<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             int read = Marked ? 0 : await encoded.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-            return read > 0 ? Took(read) : AtEnd(buffer.Span);
+            if (read > 0)
+            {
+                _any = true;
+                return read;
+            }
+            return AtEnd(buffer.Span);
         }
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        private int Took(int read)
-        {
-            _any = true;
-            return read;
-        }
 
         private int AtEnd(Span<byte> buffer)
         {
@@ -3622,45 +3615,40 @@ public sealed partial class DefaultApiClient : IApiClient, IDisposable
             await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                return await ReadInTurnAsync(buffer, cancellationToken).ConfigureAwait(false);
+                ThrowIfUnusable();
+                using CancellationTokenSource? idleSource = _idleMilliseconds is int idle
+                    ? new CancellationTokenSource(TimeSpan.FromMilliseconds(idle), _clock)
+                    : null;
+                using CancellationTokenSource linked = idleSource is null
+                    ? CancellationTokenSource.CreateLinkedTokenSource(_cancel.Token, cancellationToken)
+                    : CancellationTokenSource.CreateLinkedTokenSource(
+                        _cancel.Token, cancellationToken, idleSource.Token);
+                try
+                {
+                    int count = await _body.ReadAsync(buffer, linked.Token).ConfigureAwait(false);
+                    if (count > 0)
+                    {
+                        _delivered += count;
+                        return count;
+                    }
+                    if (_expectedLength is long expected && ReferenceEquals(_body, _raw) && _delivered < expected)
+                    {
+                        throw Recorded(new Errors.StreamException(
+                            $"The response body ended after {_delivered} of {expected} bytes"));
+                    }
+                    End();
+                    return 0;
+                }
+                catch (Exception ex) when (
+                    ex is OperationCanceledException or IOException or HttpRequestException
+                        or ObjectDisposedException or InvalidDataException)
+                {
+                    throw Translate(ex, cancellationToken);
+                }
             }
             finally
             {
                 _ = _turn.Release();
-            }
-        }
-
-        private async ValueTask<int> ReadInTurnAsync(Memory<byte> buffer, CancellationToken cancellationToken)
-        {
-            ThrowIfUnusable();
-            using CancellationTokenSource? idleSource = _idleMilliseconds is int idle
-                ? new CancellationTokenSource(TimeSpan.FromMilliseconds(idle), _clock)
-                : null;
-            using CancellationTokenSource linked = idleSource is null
-                ? CancellationTokenSource.CreateLinkedTokenSource(_cancel.Token, cancellationToken)
-                : CancellationTokenSource.CreateLinkedTokenSource(
-                    _cancel.Token, cancellationToken, idleSource.Token);
-            try
-            {
-                int count = await _body.ReadAsync(buffer, linked.Token).ConfigureAwait(false);
-                if (count > 0)
-                {
-                    _delivered += count;
-                    return count;
-                }
-                if (_expectedLength is long expected && ReferenceEquals(_body, _raw) && _delivered < expected)
-                {
-                    throw Recorded(new Errors.StreamException(
-                        $"The response body ended after {_delivered} of {expected} bytes"));
-                }
-                End();
-                return 0;
-            }
-            catch (Exception ex) when (
-                ex is OperationCanceledException or IOException or HttpRequestException
-                    or ObjectDisposedException or InvalidDataException)
-            {
-                throw Translate(ex, cancellationToken);
             }
         }
 

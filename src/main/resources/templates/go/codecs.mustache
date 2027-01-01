@@ -29,8 +29,15 @@ func init() {
 		buffered := bufio.NewReader(body)
 		/* The decoder reports a body shorter than a magic number as cut short,
 		 * also when it does not start like a frame and so is not zstd at all. */
-		if start, err := buffered.Peek(4); err == io.EOF && !startsLikeFrame(string(start)) {
-			return nil, zstd.ErrMagicMismatch
+		if start, err := buffered.Peek(4); err == io.EOF {
+			/* A first byte of 0x50 to 0x5f begins a skippable frame. */
+			begins := strings.HasPrefix("\x28\xb5\x2f\xfd", string(start))
+			if len(start) > 0 && start[0]&0xf0 == 0x50 {
+				begins = strings.HasPrefix("\x2a\x4d\x18", string(start[1:]))
+			}
+			if !begins {
+				return nil, zstd.ErrMagicMismatch
+			}
 		}
 		reader, err := zstd.NewReader(buffered)
 		if err != nil {
@@ -38,13 +45,4 @@ func init() {
 		}
 		return reader.IOReadCloser(), nil
 	})
-}
-
-// startsLikeFrame reports whether start, at most three bytes, can begin a zstd
-// frame or a skippable one, whose first byte is 0x50 to 0x5f.
-func startsLikeFrame(start string) bool {
-	if start != "" && start[0]&0xf0 == 0x50 {
-		return strings.HasPrefix("\x2a\x4d\x18", start[1:])
-	}
-	return strings.HasPrefix("\x28\xb5\x2f\xfd", start)
 }

@@ -707,9 +707,9 @@ func requirePathParam(paramName string, value any) error {
 	return nil
 }
 
-// requireBody returns ErrMissingRequiredParameter when a required request body is
+// requireParam returns ErrMissingRequiredParameter when a required request body is
 // a nil pointer, slice, map or interface. A struct is passed by value and is never nil.
-func requireBody(name string, body any) error {
+func requireParam(name string, body any) error {
 	rv := reflect.ValueOf(body)
 	switch rv.Kind() {
 	case reflect.Invalid:

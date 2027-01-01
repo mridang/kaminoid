@@ -1815,7 +1815,28 @@ class ObjectSerializer
             return $result;
         }
 
-        self::assertObjectForModel($data, $class, $decoded);
+        /* Refuse a value that is not a JSON object where the class is read from one: a model, or a union
+         * that names its variants by a discriminator. It runs before anything reads the value, so every
+         * model and union fails with the same text. JSON text that is not valid is left to the decoder,
+         * and a JSON null means no data. */
+        $readsObject = str_starts_with($class, '{{modelPackage}}\\')
+            && class_exists($class)
+            && !self::isTupleClass($class)
+            && !self::isListClass($class)
+            && !(method_exists($class, 'getActualInstance')
+                && !(new \ReflectionClass($class))->hasConstant('DISCRIMINATOR_PROPERTY'));
+        if ($readsObject) {
+            $checked = $data;
+            $isObjectText = false;
+            if (!$decoded && is_string($data)) {
+                /* json_decode gives an array for a JSON object and for a JSON array, so the text decides. */
+                $isObjectText = str_starts_with(ltrim($data), '{') || !json_validate($data, self::JSON_DECODE_DEPTH);
+                $checked = $isObjectText ? $data : json_decode($data, true, self::JSON_DECODE_DEPTH);
+            }
+            if (!$isObjectText && ($checked !== null && !is_array($checked) || (!$decoded && is_string($data) && is_array($checked)))) {
+                throw new \InvalidArgumentException(self::notAnObject($class, $checked));
+            }
+        }
 
         /* A classic allOf base (a schema with a discriminator that subtypes
          * compose with allOf) decodes to the subtype its discriminator value
@@ -1995,41 +2016,6 @@ class ObjectSerializer
             throw $e;
         } catch (\Throwable $e) {
             throw self::asDecodeFailure(self::decodeFailureMessage($e, $data), $e);
-        }
-    }
-
-    /**
-     * Refuses a value that is not a JSON object where the class is read from one: a model, or a union
-     * that names its variants by a discriminator. It runs before anything reads the value, so every model
-     * and union fails with the same text. JSON text that is not valid is left to the decoder, and a JSON
-     * null means no data.
-     *
-     * @throws \InvalidArgumentException when the value is an array, a string, a number or a boolean
-     */
-    private static function assertObjectForModel(mixed $data, string $class, bool $decoded): void
-    {
-        if (
-            !str_starts_with($class, '{{modelPackage}}\\')
-            || !class_exists($class)
-            || self::isTupleClass($class)
-            || self::isListClass($class)
-            || (method_exists($class, 'getActualInstance')
-                && !(new \ReflectionClass($class))->hasConstant('DISCRIMINATOR_PROPERTY'))
-        ) {
-            return;
-        }
-        if (!$decoded && is_string($data)) {
-            /* json_decode gives an array for a JSON object and for a JSON array, so the text decides. */
-            if (str_starts_with(ltrim($data), '{') || !json_validate($data, self::JSON_DECODE_DEPTH)) {
-                return;
-            }
-            $data = json_decode($data, true, self::JSON_DECODE_DEPTH);
-            if (is_array($data)) {
-                throw new \InvalidArgumentException(self::notAnObject($class, $data));
-            }
-        }
-        if ($data !== null && !is_array($data)) {
-            throw new \InvalidArgumentException(self::notAnObject($class, $data));
         }
     }
 

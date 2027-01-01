@@ -1232,8 +1232,8 @@ class BaseApi
     ): ApiResult {
         $this->lifecycle?->assertOpen();
         /* Before the credentials are asked for, so that nothing at all is sent for a refused value. */
-        $queryParams = self::queryTexts($queryParams);
-        $defaultQuery = self::queryTexts($this->config->defaultQueryParams);
+        $queryParams = self::presentQuery($queryParams);
+        $defaultQuery = self::presentQuery($this->config->defaultQueryParams);
         $callHeaders = $headers;
         if ($timeout !== null && $timeout <= 0) {
             throw new \InvalidArgumentException(
@@ -2328,7 +2328,7 @@ class BaseApi
      * Add the default query parameters of the client to a URL, in their own order (D1100). One whose
      * name the URL or the raw query of the call already carries is left out, so what the call sends wins.
      *
-     * @param array<string, mixed> $defaults the default query parameters as {@see queryTexts()} returns them
+     * @param array<string, mixed> $defaults the default query parameters as {@see presentQuery()} returns them
      */
     private function withDefaultQuery(string $url, string $rawQuery, array $defaults): string
     {
@@ -2354,7 +2354,7 @@ class BaseApi
      *
      * @throws SerializationException when a value is an object, or a list that holds an object or a list
      */
-    private static function queryTexts(array $params): array
+    private static function presentQuery(array $params): array
     {
         $texts = [];
         foreach ($params as $name => $value) {
@@ -2364,21 +2364,6 @@ class BaseApi
         }
 
         return $texts;
-    }
-
-    /**
-     * The text of a form field or of its name. Bytes that are not UTF-8, such as a lone surrogate, are
-     * refused: percent-encoded byte by byte they would send different data.
-     *
-     * @throws SerializationException when the text is not valid UTF-8
-     */
-    private static function utf8FormText(string $text): string
-    {
-        if (!mb_check_encoding($text, 'UTF-8')) {
-            throw new SerializationException('A form field is not valid Unicode');
-        }
-
-        return $text;
     }
 
     /**
@@ -2403,8 +2388,17 @@ class BaseApi
             return '';
         }
 
+        /* The text of a form field or of its name. Bytes that are not UTF-8, such as a lone surrogate, are
+         * refused: percent-encoded byte by byte they would send different data. */
+        $formText = static function (string $s): string {
+            if (!mb_check_encoding($s, 'UTF-8')) {
+                throw new SerializationException('A form field is not valid Unicode');
+            }
+
+            return $s;
+        };
         $encode = static fn (string $s): string => $form
-            ? str_replace('%20', '+', rawurlencode(self::utf8FormText($s)))
+            ? str_replace('%20', '+', rawurlencode($formText($s)))
             : rawurlencode($s);
 
         $qs = '';
@@ -2427,7 +2421,7 @@ class BaseApi
              * encoded normally. When the key is absent from the set the value
              * encoder is the default one, so encoding is byte-identical. */
             $encodeValue = isset($allowReservedKeys[$k])
-                ? static fn (string $s): string => ValueSerializer::encodeQueryAllowingReserved($form ? self::utf8FormText($s) : $s)
+                ? static fn (string $s): string => ValueSerializer::encodeQueryAllowingReserved($form ? $formText($s) : $s)
                 : $encode;
             if (is_array($v)) {
                 foreach ($v as $vv) {

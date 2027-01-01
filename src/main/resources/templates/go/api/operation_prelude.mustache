@@ -8,7 +8,7 @@
 	}
 {{/pathParams}}
 {{#vendorExtensions.go.requiredBodies}}
-	if err := requireBody("{{{missingName}}}", {{argName}}); err != nil {
+	if err := requireParam("{{{missingName}}}", {{argName}}); err != nil {
 		return nil, fmt.Errorf("%w when calling {{operations.classname}}.{{operationId}}", err)
 	}
 {{/vendorExtensions.go.requiredBodies}}

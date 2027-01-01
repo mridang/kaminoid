@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 
-use tokio::sync::{watch, Mutex, MutexGuard};
+use tokio::sync::{watch, Mutex};
 
 use crate::api_client::ApiClient;
 use crate::auth::auth_server_client;
@@ -697,7 +697,11 @@ impl OAuth2TokenManager {
         for manager in scoped {
             Box::pin(manager.invalidate_access_token()).await;
         }
-        let Some(mut inner) = self.held_token().await else { return };
+        let mut replacing = self.replacing.subscribe();
+        let mut inner = tokio::select! {
+            inner = self.inner.lock() => inner,
+            _ = replacing.wait_for(|running| *running) => return,
+        };
         inner.access_token = String::new();
         inner.token_expiry = None;
     }
@@ -711,20 +715,14 @@ impl OAuth2TokenManager {
         for manager in scoped {
             Box::pin(manager.invalidate_refused_token(refused_token)).await;
         }
-        let Some(mut inner) = self.held_token().await else { return };
+        let mut replacing = self.replacing.subscribe();
+        let mut inner = tokio::select! {
+            inner = self.inner.lock() => inner,
+            _ = replacing.wait_for(|running| *running) => return,
+        };
         if inner.access_token == refused_token {
             inner.access_token = String::new();
             inner.token_expiry = None;
-        }
-    }
-
-    /// The session, or `None` while a request replaces its token: there is
-    /// nothing to drop then, and the new token must be kept.
-    async fn held_token(&self) -> Option<MutexGuard<'_, TokenManagerInner>> {
-        let mut replacing = self.replacing.subscribe();
-        tokio::select! {
-            inner = self.inner.lock() => Some(inner),
-            _ = replacing.wait_for(|running| *running) => None,
         }
     }
 }

@@ -96,32 +96,25 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
         if (is_array($data)) {
             /* json_decode reads an object whose keys are 0, 1, ... as a list too, which only a model
              * with such a property, or one that keeps undeclared properties, can hold. */
-            if ($data !== [] && array_is_list($data) && !self::readsNumericKeys($type)) {
-                throw new \InvalidArgumentException(\{{invokerPackage}}\ObjectSerializer::notAnObject($type, $data));
+            if ($data !== [] && array_is_list($data)) {
+                /* A model holds a JSON object whose keys are 0, 1, ... when it declares a property of the
+                 * name 0, or keeps the properties it does not declare. */
+                $readsNumericKeys = !class_exists($type) || property_exists($type, 'additionalProperties');
+                foreach ($readsNumericKeys ? [] : (new \ReflectionClass($type))->getProperties() as $property) {
+                    if (\{{invokerPackage}}\ObjectSerializer::wireNameOf($property) === '0') {
+                        $readsNumericKeys = true;
+                        break;
+                    }
+                }
+                if (!$readsNumericKeys) {
+                    throw new \InvalidArgumentException(\{{invokerPackage}}\ObjectSerializer::notAnObject($type, $data));
+                }
             }
             \{{invokerPackage}}\ObjectSerializer::refuseNullForDefaults($data, $type);
             $data = \{{invokerPackage}}\ObjectSerializer::readDateFields($data, $type);
         }
 
         return parent::denormalize($data, $type, $format, $context);
-    }
-
-    /**
-     * Whether a model holds a JSON object whose keys are 0, 1, ...: it declares a property of the
-     * name 0, or it keeps the properties it does not declare.
-     */
-    private static function readsNumericKeys(string $type): bool
-    {
-        if (!class_exists($type) || property_exists($type, 'additionalProperties')) {
-            return true;
-        }
-        foreach ((new \ReflectionClass($type))->getProperties() as $property) {
-            if (\{{invokerPackage}}\ObjectSerializer::wireNameOf($property) === '0') {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

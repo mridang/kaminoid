@@ -151,11 +151,11 @@ public final class ApiStreamResponse: @unchecked Sendable {
     {
         try await turns.take()
         defer { turns.pass() }
-        return try await readChunk(&iterator)
+        return try await read(&iterator)
     }
 
     /// As ``nextChunk(_:)`` for a reader that already has its turn.
-    func readChunk(_ iterator: inout AsyncThrowingStream<Data, Error>.AsyncIterator) async throws
+    func read(_ iterator: inout AsyncThrowingStream<Data, Error>.AsyncIterator) async throws
         -> Data?
     {
         if let failure = control?.abortFailure { throw failure }
@@ -176,29 +176,14 @@ public final class ApiStreamResponse: @unchecked Sendable {
     /// - Parameter maxBytes: The most bytes to read.
     /// - Returns: The buffered response.
     public func readBounded(maxBytes: Int) async -> ApiHttpResponse {
-        return await collect(maxBytes: maxBytes).response
-    }
-
-    /// As ``readBounded(maxBytes:)`` for the body of an error answer: the typed error of the status carries the
-    /// bytes that arrived, and a cancellation of the call is raised again rather than returned as a response.
-    func readErrorBody(maxBytes: Int) async throws -> ApiHttpResponse {
-        let read = await collect(maxBytes: maxBytes)
-        if read.cancelled || {{builtin.Task}}.isCancelled {
-            throw CancellationError()
-        }
-        return read.response
-    }
-
-    private func collect(maxBytes: Int) async -> (response: ApiHttpResponse, cancelled: Bool) {
         var collected = Data()
-        var cancelled = false
         var iterator = body.makeAsyncIterator()
         do {
             while collected.count < maxBytes, let chunk = try await nextChunk(&iterator) {
                 collected.append(chunk.prefix(maxBytes - collected.count))
             }
         } catch {
-            cancelled = error is CancellationError
+            /* A read that breaks keeps the bytes that arrived. */
         }
         close()
         let contentType = headers.value(forName: "content-type") ?? ""
@@ -206,7 +191,7 @@ public final class ApiStreamResponse: @unchecked Sendable {
             DefaultApiClient.isTextContentType(contentType)
             ? DefaultApiClient.decodeText(collected, contentType: contentType)
             : collected.base64EncodedString()
-        return (ApiHttpResponse(statusCode: statusCode, body: text, headers: headers), cancelled)
+        return ApiHttpResponse(statusCode: statusCode, body: text, headers: headers)
     }
 }
 

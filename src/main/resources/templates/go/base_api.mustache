@@ -1023,10 +1023,9 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 					 * is raised from it as for a buffered call. A body that breaks
 					 * keeps the bytes that arrived, and only a cancellation wins
 					 * over the status. */
-					var readErr error
-					response, readErr = streamed.readBounded(streamErrorBodyLimit)
+					response = streamed.ReadBounded(streamErrorBodyLimit)
 					streamed = nil
-					if errors.Is(readErr, context.Canceled) || (readErr != nil && errors.Is(streamCtx.Err(), context.Canceled)) {
+					if errors.Is(streamCtx.Err(), context.Canceled) {
 						return nil, nil, fmt.Errorf("the call was cancelled: %w", context.Canceled)
 					}
 				}

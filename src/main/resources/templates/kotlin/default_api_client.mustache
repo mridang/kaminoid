@@ -893,7 +893,17 @@ class DefaultApiClient internal constructor(
                     throw java.io.IOException("The body ended after $total of $declared bytes")
                 }
             }
-            if (budget.withinBudget { drain() } == null) {
+            // The drain runs within the remaining budget on the injected clock, so a fake clock that
+            // moves ends the wait; without a timeout it always runs.
+            val left = budget.remainingMillis()
+            val drained =
+                if (left == null) {
+                    drain()
+                    true
+                } else {
+                    withClockDeadline(clock, maxOf(left, 1L).milliseconds, drain) != null
+                }
+            if (!drained) {
                 throw budget.bodyExpired(java.util.concurrent.TimeoutException("end-to-end timeout exhausted"))
             }
             complete = true
@@ -924,36 +934,30 @@ class DefaultApiClient internal constructor(
         e: Exception,
         budget: TimeoutBudget,
     ): Exception =
-        when (e) {
-            is io.ktor.client.plugins.HttpRequestTimeoutException,
-            is io.ktor.client.network.sockets.ConnectTimeoutException,
-            is io.ktor.client.network.sockets.SocketTimeoutException,
-            is java.net.SocketTimeoutException,
-            -> timeoutFailure(e, budget)
-            is kotlinx.coroutines.CancellationException -> e
-            is java.nio.channels.UnresolvedAddressException -> NetworkException(redactUrlsInMessage(e.toString()), e)
-            is IllegalArgumentException -> e
-            is {{rootErrorClassName}} -> e
-            else ->
-                if (isTimeoutCause(e)) {
-                    timeoutFailure(e, budget)
+        when {
+            // A timer of the engine fired. Once the end-to-end budget is spent the text is the one of
+            // that budget; a shorter limit of a client the caller supplied keeps its own text.
+            e is io.ktor.client.plugins.HttpRequestTimeoutException ||
+                e is io.ktor.client.network.sockets.ConnectTimeoutException ||
+                e is io.ktor.client.network.sockets.SocketTimeoutException ||
+                e is java.net.SocketTimeoutException ||
+                (
+                    e !is kotlinx.coroutines.CancellationException &&
+                        e !is java.nio.channels.UnresolvedAddressException &&
+                        e !is IllegalArgumentException &&
+                        e !is {{rootErrorClassName}} &&
+                        isTimeoutCause(e)
+                ) ->
+                if ((budget.remainingMillis() ?: 1L) <= 0L) {
+                    budget.expired(e)
                 } else {
-                    NetworkException(redactUrlsInMessage(e.toString()), e)
+                    NetworkTimeoutException(redactUrlsInMessage(e.toString()), e)
                 }
-        }
-
-    /**
-     * The error of a timer of the engine that fired. Once the end-to-end budget is spent the text is
-     * the one of that budget; a shorter limit of a client the caller supplied keeps its own text.
-     */
-    private fun timeoutFailure(
-        e: Exception,
-        budget: TimeoutBudget,
-    ): NetworkTimeoutException =
-        if ((budget.remainingMillis() ?: 1L) <= 0L) {
-            budget.expired(e)
-        } else {
-            NetworkTimeoutException(redactUrlsInMessage(e.toString()), e)
+            e is kotlinx.coroutines.CancellationException -> e
+            e is java.nio.channels.UnresolvedAddressException -> NetworkException(redactUrlsInMessage(e.toString()), e)
+            e is IllegalArgumentException -> e
+            e is {{rootErrorClassName}} -> e
+            else -> NetworkException(redactUrlsInMessage(e.toString()), e)
         }
 
     /** Whether a timeout is among the causes of [e]. The walk is bounded, so a cyclic chain ends it. */
@@ -1072,7 +1076,7 @@ class DefaultApiClient internal constructor(
                     send()
                 } else {
                     withClockDeadline(clock, remaining.milliseconds, send)
-                        ?: throw budget.responseExpired(java.util.concurrent.TimeoutException("no complete response"))
+                        ?: throw budget.expired(java.util.concurrent.TimeoutException("no complete response"))
                 }
             return Hop(response, null)
         }
@@ -1759,7 +1763,9 @@ private class GzipMembers(
             } else if (inflater.needsDictionary()) {
                 throw java.util.zip.ZipException("A gzip member needs a dictionary")
             } else {
-                fill()
+                if (!fill()) {
+                    throw java.io.EOFException("The gzip data has no end")
+                }
                 inflater.setInput(input, start, end - start)
             }
         }
@@ -1785,7 +1791,7 @@ private class GzipMembers(
 
     /** Reads the header of the next member; false when the body has no other one. */
     private fun openMember(): Boolean {
-        if (members > 0 && start == end && !more()) {
+        if (members > 0 && start == end && !fill()) {
             return false
         }
         checksum.reset()
@@ -1803,11 +1809,10 @@ private class GzipMembers(
         if (flags and 4 != 0) {
             repeat(headerByte() or (headerByte() shl 8)) { headerByte() }
         }
-        if (flags and 8 != 0) {
-            skipText()
-        }
-        if (flags and 16 != 0) {
-            skipText()
+        for (nameOrComment in intArrayOf(8, 16)) {
+            if (flags and nameOrComment != 0) {
+                while (headerByte() != 0) continue
+            }
         }
         if (flags and 2 != 0) {
             val expected = (checksum.value and 0xffff).toInt()
@@ -1825,36 +1830,27 @@ private class GzipMembers(
 
     /** Checks the checksum and the length that end a member. */
     private fun closeMember() {
-        val matches = trailerNumber() == checksum.value
-        if (trailerNumber() != (inflater.bytesWritten and 0xffffffffL) || !matches) {
+        var crc = 0L
+        var size = 0L
+        repeat(4) { crc = crc or (nextByte().toLong() shl (8 * it)) }
+        repeat(4) { size = size or (nextByte().toLong() shl (8 * it)) }
+        if (size != (inflater.bytesWritten and 0xffffffffL) || crc != checksum.value) {
             throw java.util.zip.ZipException("Corrupt GZIP trailer")
         }
         inMember = false
     }
 
-    private fun trailerNumber(): Long = (0 until 4).fold(0L) { number, index -> number or (nextByte().toLong() shl (8 * index)) }
-
-    private fun skipText() {
-        while (headerByte() != 0) continue
-    }
-
     private fun headerByte(): Int = nextByte().also { checksum.update(it) }
 
     private fun nextByte(): Int {
-        if (start == end) {
-            fill()
+        if (start == end && !fill()) {
+            throw java.io.EOFException("The gzip data has no end")
         }
         return input[start++].toInt() and 0xff
     }
 
-    private fun fill() {
-        if (!more()) {
-            throw java.io.EOFException("The gzip data has no end")
-        }
-    }
-
     /** Reads the next piece of the body, or says that there is none. */
-    private fun more(): Boolean {
+    private fun fill(): Boolean {
         val count = wire.read(input, 0, input.size)
         start = 0
         end = maxOf(count, 0)
@@ -1965,24 +1961,8 @@ internal class TimeoutBudget(private val clock: Clock, private val timeoutMillis
     /** Milliseconds left, or null when there is no timeout. May be zero or negative once spent. */
     fun remainingMillis(): Long? = deadline?.let { -it.elapsedNow().inWholeMilliseconds }
 
-    /**
-     * Runs [block] within the remaining budget on the injected clock, so a fake clock that moves
-     * ends the wait; null when the budget ran out first. Without a timeout the block always runs.
-     */
-    suspend fun <T> withinBudget(block: suspend () -> T): T? {
-        val left = remainingMillis() ?: return block()
-        return withClockDeadline(clock, maxOf(left, 1L).milliseconds, block)
-    }
-
     /** The error of an end-to-end timeout that ran out while the response headers were awaited. */
     fun expired(cause: Throwable): NetworkTimeoutException =
-        NetworkTimeoutException(
-            "Request timed out after $timeoutMillis ms",
-            java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted").also { it.initCause(cause) },
-        )
-
-    /** The error of an end-to-end timeout that ran out before a buffered response was complete. */
-    fun responseExpired(cause: Throwable): NetworkTimeoutException =
         NetworkTimeoutException(
             "Request timed out after $timeoutMillis ms",
             java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted").also { it.initCause(cause) },

@@ -61,16 +61,13 @@ defmodule {{moduleName}}.ConstraintValidator do
   # Runs the checks of one property; a nil (absent) value is not checked. A decimal is checked as the
   # number it holds, because `<` and `>` order two terms of different types by their type.
   defp check_field(nil, _path, _checks), do: :ok
-  defp check_field(%Decimal{} = field, path, checks), do: field |> numbers() |> Enum.each(&checks.(&1, path))
+  defp check_field(%Decimal{coef: :NaN}, path, checks), do: Enum.each([-@infinity, @infinity], &checks.(&1, path))
+  defp check_field(%Decimal{coef: :inf, sign: sign}, path, checks), do: checks.(sign * @infinity, path)
+  defp check_field(%Decimal{} = field, path, checks), do: checks.(Decimal.to_float(field), path)
 {{#elixirView.absentFieldClauses}}
   {{{.}}}
 {{/elixirView.absentFieldClauses}}
   defp check_field(field, path, checks), do: checks.(field, path)
-
-  # The numbers a decimal is checked as. NaN breaks every rule of a number, so it is both infinities.
-  defp numbers(%Decimal{coef: :NaN}), do: [-@infinity, @infinity]
-  defp numbers(%Decimal{coef: :inf, sign: sign}), do: [sign * @infinity]
-  defp numbers(field), do: [Decimal.to_float(field)]
 {{/decided.clientWhen.hasConstraintModels}}
 {{#ex.when.elixirConstraintHasPattern}}
 

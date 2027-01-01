@@ -64,81 +64,11 @@ class DefaultApiClient extends AbstractApiClient
     }
 
     /**
-     * The underlying HTTP client. A call that was already running when {@see close()} released it
-     * may still send, so it gets a new one.
-     */
-    private function httpClient(): HttpClientInterface
-    {
-        return $this->client ??= $this->createHttpClient();
-    }
-
-    /**
-     * The cause a CA file is refused for, or null when every certificate block in it parses.
-     * A file with no PEM marker says `no PEM blocks found`, because {@see derAsPem()} took a DER
-     * certificate already; a file with a marker is checked block by block, so one damaged certificate
-     * refuses the whole file and the cause is openssl's own text.
-     */
-    private static function caFailure(string $pem): ?string
-    {
-        if (!str_contains($pem, '-----BEGIN ')) {
-            return 'no PEM blocks found';
-        }
-        preg_match_all('/-----BEGIN ([A-Z0-9 ]+)-----.*?-----END \1-----/s', $pem, $blocks, PREG_SET_ORDER);
-        if (count($blocks) !== substr_count($pem, '-----BEGIN ')) {
-            return 'a PEM block has no matching END line';
-        }
-        $certificates = 0;
-        foreach ($blocks as $block) {
-            if (!in_array($block[1], ['CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE'], true)) {
-                continue;
-            }
-            $certificates++;
-            /* The error queue may still hold the text of an older failure. */
-            while (openssl_error_string() !== false) {
-                continue;
-            }
-            if (@openssl_x509_read($block[0]) === false) {
-                return (string) (openssl_error_string() ?: 'the certificate does not parse');
-            }
-        }
-
-        return $certificates === 0 ? 'no X.509 certificate found in a PEM block' : null;
-    }
-
-    /** The PEM form of a CA file that is one certificate in DER form, or null when it is not. */
-    private static function derAsPem(string $contents): ?string
-    {
-        if ($contents === '' || str_contains($contents, '-----BEGIN ')) {
-            return null;
-        }
-        $body = chunk_split(base64_encode($contents), 64, "\n");
-        $pem = "-----BEGIN CERTIFICATE-----\n" . $body . "-----END CERTIFICATE-----\n";
-
-        return @openssl_x509_read($pem) === false ? null : $pem;
-    }
-
-    /**
-     * The path of a temporary file that holds a certificate and lives as long as this client, because
-     * the HTTP engine reads only PEM files.
-     */
-    private function temporaryCaFile(string $pem): string
-    {
-        $file = $this->caFile ?? tmpfile();
-        $path = $file === false ? null : (stream_get_meta_data($file)['uri'] ?? null);
-        if ($file === false || $path === null || file_put_contents($path, $pem) !== strlen($pem)) {
-            throw new \RuntimeException('The CA certificate could not be written to a temporary file');
-        }
-        $this->caFile = $file;
-
-        return $path;
-    }
-
-    /**
      * Gives a proxy URL that has no port the default port of its scheme (80 for http, 443 for
      * https), keeping its user information and the brackets of an IPv6 host. Any other URL is
      * returned as it was given.
      */
-    private static function proxyWithDefaultPort(string $proxy): string
+    private static function proxyAddress(string $proxy): string
     {
         $parts = parse_url($proxy);
         if ($parts === false || !isset($parts['scheme'], $parts['host']) || isset($parts['port'])) {
@@ -147,19 +77,9 @@ class DefaultApiClient extends AbstractApiClient
         $userInfo = isset($parts['user'])
             ? $parts['user'] . (isset($parts['pass']) ? ':' . $parts['pass'] : '') . '@'
             : '';
+        $defaultPort = strtolower($parts['scheme']) === 'https' ? 443 : 80;
 
-        return $parts['scheme'] . '://' . $userInfo . self::proxyAddress($proxy) . ($parts['path'] ?? '');
-    }
-
-    /**
-     * The host and the explicit port of the proxy that the transport connects to.
-     */
-    private static function proxyAddress(string $proxy): string
-    {
-        $parts = parse_url($proxy);
-        $defaultPort = strtolower($parts['scheme'] ?? '') === 'https' ? 443 : 80;
-
-        return ($parts['host'] ?? '') . ':' . ($parts['port'] ?? $defaultPort);
+        return $parts['scheme'] . '://' . $userInfo . $parts['host'] . ':' . $defaultPort . ($parts['path'] ?? '');
     }
 
     /**
@@ -197,8 +117,44 @@ class DefaultApiClient extends AbstractApiClient
              * escaping: a framework error handler would turn it into an
              * \ErrorException and the caller would never see the documented
              * \InvalidArgumentException below. */
-            $converted = self::derAsPem($pem);
-            $caFailure = $converted === null ? self::caFailure($pem) : null;
+            $converted = null;
+            if ($pem !== '' && !str_contains($pem, '-----BEGIN ')) {
+                /* A DER certificate: the HTTP engine reads only PEM files, so it is converted. */
+                $candidate = "-----BEGIN CERTIFICATE-----\n" . chunk_split(base64_encode($pem), 64, "\n")
+                    . "-----END CERTIFICATE-----\n";
+                $converted = @openssl_x509_read($candidate) === false ? null : $candidate;
+            }
+            $caFailure = null;
+            if ($converted === null) {
+                /* A file with no PEM marker is no certificate; a file with a marker is checked block by
+                 * block, so one damaged certificate refuses the whole file and the cause is openssl's own
+                 * text. */
+                preg_match_all('/-----BEGIN ([A-Z0-9 ]+)-----.*?-----END \1-----/s', $pem, $blocks, PREG_SET_ORDER);
+                $certificates = 0;
+                if (!str_contains($pem, '-----BEGIN ')) {
+                    $caFailure = 'no PEM blocks found';
+                } elseif (count($blocks) !== substr_count($pem, '-----BEGIN ')) {
+                    $caFailure = 'a PEM block has no matching END line';
+                } else {
+                    foreach ($blocks as $block) {
+                        if (!in_array($block[1], ['CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE'], true)) {
+                            continue;
+                        }
+                        $certificates++;
+                        /* The error queue may still hold the text of an older failure. */
+                        while (openssl_error_string() !== false) {
+                            continue;
+                        }
+                        if (@openssl_x509_read($block[0]) === false) {
+                            $caFailure = (string) (openssl_error_string() ?: 'the certificate does not parse');
+                            break;
+                        }
+                    }
+                    if ($caFailure === null && $certificates === 0) {
+                        $caFailure = 'no X.509 certificate found in a PEM block';
+                    }
+                }
+            }
             if ($caFailure !== null) {
                 throw new \InvalidArgumentException(
                     sprintf('failed to parse CA certificate from "%s": %s', $configuredCa, $caFailure)
@@ -206,7 +162,16 @@ class DefaultApiClient extends AbstractApiClient
             }
             /* The CA is only a trust anchor when peers are verified. */
             if ($this->transportOptions->verifySsl) {
-                $caCertPath = $converted === null ? $configuredCa : $this->temporaryCaFile($converted);
+                if ($converted === null) {
+                    $caCertPath = $configuredCa;
+                } else {
+                    $file = $this->caFile ?? tmpfile();
+                    $caCertPath = $file === false ? null : (stream_get_meta_data($file)['uri'] ?? null);
+                    if ($file === false || $caCertPath === null || file_put_contents($caCertPath, $converted) !== strlen($converted)) {
+                        throw new \RuntimeException('The CA certificate could not be written to a temporary file');
+                    }
+                    $this->caFile = $file;
+                }
             }
         }
         if (!$this->transportOptions->verifySsl) {
@@ -225,7 +190,7 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         if ($this->transportOptions->proxy !== null) {
-            $options['proxy'] = self::proxyWithDefaultPort($this->transportOptions->proxy);
+            $options['proxy'] = self::proxyAddress($this->transportOptions->proxy);
             /* The configured proxy is used for every request, so no_proxy from the
              * environment is cleared and cannot make Symfony skip it. */
             $options['no_proxy'] = '';
@@ -374,7 +339,7 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         try {
-            $response = $this->httpClient()->request($method, $url, $options);
+            $response = ($this->client ??= $this->createHttpClient())->request($method, $url, $options);
             $statusCode = $response->getStatusCode();
             $rawHeaders = $response->getHeaders(false);
             $responseBody = $limit === null
@@ -436,7 +401,7 @@ class DefaultApiClient extends AbstractApiClient
             throw self::responseTooLarge($statusCode, $rawHeaders, $limit);
         }
         $body = '';
-        foreach ($this->httpClient()->stream($response) as $chunk) {
+        foreach (($this->client ??= $this->createHttpClient())->stream($response) as $chunk) {
             $data = $chunk->getContent();
             if (strlen($body) + strlen($data) > $limit) {
                 $response->cancel();
@@ -490,7 +455,7 @@ class DefaultApiClient extends AbstractApiClient
         }
 
         try {
-            $response = $this->httpClient()->request($method, $url, $options);
+            $response = ($this->client ??= $this->createHttpClient())->request($method, $url, $options);
             $statusCode = $response->getStatusCode();
             $rawHeaders = $response->getHeaders(false);
         } catch (TimeoutExceptionInterface $e) {
@@ -505,7 +470,7 @@ class DefaultApiClient extends AbstractApiClient
             throw new NetworkException("API Request failed: " . self::redactUrlQuery($e->getMessage(), $url), $e, $method, $url);
         }
 
-        $client = $this->httpClient();
+        $client = ($this->client ??= $this->createHttpClient());
         $path = self::redactUrlQuery($url, $url);
         $chunks = null;
         $started = false;

@@ -237,16 +237,6 @@ pub(crate) fn mask_userinfo(raw: &str) -> String {
     }
 }
 
-/// The proxy URL an error message shows: without the user information, the query string and
-/// the fragment, each of which can hold a secret.
-fn shown_proxy(raw: &str) -> String {
-    let mut shown = mask_userinfo(raw);
-    if let Some(end) = shown.find(['?', '#']) {
-        shown.truncate(end);
-    }
-    shown
-}
-
 /// Masks the secret part of a proxy URL's userinfo and changes nothing else in the
 /// URL: the password of `user:password@` shows as `user:{{secretPlaceholder}}@`, and a user name that
 /// stands alone, which is often a token, shows as `{{secretPlaceholder}}@`.
@@ -548,7 +538,12 @@ impl TransportOptionsBuilder {
     pub fn proxy(mut self, val: &str) -> Self {
         self.proxy = None;
         self.proxy_error = None;
-        let shown = shown_proxy(val);
+        /* The proxy URL an error message shows: without the user information, the query
+         * string and the fragment, each of which can hold a secret. */
+        let mut shown = mask_userinfo(val);
+        if let Some(end) = shown.find(['?', '#']) {
+            shown.truncate(end);
+        }
         match reqwest::Url::parse(val) {
             Err(e) if e.to_string() == "empty host" => {
                 self.proxy_error = Some(ConfigurationException::InvalidProxy(format!(

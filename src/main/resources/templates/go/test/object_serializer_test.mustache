@@ -3760,17 +3760,17 @@ func TestObjectSerializer_ModelsNamedErrorAndResultNestAndRoundTrip(t *testing.T
 
 func TestObjectSerializer_ABinaryResultKeepsTheBytesOfAnyJSONBodyThatIsNotAString(t *testing.T) {
 	for body, want := range map[string]bool{
-		`{"id":7}`:         true,
-		"  \n[1,2]":        true,
-		"5":                true,
-		"true":             true,
-		"null":             true,
-		`"aGVsbG8="`:       false,
-		"plain text":       true,
-		"":                 false,
+		`{"id":7}`:   true,
+		"  \n[1,2]":  true,
+		"5":          true,
+		"true":       true,
+		"null":       true,
+		`"aGVsbG8="`: false,
+		"plain text": true,
 	} {
-		if got := holdsNoJSONString(body); got != want {
-			t.Errorf("holdsNoJSONString(%q) = %v, want %v", body, got, want)
+		decoded, err := decodeByteResult(body, "application/json")
+		if got := err == nil && string(decoded) == body; got != want {
+			t.Errorf("decodeByteResult(%q) kept the body = %v, want %v", body, got, want)
 		}
 	}
 }

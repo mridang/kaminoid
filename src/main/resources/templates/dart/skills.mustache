@@ -262,7 +262,7 @@ If the OpenAPI spec defines multiple servers, the generated library exposes each
 import 'package:{{packageName}}/{{packageName}}.dart';
 
 {{clientClassName}} newClient() {
-  return {{clientClassName}}.withToken(host: server0.url(), accessToken: 'your-token');
+  return {{clientClassName}}.withToken(host: server0.getUrl(), accessToken: 'your-token');
 }
 ```
 

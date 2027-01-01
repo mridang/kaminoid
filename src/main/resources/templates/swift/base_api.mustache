@@ -1085,8 +1085,24 @@ public class BaseApi: @unchecked Sendable {
         requestURL = try withDefaultQuery(requestURL, rawQuery: params.rawQuery)
         /* The per-call raw query goes after everything the SDK encoded, as written. */
         requestURL = Self.appendRawQuery(requestURL, params.rawQuery)
-        let refreshURL = authQuery.isEmpty ? nil : try effectiveAuth.map {
-            try Self.refreshingURL($0, sent: authQuery, queryParams: queryParams, url: requestURL, queryString: queryString)
+        /* A retry asks the authenticator for its query parameters again, and each one takes the place of the
+         * one that was sent. */
+        let refreshURL: (@Sendable () throws -> String)? = authQuery.isEmpty ? nil : try effectiveAuth.map { auth in
+            let entries = try queryParams.map { (name: $0.0, text: try Self.buildQueryString([$0.0: $0.1])) }
+            let sentURL = requestURL
+            let start = sentURL.range(
+                of: queryString, range: (sentURL.firstIndex(of: "?") ?? sentURL.startIndex)..<sentURL.endIndex)
+            let before = start.map { String(sentURL[..<$0.lowerBound]) } ?? sentURL
+            let after = start.map { String(sentURL[$0.upperBound...]) } ?? ""
+            return {
+                let fresh = auth.queryParams()
+                let query = try entries.map { entry -> String in
+                    guard authQuery[entry.name] != nil else { return entry.text }
+                    guard let value = fresh[entry.name] else { return "" }
+                    return try Self.buildQueryString([entry.name: value])
+                }
+                return before + query.filter { !$0.isEmpty }.joined(separator: "&") + after
+            }
         }
 
         /* Select headers */
@@ -1217,26 +1233,6 @@ public class BaseApi: @unchecked Sendable {
             refresh: refresh, effectiveAuth: ownAuthorization ? nil : effectiveAuth,
             sentHeaders: sentHeaders, controls: controls, challenged: ownAuthorization ? nil : challenged,
             credentialHeaders: credentialHeaders, keptHeaders: perCallNames + hooked)
-    }
-
-    /// The URL of a retry of `url`: the authenticator is asked for its query parameters again, and each one
-    /// takes the place of the one that was `sent`.
-    private static func refreshingURL(
-        _ auth: Authenticator, sent: [String: String], queryParams: OrderedParams<Any?>, url: String, queryString: String
-    ) throws -> @Sendable () throws -> String {
-        let entries = try queryParams.map { (name: $0.0, text: try buildQueryString([$0.0: $0.1])) }
-        let start = url.range(of: queryString, range: (url.firstIndex(of: "?") ?? url.startIndex)..<url.endIndex)
-        let before = start.map { String(url[..<$0.lowerBound]) } ?? url
-        let after = start.map { String(url[$0.upperBound...]) } ?? ""
-        return {
-            let fresh = auth.queryParams()
-            let query = try entries.map { entry -> String in
-                guard sent[entry.name] != nil else { return entry.text }
-                guard let value = fresh[entry.name] else { return "" }
-                return try buildQueryString([entry.name: value])
-            }
-            return before + query.filter { !$0.isEmpty }.joined(separator: "&") + after
-        }
     }
 
     /// The request that the call described by `params` would send first, without
@@ -1376,7 +1372,8 @@ public class BaseApi: @unchecked Sendable {
         }
 
         if response.statusCode < 200 || response.statusCode >= 300 {
-            let failed = try await response.readErrorBody(maxBytes: Self.streamErrorBodyLimit)
+            let failed = await response.readBounded(maxBytes: Self.streamErrorBodyLimit)
+            if {{builtin.Task}}.isCancelled { throw CancellationError() }
             throw ApiException.fromResponse(
                 statusCode: failed.statusCode,
                 headers: failed.headers,
@@ -1559,7 +1556,7 @@ public class BaseApi: @unchecked Sendable {
         var data: T? = nil
         do {
             if type == Data.self {
-                data = try BaseApi.byteResult(of: response) as? T
+                data = try BaseApi.decodeBody(response, as: type)
             } else if !response.body.isEmpty {
                 /* Default to JSON when Content-Type is missing — matches the other
                    11 SDKs which all assume JSON for empty/missing Content-Type. Some
@@ -1639,29 +1636,25 @@ public class BaseApi: @unchecked Sendable {
         )
     }
 
-    /// The bytes of a `format: byte` result, or nil for an empty body. Under a JSON or absent Content-Type
-    /// a body that starts with a quote is a JSON string of strict base64, and any other body, JSON or not, is
-    /// handed over as it arrived. A text body is its own UTF-8 bytes and is never read as base64. The transport
-    /// carries any other body as base64 text, which is turned back into the bytes the server sent.
-    static func byteResult(of response: ApiHttpResponse) throws -> Data? {
-        guard !response.body.isEmpty else { return nil }
-        let contentType = response.headers.value(forName: "content-type") ?? ""
-        if contentType.isEmpty || HeaderSelector().isJsonMime(contentType) {
-            guard response.body.first(where: { !$0.isWhitespace }) == "\"" else {
-                return Data(response.body.utf8)
-            }
-            return try ObjectSerializer.deserialize(response.body, as: Data.self)
-        }
-        if isTextContentType(contentType) {
-            return Data(response.body.utf8)
-        }
-        return Data(base64Encoded: response.body) ?? Data(response.body.utf8)
-    }
-
-    /// Decodes a body as the schema of the status that arrived; bytes follow ``byteResult(of:)``.
+    /// Decodes a body as the schema of the status that arrived. The bytes of a `format: byte` result are nil
+    /// for an empty body. Under a JSON or absent Content-Type a body that starts with a quote is a JSON string
+    /// of strict base64, and any other body, JSON or not, is handed over as it arrived. A text body is its own
+    /// UTF-8 bytes and is never read as base64. The transport carries any other body as base64 text, which is
+    /// turned back into the bytes the server sent.
     static func decodeBody<T: Decodable>(_ response: ApiHttpResponse, as type: T.Type) throws -> T? {
         if type == Data.self {
-            return try byteResult(of: response) as? T
+            guard !response.body.isEmpty else { return nil }
+            let contentType = response.headers.value(forName: "content-type") ?? ""
+            if contentType.isEmpty || HeaderSelector().isJsonMime(contentType) {
+                guard response.body.first(where: { !$0.isWhitespace }) == "\"" else {
+                    return Data(response.body.utf8) as? T
+                }
+                return try ObjectSerializer.deserialize(response.body, as: Data.self) as? T
+            }
+            if isTextContentType(contentType) {
+                return Data(response.body.utf8) as? T
+            }
+            return (Data(base64Encoded: response.body) ?? Data(response.body.utf8)) as? T
         }
         return try ObjectSerializer.deserialize(response.body, as: type)
     }

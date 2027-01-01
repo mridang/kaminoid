@@ -618,29 +618,29 @@ func checkTimeOfDay(key string, value []byte) error {
 	if json.Unmarshal(value, &decoded) != nil {
 		return nil
 	}
-	return checkTimeOfDayValue(key, decoded)
-}
-
-func checkTimeOfDayValue(key string, value any) error {
-	switch v := value.(type) {
-	case string:
-		if !partialTime.MatchString(v) {
-			return fmt.Errorf("field %q is not a time of day (HH:MM:SS[.fff]): %q", key, v)
-		}
-	case []any:
-		for i, item := range v {
-			if err := checkTimeOfDayValue(key, item); err != nil {
-				return decodepath.AtIndex(err, i)
+	var walk func(any) error
+	walk = func(node any) error {
+		switch v := node.(type) {
+		case string:
+			if !partialTime.MatchString(v) {
+				return fmt.Errorf("field %q is not a time of day (HH:MM:SS[.fff]): %q", key, v)
+			}
+		case []any:
+			for i, item := range v {
+				if err := walk(item); err != nil {
+					return decodepath.AtIndex(err, i)
+				}
+			}
+		case map[string]any:
+			for _, name := range decodepath.SortedNames(v) {
+				if err := walk(v[name]); err != nil {
+					return decodepath.AtName(err, name)
+				}
 			}
 		}
-	case map[string]any:
-		for _, name := range decodepath.SortedNames(v) {
-			if err := checkTimeOfDayValue(key, v[name]); err != nil {
-				return decodepath.AtName(err, name)
-			}
-		}
+		return nil
 	}
-	return nil
+	return walk(decoded)
 }
 
 // absoluteURI matches an absolute RFC 3986 URI: a scheme, ':' and then no

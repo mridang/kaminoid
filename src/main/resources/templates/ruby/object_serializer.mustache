@@ -403,49 +403,21 @@ module {{moduleName}}
 
     # Refuses +value+, which is declared as +type+, when a union in that type holds
     # a value of none of its variants, so that the server never gets it. The items
-    # of a list and the values of a map are checked in the same way.
+    # of a list and the values of a map are checked in the same way. With +variant+
+    # set, +type+ is a variant of a union and the method answers whether +value+ is
+    # a value of it, a composite of such values or an instance of the model, a
+    # value of the enum or a value of the nested union named +type+; the free-form
+    # variant of a union with a discriminator is a JSON object, because the
+    # discriminator is a key of it.
     #
     # @param value [Object, nil] the value to write
     # @param type [String] the declared type
+    # @param variant [Boolean] whether +type+ is a variant of a union
+    # @return [Boolean] whether +value+ fits +type+; without +variant+ a union it does not fit raises
     # @raise [Errors::SerializationException] naming the union
-    def self.check_union(value, type)
-      return if value.nil? || SCALAR_TYPES.include?(type)
+    def self.check_union(value, type, variant = false)
+      return true if !variant && (value.nil? || SCALAR_TYPES.include?(type))
 
-      if (item_type = type[/\A(?:Array|Set)<(.+)>\z/, 1])
-        value.each { |item| check_union(item, item_type) } if value.is_a?(Array) || value.is_a?(Set)
-      elsif (item_type = type[/\AHash<String,\s*(.+)>\z/, 1])
-        value.each_value { |item| check_union(item, item_type) } if value.is_a?(Hash)
-      elsif union?(type) && !union_value?(value, type)
-        raise Errors::SerializationException, "#{type} holds a value that is not one of its variants"
-      end
-    end
-
-    # Whether +type+ names a oneOf or anyOf union.
-    def self.union?(type)
-      klass = declared_class(type)
-      klass.respond_to?(:openapi_one_of) || klass.respond_to?(:openapi_any_of)
-    end
-
-    # Whether +value+ is what the union named +type+ holds: a value of one of its
-    # variants, or a composite of such values only. The free-form variant of a union
-    # with a discriminator is a JSON object, because the discriminator is a key of it.
-    def self.union_value?(value, type)
-      klass = declared_class(type)
-      variants = (klass.respond_to?(:openapi_one_of) ? klass.openapi_one_of : klass.openapi_any_of).map(&:to_s)
-      free_form = klass.respond_to?(:openapi_discriminator_name) && variants.delete('Object')
-      held = value.respond_to?(:anyof_matched_instances) ? value.anyof_matched_instances : [value]
-      held.all? { |item| (free_form && item.is_a?(Hash)) || variants.any? { |variant| variant_value?(item, variant) } }
-    end
-
-    # The generated class or module named +type+, or nil when there is none.
-    def self.declared_class(type)
-      ::{{moduleName}}::Models.const_get(type)
-    rescue NameError
-      nil
-    end
-
-    # Whether +value+ is what a variant declared as +type+ holds.
-    def self.variant_value?(value, type)
       case type
       when 'Object', 'AnyType' then true
       when 'String', 'ByteArray' then value.is_a?(String)
@@ -460,30 +432,40 @@ module {{moduleName}}
       when 'IPAddr' then value.is_a?(IPAddr)
       when /\A(?:Array|Set)<(.+)>\z/
         item_type = ::Regexp.last_match(1).to_s
-        (value.is_a?(Array) || value.is_a?(Set)) && value.all? { |item| item.nil? || variant_value?(item, item_type) }
+        return !variant unless value.is_a?(Array) || value.is_a?(Set)
+
+        value.all? { |item| item.nil? || check_union(item, item_type, variant) }
       when /\AHash<String,\s*(.+)>\z/
         item_type = ::Regexp.last_match(1).to_s
-        value.is_a?(Hash) && value.each_value.all? { |item| item.nil? || variant_value?(item, item_type) }
+        return !variant unless value.is_a?(Hash)
+
+        value.each_value.all? { |item| item.nil? || check_union(item, item_type, variant) }
       else
-        named_variant_value?(value, type)
+        klass = begin
+          ::{{moduleName}}::Models.const_get(type)
+        rescue NameError
+          nil
+        end
+        return true if klass.nil?
+
+        if klass.respond_to?(:openapi_one_of) || klass.respond_to?(:openapi_any_of)
+          variants = (klass.respond_to?(:openapi_one_of) ? klass.openapi_one_of : klass.openapi_any_of).map(&:to_s)
+          free_form = klass.respond_to?(:openapi_discriminator_name) && variants.delete('Object')
+          held = value.respond_to?(:anyof_matched_instances) ? value.anyof_matched_instances : [value]
+          fits = held.all? { |item| (free_form && item.is_a?(Hash)) || variants.any? { |name| check_union(item, name, true) } }
+          raise Errors::SerializationException, "#{type} holds a value that is not one of its variants" unless fits || variant
+
+          fits
+        elsif !variant
+          true
+        elsif klass.const_defined?(:VALUES)
+          klass.const_get(:VALUES).include?(value)
+        else
+          value.is_a?(klass)
+        end
       end
     end
-
-    # Whether +value+ is an instance of the model, a value of the enum, or a value
-    # of the nested union named +type+.
-    def self.named_variant_value?(value, type)
-      klass = declared_class(type)
-      return true if klass.nil?
-
-      if union?(type)
-        union_value?(value, type)
-      elsif klass.const_defined?(:VALUES)
-        klass.const_get(:VALUES).include?(value)
-      else
-        value.is_a?(klass)
-      end
-    end
-    private_class_method :check_union, :union?, :union_value?, :declared_class, :variant_value?, :named_variant_value?
+    private_class_method :check_union
 
     # Deserialize a JSON string to an object of the specified type.
     #
@@ -874,17 +856,11 @@ module {{moduleName}}
     # element of a container of numbers or booleans is rejected the same way:
     # the leaf is a typed primitive, and null would reach it unchecked.
     def self.convert_element(item, sub_type)
-      if item.nil? && refuses_null?(sub_type)
+      if item.nil? && (sub_type.match?(/\A(?:Array|Set|Hash)</) || model_type?(sub_type) || %w[Integer Float Boolean].include?(sub_type))
         raise Errors::SerializationException, "Null element in a container of #{sub_type}"
       end
 
       convert_to_type(item, sub_type)
-    end
-
-    # Whether a null is refused as an element declared as +type_name+: a model, a
-    # number or boolean, and a nested list or map have no null of their own.
-    def self.refuses_null?(type_name)
-      type_name.match?(/\A(?:Array|Set|Hash)</) || model_type?(type_name) || %w[Integer Float Boolean].include?(type_name)
     end
 
     # Whether +type_name+ names a generated model (object or union) rather
@@ -1070,7 +1046,7 @@ module {{moduleName}}
       values = data.each_with_index.map do |value, index|
         decode_at(index) do
           # A null element is refused where the element is a number or a boolean, as in a container (convert_element).
-          if value.nil? && refuses_null?(types[index])
+          if value.nil? && (types[index].match?(/\A(?:Array|Set|Hash)</) || model_type?(types[index]) || %w[Integer Float Boolean].include?(types[index]))
             raise Errors::SerializationException, "Null element in a tuple of #{klass}"
           end
           converted = value.nil? ? nil : convert_to_type(value, types[index])
@@ -1480,7 +1456,7 @@ module {{moduleName}}
       [value].pack('m0')
     end
 
-    private_class_method :sanitize_for_serialization, :refuses_null?, :deserialize_model, :deserialize_tuple, :build_model,
+    private_class_method :sanitize_for_serialization, :deserialize_model, :deserialize_tuple, :build_model,
                          :decode_at, :located, :decode_path_text, :decode_items, :decode_values
 
     # Canonical RFC 4122 UUID textual form. Validated on both the
