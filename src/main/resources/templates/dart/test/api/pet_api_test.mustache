@@ -3457,7 +3457,7 @@ void main() {
       });
       final hook = _RecordingHook();
       final api = controlled(url, hook: hook);
-      const options = FindPetsByStatusOptions(status: 'available');
+      final options = FindPetsByStatusOptions(status: 'available');
 
       expect(await api.findPetsByStatus(options), isEmpty);
       expect(hook.infos, hasLength(1));

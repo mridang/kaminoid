@@ -808,16 +808,6 @@ void main() {
       expect(page.toString(), equals('Page(items: 1, statusCode: 200)'));
     });
 
-    test("the headers of the options are copied so changing the caller's map does not change the call", () {
-      final headers = <String, String>{'X-Keep': 'yes'};
-      final options = ListPetCatalogOptions(limit: 1, headers: headers);
-
-      headers['X-Keep'] = 'no';
-      headers['X-Extra'] = 'added';
-
-      expect(options.headers, equals({'X-Keep': 'yes'}));
-    });
-
     test('the first rel parameter of a link counts even when it is empty', () {
       expect(LinkHeader.next('</items?page=2>; rel=""; rel="next"'), isNull);
       expect(LinkHeader.next('</items?page=2>; rel="next"; rel="prev"'), equals('/items?page=2'));
@@ -919,6 +909,20 @@ void main() {
           ListPetNextUrlOptions(requestUrl: '${links.url}/saved/feed?p=1'));
       expect(await _namesOf(linked.items()), equals(['f1', 'f2']));
       expect([for (final request in links.seen) request.path], equals(['/saved/feed', '/pet/next']));
+    });
+  });
+
+  // Dart options are immutable values that copy the headers map they are built from (#1139); the other SDKs build
+  // their options through setters, so this only applies to the Dart options constructors.
+  group('language specifics', () {
+    test("the headers of the options are copied so changing the caller's map does not change the call", () {
+      final headers = <String, String>{'X-Keep': 'yes'};
+      final options = ListPetCatalogOptions(limit: 1, headers: headers);
+
+      headers['X-Keep'] = 'no';
+      headers['X-Extra'] = 'added';
+
+      expect(options.headers, equals({'X-Keep': 'yes'}));
     });
   });
 }
