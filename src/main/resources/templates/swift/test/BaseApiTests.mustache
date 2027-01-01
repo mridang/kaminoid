@@ -4477,7 +4477,7 @@ import Testing
         let api = PetApi(apiClient: plain, config: ConfigurationBuilder().baseURL("https://example.com").build())
         let params = BaseApi.InvokeAPIParams(
             method: "POST", path: "/items", queryParams: [:],
-            headerParams: [:], body: "part",
+            headerParams: [:], body: ["part": "x"],
             accepts: ["application/json"], contentType: "multipart/mixed",
             returnType: "String", auth: nil)
         _ = try await api.invokeAPI(params)
@@ -4521,7 +4521,8 @@ import Testing
         let mixed = try #require(text.range(of: "multipart/mixed; boundary="))
         var rest = text[mixed.upperBound...]
         if rest.hasPrefix("\"") { rest = rest.dropFirst() }
-        let inner = String(rest.prefix { $0 != "\r" && $0 != "\"" })
+        /* "\r\n" is one Character in Swift, so the boundary ends at the first line break found in the text. */
+        let inner = String(rest[..<(rest.range(of: "\r\n")?.lowerBound ?? rest.endIndex)])
         #expect(
             text.contains(
                 "\r\n\r\n--\(inner)\r\nContent-Disposition: form-data; name=\"drugName\"\r\n\r\n1\r\n"

@@ -4211,16 +4211,22 @@ import Security
                 refusal = text
             }
             let text = try #require(refusal, "the CA file of row \(index) was accepted")
+            #if os(Linux)
+            /* A recorded platform limit: URLSession on Linux has no trust override, so a block that needs X.509
+               parsing is refused with the text of that limit and not with a parse reason. */
+            if row.needsX509 {
+                #expect(
+                    text.hasPrefix(
+                        "Disabling TLS verification or pinning a CA certificate is not supported on this platform: "
+                            + "URLSession on Linux has no trust override"),
+                    "\(text)")
+                continue
+            }
+            #endif
             let prefix = "failed to parse CA certificate from \"\(file.path)\": "
             #expect(text.hasPrefix(prefix), "\(text)")
             let reason = String(text.dropFirst(prefix.count))
             #expect(!reason.isEmpty)
-            #if os(Linux)
-            if row.needsX509 {
-                #expect(reason.contains("URLSessionCertificateAuthorityInfoFile"), "\(text)")
-                continue
-            }
-            #endif
             #expect((reason == "no PEM blocks found") == (index == rows.count - 1), "\(reason)")
         }
     }

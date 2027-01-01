@@ -799,7 +799,7 @@ import Testing
                 options: ListPetNextUrlOptions(requestUrl: elsewhere.origin + "/saved/feed")
             ).items())
         #expect(elsewhere.requests.map { $0.header("Authorization") } == [nil])
-        #expect(links.requests.last?.header("Authorization")?.hasPrefix("Bearer n") == true)
+        #expect(links.requests.last?.header("Authorization")?.hasPrefix("Bearer token-") == true)
     }
 
     @Test("the relations of a link are split on any white space")

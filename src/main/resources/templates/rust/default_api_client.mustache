@@ -2894,20 +2894,24 @@ mod tests {
 
     /* ── Response charset decoding ── */
 
-    #[test]
-    fn decoding_a_body_bytes_slice_with_a_declared_iso_8859_1_charset_gives_utf_8_text() {
-        /* 0xE9 is "é" in ISO-8859-1. */
-        let decoded = decode_text_body(b"caf\xE9", "text/plain; Charset=ISO-8859-1");
-        assert_eq!(decoded, "café");
+    /// Crate-private inline unit test of a private function; a tests/ file cannot reach it.
+    #[cfg(test)]
+    mod language_specifics {
+        use super::*;
+
+        #[test]
+        fn decoding_a_body_bytes_slice_with_a_declared_iso_8859_1_charset_gives_utf_8_text() {
+            /* 0xE9 is "é" in ISO-8859-1. */
+            let decoded = decode_text_body(b"caf\xE9", "text/plain; Charset=ISO-8859-1");
+            assert_eq!(decoded, "café");
+        }
+
+        #[test]
+        fn decoding_a_body_bytes_slice_with_no_declared_charset_uses_the_utf_8_encoding() {
+            let decoded = decode_text_body("héllo".as_bytes(), "text/plain");
+            assert_eq!(decoded, "héllo");
+        }
     }
-
-    #[test]
-    fn decoding_a_body_bytes_slice_with_no_declared_charset_uses_the_utf_8_encoding() {
-        let decoded = decode_text_body("héllo".as_bytes(), "text/plain");
-        assert_eq!(decoded, "héllo");
-    }
-
-
 
     #[test]
     fn the_charset_parameter_of_a_content_type_is_read_in_any_letter_case_and_when_quoted() {
