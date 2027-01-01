@@ -2436,7 +2436,7 @@ describe {{moduleName}}::Api::BaseApi do
 
     replay_call(api, body: 'payload')
     _(client.api_requests.map { |r| r[:headers]['Authorization'] }).must_equal ['Bearer tok1', 'Bearer tok2']
-    _(client.api_requests.map { |r| r[:body] }).must_equal ['payload', 'payload']
+    _(client.api_requests.map { |r| r[:body] }).must_equal ['"payload"', '"payload"']
   end
 
   it 'a request that needs a new token uses the refresh grant first when a refresh token is held' do

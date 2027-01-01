@@ -1,0 +1,8 @@
+{{#rust.when.isBasic}}
+        let expected = {
+            use base64::Engine as _;
+            let pair: Vec<String> = vec![{{#envParams}}"value-{{name}}".to_string(), {{/envParams}}];
+            format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(pair.join(":")))
+        };
+        assert_eq!(Some(&expected), headers.get("Authorization"), "the environment values reach the header");
+{{/rust.when.isBasic}}

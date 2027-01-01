@@ -1047,7 +1047,7 @@ defmodule {{moduleName}}.Api.BaseApi do
 
     headers =
       cond do
-        is_nil(serialized_body) -> Map.delete(headers, "Content-Type")
+        is_nil(serialized_body) -> Map.reject(headers, fn {name, _} -> String.downcase(to_string(name)) == "content-type" end)
         is_nil(body) -> json_content_type(headers, call)
         true -> headers
       end

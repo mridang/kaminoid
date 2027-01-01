@@ -20,6 +20,13 @@ import Security
 #endif
 @testable import {{packageName}}
 
+/* The mock server's /test/echo answers with the request it received; this returns its echoed headers. */
+private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] {
+    let object = try JSONSerialization.jsonObject(with: Data(response.body.utf8))
+    let echo = try #require(object as? [String: Any])
+    return try #require(echo["headers"] as? [String: Any])
+}
+
 @Suite(.enabled(if: containersSupported)) final class DefaultApiClientLoopbackTests {
 
     init() async throws {

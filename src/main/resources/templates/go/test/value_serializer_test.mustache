@@ -969,9 +969,13 @@ func TestValueSerializer_ADeepObjectParameterWritesEachPropertyAsNameKey(t *test
 func TestValueSerializer_ADeepObjectParameterBuiltFromAModelKeepsItsDeclarationOrder(t *testing.T) {
 	t.Parallel()
 	id := int64(1)
-	status := models.OrderStatusEnumPlaced
+	status := "placed"
 	complete := true
-	result, err := serializeDeepObject("order", &models.Order{Id: &id, Status: &status, Complete: &complete})
+	result, err := serializeDeepObject("order", &struct {
+		Id       *int64  `json:"id,omitempty"`
+		Status   *string `json:"status,omitempty"`
+		Complete *bool   `json:"complete,omitempty"`
+	}{Id: &id, Status: &status, Complete: &complete})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1978,16 +1982,19 @@ func TestValueSerializer_ADateTimeValueKeepsItsInstantWhenConvertedToAndFromTheD
 	if got := wrapped.Time().Unix(); got != utc.Unix() {
 		t.Errorf("expected the Unix instant %d, got %d", utc.Unix(), got)
 	}
-	data, err := serialize(models.Order{ShipDate: &wrapped})
+	type stamped struct {
+		Moment *models.DateTime `json:"moment,omitempty"`
+	}
+	data, err := serialize(stamped{Moment: &wrapped})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	var order models.Order
+	var order stamped
 	if err := deserialize(data, &order); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if order.ShipDate == nil || !time.Time(*order.ShipDate).Equal(utc) {
-		t.Errorf("expected the instant %v after a wire round trip, got %v", utc, order.ShipDate)
+	if order.Moment == nil || !time.Time(*order.Moment).Equal(utc) {
+		t.Errorf("expected the instant %v after a wire round trip, got %v", utc, order.Moment)
 	}
 	if got := stringify(models.DateTime(time.Unix(0, 0).UTC())); got != "1970-01-01T00:00:00.000+00:00" {
 		t.Errorf("expected the epoch in the canonical wire format, got %s", got)

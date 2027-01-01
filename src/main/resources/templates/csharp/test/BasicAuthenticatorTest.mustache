@@ -262,20 +262,6 @@ public class BasicAuthenticatorTest
             new BasicAuthenticator("https://api.example.com", username, password));
     }
 
-    [Theory(DisplayName = "a line break or NUL in a digest credential fails at construction")]
-    [InlineData("ali\rce", "")]
-    [InlineData("ali\nce", "")]
-    [InlineData("ali\0ce", "")]
-    [InlineData("alice", "\r")]
-    [InlineData("alice", "\n")]
-    [InlineData("alice", "\0")]
-    public void ADigestLineBreakOrNulInACredentialFailsAtConstruction(string username, string passwordSuffix)
-    {
-        var ex = Assert.Throws<ArgumentException>(() =>
-            new DigestAuthenticator("https://api.example.com", username, string.Concat("s3", passwordSuffix, "cret")));
-        Assert.StartsWith("Digest credentials must not contain a line break or NUL", ex.Message, StringComparison.Ordinal);
-    }
-
     [Fact(DisplayName = "unusable credentials fail at construction and the password is masked")]
     public void AnEmptyUsernameOrADoubleQuoteFailsAtConstructionAndThePasswordIsMasked()
     {
@@ -290,6 +276,12 @@ public class BasicAuthenticatorTest
         Assert.Equal(
             "DigestAuthenticator(Host=https://api.example.com, Username=alice, Password={{secretPlaceholder}})",
             new DigestAuthenticator("https://api.example.com", "alice", secret).ToString());
+        foreach (var (user, suffix) in new[] { ("ali\rce", ""), ("ali\nce", ""), ("ali\0ce", ""), ("alice", "\r"), ("alice", "\n"), ("alice", "\0") })
+        {
+            var ctl = Assert.Throws<ArgumentException>(() =>
+                new DigestAuthenticator("https://api.example.com", user, string.Concat("s3", suffix, "cret")));
+            Assert.StartsWith("Digest credentials must not contain a line break or NUL", ctl.Message, StringComparison.Ordinal);
+        }
     }
 {{/csDigests}}
 }

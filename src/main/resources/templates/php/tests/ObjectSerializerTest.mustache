@@ -38,7 +38,6 @@ use {{modelPackage}}\StockItem;
 use {{modelPackage}}\Swatch;
 use {{modelPackage}}\Tag;
 use {{modelPackage}}\TreeNode;
-use {{invokerPackage}}\ValueSerializer;
 
 test('a tuple round trips through a json array of its elements', function (): void {
     $point = new GeoPoint(1.5, -2.25, 'north');
@@ -499,7 +498,7 @@ test('round trip datetime yields equivalent instant', function (): void {
 });
 
 test('a date-time value keeps its instant when converted to and from the date type', function (): void {
-    $instant = new \DateTimeImmutable('2024-01-01T12:30:45Z');
+    $instant = new \DateTime('2024-01-01T12:30:45Z');
 
     $order = ObjectSerializer::deserialize('{"shipDate":"2024-01-01T12:30:45Z"}', Order::class);
     \assert($order instanceof Order);

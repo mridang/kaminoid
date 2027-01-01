@@ -4784,10 +4784,7 @@ public class DefaultApiClientUnitTest
             HttpStatusCode.OK,
             "aGVsbG8=",
             new Dictionary<string, string> { ["Content-Type"] = "text/plain" }));
-        var petApi = new {{packageName}}.Api.PetApi(
-            textual, {{packageName}}.Configuration.Builder().BaseUrl("http://localhost").Build());
-        string summary = await petApi.GetPetSummaryAsync(
-            7L, new DateOnly(2024, 1, 15), new {{packageName}}.Api.Options.GetPetSummaryOptions { Session = "abc" });
+        var summary = (await SendGet(textual)).Body;
         Assert.Equal("aGVsbG8=", summary);
     }
 

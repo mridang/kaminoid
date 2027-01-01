@@ -1911,7 +1911,7 @@ public class BaseApiTest {
         }
 
         @Test
-        @DisplayName("a response status built by fromResponse raises the exception class declared for that status")
+        @DisplayName("a response status raises the exception class declared for that status")
         void aResponseStatusBuiltByFromResponseRaisesTheExceptionClassDeclaredForThatStatus() {
             Object[][] cases = {
                 {400, BadRequestException.class},

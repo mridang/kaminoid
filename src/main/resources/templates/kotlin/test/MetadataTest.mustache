@@ -1283,7 +1283,7 @@ class MetadataTest {
     @Test
     @DisplayName("a model deserializes from its json form")
     fun aModelDeserializesFromItsJsonForm() {
-        val metadata = json.decodeFromString<Metadata>("{\"createdAt\":\"2024-01-15T10:30:00+00:00\",\"customField\":\"hello\"}")
+        val metadata = ObjectSerializer().deserialize<Metadata>("{\"createdAt\":\"2024-01-15T10:30:00+00:00\",\"customField\":\"hello\"}")!!
         assertNotNull(metadata.createdAt)
         assertEquals(mapOf("customField" to "hello"), metadata.additionalProperties)
     }

@@ -4511,7 +4511,10 @@ void main() {
       );
       key.setChallengeCallback((challenge, call, authServer) =>
           BearerAuthenticator(host: 'https://api.example.com', token: 'new'));
-      final client = _ScriptedApiClient([_reply(401), _reply(200)]);
+      final client = _ScriptedApiClient([
+        _reply(401, headers: ResponseHeaders.fromMap({'www-authenticate': 'Bearer error="insufficient_scope"'})),
+        _reply(200),
+      ]);
       final api = _RecordingApi(client, baseUrl: 'https://api.example.com', authenticator: key);
 
       await api.invokeApi(method: 'GET', path: '/x');

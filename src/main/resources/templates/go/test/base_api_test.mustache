@@ -243,10 +243,6 @@ func TestBaseApi_AnOperationWithNoReturnTypeReturnsNothing(t *testing.T) {
 
 func TestBaseApi_TheHeadersAnAuthenticatorSuppliesAreSentWithTheCall(t *testing.T) {
 	t.Parallel()
-	config := {{packageName}}.NewConfigurationBuilder().
-		BaseURL(chasmHTTPURL).
-		DefaultHeader("Authorization", "Bearer test-token").
-		Build()
 	client := &capturingApiClient{responseBody: `{"name":"Test","photoUrls":[]}`}
 	config := {{packageName}}.NewConfigurationBuilder().BaseURL("http://localhost").Build()
 	auth := &baseApiAuth{

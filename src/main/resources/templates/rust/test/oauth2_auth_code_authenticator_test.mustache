@@ -530,7 +530,7 @@ async fn the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_excha
 /// The S256 challenge is the unpadded base64url of the SHA-256 digest of the verifier.
 /// The FIPS 180-4 known answers are checked through that encoding.
 #[test]
-fn the_pkce_challenge_matches_the_published_known_answers() {
+fn the_sha256_digest_matches_the_published_known_answers() {
     use base64::Engine as _;
     use sha2::{Digest, Sha256};
 

@@ -41,12 +41,12 @@ describe {{moduleName}}::Api::StoreApi do
   # line, headers (lower-cased names) and body, then answers +status+ with the
   # given JSON +response_body+. The returned Queue receives one
   # { request_line:, headers:, body: } Hash.
-  def capture_wire_request(response_body, status: 200)
+  def capture_wire_request(response_body, status: 200, content_type: 'application/json')
     captured = Queue.new
     url = mount do |socket, head|
       captured << { request_line: head.lines.first.to_s.strip, headers: RawHttp.fields(head).to_h,
                     body: RawHttp.read_body(socket, head) }
-      RawHttp.reply(socket, status, 'application/json', response_body)
+      RawHttp.reply(socket, status, content_type, response_body)
     end
     [{{moduleName}}::Api::StoreApi.new(nil, {{moduleName}}::Configuration.new(base_url: url, default_headers: {})), captured]
   end
@@ -704,6 +704,7 @@ describe {{moduleName}}::Api::StoreApi do
     exported = api.export_orders_stream
     _(exported).must_be_kind_of {{moduleName}}::JsonLinesStream
     exported.close
+    api, = capture_wire_request('data: {"id":1}' + "\n\n", content_type: 'text/event-stream')
     noticed = api.watch_notices_stream
     _(noticed).must_be_kind_of {{moduleName}}::SseStream
     noticed.close

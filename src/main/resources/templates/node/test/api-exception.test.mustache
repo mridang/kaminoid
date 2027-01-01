@@ -147,8 +147,8 @@ describe('ApiException', () => {
       }
       for (const status of [400, 401, 403, 404, 409, 418, 422, 429, 500, 503, 302]) {
         const err = ApiException.fromResponse(status, null, null, { method: 'DELETE', path: '/items/3' });
-        expect(err.requestMethod, `status ${status}`).toBe('DELETE');
-        expect(err.requestPath, `status ${status}`).toBe('/items/3');
+        expect(err.requestMethod).toBe('DELETE');
+        expect(err.requestPath).toBe('/items/3');
       }
     });
 

@@ -85,8 +85,8 @@ describe {{moduleName}}::ApiResult do
     _(headers).must_equal({ 'Content-Type' => 'application/json' })
     headers['X-Added'] = 'later'
     headers['Content-Type'] = 'text/plain'
-    _(result.headers['Content-Type']).must_equal 'application/json'
-    _(result.headers['X-Added']).must_be_nil
+    _(result.headers.get('Content-Type')).must_equal 'application/json'
+    _(result.headers.get('X-Added')).must_be_nil
   end
 
   it 'the response headers give the first value of a header whatever the letter case of its name' do

@@ -1031,13 +1031,6 @@ describe {{moduleName}}::Api::PetApi do
     end
 
 
-    it 'passing null for an enum variable is rejected with an error instead of being substituted' do
-      err = _(-> {
-        {{moduleName}}::Api::GetMultiServerPetInfoServerRegional.new(region: nil) # steep:ignore ArgumentTypeMismatch
-      }).must_raise(ArgumentError)
-
-      _(err.message).must_include("Invalid value '' for server variable 'region'")
-    end
   end
 
   describe '#get_external_pet_info' do

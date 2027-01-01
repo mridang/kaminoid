@@ -1166,7 +1166,8 @@ defmodule {{moduleName}}.ObjectSerializerTest do
           member = {{moduleName}}.ObjectSerializer.deserialize(json, "Separator")
 
           assert {{moduleName}}.Models.Separator.value(member) == wire
-          assert {{moduleName}}.ObjectSerializer.serialize(member) == json
+          assert {{moduleName}}.Models.Separator.from_value(wire) == member
+          assert Jason.encode!({{moduleName}}.Models.Separator.value(member)) == json
           member
         end
 

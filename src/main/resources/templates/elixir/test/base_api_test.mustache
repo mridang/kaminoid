@@ -1095,9 +1095,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
     assert [request] = attempts()
     assert IO.iodata_to_binary(request.body) == "name=%233+items"
-  end
 
-  test "a space in a form value encodes as plus for the nickname and note fields" do
     state = retry_state([200])
 
     {{moduleName}}.Api.BaseApi.invoke_api(
@@ -3256,7 +3254,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
 
   test "a 401 replays with a token another call renewed and drops the refused one" do
     holder = start_supervised!({Agent, fn -> nil end})
-    refused = start_supervised!({Agent, fn -> [] end})
+    {:ok, refused} = Agent.start_link(fn -> [] end)
 
     client =
       ScriptedApiClient.new(
@@ -7268,7 +7266,7 @@ defmodule {{moduleName}}.Api.BaseApiTest do
   end
 
   test "a 401 on several schemes renews the cached token and replays the request" do
-    refused = start_supervised!({Agent, fn -> [] end})
+    {:ok, refused} = Agent.start_link(fn -> [] end)
 
     client =
       ScriptedApiClient.new(

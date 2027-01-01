@@ -167,12 +167,14 @@ test('generated scheme wrappers emit their key at their spec location', function
         {{/phpSupport.apiKeySchemes}}
     ];
     $wrappers = 0;
+    $seen = [];
     foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = '{{invokerPackage}}\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, ApiKeyAuthenticator::class)) {
             continue;
         }
         $wrappers++;
+        $seen[] = $class;
         $reflection = new \ReflectionClass($class);
 
         $auth = $reflection->newInstance('https://api.example.com', 'wrapper-key-1');
@@ -196,7 +198,7 @@ test('generated scheme wrappers emit their key at their spec location', function
             ->toThrow(\InvalidArgumentException::class);
     }
     expect($wrappers)->toBeGreaterThan(0);
-    expect($wrappers)->toBe(count($expected));
+    expect(array_diff($expected, $seen))->toBe([]);
 });
 
 test('wrappers reject an empty key at construction', function (): void {

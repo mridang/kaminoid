@@ -2950,11 +2950,11 @@ func TestBaseApi_ANestedMultipartPartKeepsThePropertyOrderAndEndsWithItsClosingD
 	}))
 	t.Cleanup(server.Close)
 
-	medication := struct {
-		DrugName string `json:"drugName"`
-		Dosage   string `json:"dosage"`
+	sample := struct {
+		FieldOne string `json:"fieldOne"`
+		FieldTwo string `json:"fieldTwo"`
 	}{"1", "2"}
-	nested := withNestedEncoding(newEncodedPart(medication, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
+	nested := withNestedEncoding(newEncodedPart(sample, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
 	base := newBaseApi(NewDefaultApiClient(nil), NewConfigurationBuilder().BaseURL(server.URL).Build(), nil)
 	if _, err := base.invokeApi(invokeApiParams{ctx: context.Background(), method: "POST", path: "/items", body: map[string]any{"outer": nested}, contentType: "multipart/form-data"}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -2977,14 +2977,14 @@ func TestBaseApi_ANestedMultipartPartKeepsThePropertyOrderAndEndsWithItsClosingD
 		t.Fatalf("expected a 36-character inner boundary, got %q", rest)
 	}
 	inner := rest[:36]
-	want := "\r\n\r\n--" + inner + "\r\nContent-Disposition: form-data; name=\"drugName\"\r\n\r\n1\r\n" +
-		"--" + inner + "\r\nContent-Disposition: form-data; name=\"dosage\"\r\n\r\n2\r\n" +
+	want := "\r\n\r\n--" + inner + "\r\nContent-Disposition: form-data; name=\"fieldOne\"\r\n\r\n1\r\n" +
+		"--" + inner + "\r\nContent-Disposition: form-data; name=\"fieldTwo\"\r\n\r\n2\r\n" +
 		"--" + inner + "--\r\n\r\n--" + outer
 	if !strings.Contains(text, want) {
 		t.Errorf("expected the nested part in order with its closing delimiter and a blank line, got %q", text)
 	}
-	if drug, dosage := strings.Index(text, `name="drugName"`), strings.Index(text, `name="dosage"`); drug < 0 || dosage < drug {
-		t.Errorf("expected drugName before dosage, got %q", text)
+	if one, two := strings.Index(text, `name="fieldOne"`), strings.Index(text, `name="fieldTwo"`); one < 0 || two < one {
+		t.Errorf("expected fieldOne before fieldTwo, got %q", text)
 	}
 	badNested := withNestedEncoding(newEncodedPart(map[string]any{"a\nb": "text"}, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
 	for _, fields := range []map[string]any{

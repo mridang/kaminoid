@@ -708,6 +708,9 @@ class TestNativeValueFormats:
         assert '"weightKg":12.345678901234567890123' in ObjectSerializer().serialize(restored)
         large = Pet(name='Fido', photoUrls=set(), weightKg=Decimal('1E+3'))
         assert '"weightKg":1000' in ObjectSerializer().serialize(large)
+        big = ObjectSerializer().deserialize('{"name": "Fido", "photoUrls": [], "weightKg": 12345678901234567890.5}', 'Pet')
+        assert big is not None
+        assert '"weightKg":12345678901234567890.5' in ObjectSerializer().serialize(big)
 
     def test_a_duration_field_is_the_languages_native_duration_type_or_the_documented_fallback(self) -> None:
         restored = ObjectSerializer().deserialize('{"wait": "3600s"}', 'NativeValues')
@@ -905,11 +908,6 @@ class TestNumberIsLossless:
         assert defaults.weight == 2.0
         assert defaults.ceiling == 9000000000
 
-    def test_a_large_decimal_number_field_survives_a_round_trip_unchanged(self) -> None:
-        wire = '{"name": "Fido", "photoUrls": [], "weightKg": 12345678901234567890.5}'
-        restored = ObjectSerializer().deserialize(wire, 'Pet')
-        assert restored is not None
-        assert '"weightKg":12345678901234567890.5' in ObjectSerializer().serialize(restored)
 
 
 

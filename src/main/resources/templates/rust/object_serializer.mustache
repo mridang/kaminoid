@@ -2187,12 +2187,13 @@ mod tests {
 
     #[test]
     fn a_deep_object_parameter_built_from_a_model_keeps_its_declaration_order() {
-        let order = crate::models::Order {
-            id: Some(1),
-            status: Some(crate::models::OrderStatusEnum::Placed),
-            complete: Some(true),
-            ..Default::default()
-        };
+        #[derive(serde::Serialize)]
+        struct Record {
+            id: i32,
+            status: String,
+            complete: bool,
+        }
+        let order = Record { id: 1, status: "placed".to_string(), complete: true };
         let names: Vec<String> = object_serializer::deep_object_pairs("order", &order)
             .expect("a model serializes")
             .into_iter()
@@ -2531,15 +2532,23 @@ mod tests {
 
 
 
-    /* The Order.status property declares `default: placed`: a payload that omits
-     * the key deserializes to the declared default, not to `None`. */
+    /* A property that declares `default: placed` is deserialized to that default when
+     * a payload omits the key, not to `None`. */
     #[test]
     fn deserialize_applies_schema_default_for_absent_field() {
-        let payload = br#"{"id":10,"petId":198772}"#;
-        let order: Option<crate::models::Order> = object_serializer::deserialize(payload)
-            .expect("deserializing an Order without a status must succeed");
-        let order = order.expect("expected Some(Order)");
-        assert_eq!(order.status, Some(crate::models::OrderStatusEnum::Placed));
+        fn placed() -> String {
+            "placed".to_string()
+        }
+        #[derive(serde::Deserialize)]
+        struct Record {
+            #[serde(default = "placed")]
+            status: String,
+        }
+        let payload = br#"{"id":10,"ref":198772}"#;
+        let record: Option<Record> = object_serializer::deserialize(payload)
+            .expect("deserializing a record without a status must succeed");
+        let record = record.expect("expected Some(Record)");
+        assert_eq!(record.status, "placed");
     }
 
     /// Every wire-shape failure is a `SerializationException` and part of the

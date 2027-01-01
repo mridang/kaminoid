@@ -2790,10 +2790,7 @@ mod tests {
 
         assert_eq!(200, response.status_code());
         assert_eq!(2, log.lock().unwrap().len());
-    }
 
-    #[test]
-    fn fits_budget_allows_a_wait_only_when_it_ends_before_the_deadline() {
         let clock = FixedClock { wall: UNIX_EPOCH, at: Instant::now() };
         assert!(fits_budget(&clock, None, Duration::from_secs(600)));
         let deadline = clock.at + Duration::from_secs(10);
