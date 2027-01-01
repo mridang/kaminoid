@@ -424,7 +424,7 @@ class DartOperationViewTest {
   void thePageOptionsExpressionDefaultsTheOptionsWhenTheyMayBeLeftOut() {
     assertThat(view.pageOptionsExpressions()).isEmpty();
     arguments("options");
-    assertThat(view.pageOptionsExpressions()).containsExactly("options ?? const FindOptions()");
+    assertThat(view.pageOptionsExpressions()).containsExactly("options ?? FindOptions()");
     keys.put("optionsParamRequired", true);
     assertThat(view.pageOptionsExpressions()).containsExactly("options");
   }

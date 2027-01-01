@@ -535,7 +535,7 @@ public final class DartOperationView {
         }
         final StringBuilder expression = new StringBuilder("options");
         for (final String type : defaultedOptionsTypes()) {
-            expression.append(" ?? const ").append(type).append("()");
+            expression.append(" ?? ").append(type).append("()");
         }
         return List.of(expression.toString());
     }

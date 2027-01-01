@@ -4,7 +4,7 @@ import 'package:{{packageName}}/{{packageName}}.dart';
 
 Future<void> {{operationId}}WithAnExtraField({{clientClassName}} client) async {
   await client.{{property}}.{{operationId}}({{#arguments}}{{{placeholderLiteral}}}{{#optionsTypes}}
-    const {{{.}}}(
+    {{{.}}}(
       rawBody: {'x_source': 'import-job'},
     ),
   {{/optionsTypes}}{{/arguments}});

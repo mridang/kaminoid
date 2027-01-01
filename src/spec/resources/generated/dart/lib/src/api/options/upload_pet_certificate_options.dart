@@ -11,7 +11,8 @@ class UploadPetCertificateOptions {
   final int? timeout;
 
   /// Headers sent with this call only. A name that is already set, in any
-  /// case, is replaced.
+  /// case, is replaced. The map is copied when the options are built, so a
+  /// later change to the map that was passed in does not change the call.
   final Map<String, String>? headers;
 
   /// Default headers to leave out of this call: it is sent as if neither the
@@ -64,10 +65,10 @@ class UploadPetCertificateOptions {
   /// `TransportOptions`; null leaves only that one.
   final CancellationToken? cancellationToken;
 
-  const UploadPetCertificateOptions({
+  UploadPetCertificateOptions({
     required this.file,
     this.timeout,
-    this.headers,
+    Map<String, String>? headers,
     this.omitHeaders,
     this.maxRetries,
     this.shouldRetry,
@@ -75,5 +76,5 @@ class UploadPetCertificateOptions {
     this.rawBody,
     this.requestUrl,
     this.cancellationToken,
-  });
+  }) : headers = headers == null ? null : Map.unmodifiable(headers);
 }
