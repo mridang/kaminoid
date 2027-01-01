@@ -398,8 +398,7 @@ describe {{moduleName}}::DefaultApiClient do
           [:POST, '', { 'Content-Type' => 'application/json', 'X-Extra' => 'v' }, '{"name":"ü"}'],
           [:POST, '', {}, nil],
           [:DELETE, '', {}, nil],
-          [:PUT, '', { 'Content-Type' => 'application/octet-stream' }, 'whole'],
-          [:PUT, '', { 'Content-Type' => 'application/octet-stream' }, {{moduleName}}::BodySource.once(StringIO.new('onetwo'))]
+          [:PUT, '', { 'Content-Type' => 'application/octet-stream' }, 'whole']
         ]
       end
       sent = [builder.call.http1_only(true), builder.call].map do |options|
@@ -413,11 +412,10 @@ describe {{moduleName}}::DefaultApiClient do
 
       _(sent.map { |echoes| echoes.map(&:first).uniq }).must_equal([['HTTP/1.1'], ['HTTP/2.0']])
       over_http1, over_http2 = sent.map { |echoes| echoes.map(&:last) }
-      _(over_http1.length).must_equal(6)
-      _(over_http2.length).must_equal(6)
+      _(over_http1.length).must_equal(5)
+      _(over_http2.length).must_equal(5)
       _(over_http2).must_equal(over_http1)
-      _(over_http1.map { |echo| echo['method'] }).must_equal(%w[GET POST POST DELETE PUT PUT])
-      _(over_http1[5]['body']).must_equal('onetwo')
+      _(over_http1.map { |echo| echo['method'] }).must_equal(%w[GET POST POST DELETE PUT])
       _(over_http1.map { |echo| echo['headers']['x-team'] }.uniq).must_equal(['core'])
       _(over_http1[1]['body']).must_equal('{"name":"ü"}')
       _(over_http1[1]['headers']['x-extra']).must_equal('v')

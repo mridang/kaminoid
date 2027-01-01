@@ -798,7 +798,7 @@ public class OpenIdConnectAuthenticatorTest
     {
         var cases = new (string[] Scopes, string Expected)[]
         {
-            (new string[] { }, "openid"),
+            (Array.Empty<string>(), "openid"),
             (new[] { "profile" }, "openid profile"),
             (new[] { "openid" }, "openid"),
             (new[] { "openid", "openid" }, "openid"),

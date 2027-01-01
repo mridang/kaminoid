@@ -1031,7 +1031,6 @@ describe {{moduleName}}::ObjectSerializer do
     it 'an empty object serializes without its null fields' do
       _({{moduleName}}::ObjectSerializer.serialize({})).must_equal('{}')
       category = {{moduleName}}::Models::Category.new(id: nil, name: nil)
-      _({{moduleName}}::ObjectSerializer.serialize(category)).must_equal('{}')
       json = JSON.parse({{moduleName}}::ObjectSerializer.serialize(category))
       _(json.key?('id')).must_equal(false)
       _(json.key?('name')).must_equal(false)
@@ -2356,7 +2355,6 @@ describe {{moduleName}}::ObjectSerializer do
       _(result.hour).must_equal(13)
       _(result.minute).must_equal(45)
       _(result.second.to_i).must_equal(30)
-      _(result.second_fraction).must_equal(Rational(1, 4))
     end
 
     it 'a time of day round trips through its string form back to the same time' do

@@ -557,7 +557,7 @@ describe('OAuth2AuthorizationCodeAuthenticator', () => {
       'code_challenge',
       'code_challenge_method'
     ]);
-    expect(url.replace(/&code_challenge=[^&]*/, '')).toBe(
+    expect(url.replace(/&code_challenge=[^&]*/, '').replace('&code_challenge_method=S256', '')).toBe(
       'https://auth.example.com/authorize?response_type=code&client_id=my-client-id' +
         '&redirect_uri=https%3A%2F%2Fmyapp.example.com%2Fcallback&scope=read%20write&state=csrf'
     );

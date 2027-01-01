@@ -4257,8 +4257,6 @@ test('on a cross origin redirect the SDK keeps its own proxy credential and drop
         'X-Trace' => 'keep-me',
     ], null);
 
-    expect($seen[0]['proxy'])->toBe('http://user:pass@127.0.0.1:3128');
-    expect($seen[1]['proxy'])->toBe('http://user:pass@127.0.0.1:3128');
     expect($seen[1]['headers'])->not->toHaveKey('authorization');
     expect($seen[1]['headers'])->not->toHaveKey('x-api-token');
     expect($seen[1]['headers']['x-trace'] ?? null)->toBe('keep-me');

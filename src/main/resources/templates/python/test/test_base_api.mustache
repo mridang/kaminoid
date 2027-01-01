@@ -2987,9 +2987,10 @@ class TestAutomaticRetries:
     async def test_a_service_unavailable_response_is_sent_again_after_about_half_a_second(self, scripted: Any, fake_clock: Any) -> None:
         server = scripted((503, {}, '{}'), _OK)
 
-        response = await _get(_retry_api(server, clock=fake_clock))
+        result = await _retry_api(server, clock=fake_clock).call_result(
+            'GET', '/x', {}, {}, None, ['application/json'], 'application/json', None)
 
-        assert response.status_code == 200
+        assert result.status_code == 200
         assert len(server.requests) == 2
         assert len(fake_clock.sleeps) == 1
         assert 0.375 <= fake_clock.sleeps[0] <= 0.5

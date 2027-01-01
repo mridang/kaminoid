@@ -6000,12 +6000,6 @@ public class BaseApiTest
         }
     }
 
-    /// <summary>A call hook whose start fails with the given error.</summary>
-    private sealed class ThrowingStartHook(Exception failure) : ICallHook
-    {
-        public ICallObserver? Start(CallInfo info, IDictionary<string, string> headers) => throw failure;
-    }
-
     [Fact(DisplayName = "a call hook can delete a header and the deletion survives a transport retry")]
     public async {{builtin.Task}} ACallHookCanDeleteAHeaderAndTheDeletionSurvivesATransportRetry()
     {

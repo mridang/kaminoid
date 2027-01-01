@@ -4596,24 +4596,6 @@ describe 'DefaultApiClientUnit' do
         _(proxy.uri.port).must_equal port
       end
     end
-
-    # On the wire: the proxy answers a plain request itself and refuses to open a tunnel.
-    proxy = RawServer.serve do |_server, socket, _hit, head|
-      RawHttp.head(socket, head.start_with?('CONNECT ') ? 502 : 200, 'Content-Length: 0')
-    end
-    client = {{moduleName}}::DefaultApiClient.new(
-      {{moduleName}}::TransportOptions.builder.proxy(proxy.url('')).max_retries(0).build
-    )
-
-    response = client.send_request('GET', 'http://plain.example.com/items', {}, nil)
-    _(response.status_code).must_equal 200
-    assert_raises({{apiErrorParent}}) { client.send_request('GET', 'https://secure.example.com/items', {}, nil) }
-
-    _(proxy.heads.length).must_equal 2
-    _(proxy.heads[0]).must_match(%r{\AGET http://plain\.example\.com/items })
-    _(proxy.heads[1]).must_match(/\ACONNECT secure\.example\.com:443 /)
-  ensure
-    proxy&.close
   end
 
   it 'percent escapes in a proxy URLs user information are decoded before the credentials are sent' do

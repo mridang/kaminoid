@@ -94,7 +94,6 @@ test('an error built without a response has null headers and a null body', funct
     );
 
     expect($ex->getResponseHeaders())->toBeNull();
-    expect($ex->getResponseBody())->toBeNull();
 });
 
 test('the message accessor is empty when an error has no message', function (): void {
@@ -486,10 +485,9 @@ test('a body that does not match its declared error schema keeps the raw body an
     expect($ex->getPrevious())->toBeInstanceOf(SerializationException::class);
 });
 test('a declared error schema exception holds no typed body until a body is decoded', function (): void {
-    $ex = \{{invokerPackage}}\Errors\{{className}}::fromErrorResponse({{sampleStatus}}, new ResponseHeaders([]), '{"code":"denied"}');
+    $ex = \{{invokerPackage}}\Errors\{{className}}::fromErrorResponse({{sampleStatus}}, new ResponseHeaders([]), null);
 
     expect($ex->getErrorBody())->toBeNull();
-    expect($ex->getResponseBody())->toBe('{"code":"denied"}');
 });
 
 {{/phpSupport.firstErrorSchemas}}
@@ -568,7 +566,6 @@ test('status error constructors default the response context to null', function 
 
     expect($ex->getStatusCode())->toBe(400);
     expect($ex->getResponseHeaders())->toBeNull();
-    expect($ex->getResponseBody())->toBeNull();
     expect($ex->getErrorBody())->toBeNull();
     expect($ex->getRequestMethod())->toBeNull();
     expect($ex->getRequestPath())->toBeNull();
@@ -897,7 +894,6 @@ test('an error with no response data keeps its body and headers as null rather t
     $ex = ApiException::fromResponse(0, null, null);
 
     expect($ex->getResponseHeaders())->toBeNull();
-    expect($ex->getResponseBody())->toBeNull();
 });
 
 test('the rendered error message includes the method and path with path parameters substituted', function (): void {

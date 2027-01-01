@@ -1000,6 +1000,12 @@ private final class HopCounter: @unchecked Sendable {
    follow the DefaultApiClient tests of the other SDKs. */
 @Suite(.enabled(if: containersSupported)) final class DefaultApiClientTests {
 
+    /// A server that accepts a request and never answers it, and notices when
+    /// the client gives the connection up.
+    private func silentServer() throws -> RawServer {
+        return try RawServer { connection, _, _ in connection.awaitClientClose() }
+    }
+
     init() async throws {
         if chasmUrl.isEmpty {
             try await setUpContainers()

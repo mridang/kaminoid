@@ -1616,7 +1616,7 @@ public class DefaultApiClientTest
         {
             Assert.Equal("HTTP/2.0", response.Headers.FirstValue(name));
         }
-        Assert.DoesNotContain(response.Headers.Names, name => name.StartsWith(":", StringComparison.Ordinal));
+        Assert.DoesNotContain(response.Headers.Names, name => name.StartsWith(':'));
     }
 
     [Fact(DisplayName = "a call that exceeds its timeout over HTTP/2 fails alone and a call that runs beside it succeeds")]

@@ -1735,7 +1735,7 @@ function newHeaderCapturingPetApi(): array
  * @param array<string, \{{invokerPackage}}\Auth\Authenticator> $schemes
  * @return array{0: PetApi, 1: \stdClass}
  */
-function newSchemeCapturingPetApi(array $schemes, ?\{{invokerPackage}}\Authenticator $clientAuthenticator = null): array
+function newSchemeCapturingPetApi(array $schemes, ?\{{invokerPackage}}\Auth\Authenticator $clientAuthenticator = null): array
 {
     $captured = new \stdClass();
     $captured->headers = [];

@@ -1643,7 +1643,7 @@ void main() {
             allOf(contains('unexpected'), contains('unevaluatedProperties:false')))),
       );
       final ok = deserialize('{"id":1,"name":"x"}', StrictTag.fromJson);
-      expect(ok.name, equals('x'));
+      expect(ok!.name, equals('x'));
     });
 
 

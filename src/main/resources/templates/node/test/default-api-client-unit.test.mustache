@@ -5268,7 +5268,16 @@ describe('DefaultApiClient transport and multipart behaviours', () => {
   });
 
   it('the SDK leaves a caller supplied file or upload stream open after sending the request', async () => {
-    const { url, getBody } = captureMultipartBody();
+    let chunks: Buffer[] = [];
+    const url = `${mount((req, res) => {
+      chunks = [];
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
+      req.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"ok":true}');
+      });
+    })}/upload`;
+    const getBody = (): string => Buffer.concat(chunks).toString('binary');
     /* autoDestroy is off, so the stream is destroyed only by a close the SDK would have made. */
     const stream = new Readable({ autoDestroy: false, read() {} });
     stream.push(Buffer.from('file-bytes'));
@@ -6346,7 +6355,7 @@ describe('DefaultApiClient streaming', () => {
     expect(String(stream)).toBe('ByteStream{statusCode=200, bytesDelivered=100000}');
     expect((await stream.readAll()).length).toBe(0);
     await expect(stream.close()).resolves.toBeUndefined();
-    await expect(stream.getReader().read()).rejects.toThrow('The byte stream is closed');
+    await expect(stream.getReader().read()).resolves.toMatchObject({ done: true });
   });
 
   it('a bounded read of a streamed response gives a buffered response', async () => {

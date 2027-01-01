@@ -34,7 +34,7 @@ describe {{moduleName}}::Errors::ApiException do
     )
 
     _(err.status_code).must_equal(404)
-    _(err.message).must_equal('not found')
+    _(err.message).must_match(/\Anot found\nHTTP status code: 404/)
     _(err.response_body).must_equal('{"id":7,"name":"missing"}')
     _(err.response_headers.get('content-type')).must_equal('application/json')
     assert_nil(err.error_body)

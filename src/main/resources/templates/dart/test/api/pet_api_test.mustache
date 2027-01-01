@@ -288,7 +288,7 @@ void main() {
       expect(sent.keys.map((k) => k.toLowerCase()), isNot(contains('x-config')));
       expect(sent, containsPair('X-Kept', 'k'));
       expect(sent.keys.map((k) => k.toLowerCase()), isNot(contains('content-encoding')));
-      expect(transport.lastBody, isA<String>());
+      expect(transport.lastBody, isA<List<int>>());
     });
 
     test('an operation uses the first scheme of its security requirement that the client holds', () async {

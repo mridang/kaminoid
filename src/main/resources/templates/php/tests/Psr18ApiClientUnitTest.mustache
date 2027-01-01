@@ -326,7 +326,7 @@ test('close never closes a caller supplied http client', function (): void {
     expect((string) $stub->requests[0]->getBody())->toContain('raw bytes');
     expect(is_resource($stream))->toBeTrue();
     expect(fn (): mixed => $client->sendRequest('GET', 'http://example.com/after-close', [], null))
-        ->toThrow(\{{invokerPackage}}\Errors\ApiException::class);
+        ->toThrow(\LogicException::class);
     $still = (new Psr17Factory())->createRequest('GET', 'http://example.com/still-open');
     expect($stub->sendRequest($still)->getStatusCode())->toBe(200);
     if (is_resource($stream)) {

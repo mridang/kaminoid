@@ -779,7 +779,7 @@ import Testing
     /// lets oneOf/anyOf `try?` fallthrough work. This guards against a
     /// regression back to the process-aborting behaviour.
     @Test("a strict model rejects an undeclared key with an error where a plain model discards it")
-    func testAStrictModelRejectsAnUndeclaredKeyWithAnErrorWhereAPlainModelDiscardsIt() {
+    func testAStrictModelRejectsAnUndeclaredKeyWithAnErrorWhereAPlainModelDiscardsIt() throws {
         let json = "{\"id\":1,\"name\":\"x\",\"surprise\":true}"
         #expect(throws: SerializationException.self) {
             _ = try ObjectSerializer.deserialize(json, as: StrictTag.self)

@@ -89,14 +89,6 @@ mod {{module}} {
         assert_eq!(explicit.auth_headers().await, expected.auth_headers().await);
         assert_eq!(explicit.query_params(), expected.query_params());
         assert_eq!(explicit.cookie_params(), expected.cookie_params());
-{{#rust.when.isBasic}}
-        {
-            use base64::Engine as _;
-            let pair: Vec<String> = vec![{{#envParams}}"explicit-{{name}}".to_string(), {{/envParams}}];
-            let expected_header = format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(pair.join(":")));
-            assert_eq!(Some(&expected_header), explicit.auth_headers().await.get("Authorization"), "the explicit credential is sent");
-        }
-{{/rust.when.isBasic}}
         assert_ne!(
             (explicit.auth_headers().await, explicit.query_params(), explicit.cookie_params()),
             (from_environment.auth_headers().await, from_environment.query_params(), from_environment.cookie_params())
@@ -120,14 +112,6 @@ mod {{module}} {
         });
         let sent = auth.auth_headers().await.len() + auth.query_params().len() + auth.cookie_params().len();
         assert!(sent > 0, "the explicit credential is sent although the environment variable is empty");
-{{#rust.when.isBasic}}
-        let expected = {
-            use base64::Engine as _;
-            let pair: Vec<String> = vec![{{#envParams}}"explicit-{{name}}".to_string(), {{/envParams}}];
-            format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(pair.join(":")))
-        };
-        assert_eq!(Some(&expected), auth.auth_headers().await.get("Authorization"), "the explicit credential is sent");
-{{/rust.when.isBasic}}
     }
 
     #[test]

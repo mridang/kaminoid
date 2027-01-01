@@ -804,8 +804,8 @@ public class ApiExceptionTest
         Assert.Null(new ServiceUnavailableException("boom").InnerException);
         Assert.Null(new GatewayTimeoutException("boom").InnerException);
         Assert.Null(new InternalServerErrorException("boom").InnerException);
-        Assert.Null(new ClientException(418, "teapot", null).InnerException);
-        Assert.Null(new ServerException(503, "unavailable", null).InnerException);
+        Assert.Null(new ClientException(418, "teapot", null!).InnerException);
+        Assert.Null(new ServerException(503, "unavailable", null!).InnerException);
     }
 
 

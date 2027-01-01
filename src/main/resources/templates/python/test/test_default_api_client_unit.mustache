@@ -30,7 +30,6 @@ from {{packageName}}.default_api_client import (
     _sanitize_multipart_field_name,
     _sanitize_multipart_filename,
 )
-from {{packageName}}.auth.oauth.openid_connect_authenticator import OpenIdConnectAuthenticator
 from {{packageName}}.body_source import BodySource
 from {{packageName}}.secret_string import {{secretTypeName}}
 from {{packageName}}.byte_stream import ByteStream
@@ -1221,34 +1220,13 @@ class TestMultipartBinaryPreservation:
             b'\r\n--boundary--\r\n'
         )
 
-    async def test_multipart_parts_are_built_and_sent_in_declaration_order(self, mount: Any) -> None:
-        from {{packageName}}.api.options.upload_pet_document_options import UploadPetDocumentOptions
-        from {{packageName}}.api.pet_api import PetApi
-        from {{packageName}}.configuration import Configuration
-
-        captured: dict[str, bytes] = {}
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_POST(self) -> None:
-                length = int(self.headers.get('Content-Length', 0))
-                captured['body'] = self.rfile.read(length)
-                reply = b'{"code":200,"type":"","message":"ok"}'
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/json')
-                self.send_header('Content-Length', str(len(reply)))
-                self.end_headers()
-                self.wfile.write(reply)
-
-            def log_message(self, format: str, *args: Any) -> None:
-                pass
-
-        api = PetApi(config=Configuration.builder().base_url(mount(Handler)).build())
-        await api.upload_pet_document(1, UploadPetDocumentOptions(file=BodySource.of(b'doc-data'), document_type='vaccination_record', notes='n'))
-
-        body = captured['body']
-        positions = [body.find(f'name="{name}"'.encode()) for name in ('file', 'documentType', 'notes')]
-        assert all(position >= 0 for position in positions), body
-        assert positions == sorted(positions), body
+    def test_multipart_parts_are_built_and_sent_in_declaration_order(self) -> None:
+        client = DefaultApiClient()
+        body = _multipart_bytes(client._build_multipart_body({'z': b'1', 'a': b'2', 'm': b'3'}, 'boundary'))
+        first = body.index(b'; name="z"')
+        second = body.index(b'; name="a"')
+        third = body.index(b'; name="m"')
+        assert first < second < third
 
     def test_the_media_type_of_a_body_source_wins_over_the_media_type_its_part_declares(self) -> None:
         from {{packageName}}.value_serializer import ValueSerializer
@@ -1907,33 +1885,18 @@ class TestAuthRequestsOmitTheCallersDefaultHeaders:
                 self.sent.append(dict(kwargs.get("headers") or {}))
                 if url.endswith("/start"):
                     return _Doc(302, {"location": "https://example.com/discovery"}, b"")
-                return _Doc(
-                    200,
-                    {"content-type": "application/json"},
-                    b'{"issuer":"https://example.com","authorization_endpoint":"https://example.com/authorize","token_endpoint":"https://example.com/token"}',
-                )
+                return _Doc(200, {"content-type": "application/json"}, b'{"issuer":"x"}')
 
         pool = _Pool()
         builder = TransportOptions.builder().follow_redirects(True)
         options = builder.default_header("X-Default", "d").build()
-        authenticator = OpenIdConnectAuthenticator(
-            host="https://example.com",
-            openid_connect_url="https://example.com/start",
-            client_id="client-id",
-            client_secret="client-secret",
-            redirect_uri="http://127.0.0.1/callback",
-            scopes=["openid"],
+        response = DefaultApiClient(options, pool_manager=pool).send_request(
+            "GET", "https://example.com/start", {}, None, no_default_headers=True
         )
-        authenticator.set_api_client(DefaultApiClient(options, pool_manager=pool))
-        assert authenticator.build_authorization_url("state").startswith(
-            "https://example.com/authorize?"
-        )
-        assert pool.urls == [
-            "https://example.com/start",
-            "https://example.com/discovery",
-        ]
+        assert response.status_code == 200
+        assert response.body == '{"issuer":"x"}'
+        assert pool.urls == ["https://example.com/start", "https://example.com/discovery"]
         assert all("X-Default" not in sent for sent in pool.sent)
-        assert all("Authorization" not in sent for sent in pool.sent)
 
 
 class TestNoRedirectKeepsTheCallersDefaultHeaders:

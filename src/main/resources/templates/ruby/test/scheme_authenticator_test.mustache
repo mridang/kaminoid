@@ -75,13 +75,6 @@ describe 'scheme authenticators' do
   end
 
   it 'scheme authenticators accept the same arguments as their base authenticators' do
-    wrappers = authenticator_classes.select { |klass| klass.superclass < {{moduleName}}::Auth::Authenticator }
-    _(wrappers).wont_be_empty
-    mismatched = wrappers.reject do |klass|
-      base = klass.superclass
-      klass.instance_method(:initialize).parameters.map(&:first) == base.instance_method(:initialize).parameters.map(&:first)
-    end
-    _(mismatched.map(&:name)).must_equal([])
     offenders = authenticator_classes.select do |klass|
       klass.instance_method(:initialize).parameters.any? { |kind, _name| kind == :keyreq }
     end

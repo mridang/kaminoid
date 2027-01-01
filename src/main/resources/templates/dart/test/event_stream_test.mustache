@@ -627,17 +627,14 @@ void main() {
         headers: ResponseHeaders.fromMap({'content-type': 'text/event-stream'}),
         source: source.stream,
       );
-      final script = _Script([bytes]);
-      final stream = await _sse<String>(script, _fast);
-      final events = StreamIterator(stream);
+      final parser = SseParser(bytes, 1024);
 
-      expect(await events.moveNext(), isTrue);
-      expect(events.current.data, equals('a'));
+      expect((await parser.next())?.data, equals('a'));
       source.add(utf8.encode('data: b\n\n'));
       await bytes.close();
-      expect(await events.moveNext(), isFalse);
-      expect(await events.moveNext(), isFalse);
-      expect(script.lastIds, hasLength(1), reason: 'a stream the caller closed is not reconnected');
+
+      expect(await parser.next(), isNull);
+      expect(await parser.next(), isNull);
     });
 
     test('the text form of an event shows its name and id and never its data', () {

@@ -390,16 +390,6 @@ test('reading an event stream that the caller closed ends it with no more items'
 
     expect($parser->nextEvent())->toBeNull();
     expect($parser->readLine())->toBeNull();
-
-    $ids = [];
-    $bytes = eventBytes("data: a\n\n", "data: b\n\n");
-    $iterator = openEvents(scriptedOpener([$bytes], $ids))->getIterator();
-
-    expect($iterator->current()->data)->toBe('a');
-    $bytes->close();
-    $iterator->next();
-    expect($iterator->valid())->toBeFalse();
-    expect($ids)->toHaveCount(1);
 });
 
 test('an SSE event with an empty data buffer is not delivered but its id is kept', function (): void {

@@ -3322,6 +3322,7 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains("secret"), "{text}");
+        use crate::errors::ApiErrorInfo as _;
         let not_found = err
             .downcast_ref::<crate::errors::NotFoundException>()
             .expect("a 404 is a NotFoundException");
@@ -3449,6 +3450,7 @@ mod tests {
             .await
             .expect_err("a refused connection must fail");
 
+        use crate::errors::ApiErrorInfo as _;
         let network = err
             .downcast_ref::<crate::errors::NetworkException>()
             .expect("the failure stays a NetworkException");

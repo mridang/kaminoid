@@ -1,5 +1,17 @@
 defmodule {{moduleName}}.Api.BaseApiTest do
   use ExUnit.Case, async: true
+
+  # A transport that reports the per-call options it was given, none when it is called without.
+  defmodule OptionRecordingClient do
+    defstruct [:pid]
+
+    def send_request(client, method, url, headers, body), do: send_request(client, method, url, headers, body, [])
+
+    def send_request(%__MODULE__{pid: pid}, _method, _url, _headers, _body, options) do
+      send(pid, {:request_options, options})
+      %{{moduleName}}.ApiHttpResponse{status_code: 200, headers: %{}, body: ""}
+    end
+  end
   alias __MODULE__.AuthAppliedCapturingApiClient
   alias __MODULE__.AuthCapturingApiClient
   alias __MODULE__.BodyCapturingApiClient
@@ -4046,18 +4058,6 @@ defmodule {{moduleName}}.Api.BaseApiTest do
     [third] = attempts()
     assert Req.Request.get_header(third, "x-once") == []
     assert Keyword.get(Req.Request.get_option(third, :connect_options, []), :timeout) != 5_000
-  end
-
-  # A transport that reports the per-call options it was given, none when it is called without.
-  defmodule OptionRecordingClient do
-    defstruct [:pid]
-
-    def send_request(client, method, url, headers, body), do: send_request(client, method, url, headers, body, [])
-
-    def send_request(%__MODULE__{pid: pid}, _method, _url, _headers, _body, options) do
-      send(pid, {:request_options, options})
-      %{{moduleName}}.ApiHttpResponse{status_code: 200, headers: %{}, body: ""}
-    end
   end
 
   test "a call without per call options keeps the client timeout retry limit and headers" do

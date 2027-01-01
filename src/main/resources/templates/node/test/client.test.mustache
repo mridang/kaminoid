@@ -1402,6 +1402,7 @@ describe('{{clientClassName}} request', () => {
     const client = clientWith();
 
     const before = await client.request('GET', '/slow', undefined, undefined, undefined, { signal: AbortSignal.abort() }).catch((e: unknown) => e);
+    expect(seen).toHaveLength(0);
     const controller = new AbortController();
     const during = client.request('GET', '/slow', undefined, undefined, undefined, { signal: controller.signal }).catch((e: unknown) => e);
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -1409,7 +1410,6 @@ describe('{{clientClassName}} request', () => {
     const timeout = await client.request('GET', '/slow', undefined, undefined, undefined, { timeout: 100 }).catch((e: unknown) => e);
 
     expect((before as Error).name).toBe('AbortError');
-    expect(seen).toHaveLength(0);
     expect(((await during) as Error).name).toBe('AbortError');
     expect(timeout).toBeInstanceOf(NetworkTimeoutException);
     await client.close();

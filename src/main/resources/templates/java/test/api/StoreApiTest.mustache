@@ -678,7 +678,7 @@ class StoreApiTest {
         assertThat(created.getActualInstance()).isInstanceOf({{modelPackage}}.ReservationReceipt.class);
         assertThat(created.isReservationReceipt()).isTrue();
         assertThat(created.asReservation()).isEmpty();
-        assertThat(created.asReservationReceipt().orElseThrow().getReceiptCode()).isEqualTo("rcpt-1");
+        assertThat(created.asReservationReceipt().orElseThrow().receiptCode).isEqualTo("rcpt-1");
     }
 
     @Test

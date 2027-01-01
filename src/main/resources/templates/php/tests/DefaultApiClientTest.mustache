@@ -838,7 +838,7 @@ test('server certificates are verified and requests go through the configured pr
     }
     expect($failure)->not->toBeNull();
     $isTlsFailure = new \ReflectionMethod(\{{invokerPackage}}\AbstractApiClient::class, 'isTlsFailure');
-    expect($isTlsFailure->invoke(null, $failure))->toBeTrue();
+    expect($isTlsFailure->invoke($untrusting, $failure))->toBeTrue();
 
     $internal = getenv('CHASM_INTERNAL_HTTP_URL') . '/test/echo';
     $proxy = (string) getenv('PROXY_AUTH_URL');
@@ -1065,7 +1065,7 @@ test('cancelling the client token aborts a request in flight with the cancellati
     }
 
     expect($caught)->toBeInstanceOf(\{{invokerPackage}}\Errors\CancelledException::class);
-    expect($caught)->not->toBeInstanceOf({{rootErrorClassName}}::class);
+    expect($caught)->not->toBeInstanceOf(\{{invokerPackage}}\Errors\{{rootErrorClassName}}::class);
     expect($caught)->not->toBeInstanceOf(\{{invokerPackage}}\Errors\ApiException::class);
     expect($caught)->not->toBeInstanceOf(\{{invokerPackage}}\Errors\NetworkTimeoutException::class);
     expect($caught->getMessage())->toBe('The call was cancelled');

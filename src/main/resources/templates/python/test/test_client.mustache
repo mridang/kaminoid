@@ -527,10 +527,10 @@ class TestCallerTransportWithoutClose:
         pool = _SendOnlyPool()
         client = DefaultApiClient(pool_manager=pool)
 
-        client.close()
-        client.close()
-
         response = client.send_request('GET', '{{{basePathLiteral}}}/x', {}, None)
+
+        client.close()
+        client.close()
 
         assert response.status_code == 200
         assert pool.sent == 1

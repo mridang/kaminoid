@@ -158,7 +158,7 @@ import Testing
 
 
     @Test("a valid cookie API key is added to the request cookies")
-    func testAValidCookieApiKeyIsAddedToTheRequestCookies() throws {
+    func testAValidCookieApiKeyIsAddedToTheRequestCookies() async throws {
         let auth = try ApiKeyAuthenticator(
             host: "https://api.example.com",
             keyParamName: "session",

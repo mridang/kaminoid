@@ -1502,7 +1502,7 @@ class ValueSerializerTest {
         assertEquals("%E6%97%A5%E6%9C%AC", ValueSerializer.serialize("日本", "path", "string", null));
         assertEquals("%C3%A9", ValueSerializer.serialize("é", "path", "string", null),
                 "each non-ASCII character is encoded as its UTF-8 bytes");
-        assertFalse(ValueSerializer.serialize("café", "path", "string", null).contains("é"),
+        assertFalse(String.valueOf(ValueSerializer.serialize("café", "path", "string", null)).contains("é"),
                 "no raw non-ASCII character reaches the URL");
     }
 

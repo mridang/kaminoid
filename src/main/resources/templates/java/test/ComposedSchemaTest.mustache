@@ -501,10 +501,10 @@ class ComposedSchemaTest {
         @Test
         @DisplayName("a one Of wrapper built from a variant holds it and serializes it with its discriminator")
         void oneOfWrapperBuiltFromAVariantHoldsItAndSerializesItWithItsDiscriminator() {
-            PetFood food = PetFood.ofDryFood(new DryFood(2.5));
+            PetFood food = new DryFood(2.5);
 
-            assertThat(food.isDryFood()).isTrue();
-            assertThat(food.asDryFood().orElseThrow().weightKg).isEqualTo(2.5);
+            assertThat(food).isInstanceOf(DryFood.class);
+            assertThat(((DryFood) food).weightKg).isEqualTo(2.5);
             String json = serializer.serialize(food);
             assertThat(json).contains("\"foodType\":\"dry\"").contains("\"weightKg\":2.5");
         }

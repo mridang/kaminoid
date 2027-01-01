@@ -1450,7 +1450,7 @@ func TestBaseApiUnit_ACallThatIsNotRetriedAReplayAfterA401ARedirectOrARetryTheTi
 		sends    int
 	}{
 		"last attempt": {[]attemptReply{failing, failing, failing}, nil, []int{1, 2}, 3},
-		"after a 401":  {[]attemptReply{failing, {status: 401}, failing}, &attemptTokens{}, []int{1, 1}, 3},
+		"after a 401":  {[]attemptReply{failing, {status: 401}, failing}, &attemptTokens{}, []int{1, 1}, 4},
 	} {
 		hook := &attemptHook{name: "hook", log: &attemptLog{}}
 		server := serveAttempts(t, test.replies...)

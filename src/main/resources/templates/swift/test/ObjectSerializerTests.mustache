@@ -501,8 +501,8 @@ import Testing
             _ = try ObjectSerializer.deserialize("\"teleported\"", as: OrderStatusEnum.self)
         }
         #expect(error?.cause is DecodingError)
-        #expect(String(describing: error?.cause).contains("teleported"),
-            "the decoding failure must name the unknown value: \(String(describing: error?.cause))")
+        let cause = String(describing: error?.cause)
+        #expect(cause.contains("teleported"), "the decoding failure must name the unknown value: \(cause)")
     }
 
     @Test("an unknown enum value is refused with an error that names the value and the enum")

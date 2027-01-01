@@ -754,7 +754,8 @@ defmodule {{moduleName}}.ValueSerializerTest do
       path = "/" <> {{moduleName}}.ValueSerializer.serialize("café", :path, "string")
       client = {{moduleName}}.DefaultApiClient.new({{moduleName}}.TransportOptions.new([]))
 
-      assert {:ok, _response} = {{moduleName}}.DefaultApiClient.send_request(client, :get, {{moduleName}}.RawServer.url(server, path), %{}, nil)
+      response = {{moduleName}}.DefaultApiClient.send_request(client, :get, {{moduleName}}.RawServer.url(server, path), %{}, nil)
+      assert response.status_code == 200
       assert [request_line | _] = {{moduleName}}.RawServer.heads(server)
       assert request_line =~ "GET /caf%C3%A9 "
     end

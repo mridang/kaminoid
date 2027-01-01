@@ -39,7 +39,7 @@ class ApiKeyAuthenticatorTest {
         )
         val params = auth.getCookieParams()
         assertEquals(mapOf("session" to "abc123"), params)
-        assertTrue(auth.getAuthHeaders().isEmpty())
+        assertTrue(runBlocking { auth.getAuthHeaders() }.isEmpty())
         assertTrue(auth.getQueryParams().isEmpty())
     }
 

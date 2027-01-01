@@ -2032,7 +2032,7 @@ import Security
             method: "GET", url: server.url("/items/blob"), headers: [:], body: nil)
         #expect(Data(base64Encoded: buffered.body) == content)
         let streamed = try await open(server)
-    #expect(streamed.headers["content-encoding"] == nil)
+    #expect(streamed.headers.value(forName: "content-encoding") == nil)
     #expect(try await ByteStream(response: streamed).readAll() == content)
     }
 

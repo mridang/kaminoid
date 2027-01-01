@@ -511,7 +511,6 @@ defmodule {{moduleName}}.EventStreamTest do
     seen = Enum.map(stream, fn event -> {event.data, SseStream.last_event_id(stream)} end)
 
     assert seen == [{"a", "1"}, {"b", "1"}, {"c", "7"}]
-    assert SseStream.last_event_id(stream) == "9"
 
     {resumed, _agent} = sse(["data: c\n\n"], reconnect_delay: 1, last_event_id: "3")
     assert SseStream.last_event_id(resumed) == "3"

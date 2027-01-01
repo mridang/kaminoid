@@ -172,7 +172,7 @@ void main() {
 
       expect(err, isA<InternalServerErrorException>());
       expect(err.responseBody, equals('<html>oops</html>'));
-      expect(err.getTypedErrorBody(Category.fromJson), isNull);
+      expect(err.errorBody, isNull);
     });
 
     test('the typed error body of a malformed JSON body raises a serialization error',
@@ -943,7 +943,7 @@ void main() {
         var current = name;
         while (parents.containsKey(current)) {
           current = parents[current]!;
-          if (current == 'OpenAPIException') return true;
+          if (current == '{{rootErrorClassName}}') return true;
         }
         return false;
       }
