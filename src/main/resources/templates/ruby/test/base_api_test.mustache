@@ -1632,7 +1632,7 @@ describe {{moduleName}}::Api::BaseApi do
         sent = format ? {{moduleName}}::ValueSerializer.formatted_body(body, format, 'application/json') : body
         _(body_sent_as(sent)).must_equal json
         # An answer in the same form is read back as the same value.
-        _({{moduleName}}::ObjectSerializer.deserialize(json.to_s, shape)).must_equal body
+        _({{moduleName}}::ObjectSerializer.deserialize(json.to_s, shape.to_s)).must_equal body
       end
     end
     _({{moduleName}}::ValueSerializer.formatted_body([[bytes], nil], 'byte', 'application/json')).must_equal [['+/8='], nil]

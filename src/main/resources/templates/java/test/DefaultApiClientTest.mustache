@@ -1507,7 +1507,7 @@ class DefaultApiClientTest {
             byte[] once = "onetwo".getBytes(java.nio.charset.StandardCharsets.UTF_8);
             Object[][] calls = {
                 {"GET", Map.of(), null},
-                {"POST", json, "{\"name\":\"\u00fc\"}"},
+                {"POST", json, "{\"name\":\"ü\"}"},
                 {"POST", Map.of(), null},
                 {"DELETE", Map.of(), null},
                 {"PUT", binary, BodySource.of(whole)},

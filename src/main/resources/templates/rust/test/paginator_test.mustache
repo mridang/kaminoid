@@ -627,7 +627,7 @@ async fn an_operation_with_two_candidate_cursors_two_array_properties_a_non_get_
     let mut paged: Vec<&str> = source
         .match_indices("pub fn ")
         .filter_map(|(at, _)| {
-            let name = source[at + "pub fn ".len()..].split(|c: char| c == '(' || c == '<').next()?;
+            let name = source[at + "pub fn ".len()..].split(['(', '<']).next()?;
             name.ends_with("_pages").then_some(name)
         })
         .collect();

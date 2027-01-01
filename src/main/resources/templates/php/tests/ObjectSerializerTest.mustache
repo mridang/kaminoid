@@ -2230,7 +2230,10 @@ test('a tuple accepts null for a nullable element', function (): void {
         /** @param array<mixed> $data */
         public static function fromArray(array $data): self
         {
-            return new self(isset($data[0]) ? (float) $data[0] : null, (string) ($data[1] ?? ''));
+            $first = $data[0] ?? null;
+            $second = $data[1] ?? '';
+
+            return new self(is_numeric($first) ? (float) $first : null, is_string($second) ? $second : '');
         }
 
         /** @return list<mixed> */
