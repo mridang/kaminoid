@@ -2368,7 +2368,7 @@ class PetApiTest {
   @DisplayName(
       "a cookie value with a character outside the legal set is refused before any request")
   void cookieValueWithACharacterOutsideTheLegalSetIsRefusedBeforeAnyRequest() {
-    for (String value : List.of("a b", "a;b", "a,b", "a\"b", "a\\b", "caf\u00e9")) {
+    for (String value : List.of("a b", "a;b", "a,b", "a\"b", "a\\b", "café")) {
       SummaryRecording recording = new SummaryRecording();
       PetApi petApi =
           new PetApi(recording, Configuration.builder().baseUrl("http://localhost").build());

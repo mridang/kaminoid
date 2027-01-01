@@ -3,7 +3,7 @@ import inspect
 import threading
 import time
 from http.server import BaseHTTPRequestHandler
-from typing import Any, Dict, List, Optional, Tuple, cast
+from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
 
 import pytest
 import urllib3
@@ -741,7 +741,7 @@ class TestClientPoolManager:
                 url: str,
                 body: Any = None,
                 fields: Any = None,
-                headers: Optional[Dict[str, str]] = None,
+                headers: Optional[Mapping[str, str]] = None,
                 json: Any = None,
                 **kwargs: Any,
             ) -> Any:

@@ -40,7 +40,8 @@ defmodule PetstoreClient.Models.GeoPoint do
   @spec null_elements() :: [
           false
           | false
-          | false
+          | false,
+          ...
         ]
   def null_elements do
     [

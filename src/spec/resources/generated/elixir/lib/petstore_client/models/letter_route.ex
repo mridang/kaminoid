@@ -37,7 +37,8 @@ defmodule PetstoreClient.Models.LetterRoute do
   # Whether each element can be null, in index order.
   @spec null_elements() :: [
           false
-          | false
+          | false,
+          ...
         ]
   def null_elements do
     [

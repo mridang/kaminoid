@@ -3317,8 +3317,7 @@ public class BaseApiTest {
         "an auth cookie with a forbidden character raises an argument error and not an api error")
     void anAuthCookieWithAForbiddenCharacterRaisesAnArgumentErrorAndNotAnApiError()
         throws Exception {
-      for (String bad :
-          List.of("a b", "a\"b", "a,b", "a;b", "a\\b", "a\tb", "a\r\nb", "caf\u00E9")) {
+      for (String bad : List.of("a b", "a\"b", "a,b", "a;b", "a\\b", "a\tb", "a\r\nb", "café")) {
         var auth = new TestAuthenticator(Map.of(), Map.of(), Map.of("session", bad));
         IllegalArgumentException error =
             assertThrowsExactly(
@@ -4365,9 +4364,9 @@ public class BaseApiTest {
       List<Map<String, Object>> forms =
           List.of(
               Map.of("name", "a\uD800b"),
-              Map.of("k\uDC00", "v"),
+              Map.of("k" + (char) 0xDC00, "v"),
               Map.of("names", List.of("ok", "a\uD800")),
-              Map.of("names", List.of("ok", "a\uDC00")));
+              Map.of("names", List.of("ok", "a" + (char) 0xDC00)));
       for (Map<String, Object> form : forms) {
         var client = new CapturingApiClient();
         var testApi = new TestableApi(client, "http://localhost");
@@ -4394,7 +4393,7 @@ public class BaseApiTest {
       var client = new CapturingApiClient();
       var testApi = new TestableApi(client, "http://localhost");
       Map<String, Object> formParams = new LinkedHashMap<>();
-      formParams.put("name", "caf\u00e9");
+      formParams.put("name", "café");
       testApi.call(
           "POST",
           "/test/echo",
@@ -8648,7 +8647,7 @@ public class BaseApiTest {
       {"application/json", "plain text", "plain text"},
       {null, "plain text", "plain text"},
       {"text/plain", "aGk=", "aGk="},
-      {"application/octet-stream", "\u0000\u00ff\u0010", "\u0000\u00ff\u0010"},
+      {"application/octet-stream", "\0ÿ\20", "\0ÿ\20"},
     };
     for (String[] row : rows) {
       try (var server =
@@ -8673,10 +8672,10 @@ public class BaseApiTest {
   void textBodyWithAnUnknownCharsetIsDecodedAsUtf8WithReplacementCharacters() throws Exception {
     String type = "text/plain; charset=x-unknown-8";
     try (var server = answering(type, new byte[] {(byte) 0xE9, 0x74, (byte) 0xE9})) {
-      assertEquals("\uFFFDt\uFFFD", BaseApiTest.<String>fetch(server.url(""), String.class));
+      assertEquals("�t�", BaseApiTest.<String>fetch(server.url(""), String.class));
     }
     try (var server = answering(type, new byte[] {(byte) 0xC3, (byte) 0xA9})) {
-      assertEquals("\u00e9", BaseApiTest.<String>fetch(server.url(""), String.class));
+      assertEquals("é", BaseApiTest.<String>fetch(server.url(""), String.class));
     }
   }
 
