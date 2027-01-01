@@ -279,10 +279,18 @@ final class SharedRuntimeContainer {
             }
             /* What the setup fetched over the network: with warm caches this is the
              * number to bring to zero. */
-            logger.info(
-                "Setup network: {} received {} KiB",
-                name,
-                (receivedBytes(container) - receivedBefore) / 1024);
+            String received =
+                "Setup network: "
+                    + name
+                    + " received "
+                    + (receivedBytes(container) - receivedBefore) / 1024
+                    + " KiB";
+            logger.info(received);
+            java.nio.file.Files.writeString(
+                Path.of("build", "setup-network.log"),
+                received + System.lineSeparator(),
+                java.nio.file.StandardOpenOption.CREATE,
+                java.nio.file.StandardOpenOption.APPEND);
             container.execInContainer("sh", "-c", "cp -a /work /work-snapshot");
           } catch (RuntimeException e) {
             throw e;
