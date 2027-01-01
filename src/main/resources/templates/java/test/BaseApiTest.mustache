@@ -740,12 +740,15 @@ public class BaseApiTest {
         @Test
         @DisplayName("a status outside the retryable set is sent once and not replayed")
         void aStatusOutsideTheRetryableSetIsSentOnceAndNotReplayed() {
-            var client = new ScriptedApiClient(403, 200);
-            var auth = new RotatingTokenAuthenticator(true);
-            assertThrowsExactly(
-                    ForbiddenException.class, () -> callWith(client, auth, "{}", "application/json"));
-            assertEquals(1, client.sentHeaders.size());
-            assertEquals(0, auth.invalidations);
+            for (int status : new int[] {400, 403, 404, 422, 501}) {
+                var client = new ScriptedApiClient(status, 200);
+                var auth = new RotatingTokenAuthenticator(true);
+                ApiException ex = assertThrows(
+                        ApiException.class, () -> callWith(client, auth, "{}", "application/json"));
+                assertEquals(status, ex.getStatusCode());
+                assertEquals(1, client.sentHeaders.size(), "status " + status);
+                assertEquals(0, auth.invalidations, "status " + status);
+            }
         }
 
         @Test
@@ -1907,6 +1910,48 @@ public class BaseApiTest {
             assertFalse(ex.getResponseBody().isEmpty());
         }
 
+        @Test
+        @DisplayName("a response status built by fromResponse raises the exception class declared for that status")
+        void aResponseStatusBuiltByFromResponseRaisesTheExceptionClassDeclaredForThatStatus() {
+            Object[][] cases = {
+                {400, BadRequestException.class},
+                {401, UnauthorizedException.class},
+                {403, ForbiddenException.class},
+                {404, NotFoundException.class},
+                {409, ConflictException.class},
+                {422, UnprocessableEntityException.class},
+                {429, TooManyRequestsException.class},
+                {402, {{invokerPackage}}.errors.PaymentRequiredException.class},
+                {405, {{invokerPackage}}.errors.MethodNotAllowedException.class},
+                {408, {{invokerPackage}}.errors.RequestTimeoutException.class},
+                {410, {{invokerPackage}}.errors.GoneException.class},
+                {413, {{invokerPackage}}.errors.PayloadTooLargeException.class},
+                {415, {{invokerPackage}}.errors.UnsupportedMediaTypeException.class},
+                {423, {{invokerPackage}}.errors.LockedException.class},
+                {501, {{invokerPackage}}.errors.NotImplementedException.class},
+                {502, BadGatewayException.class},
+                {503, {{invokerPackage}}.errors.ServiceUnavailableException.class},
+                {504, {{invokerPackage}}.errors.GatewayTimeoutException.class},
+                {418, ClientException.class},
+                {500, InternalServerErrorException.class},
+                {599, ServerException.class},
+                {302, ApiException.class},
+            };
+            for (Object[] row : cases) {
+                int status = (Integer) row[0];
+                Class<?> expected = (Class<?>) row[1];
+                ApiHttpResponse.ResponseHeaders headers =
+                        ApiHttpResponse.ResponseHeaders.of(Map.of("x-request-id", List.of("abc")));
+                ApiException built = ApiException.fromResponse(status, headers, "{\"code\":7}");
+                assertEquals(expected, built.getClass(), "status " + status);
+                assertInstanceOf({{rootErrorClassName}}.class, built);
+                assertEquals(status, built.getStatusCode());
+                assertEquals("abc", built.getResponseHeaders().firstValue("x-request-id").orElse(null));
+                assertEquals("{\"code\":7}", built.getResponseBody());
+                assertEquals(7, ((Number) ((Map<?, ?>) built.getErrorBody()).get("code")).intValue());
+            }
+        }
+
 
 
 
@@ -2011,6 +2056,7 @@ public class BaseApiTest {
                             null);
             assertNotNull(result);
             assertFalse(result.isEmpty());
+            assertTrue(result.contains("hello world"), result);
         }
 
         @Test
@@ -3043,25 +3089,56 @@ public class BaseApiTest {
         @Test
         @DisplayName("the client authenticator is suppressed on an operation with empty security")
         void theClientAuthenticatorIsSuppressedOnAnOperationWithEmptySecurity() {
+            // An operation declared security: [] is explicitly unauthenticated: even with an
+            // authenticator on the client, none of its header, query or cookie surfaces may be sent.
             var captured = new HashMap<String, String>();
             var capturingClient = new CapturingApiClient() {
                 @Override
                 public ApiHttpResponse sendRequest(
                         String method, String url, Map<String, String> headers, @Nullable Object body) {
                     captured.putAll(headers);
+                    this.capturedUrl = url;
                     return new ApiHttpResponse(200, "{}", ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of("application/json"))));
                 }
             };
-            var clientAuth =
-                    new TestAuthenticator(Map.of("X-Client-Auth", "client-level-token"), Map.of(), Map.of());
+            var clientAuth = new TestAuthenticator(
+                    Map.of("Authorization", "Bearer client-secret", "api-key", "header-key"),
+                    Map.of("api_key", "query-key"),
+                    Map.of("session", "cookie-value"));
             var config = new Configuration("http://localhost", Map.of());
             var storeApi = new StoreApi(capturingClient, config, clientAuth);
             try {
                 storeApi.getInventory();
             } catch (Exception ignored) {
+                // Response shape is irrelevant; only the outbound request is asserted.
+            }
+            assertTrue(capturingClient.capturedUrl.startsWith("http://localhost/"), capturingClient.capturedUrl);
+            assertFalse(captured.containsKey("Authorization"),
+                    "unauthenticated operation must NOT carry the client Authorization header");
+            assertFalse(captured.containsKey("api-key"),
+                    "unauthenticated operation must NOT carry the client api-key header");
+            assertFalse(capturingClient.capturedUrl.contains("api_key="),
+                    "unauthenticated operation must NOT carry the client api-key query param");
+            assertFalse(captured.containsKey("Cookie"),
+                    "unauthenticated operation must NOT carry the client auth cookie");
+
+            var plain = new HashMap<String, String>();
+            var plainClient = new CapturingApiClient() {
+                @Override
+                public ApiHttpResponse sendRequest(
+                        String method, String url, Map<String, String> headers, @Nullable Object body) {
+                    plain.putAll(headers);
+                    return new ApiHttpResponse(200, "{}", ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", java.util.List.of("application/json"))));
+                }
+            };
+            var plainAuth =
+                    new TestAuthenticator(Map.of("X-Client-Auth", "client-level-token"), Map.of(), Map.of());
+            try {
+                new StoreApi(plainClient, config, plainAuth).getInventory();
+            } catch (Exception ignored) {
                 // Response shape is irrelevant; only the outbound headers are asserted.
             }
-            assertFalse(captured.containsKey("X-Client-Auth"),
+            assertFalse(plain.containsKey("X-Client-Auth"),
                     "the client authenticator must not reach a security:[] operation");
         }
 
@@ -3700,6 +3777,11 @@ public class BaseApiTest {
                     null);
             assertEquals("<a/>", xml);
             assertEquals("var a = 1;", js);
+            assertTrue(AbstractApiClient.isTextContentType("text/xml"));
+            assertTrue(AbstractApiClient.isTextContentType("application/xml"));
+            assertTrue(AbstractApiClient.isTextContentType("application/javascript"));
+            assertFalse(AbstractApiClient.isTextContentType("application/pdf"));
+            assertFalse(AbstractApiClient.isTextContentType("image/png"));
         }
 
         @Test

@@ -1700,8 +1700,8 @@ final class PetApiTests {
     // required string path param and getPetByName.category a required string
     // query param; an empty value for either must throw and never reach the
     // transport.
-    @Test(arguments: [("Fido", ""), ("", "dog")])
-    func testGetPetByNameEmptyRequiredStringQueryParamRaises(name: String, category: String) async throws {
+    @Test(arguments: [("Fido", "", "category"), ("", "dog", "name")])
+    func testGetPetByNameEmptyRequiredStringQueryParamRaises(name: String, category: String, missing: String) async throws {
         let mockClient = MockApiClient()
         mockClient.responseStatusCode = 200
         mockClient.responseBody = "{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}"
@@ -1718,9 +1718,8 @@ final class PetApiTests {
             return
         }
         #expect(
-            message.contains("Missing the required parameter '") &&
-                message.contains("when calling PetApi.getPetByName"),
-            "expected the canonical required-parameter message, got: \(message)")
+            message == "Missing the required parameter '\(missing)' when calling PetApi.getPetByName",
+            "expected the canonical required-parameter message naming \(missing), got: \(message)")
         #expect(mockClient.lastURL.isEmpty, "transport must not be called when a required param is missing")
     }
 
@@ -2433,7 +2432,7 @@ final class PetApiTests {
     /* A binary response is returned as a stream of its decoded bytes, while the raw body of the result stays empty. */
     @Test("a binary response is returned as decoded bytes while the raw body keeps the encoded text")
     func testABinaryResponseIsReturnedAsDecodedBytesWhileTheRawBodyKeepsTheEncodedText() async throws {
-        let mockApi = petApiForMock(statusCode: 200, body: "aGVsbG8=", contentType: "image/png")
+        let mockApi = petApiForMock(statusCode: 200, body: "aGVsbG8=", contentType: "application/octet-stream")
         let result = try await mockApi.getPetAvatarWithHTTPInfo(petId: 1)
         #expect(try await #require(result.data).readAll() == Data("hello".utf8))
         #expect(result.rawBody.isEmpty)
@@ -2702,14 +2701,22 @@ final class PetApiTests {
     /* A call returning the full response keeps the status code and decodes the union type of the body. */
     @Test("a call returning the full response keeps the status code and decodes the bodys union type")
     func testACallReturningTheFullResponseKeepsTheStatusCodeAndDecodesTheBodysUnionType() async throws {
-        let mockApi = petApiForMock(
-            statusCode: 201, body: "{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\"}")
+        let mockClient = MockApiClient()
+        mockClient.responseStatusCode = 201
+        mockClient.responseBody = "{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\"}"
+        mockClient.responseHeaders = ["Content-Type": "application/json"]
+        let config = ConfigurationBuilder().baseURL("https://example.com").build()
+        let mockApi = PetApi(apiClient: mockClient, config: config)
         let treatment = try JSONDecoder().decode(
             PetTreatment.self, from: Data("{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\"}".utf8))
         let result = try await mockApi.addPetTreatmentWithHTTPInfo(
             petId: 5, petTreatment: treatment, options: nil)
+        #expect(mockClient.lastMethod == "POST")
+        #expect(mockClient.lastHeaders["Content-Type"] == "application/json")
+        #expect(mockClient.lastHeaders["Accept"] == "application/json")
         #expect(result.statusCode == 201)
-        #expect(result.data?.asMedication != nil)
+        #expect(result.data?.asMedication?.drugName == "Amoxicillin")
+        #expect(result.data?.asMedication?.dosage == "250mg")
     }
 
     /* A success response with a 201 status and an empty body returns no data, without an error. */

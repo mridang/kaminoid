@@ -688,12 +688,17 @@ async fn reserve_stock_decodes_a_201_body_as_the_new_receipt() {
  * the status alone picks the variant. */
 #[tokio::test]
 async fn a_200_response_from_reserve_stock_decodes_as_the_existing_reservation() {
-    let body = r#"{"reservationId":1,"quantity":2,"receiptCode":"rcpt-1","expiresAt":"2030-01-01T00:00:00Z"}"#;
+    let body = r#"{"reservationId":31,"quantity":4}"#;
     let existing = new_store_api_for_mock(200, "application/json", body)
         .reserve_stock(None)
         .await
         .expect("a 200 must decode");
-    assert!(matches!(existing, ReserveStockResponse::Reservation(_)), "{existing:?}");
+    match existing {
+        ReserveStockResponse::Reservation(reservation) => {
+            assert_eq!(31, reservation.reservation_id, "the reservation id must be 31");
+        }
+        other => panic!("a 200 must decode as the existing reservation, got {other:?}"),
+    }
 }
 
 /* A time query parameter keeps its fractional seconds when they are not zero. */
@@ -712,32 +717,62 @@ async fn a_time_query_parameter_keeps_its_fractional_seconds_when_non_zero() {
     );
 }
 
-#[tokio::test]
-async fn a_query_time_of_day_keeps_non_zero_milliseconds_and_drops_finer_precision() {
+/* Sends a search with the given time of day and returns the URL the transport received. A fresh
+ * client per call, so a call that sends nothing cannot leave an earlier URL behind. */
+async fn search_url_for_time(at: chrono::NaiveTime) -> String {
     let client = Arc::new(RecordingApiClient::new());
     let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
-
-    let finer = chrono::NaiveTime::from_hms_nano_opt(10, 30, 0, 123_456_789).expect("a valid time");
-    let _ = api.search_store(Some(&SearchStoreOptions::new().at(finer))).await;
+    let _ = api.search_store(Some(&SearchStoreOptions::new().at(at))).await;
     let url = client.url.lock().unwrap().clone();
+    url
+}
+
+/* True when the query parameter is present and is the last one, or is followed by another. */
+fn carries_query_param(url: &str, param: &str) -> bool {
+    url.contains(&format!("{param}&")) || url.ends_with(param)
+}
+
+#[tokio::test]
+async fn a_query_time_of_day_keeps_non_zero_milliseconds_and_drops_finer_precision() {
+    let finer = chrono::NaiveTime::from_hms_nano_opt(10, 30, 0, 123_456_789).expect("a valid time");
+    let url = search_url_for_time(finer).await;
     assert!(url.contains("at=10%3A30%3A00.123"), "expected milliseconds only, got: {}", url);
     assert!(!url.contains("123456"), "finer precision must be dropped, got: {}", url);
 
     let almost = chrono::NaiveTime::from_hms_micro_opt(10, 20, 30, 999_999).expect("a valid time");
-    let _ = api.search_store(Some(&SearchStoreOptions::new().at(almost))).await;
-    let url = client.url.lock().unwrap().clone();
+    let url = search_url_for_time(almost).await;
     assert!(
-        url.contains("at=10%3A20%3A30.999&") || url.ends_with("at=10%3A20%3A30.999"),
+        carries_query_param(&url, "at=10%3A20%3A30.999"),
         "milliseconds are cut and never rounded, got: {}",
         url
     );
 
     let whole = chrono::NaiveTime::from_hms_opt(10, 30, 0).expect("a valid time");
-    let _ = api.search_store(Some(&SearchStoreOptions::new().at(whole))).await;
-    let url = client.url.lock().unwrap().clone();
-    assert!(url.contains("at=10%3A30%3A00&") || url.ends_with("at=10%3A30%3A00"), "got: {}", url);
+    let url = search_url_for_time(whole).await;
+    assert!(carries_query_param(&url, "at=10%3A30%3A00"), "got: {}", url);
     assert!(!url.contains("at=10%3A30%3A00."), "a zero fraction is not written, got: {}", url);
+
+    let hour_padded = chrono::NaiveTime::from_hms_opt(6, 0, 0).expect("a valid time");
+    let url = search_url_for_time(hour_padded).await;
+    assert!(carries_query_param(&url, "at=06%3A00%3A00"), "the hour is zero-padded, got: {}", url);
+
+    let half_second = chrono::NaiveTime::from_hms_milli_opt(6, 0, 0, 500).expect("a valid time");
+    let url = search_url_for_time(half_second).await;
+    assert!(
+        carries_query_param(&url, "at=06%3A00%3A00.500"),
+        "a half second keeps its fraction, got: {}",
+        url
+    );
+
+    let sub_millisecond = chrono::NaiveTime::from_hms_micro_opt(10, 30, 0, 999).expect("a valid time");
+    let url = search_url_for_time(sub_millisecond).await;
+    assert!(
+        carries_query_param(&url, "at=10%3A30%3A00"),
+        "a sub-millisecond fraction is dropped, got: {}",
+        url
+    );
+    assert!(!url.contains("at=10%3A30%3A00."), "a dropped fraction is not written, got: {}", url);
 }
 
 /* a per-call header is sent on the call that carries it and never on the next call. */
@@ -879,15 +914,20 @@ async fn an_unset_or_empty_array_query_parameter_produces_no_query_entry() {
     let config = ConfigurationBuilder::new().base_url("http://localhost").build();
     let api = StoreApi::new(client.clone(), config, None);
 
+    // Each call clears the recorded URL first, so a call that is refused before it is sent cannot leave
+    // a stale URL behind for the checks below to read.
+    client.url.lock().unwrap().clear();
     api.get_by_swatch(Swatch::Red, Some(&GetBySwatchOptions::new()))
         .await
         .expect("get_by_swatch failed");
-
     let url = client.url.lock().unwrap().clone();
+    assert!(url.starts_with("http://localhost/"), "the call must have been sent: {}", url);
     assert!(!url.contains('?'), "no query entry may be written for an unset parameter: {}", url);
 
+    client.url.lock().unwrap().clear();
     let _ = api.search_store(Some(&SearchStoreOptions::new().labels(vec![]))).await;
     let url = client.url.lock().unwrap().clone();
+    assert!(url.starts_with("http://localhost/"), "the call must have been sent: {}", url);
     assert!(!url.contains('?'), "no query entry may be written for an empty array: {}", url);
 
     let pets = PetApi::new(
@@ -895,12 +935,14 @@ async fn an_unset_or_empty_array_query_parameter_produces_no_query_entry() {
         ConfigurationBuilder::new().base_url("http://localhost").build(),
         None,
     );
+    client.url.lock().unwrap().clear();
     let _ = pets
         .list_pets_after(Some(&ListPetsAfterOptions::new().starting_after(String::new())))
         .await;
     let url = client.url.lock().unwrap().clone();
     assert!(url.ends_with("?starting_after="), "an explicit empty string is sent: {}", url);
 
+    client.url.lock().unwrap().clear();
     let _ = pets.find_pets_by_status(Some(&FindPetsByStatusOptions::new())).await;
     assert_eq!("http://localhost/pet/findByStatus", *client.url.lock().unwrap());
 }

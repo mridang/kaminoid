@@ -574,7 +574,22 @@ class DefaultApiClientTest {
          */
         @Test
         @DisplayName("a request body is resent unchanged when a 307 redirect keeps the same scheme")
-        fun aRequestBodyIsResentUnchangedWhenA307RedirectKeepsTheSameScheme() = multipartBodyReplayedOn307Redirect()
+        fun aRequestBodyIsResentUnchangedWhenA307RedirectKeepsTheSameScheme() {
+            val chasmUrl = ChasmContainer.getBaseUrl()
+            val client = DefaultApiClient()
+            val response = runBlocking {
+                client.sendRequest(
+                    "POST",
+                    "$chasmUrl/test/redirect/307",
+                    mapOf("Content-Type" to "application/json"),
+                    "payload"
+                )
+            }
+            assertEquals(200, response.statusCode)
+            val json = ObjectMapper().readTree(response.body)
+            assertEquals("POST", json.get("method").asText())
+            assertEquals("payload", json.get("body").asText())
+        }
 
         @Test
         @DisplayName("a multipart body is replayed on a 307 redirect")
@@ -824,35 +839,55 @@ class DefaultApiClientTest {
         @Test
         @DisplayName("after each redirect status the follow up method and body match the rfc")
         fun afterEachRedirectStatusTheFollowUpMethodAndBodyMatchTheRfc() {
-            val table = mapOf(
-                HttpStatusCode.MovedPermanently to "GET",
-                HttpStatusCode.Found to "GET",
-                HttpStatusCode.SeeOther to "GET",
-                HttpStatusCode.TemporaryRedirect to "POST",
-                HttpStatusCode.PermanentRedirect to "POST",
+            data class Row(val status: HttpStatusCode, val method: String, val expected: String, val expectedBody: Boolean)
+            val rows = listOf(
+                Row(HttpStatusCode.MovedPermanently, "POST", "GET", false),
+                Row(HttpStatusCode.MovedPermanently, "PUT", "PUT", true),
+                Row(HttpStatusCode.Found, "POST", "GET", false),
+                Row(HttpStatusCode.Found, "PATCH", "PATCH", true),
+                Row(HttpStatusCode.Found, "DELETE", "DELETE", true),
+                Row(HttpStatusCode.SeeOther, "POST", "GET", false),
+                Row(HttpStatusCode.SeeOther, "PUT", "GET", false),
+                Row(HttpStatusCode.SeeOther, "HEAD", "HEAD", false),
+                Row(HttpStatusCode.TemporaryRedirect, "POST", "POST", true),
+                Row(HttpStatusCode.TemporaryRedirect, "PUT", "PUT", true),
+                Row(HttpStatusCode.TemporaryRedirect, "PATCH", "PATCH", true),
+                Row(HttpStatusCode.PermanentRedirect, "PUT", "PUT", true),
+                Row(HttpStatusCode.PermanentRedirect, "DELETE", "DELETE", true),
             )
-            for ((status, expected) in table) {
+            for (row in rows) {
                 var hopCount = 0
                 var secondHopMethod: String? = null
+                var secondHopHadBody: Boolean? = null
                 val engine = FakeEngine { req ->
                     hopCount++
                     if (hopCount == 1) {
                         respond(
                             content = "",
-                            status = status,
+                            status = row.status,
                             headers = headersOf("Location", "https://secure.example.com/dest"),
                         )
                     } else {
                         secondHopMethod = req.method.value
+                        secondHopHadBody = req.body !is io.ktor.http.content.OutgoingContent.NoContent
                         respond("ok", HttpStatusCode.OK, headersOf("Content-Type", "text/plain"))
                     }
                 }
                 val transport = TransportOptions.builder().followRedirects(true).build()
                 val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport)
-                runBlocking {
-                    apiClient.sendRequest("POST", "https://secure.example.com/x", emptyMap(), "body")
+                val label = "${row.status.value} ${row.method}"
+                val response = runBlocking {
+                    apiClient.sendRequest(
+                        row.method,
+                        "https://secure.example.com/start",
+                        emptyMap(),
+                        if (row.method == "HEAD") null else "payload",
+                    )
                 }
-                assertEquals(expected, secondHopMethod, "${status.value} after POST")
+                assertEquals(200, response.statusCode, label)
+                assertEquals(2, hopCount, label)
+                assertEquals(row.expected, secondHopMethod, label)
+                assertEquals(row.expectedBody, secondHopHadBody, label)
             }
         }
 

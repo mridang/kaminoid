@@ -250,13 +250,26 @@ public class BasicAuthenticatorTest
     }
 
     [Theory(DisplayName = "malformed basic credentials are rejected when the authenticator is built")]
+    [InlineData("ali:ce", "s3cret")]
+    [InlineData("alice", "line\nbreak")]
+    [InlineData("alice\0", "s3cret")]
+    [InlineData("bad:user", "pw")]
+    [InlineData("user", "pass\0word")]
+    [InlineData("user", "pass\r\nX: y")]
+    public void ALineBreakOrNulInACredentialFailsAtConstruction(string username, string password)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new BasicAuthenticator("https://api.example.com", username, password));
+    }
+
+    [Theory(DisplayName = "a line break or NUL in a digest credential fails at construction")]
     [InlineData("ali\rce", "")]
     [InlineData("ali\nce", "")]
     [InlineData("ali\0ce", "")]
     [InlineData("alice", "\r")]
     [InlineData("alice", "\n")]
     [InlineData("alice", "\0")]
-    public void ALineBreakOrNulInACredentialFailsAtConstruction(string username, string passwordSuffix)
+    public void ADigestLineBreakOrNulInACredentialFailsAtConstruction(string username, string passwordSuffix)
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new DigestAuthenticator("https://api.example.com", username, string.Concat("s3", passwordSuffix, "cret")));

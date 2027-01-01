@@ -111,17 +111,17 @@ func TestConfiguration_BuilderServerWithVariableOverrides(t *testing.T) {
 func TestConfiguration_TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject(t *testing.T) {
 	t.Parallel()
 	config := {{packageName}}.NewConfigurationBuilder().
-		BaseURL("https://custom.example.com").
-		DefaultHeader("X-Custom", "value").
-		DefaultHeader("X-Trace", "abc").
+		BaseURL("https://api.example.com").
+		DefaultHeader("Authorization", "Bearer token").
+		DefaultHeaders(map[string]string{"X-Custom": "value"}).
 		Build()
 
-	if config.BaseURL() != "https://custom.example.com" {
-		t.Errorf("expected base URL 'https://custom.example.com', got %q", config.BaseURL())
+	if config.BaseURL() != "https://api.example.com" {
+		t.Errorf("expected base URL 'https://api.example.com', got %q", config.BaseURL())
 	}
-	headers := config.DefaultHeaders()
-	if headers["X-Custom"] != "value" || headers["X-Trace"] != "abc" {
-		t.Errorf("expected both default headers to be kept, got %v", headers)
+	want := map[string]string{"Authorization": "Bearer token", "X-Custom": "value"}
+	if got := config.DefaultHeaders(); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected default headers %v, got %v", want, got)
 	}
 }
 
@@ -139,12 +139,12 @@ func TestConfiguration_TheBaseURLThatIsSetIsReadBack(t *testing.T) {
 func TestConfiguration_BuilderSetsSingleDefaultHeader(t *testing.T) {
 	t.Parallel()
 	config := {{packageName}}.NewConfigurationBuilder().
-		DefaultHeader("X-Custom", "value").
+		DefaultHeader("Authorization", "Bearer token123").
 		Build()
 
-	headers := config.DefaultHeaders()
-	if headers["X-Custom"] != "value" {
-		t.Errorf("expected default header X-Custom='value', got %q", headers["X-Custom"])
+	want := map[string]string{"Authorization": "Bearer token123"}
+	if got := config.DefaultHeaders(); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected default headers %v, got %v", want, got)
 	}
 }
 
@@ -152,17 +152,14 @@ func TestConfiguration_BuilderSetsMultipleDefaultHeaders(t *testing.T) {
 	t.Parallel()
 	config := {{packageName}}.NewConfigurationBuilder().
 		DefaultHeaders(map[string]string{
-			"X-First":  "one",
-			"X-Second": "two",
+			"Authorization": "Bearer token123",
+			"X-Custom":      "value",
 		}).
 		Build()
 
-	headers := config.DefaultHeaders()
-	if headers["X-First"] != "one" {
-		t.Errorf("expected X-First='one', got %q", headers["X-First"])
-	}
-	if headers["X-Second"] != "two" {
-		t.Errorf("expected X-Second='two', got %q", headers["X-Second"])
+	want := map[string]string{"Authorization": "Bearer token123", "X-Custom": "value"}
+	if got := config.DefaultHeaders(); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected default headers %v, got %v", want, got)
 	}
 }
 
@@ -171,17 +168,12 @@ func TestConfiguration_BuilderAccumulatesHeaders(t *testing.T) {
 	config := {{packageName}}.NewConfigurationBuilder().
 		DefaultHeader("X-First", "one").
 		DefaultHeader("X-Second", "two").
+		DefaultHeaders(map[string]string{"X-Third": "three"}).
 		Build()
 
-	headers := config.DefaultHeaders()
-	if len(headers) != 2 {
-		t.Errorf("expected 2 headers, got %d", len(headers))
-	}
-	if headers["X-First"] != "one" {
-		t.Errorf("expected X-First='one', got %q", headers["X-First"])
-	}
-	if headers["X-Second"] != "two" {
-		t.Errorf("expected X-Second='two', got %q", headers["X-Second"])
+	want := map[string]string{"X-First": "one", "X-Second": "two", "X-Third": "three"}
+	if got := config.DefaultHeaders(); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected default headers %v, got %v", want, got)
 	}
 }
 
@@ -441,15 +433,26 @@ func TestConfiguration_TheDefaultConfigurationAndBuilderBothUseTheBaseURLDeclare
 // A server URL with templated variables resolves to each variable's default when no overrides are given.
 func TestConfiguration_ATemplatedServerURLResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven(t *testing.T) {
 	t.Parallel()
-	server := {{packageName}}.NewServerConfiguration("https://{host}/v{version}", "", map[string]{{packageName}}.ServerVariable{
-		"host":    {{packageName}}.NewServerVariable("api.example.com", "", nil),
+	server := {{packageName}}.NewServerConfiguration("https://{env}.example.com/v{version}", "", map[string]{{packageName}}.ServerVariable{
+		"env":     {{packageName}}.NewServerVariable("prod", "", nil),
 		"version": {{packageName}}.NewServerVariable("2", "", nil),
 	})
 	got, err := server.URL(nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if want := "https://api.example.com/v2"; got != want {
+	if want := "https://prod.example.com/v2"; got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+	withPath := {{packageName}}.NewServerConfiguration("https://{env}.example.com/api/{version}", "", map[string]{{packageName}}.ServerVariable{
+		"env":     {{packageName}}.NewServerVariable("api", "", []string{"api", "staging"}),
+		"version": {{packageName}}.NewServerVariable("v3", "", []string{"v2", "v3"}),
+	})
+	got, err = withPath.URL(nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := "https://api.example.com/api/v3"; got != want {
 		t.Errorf("expected %q, got %q", want, got)
 	}
 }

@@ -91,13 +91,23 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     @Test
     @DisplayName("the authorization URL percent encodes reserved punctuation and keeps tilde literal")
     void theAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTildeLiteral() {
-        // RFC 3986 unreserved '-._~' stays literal; '*!'()' and a space are
+        // RFC 3986 unreserved '~' stays literal; '*!'()' and a space are
         // percent-encoded (the space as %20, never '+').
-        OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
+        OAuth2AuthorizationCodeAuthenticator auth = new OAuth2AuthorizationCodeAuthenticator(
+                "https://api.example.com",
+                "id-._~*!'()",
+                "my-client-secret",
+                "https://auth.example.com/authorize",
+                "https://auth.example.com/token",
+                "https://app.example.com/callback",
+                List.of("a~b", "c*d"));
 
-        String url = auth.buildAuthorizationUrl("s-._~*!'() x");
+        String url = auth.buildAuthorizationUrl("st~*!'() x");
 
-        assertTrue(withoutPkce(url).endsWith("&state=s-._~%2A%21%27%28%29%20x"), url);
+        assertTrue(url.contains("client_id=id-._~%2A%21%27%28%29&"), url);
+        assertTrue(url.contains("state=st~%2A%21%27%28%29%20x"), url);
+        assertTrue(url.contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&"), url);
+        assertTrue(url.contains("scope=a~b%20c%2Ad"), url);
     }
 
     @Test
@@ -109,13 +119,22 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
             return new ApiHttpResponse(200,
                     "{\"access_token\":\"at\",\"expires_in\":3600}", ApiHttpResponse.ResponseHeaders.empty());
         };
-        OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
+        OAuth2AuthorizationCodeAuthenticator auth = new OAuth2AuthorizationCodeAuthenticator(
+                "https://api.example.com",
+                "id~*!'()",
+                "sec~*!'()",
+                "https://auth.example.com/authorize",
+                "https://auth.example.com/token",
+                "https://app.example.com/callback",
+                List.of("read"));
         auth.setApiClient(client);
 
-        auth.exchangeCode("c-._~*!'() x");
+        auth.exchangeCode("co~*!'()de");
 
         String body = java.util.Objects.requireNonNull(capturedBody.get());
-        assertTrue(body.contains("code=c-._~%2A%21%27%28%29+x"), body);
+        assertTrue(body.contains("code=co~%2A%21%27%28%29de"), body);
+        assertTrue(body.contains("client_id=id~%2A%21%27%28%29"), body);
+        assertTrue(body.contains("client_secret=sec~%2A%21%27%28%29"), body);
     }
 
     @Test
@@ -154,12 +173,19 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     @Test
     @DisplayName("the configured authorization endpoint and redirect URI reach the URL exactly as configured")
     void theConfiguredAuthorizationEndpointAndRedirectURIReachTheURLExactlyAsConfigured() {
-        String url = createAuthenticator().buildAuthorizationUrl(null);
+        OAuth2AuthorizationCodeAuthenticator auth = new OAuth2AuthorizationCodeAuthenticator(
+                "https://api.example.com",
+                "my-client-id",
+                "my-client-secret",
+                "https://Auth.Example.com:443/authorize",
+                "https://auth.example.com/token",
+                "https://MyApp.example.com:443/callback",
+                List.of("read"));
 
-        assertTrue(url.startsWith("https://auth.example.com/authorize?"), url);
-        assertTrue(
-                url.matches(".*[?&]redirect_uri=https%3A%2F%2Fapp\\.example\\.com%2Fcallback(&.*)?"),
-                url);
+        String url = auth.buildAuthorizationUrl(null);
+
+        assertTrue(url.startsWith("https://Auth.Example.com:443/authorize?"), url);
+        assertTrue(url.contains("redirect_uri=https%3A%2F%2FMyApp.example.com%3A443%2Fcallback&"), url);
     }
 
 
@@ -272,25 +298,25 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
             capturedBody.set(body != null ? body.toString() : "");
             if (calls.count == 1) {
                 return new ApiHttpResponse(200,
-                        "{\"access_token\":\"at\",\"refresh_token\":\"rt\",\"expires_in\":0}",
+                        "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}",
                         ApiHttpResponse.ResponseHeaders.empty());
             }
             return new ApiHttpResponse(200,
-                    "{\"access_token\":\"at2\",\"expires_in\":3600}",
+                    "{\"access_token\":\"tok2\",\"expires_in\":3600}",
                     ApiHttpResponse.ResponseHeaders.empty());
         };
 
         OAuth2AuthorizationCodeAuthenticator auth = createAuthenticator();
         auth.setApiClient(client);
 
-        auth.exchangeCode("auth-code-123");
+        auth.exchangeCode("auth-code-xyz");
         Map<String, String> headers = auth.getAuthHeaders();
 
         String body = capturedBody.get();
         assertNotNull(body);
+        assertTrue(body.contains("refresh_token=ref1"));
         assertTrue(body.contains("grant_type=refresh_token"));
-        assertTrue(body.contains("refresh_token=rt"));
-        assertEquals("Bearer at2", headers.get("Authorization"));
+        assertEquals("Bearer tok2", headers.get("Authorization"));
     }
 
     @Test

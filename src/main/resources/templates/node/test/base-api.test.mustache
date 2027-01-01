@@ -2205,20 +2205,33 @@ describe('SecurityNoneSuppressesClientAuth', () => {
     const client = new CapturingApiClient();
     client.responseBody = '{}';
     const config = new Configuration({ baseUrl: 'http://localhost' });
-    const clientAuth = new BearerAuthenticator('http://localhost', 'secret-token-123');
+    // Every auth surface the authenticator can populate: an Authorization header, an api-key
+    // header, an api_key query parameter and an auth cookie. None may reach the wire.
+    const clientAuth = new TestAuthenticator(
+      { Authorization: 'Bearer client-secret', 'api-key': 'header-key' },
+      { api_key: 'query-key' },
+      { session: 'cookie-value' }
+    );
     const storeApi = new StoreApi(client, config, clientAuth);
     try {
       await storeApi.getInventory();
     } catch {
       // capture-only: we only care about the outbound request
     }
-    // No Authorization header reached the wire despite the configured Bearer.
+    expect(client.capturedUrl.startsWith('http://localhost/')).toBe(true);
+    // No Authorization, api-key or Cookie header reached the wire despite the configured credentials.
     expect(client.capturedHeaders['Authorization']).toBeUndefined();
+    expect(client.capturedHeaders['api-key']).toBeUndefined();
+    expect(client.capturedHeaders['Cookie']).toBeUndefined();
     const headerKeys = Object.keys(client.capturedHeaders).map((k) => k.toLowerCase());
     expect(headerKeys).not.toContain('authorization');
+    expect(headerKeys).not.toContain('api-key');
+    expect(headerKeys).not.toContain('cookie');
+    expect(client.capturedUrl).not.toContain('api_key=');
     // And no secret leaked into the value of any header.
     for (const value of Object.values(client.capturedHeaders)) {
-      expect(value).not.toContain('secret-token-123');
+      expect(value).not.toContain('client-secret');
+      expect(value).not.toContain('header-key');
     }
 
     const bare = new CapturingApiClient();

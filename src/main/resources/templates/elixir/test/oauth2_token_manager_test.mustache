@@ -160,6 +160,34 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
     end
   end
 
+  defmodule DroppingTokenClient do
+    @moduledoc """
+    The first token answer is already expired, so the next call must ask for a
+    new one. That request is held until the test lets it answer with "late".
+    """
+
+    defstruct [:counter, :test]
+
+    def send_request(%__MODULE__{counter: counter, test: test}, _method, _url, _headers, _body) do
+      if Agent.get_and_update(counter, fn n -> {n, n + 1} end) == 0 do
+        %{{moduleName}}.ApiHttpResponse{
+          status_code: 200,
+          body: Jason.encode!(%{"access_token" => "t1", "expires_in" => 0})
+        }
+      else
+        send(test, {:token_request_started, self()})
+
+        receive do
+          :release ->
+            %{{moduleName}}.ApiHttpResponse{
+              status_code: 200,
+              body: Jason.encode!(%{"access_token" => "late", "expires_in" => 3600})
+            }
+        end
+      end
+    end
+  end
+
   defmodule ExpiringHeldApiClient do
     defstruct [:test]
 
@@ -534,7 +562,7 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
 
       {:ok, manager} = OAuth2TokenManager.start_link()
       OAuth2TokenManager.set_api_client(manager, %HeldApiClient{test: self()})
-      url = "http://localhost:8080/oauth/token"
+      url = "https://auth.example.com/token"
       params = %{"grant_type" => "client_credentials"}
 
       refresh = Task.async(fn -> OAuth2TokenManager.get_access_token(manager, url, params) end)
@@ -553,8 +581,34 @@ defmodule {{moduleName}}.Auth.OAuth.OAuth2TokenManagerTest do
       send(second, {:answer, "new"})
       assert Task.await(login) == "new-tok"
 
+      # Exactly two token requests were made: the exchange did not trigger a third.
+      refute_receive {:token_request, _}, 50
       assert OAuth2TokenManager.get_access_token(manager, url, params) == "new-tok"
       assert OAuth2TokenManager.refresh_token(manager) == "new-ref"
+    end
+
+    test "dropping a refused token never holds up other calls during a token request" do
+      alias {{moduleName}}.Auth.OAuth.OAuth2TokenManager
+
+      {:ok, manager} = OAuth2TokenManager.start_link()
+      {:ok, counter} = Agent.start_link(fn -> 0 end)
+      OAuth2TokenManager.set_api_client(manager, %DroppingTokenClient{counter: counter, test: self()})
+      url = "https://auth.example.com/token"
+      params = %{"grant_type" => "client_credentials"}
+
+      assert OAuth2TokenManager.get_access_token(manager, url, params) == "t1"
+
+      running = Task.async(fn -> OAuth2TokenManager.get_access_token(manager, url, params) end)
+      assert_receive {:token_request_started, held}, 5_000
+
+      assert OAuth2TokenManager.invalidate_refused_token(manager, "t1") == :ok
+
+      # The in flight call is still waiting for its request, and has not returned.
+      assert Task.yield(running, 0) == nil
+
+      send(held, :release)
+      assert Task.await(running) == "late"
+      assert Agent.get(counter, & &1) == 2
     end
 
     test "a call that waited for a failed exchange is served the kept session" do

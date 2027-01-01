@@ -588,23 +588,46 @@ class TestN1RedirectBodyReplayMatrix:
         assert len(pool.calls) == 1
 
     def test_a_redirect_rewrites_the_method_only_as_rfc_9110_section_15_4_allows(self) -> None:
+        cases = [
+            (301, 'POST', 'GET'),
+            (302, 'POST', 'GET'),
+            (303, 'POST', 'GET'),
+            (301, 'PUT', 'PUT'),
+            (302, 'PATCH', 'PATCH'),
+            (302, 'DELETE', 'DELETE'),
+            (303, 'PUT', 'GET'),
+            (303, 'DELETE', 'GET'),
+            (303, 'HEAD', 'HEAD'),
+            (307, 'POST', 'POST'),
+            (308, 'PUT', 'PUT'),
+            (308, 'PATCH', 'PATCH'),
+            (308, 'DELETE', 'DELETE'),
+        ]
+        for status, method, expected in cases:
+            transport = TransportOptions.builder().follow_redirects(True).build()
+            pool = self._pool(status)
+            client = DefaultApiClient(transport, pool_manager=pool)
+            body = None if method == 'HEAD' else '{"a":1}'
+            client.send_request(method, 'http://example.com/start', {}, body)
+            assert pool.calls[1][0] == expected, f'{status} {method}'
+            if expected == 'GET':
+                assert pool.calls[1][2] is None, f'{status} {method}'
+            elif body is not None:
+                assert pool.calls[1][2] in ('{"a":1}', b'{"a":1}'), f'{status} {method}'
+
+    def test_a_301_or_302_turns_only_post_into_get_and_drops_its_body(self) -> None:
         for status in (301, 302):
-            for method in ('PUT', 'PATCH', 'DELETE'):
+            for method in ('POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'GET'):
                 transport = TransportOptions.builder().follow_redirects(True).build()
                 pool = self._pool(status)
                 client = DefaultApiClient(transport, pool_manager=pool)
                 client.send_request(method, 'http://example.com/start', {}, '{"a":1}')
-                assert pool.calls[1][0] == method
-                assert pool.calls[1][2] in ('{"a":1}', b'{"a":1}')
-
-    def test_a_301_or_302_turns_only_post_into_get_and_drops_its_body(self) -> None:
-        for status in (301, 302):
-            transport = TransportOptions.builder().follow_redirects(True).build()
-            pool = self._pool(status)
-            client = DefaultApiClient(transport, pool_manager=pool)
-            client.send_request('POST', 'http://example.com/start', {}, '{"a":1}')
-            assert pool.calls[1][0] == 'GET'
-            assert pool.calls[1][2] is None
+                expected = 'GET' if method == 'POST' else method
+                assert pool.calls[1][0] == expected, f'{status} after {method}'
+                if method == 'POST':
+                    assert pool.calls[1][2] is None
+                elif method in ('PUT', 'PATCH', 'DELETE'):
+                    assert pool.calls[1][2] in ('{"a":1}', b'{"a":1}')
 
     def test_a_307_or_308_is_followed_by_default_with_the_same_method_and_body(self) -> None:
         for status in (307, 308):
@@ -795,8 +818,15 @@ class TestConcurrentRedirects:
         def request(self, method: str, url: str, **kwargs: Any) -> Any:
             with self._lock:
                 self.request_count += 1
-            if url.endswith('/done'):
+            if url.endswith('/done') or url.endswith('/none'):
                 return TestConcurrentRedirects._FakeResp(200, {})
+            if '/chain/' in url:
+                # /chain/N -> /chain/(N-1) -> ... -> /none (N hops in total).
+                hops = int(url.rsplit('/', 1)[1])
+                target = '/none' if hops <= 1 else '/chain/' + str(hops - 1)
+                return TestConcurrentRedirects._FakeResp(
+                    302, {'location': 'http://example.com' + target}
+                )
             if '/once' in url:
                 return TestConcurrentRedirects._FakeResp(
                     302, {'location': 'http://example.com/done'}
@@ -818,12 +848,12 @@ class TestConcurrentRedirects:
 
         from {{packageName}}.errors import ApiException
 
-        # A small, finite budget so the infinite chain refuses quickly while
-        # the single-hop request stays comfortably under it.
+        # A finite budget so the infinite chain refuses quickly while the
+        # single-hop and three-hop requests stay under it.
         transport = (
             TransportOptions.builder()
             .follow_redirects(True)
-            .max_redirects(3)
+            .max_redirects(5)
             .build()
         )
         pool = self._SharedChainPool()
@@ -839,15 +869,27 @@ class TestConcurrentRedirects:
         def hit_once() -> Any:
             return client.send_request('GET', 'http://example.com/once', {}, None)
 
-        # Interleave the two request kinds so their redirect loops overlap in
+        def hit_direct() -> Any:
+            return client.send_request('GET', 'http://example.com/none', {}, None)
+
+        def hit_chain() -> Any:
+            return client.send_request('GET', 'http://example.com/chain/3', {}, None)
+
+        # Interleave the request kinds so their redirect loops overlap in
         # time on the shared client.
         loop_n = 12
         once_n = 12
-        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool_exec:
+        direct_n = 12
+        chain_n = 12
+        with concurrent.futures.ThreadPoolExecutor(max_workers=48) as pool_exec:
             loop_futures = [pool_exec.submit(hit_loop) for _ in range(loop_n)]
             once_futures = [pool_exec.submit(hit_once) for _ in range(once_n)]
+            direct_futures = [pool_exec.submit(hit_direct) for _ in range(direct_n)]
+            chain_futures = [pool_exec.submit(hit_chain) for _ in range(chain_n)]
             loop_results = [f.result() for f in loop_futures]
             once_results = [f.result() for f in once_futures]
+            direct_results = [f.result() for f in direct_futures]
+            chain_results = [f.result() for f in chain_futures]
 
         # Every infinite-chain request refused with its OWN limit error...
         assert loop_results == ['limit'] * loop_n, (
@@ -860,6 +902,10 @@ class TestConcurrentRedirects:
             'a single-hop request must not inherit a concurrent loop '
             'request "too many redirects" refusal'
         )
+        # A zero-redirect request and a three-hop chain under the limit must
+        # each succeed independently of the concurrent refusals.
+        assert all(r.status_code == 200 for r in direct_results)
+        assert all(r.status_code == 200 for r in chain_results)
 
     def test_a_redirect_refusal_in_one_request_does_not_change_the_outcome_of_concurrent_requests(
         self, chasm_http_url: Any

@@ -71,8 +71,15 @@ fn every_generated_scheme_authenticator_can_be_loaded_from_the_package() {
 #[test]
 fn every_scheme_authenticator_is_exported_from_the_package_entry_point_and_builds_on_its_base_authenticator() {
     fn builds_on_authenticator<T: Authenticator>() {}
+    /* A wrapper derefs to the authenticator it wraps, and that one is an Authenticator. */
+    fn derefs_to_an_authenticator<T: std::ops::Deref>()
+    where
+        T::Target: Authenticator,
+    {
+    }
 {{#decided.clientPerSchemeAuthEntries}}
     builds_on_authenticator::<{{packageName}}::{{{path}}}::{{className}}>();
+    derefs_to_an_authenticator::<{{packageName}}::{{{path}}}::{{className}}>();
 {{/decided.clientPerSchemeAuthEntries}}
 }
 

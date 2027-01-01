@@ -132,7 +132,10 @@ class TestChain:
             chain(*None)  # type: ignore[misc]
 
     def test_a_chain_of_call_hooks_is_itself_a_call_hook(self) -> None:
-        assert isinstance(chain(), CallHook)
+        chained = chain()
+        assert chained is not None
+        assert isinstance(chained, CallHook)
+        assert chain(chained).start(_INFO, {}) is None
 
     def test_a_failing_observer_does_not_stop_the_other_observers_from_finishing(self) -> None:
         log = _Log()

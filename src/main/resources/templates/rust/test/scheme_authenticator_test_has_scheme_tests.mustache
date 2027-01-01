@@ -25,11 +25,20 @@ mod {{module}} {
     }
 
 {{#rust.when.commonBhvOnce}}
-    #[test]
-    fn basic_credentials_are_read_from_the_environment_when_none_are_passed() {
-        with_variables(&set_all(), || {
-            assert!({{className}}::new({{{rust.bareArgumentText}}}).is_ok());
+    #[tokio::test(flavor = "multi_thread")]
+    async fn basic_credentials_are_read_from_the_environment_when_none_are_passed() {
+        let auth = with_variables(&set_all(), || {
+            {{className}}::new({{{rust.bareArgumentText}}}).expect("the credentials are read from the environment")
         });
+        let headers = auth.auth_headers().await;
+{{#rust.when.isBasic}}
+        let expected = {
+            use base64::Engine as _;
+            let pair: Vec<String> = vec![{{#envParams}}"value-{{name}}".to_string(), {{/envParams}}];
+            format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(pair.join(":")))
+        };
+        assert_eq!(Some(&expected), headers.get("Authorization"), "the environment values reach the header");
+{{/rust.when.isBasic}}
     }
 {{/rust.when.commonBhvOnce}}
 
@@ -199,12 +208,19 @@ mod {{module}} {
 
 {{#rust.when.isBasic}}
 
-    #[test]
-    fn explicit_credentials_win_over_the_environment() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn explicit_credentials_win_over_the_environment() {
         let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
-        with_variables(&unusable, || {
-            assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
+        let auth = with_variables(&unusable, || {
+            {{className}}::new({{{rust.explicitArgumentText}}}).expect("explicit credentials need no valid environment")
         });
+        let headers = auth.auth_headers().await;
+        let expected = {
+            use base64::Engine as _;
+            let pair: Vec<String> = vec![{{#envParams}}"explicit-{{name}}".to_string(), {{/envParams}}];
+            format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(pair.join(":")))
+        };
+        assert_eq!(Some(&expected), headers.get("Authorization"), "the explicit values reach the header");
     }
 
     #[test]

@@ -132,10 +132,12 @@ async fn the_with_http_info_variant_returns_a_result_with_status_data_headers_an
 #[tokio::test]
 async fn adding_a_pet_sends_the_pet_and_returns_the_stored_pet() {
     let api = new_pet_api_for_integration_with(Some(Arc::new(bearer_auth())));
-    let pet = Pet::new("Fido".to_string(), HashSet::from(["http://example.com/fido.jpg".to_string()]));
+    let pet = Pet::new("TestDog".to_string(), HashSet::from(["http://example.com/photo.jpg".to_string()]));
     let opts = AddPetOptions::new();
     let result = api.add_pet(pet, Some(&opts)).await;
     assert!(result.is_ok(), "add_pet failed: {:?}", result.err());
+    let stored = result.unwrap();
+    assert!(!stored.name.is_empty(), "the stored pet must carry its name");
 }
 
 #[tokio::test]
@@ -168,10 +170,8 @@ async fn get_pet_by_id_with_http_info_returns_the_full_result_with_its_status_co
 #[tokio::test]
 async fn updating_a_pet_sends_the_pet_and_returns_the_updated_pet() {
     let api = new_pet_api_for_integration();
-    let pet = Pet::new(
-        "UpdatedFido".to_string(),
-        HashSet::from(["http://example.com/fido-updated.jpg".to_string()]),
-    );
+    let pet = Pet::new("UpdatedDog".to_string(), HashSet::from(["http://example.com/updated.jpg".to_string()]))
+        .with_status(PetStatusEnum::Pending);
     let result = api.update_pet(1, pet, None).await;
     assert!(result.is_ok(), "update_pet failed: {:?}", result.err());
 }
@@ -179,12 +179,12 @@ async fn updating_a_pet_sends_the_pet_and_returns_the_updated_pet() {
 #[tokio::test]
 async fn update_pet_with_http_info_returns_the_full_result_with_its_status_code() {
     let api = new_pet_api_for_integration();
-    let pet = Pet::new(
-        "UpdatedFido".to_string(),
-        HashSet::from(["http://example.com/fido-updated.jpg".to_string()]),
-    );
+    let pet = Pet::new("UpdatedDog".to_string(), HashSet::from(["http://example.com/updated.jpg".to_string()]))
+        .with_status(PetStatusEnum::Pending);
     let result = api.update_pet_with_http_info(1, pet, None).await;
     assert!(result.is_ok(), "update_pet_with_http_info failed: {:?}", result.err());
+    let api_result = result.unwrap();
+    assert!((200..300).contains(&api_result.status_code()), "expected a 2xx status, got {}", api_result.status_code());
 }
 
 #[tokio::test]
@@ -400,10 +400,21 @@ async fn get_pet_passport_with_http_info_returns_the_full_result_with_its_status
 
 #[tokio::test]
 async fn set_pet_avatar_as_png_sends_the_image_png_variant() {
-    let api = new_pet_api_for_integration();
+    let (api, rx, _) = new_pet_api_for_byte_capture();
     let png_bytes: Vec<u8> = vec![0x89, 0x50, 0x4E, 0x47];
-    let result = api.set_pet_avatar_png(1, BodySource::from(png_bytes), None).await;
-    assert!(result.is_ok(), "set_pet_avatar_png failed: {:?}", result.err());
+
+    // The capture mock answers with a JSON body that this operation does not decode, so the result is ignored.
+    let _ = api.set_pet_avatar_png(1, BodySource::from(png_bytes.clone()), None).await;
+
+    let raw = rx.recv().expect("expected a captured request");
+    let (headers, body) = split_http_request(&raw);
+    let header_text = String::from_utf8_lossy(headers).to_ascii_lowercase();
+    assert!(
+        header_text.contains("content-type: image/png"),
+        "the png variant must send Content-Type image/png, got headers: {}",
+        String::from_utf8_lossy(headers)
+    );
+    assert_eq!(body, png_bytes.as_slice(), "the png bytes must reach the wire unchanged");
 }
 
 #[tokio::test]
@@ -554,6 +565,7 @@ async fn a_binary_result_keeps_the_bytes_of_any_json_body_that_is_not_a_string()
 async fn an_empty_binary_response_body_yields_no_value() {
     let (api, _) = new_pet_api_for_mock(200, "application/octet-stream", "");
     let mut avatar = api.get_pet_avatar(1, None).await.expect("the stream");
+    assert_eq!(200, avatar.status_code(), "the empty binary answer is a success");
     let bytes = avatar.read_all().await.expect("the empty body reads");
     assert!(bytes.is_empty(), "expected no bytes, got {} bytes", bytes.len());
 }
@@ -754,16 +766,16 @@ async fn an_alternative_whose_requirement_names_two_schemes_sends_the_credential
 
     let credentials = {{packageName}}::Credentials::new()
         .with_pet_store_bearer(
-            {{packageName}}::auth::BearerAuthenticator::new(&host, "bearer-token").expect("valid bearer token"),
+            {{packageName}}::auth::BearerAuthenticator::new(&host, "bearer-cred").expect("valid bearer token"),
         )
-        .with_api_key_header(ApiKeyHeaderAuthenticator::new(&host, Some("key-token")).expect("valid api key"));
+        .with_api_key_header(ApiKeyHeaderAuthenticator::new(&host, Some("api-key-cred")).expect("valid api key"));
     let client = {{packageName}}::{{clientClassName}}::with_credentials(&host, credentials, None);
 
     let _ = client.store.get_audit_trail(None).await;
 
     let head = rx.recv().expect("expected a captured request").to_lowercase();
-    assert!(head.contains("x-api-key: key-token"), "{}", head);
-    assert!(head.contains("authorization: bearer bearer-token"), "{}", head);
+    assert!(head.contains("x-api-key: api-key-cred"), "{}", head);
+    assert!(head.contains("authorization: bearer bearer-cred"), "{}", head);
 }
 
 /* The caption part carries its declared Content-Type and part header; the
@@ -1372,9 +1384,12 @@ async fn adding_a_pet_with_a_client_level_authenticator_sends_its_credential() {
 /// bearer is sent.
 #[tokio::test]
 async fn add_pet_uses_the_credential_of_the_scheme_the_spec_requires() {
-    let credentials = Credentials::new().with_pet_store_bearer(bearer_auth());
+    let bearer = {{packageName}}::auth::PetStoreBearerAuthenticator::new("http://localhost", Some("scheme-token")).unwrap();
+    let credentials = Credentials::new().with_pet_store_bearer(bearer);
     let request = add_pet_request_with(credentials).await;
-    assert!(request.contains("bearer test-token"), "request: {}", request);
+    assert!(request.contains("authorization: bearer scheme-token"), "request: {}", request);
+    assert!(!request.contains("default-token"), "the scheme credential replaces the default header: {}", request);
+    assert!(!request.contains("x-api-key"), "no api key is held, so none is sent: {}", request);
 }
 
 /// F857: with only the API key held, the API key is sent and no bearer is.
@@ -1716,12 +1731,11 @@ async fn get_pet_by_name_refuses_an_empty_required_header_before_sending() {
  * and so is a value holding a character outside the RFC 6265 cookie-octet set. */
 #[tokio::test]
 async fn get_pet_summary_refuses_an_empty_required_cookie_before_sending() {
-    let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
-    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 31).expect("a valid date");
+    let (api, client) = pet_api_that_must_not_send();
+    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a valid date");
 
     let empty = api
-        .get_pet_summary(1, as_of, Some(&GetPetSummaryOptions::new(String::new())))
+        .get_pet_summary(7, as_of, Some(&GetPetSummaryOptions::new(String::new())))
         .await
         .expect_err("an empty required cookie must be rejected");
     assert_eq!(
@@ -1730,9 +1744,10 @@ async fn get_pet_summary_refuses_an_empty_required_cookie_before_sending() {
             "Missing the required parameter 'session' when calling PetApi.get_pet_summary".to_string()
         ))
     );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent for an empty cookie");
 
     let forbidden = api
-        .get_pet_summary(1, as_of, Some(&GetPetSummaryOptions::new("a;b".to_string())))
+        .get_pet_summary(7, as_of, Some(&GetPetSummaryOptions::new("a;b".to_string())))
         .await
         .expect_err("a cookie value holding a semicolon must be rejected");
     assert_eq!(
@@ -1741,6 +1756,7 @@ async fn get_pet_summary_refuses_an_empty_required_cookie_before_sending() {
             "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it".to_string()
         ))
     );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent for a refused cookie value");
 }
 
 #[tokio::test]
@@ -2405,21 +2421,42 @@ fn a_deprecated_field_keeps_its_description_and_gains_a_deprecation_note() {
  * reach the URL as dates. */
 #[tokio::test]
 async fn a_call_sends_the_matrix_date_segment_the_session_cookie_and_the_date_array() {
-    let (api, client) = new_pet_api_recording_urls();
-    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 31).expect("a valid date");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+
+    thread::spawn(move || {
+        if let Some(stream) = listener.incoming().next() {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 4096];
+            let n = std::io::Read::read(&mut stream, &mut buf).unwrap_or(0);
+            let _ = tx.send(buf[..n].to_vec());
+            let body = "plain summary";
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
+        }
+    });
+
+    let config = ConfigurationBuilder::new().base_url(&base_url).build();
+    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
+    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a valid date");
     let days = vec![
+        chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a valid date"),
         chrono::NaiveDate::from_ymd_opt(2024, 2, 1).expect("a valid date"),
-        chrono::NaiveDate::from_ymd_opt(2024, 2, 2).expect("a valid date"),
     ];
-    let opts = GetPetSummaryOptions::new("s".to_string()).days(days);
+    let opts = GetPetSummaryOptions::new("abc".to_string()).days(days);
 
-    /* The stub answers `{}`, which is not a String body; only the URL matters. */
-    let _ = api.get_pet_summary(1, as_of, Some(&opts)).await;
+    let summary = api.get_pet_summary(7, as_of, Some(&opts)).await.expect("get_pet_summary failed");
+    assert_eq!(summary, "plain summary");
 
-    let urls = client.urls.lock().unwrap();
-    assert_eq!(urls.len(), 1, "{:?}", urls);
-    assert!(urls[0].contains("/pet/1/summary/;asOf=2024-01-31"), "{}", urls[0]);
-    assert!(urls[0].contains("days=2024-02-01&days=2024-02-02"), "{}", urls[0]);
+    let raw = String::from_utf8_lossy(&rx.recv().expect("expected a captured request")).to_string();
+    assert!(raw.contains("/pet/7/summary/;asOf=2024-01-15"), "request: {}", raw);
+    assert!(raw.contains("days=2024-01-15&days=2024-02-01"), "request: {}", raw);
+    assert!(raw.to_ascii_lowercase().contains("cookie: session=abc"), "request: {}", raw);
 }
 
 /// The query of a recorded URL, as sent.

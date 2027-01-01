@@ -12,7 +12,9 @@ collection challenges.cases
 collection defaultAttributes
 collection requirements
 collection vendorExtensions.dartOp.metadataDocBlocks
+collection vendorExtensions.ex.formattedBodies
 collection vendorExtensions.ex.metadataDocBlocks
+collection vendorExtensions.phpView.convertedBodies
 collection vendorExtensions.rubyOp.metadataDocBlocks
 collection security
 collection vendorExtensions.javaOp.metadataDocLines

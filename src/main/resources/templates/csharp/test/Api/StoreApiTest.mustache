@@ -239,9 +239,29 @@ public class StoreApiTest
     [Fact(DisplayName = "getOrderById picks the status specific error class for each typed status route")]
     public async {{builtin.Task}} GetOrderByIdPicksTheStatusSpecificErrorClassForEachTypedStatusRoute()
     {
-        var mockApi = NewStoreApiForMock(400, "application/json", "{\"message\":\"Bad request\"}");
+        var badRequest = NewStoreApiForMock(400, "application/json", "{\"message\":\"Bad request\"}");
+        await Assert.ThrowsAsync<{{packageName}}.Errors.BadRequestException>(async () => await badRequest.GetOrderByIdAsync(1L));
 
-        await Assert.ThrowsAsync<{{packageName}}.Errors.BadRequestException>(async () => await mockApi.GetOrderByIdAsync(1L));
+        var unauthorized = NewStoreApiForMock(401, "application/json", "{\"message\":\"Unauthorized\"}");
+        await Assert.ThrowsAsync<{{packageName}}.Errors.UnauthorizedException>(async () => await unauthorized.GetOrderByIdAsync(1L));
+
+        var forbidden = NewStoreApiForMock(403, "application/json", "{\"message\":\"Forbidden\"}");
+        await Assert.ThrowsAsync<{{packageName}}.Errors.ForbiddenException>(async () => await forbidden.GetOrderByIdAsync(1L));
+
+        var conflict = NewStoreApiForMock(409, "application/json", "{\"message\":\"Conflict\"}");
+        await Assert.ThrowsAsync<{{packageName}}.Errors.ConflictException>(async () => await conflict.GetOrderByIdAsync(1L));
+
+        var client = NewStoreApiForMock(418, "application/json", "{\"message\":\"Teapot\"}");
+        await Assert.ThrowsAsync<{{packageName}}.Errors.ClientException>(async () => await client.GetOrderByIdAsync(1L));
+
+        var unprocessable = NewStoreApiForMock(422, "application/json", "{\"message\":\"Unprocessable\"}");
+        await Assert.ThrowsAsync<{{packageName}}.Errors.UnprocessableEntityException>(async () => await unprocessable.GetOrderByIdAsync(1L));
+
+        var serverError = NewStoreApiForMock(500, "application/json", "{\"message\":\"Internal server error\"}");
+        await Assert.ThrowsAsync<{{packageName}}.Errors.InternalServerErrorException>(async () => await serverError.GetOrderByIdAsync(1L));
+
+        var badGateway = NewStoreApiForMock(502, "application/json", "{\"message\":\"Bad gateway\"}");
+        await Assert.ThrowsAsync<{{packageName}}.Errors.BadGatewayException>(async () => await badGateway.GetOrderByIdAsync(1L));
     }
 
     [Fact(DisplayName = "a binary success body beside a JSON one is the bytes member of the union")]

@@ -266,7 +266,16 @@ fn refusal_reason(key: &str, location: ApiKeyLocation) -> String {
 
 #[test]
 fn a_cr_or_lf_in_a_cookie_api_key_is_refused_at_construction() {
-    assert!(refusal_reason("abc\r\n", ApiKeyLocation::Cookie).contains("control characters"));
+    let reason = match ApiKeyAuthenticator::new(
+        "https://api.example.com",
+        "session",
+        "abc\n",
+        ApiKeyLocation::Cookie,
+    ) {
+        Err(ConfigurationException::InvalidArgument(reason)) => reason,
+        other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other),
+    };
+    assert!(reason.contains("control characters"), "{}", reason);
 }
 
 #[test]
@@ -291,17 +300,27 @@ fn an_empty_query_api_key_is_refused_at_construction() {
 
 #[test]
 fn header_location_rejects_a_non_ascii_key() {
-    assert!(refusal_reason("kéy", ApiKeyLocation::Header).contains("printable ASCII"));
+    assert_eq!(
+        refusal_reason("kéy", ApiKeyLocation::Header),
+        "API key for header 'X-API-Key' must contain only printable ASCII characters (RFC 7230 §3.2.6)"
+    );
 }
 
 #[test]
 fn rejects_a_cr_in_a_header_api_key_value_at_construction() {
-    assert!(refusal_reason("abc\r\nInjected: yes", ApiKeyLocation::Header).contains("control characters"));
+    assert!(refusal_reason("abc\rdef", ApiKeyLocation::Header).contains("control characters"));
 }
 
 #[test]
 fn rejects_a_key_made_only_of_ascii_whitespace_such_as_a_vertical_tab() {
-    assert!(refusal_reason("\x0b", ApiKeyLocation::Header).contains("must not be empty"));
+    for blank in ["\x0c", "\x0b", " \t\r\n"] {
+        assert!(refusal_reason(blank, ApiKeyLocation::Query).contains("must not be empty"), "{blank:?}");
+    }
+    for valid in ["\u{a0}", "\u{2003}"] {
+        let auth = ApiKeyAuthenticator::new("https://api.example.com", "api_key", valid, ApiKeyLocation::Query)
+            .unwrap();
+        assert_eq!(auth.query_params().get("api_key").map(|s| s.as_str()), Some(valid));
+    }
 }
 
 #[test]
@@ -314,7 +333,18 @@ fn a_valid_query_api_key_is_exposed_in_the_query_parameters_and_not_in_the_heade
 
 #[test]
 fn an_api_key_made_only_of_whitespace_is_refused_at_construction() {
-    assert!(refusal_reason("   ", ApiKeyLocation::Cookie).contains("must not be empty"));
+    for (blank, location) in [
+        ("", ApiKeyLocation::Header),
+        ("", ApiKeyLocation::Query),
+        ("", ApiKeyLocation::Cookie),
+        ("   ", ApiKeyLocation::Header),
+        ("   ", ApiKeyLocation::Cookie),
+        ("\x0c", ApiKeyLocation::Query),
+        ("\x0b", ApiKeyLocation::Query),
+        (" \t\r\n\x0c\x0b ", ApiKeyLocation::Query),
+    ] {
+        assert!(refusal_reason(blank, location).contains("must not be empty"), "{blank:?}");
+    }
 }
 
 /// A key sent in a header is emitted under the header name the spec declares, and under no other name.
@@ -373,7 +403,7 @@ fn the_session_cookie_authenticator_sends_the_session_id_cookie_with_exact_name_
 #[test]
 fn an_api_key_authenticator_rejects_an_empty_or_blank_key_at_construction() {
     for location in [ApiKeyLocation::Header, ApiKeyLocation::Query, ApiKeyLocation::Cookie] {
-        for key in ["", " ", "\t", "   "] {
+        for key in ["", " ", "\t", "   ", "\t\n"] {
             assert!(refusal_reason(key, location).contains("must not be empty"));
         }
     }

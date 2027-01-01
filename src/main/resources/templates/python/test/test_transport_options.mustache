@@ -188,11 +188,11 @@ class TestTransportOptions:
     def test_a_proxy_url_error_drops_the_query_string_and_the_fragment(self) -> None:
         with pytest.raises(ValueError) as exc_info:
             TransportOptions.builder().proxy(
-                'socks5://svc:s3cret@proxy.example.com:1080/relay?token=abc123#part'
+                'socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part'
             ).build()
         message = str(exc_info.value)
         assert message.endswith('socks5://{{secretPlaceholder}}@proxy.example.com:1080/relay')
-        assert 'token=abc123' not in message
+        assert 'token=query-value' not in message
         assert '#part' not in message
         assert 's3cret' not in message
 
@@ -436,10 +436,20 @@ class TestTransportOptionsRepr:
         ['Authorization', 'proxy-authorization', 'Cookie', 'X-Api-Key', 'X-Auth-Token', 'x-client-SECRET'],
     )
     def test_inspect_masks_the_proxy_password_and_sensitive_default_headers(self, name: str) -> None:
-        opts = TransportOptions.builder().default_header(name, 'hunter2').build()
+        opts = (
+            TransportOptions.builder()
+            .proxy('http://svc:s3cret@proxy.example.com:3128')
+            .default_header(name, 'hunter2')
+            .default_header('X-Trace', 'visible')
+            .build()
+        )
+        text = repr(opts)
 
-        assert 'hunter2' not in repr(opts)
-        assert f"{name!r}: '***'" in repr(opts)
+        assert 's3cret' not in text
+        assert 'hunter2' not in text
+        assert "proxy='http://svc:***@proxy.example.com:3128'" in text
+        assert f"{name!r}: '***'" in text
+        assert "'X-Trace': 'visible'" in text
 
 
 

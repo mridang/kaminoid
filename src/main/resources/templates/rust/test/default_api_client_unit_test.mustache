@@ -258,6 +258,50 @@ fn start_fixed_response_server(response: &'static str) -> String {
     base_url
 }
 
+/// Starts a server that answers every request with the given head and the raw body bytes.
+fn start_raw_body_server(head: &'static str, body: &'static [u8]) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 4096];
+            let _ = stream.read(&mut buf);
+            let _ = std::io::Write::write_all(&mut stream, head.as_bytes());
+            let _ = std::io::Write::write_all(&mut stream, body);
+        }
+    });
+    base_url
+}
+
+#[tokio::test]
+async fn a_response_body_with_no_declared_charset_is_decoded_with_the_utf_8_encoding_over_the_wire() {
+    let base_url = start_raw_body_server(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 6\r\nConnection: close\r\n\r\n",
+        "héllo".as_bytes(),
+    );
+    let client = DefaultApiClient::new(None);
+    let response = client
+        .send_request("GET", &format!("{}/no-charset", base_url), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+    assert_eq!("héllo", response.body());
+}
+
+#[tokio::test]
+async fn a_response_body_with_a_declared_iso_8859_1_charset_is_decoded_to_utf_8_text_over_the_wire() {
+    let base_url = start_raw_body_server(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/plain; Charset=ISO-8859-1\r\nContent-Length: 4\r\nConnection: close\r\n\r\n",
+        b"caf\xE9",
+    );
+    let client = DefaultApiClient::new(None);
+    let response = client
+        .send_request("GET", &format!("{}/charset", base_url), &HashMap::new(), None)
+        .await
+        .expect("unexpected error");
+    assert_eq!("caf\u{e9}", response.body());
+}
+
 #[tokio::test]
 async fn a_location_with_an_absolute_path_keeps_its_own_query_and_fragment() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
@@ -696,6 +740,19 @@ fn start_gzip_body_server(gzip: Vec<u8>) -> String {
 
 #[tokio::test]
 async fn a_configured_proxy_is_used_for_both_http_and_https_requests() {
+    for (proxy, port) in [
+        ("http://proxy.example.com:3128", 3128u16),
+        ("https://proxy.example.com", 443),
+        ("http://proxy.example.com", 80),
+    ] {
+        let options = TransportOptionsBuilder::new()
+            .proxy(proxy)
+            .build()
+            .expect("valid transport options");
+        let configured = reqwest::Url::parse(options.proxy().expect("the proxy is kept")).expect("a URL");
+        assert_eq!(Some("proxy.example.com"), configured.host_str(), "{proxy}");
+        assert_eq!(Some(port), configured.port_or_known_default(), "{proxy}");
+    }
     for (url, request_line) in [
         ("http://api.example.com/x", "GET http://api.example.com/x HTTP/1.1"),
         ("https://api.example.com/x", "CONNECT api.example.com:443 HTTP/1.1"),
@@ -2318,11 +2375,24 @@ async fn a_redirect_to_a_non_http_or_https_scheme_raises_an_api_exception() {
         result.is_err(),
         "redirect to a non-http(s) scheme must return an error"
     );
-    let err = result.unwrap_err().to_string();
+    let err = result.expect_err("redirect to a non-http(s) scheme must return an error");
+    let api = err
+        .downcast_ref::<ApiException>()
+        .unwrap_or_else(|| panic!("a refused redirect must be an ApiException, got: {err}"));
     assert!(
-        err.contains("Refusing to follow redirect to non-HTTP(S) URL: file:"),
-        "error must carry the canonical D16 wording: {}",
-        err
+        (300..400).contains(&api.status_code()),
+        "a refused redirect must carry the 3xx status, was {}",
+        api.status_code()
+    );
+    assert_eq!(
+        "Refusing to follow redirect to non-HTTP(S) URL: file:///etc/passwd",
+        api.message(),
+        "error must carry the canonical D16 wording"
+    );
+    assert_eq!(
+        Some("file:///etc/passwd".to_string()),
+        api.response_headers().and_then(|headers| headers.get("location")),
+        "the refused Location must be kept on the error"
     );
 }
 
@@ -3287,22 +3357,25 @@ async fn the_client_returns_the_last_3xx_without_a_location_when_the_redirect_bu
 /// A credential-named header survives a redirect that stays on the same origin.
 #[tokio::test]
 async fn same_origin_redirect_keeps_sensitive_headers() {
-    let (base_url, head) = start_redirect_server(302);
+    let (base_url, head) = start_redirect_server(307);
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
         .build()
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let mut headers = HashMap::new();
-    headers.insert("X-API-Key".to_string(), "secret-key".to_string());
+    headers.insert("Authorization".to_string(), "Bearer secret".to_string());
+    headers.insert("Cookie".to_string(), "session=secret".to_string());
 
-    client
+    let response = client
         .send_request("GET", &format!("{}/start", base_url), &headers, None)
         .await
         .expect("unexpected error");
+    assert_eq!(200, response.status_code());
 
     let follow_up = head.recv().expect("no follow-up request captured");
-    assert_eq!(Some("secret-key".to_string()), head_header(&follow_up, "x-api-key"), "{}", follow_up);
+    assert_eq!(Some("Bearer secret".to_string()), head_header(&follow_up, "authorization"), "{}", follow_up);
+    assert_eq!(Some("session=secret".to_string()), head_header(&follow_up, "cookie"), "{}", follow_up);
 }
 
 /// Closing a client releases the kept-alive connection its transport holds, so
@@ -4558,6 +4631,10 @@ async fn the_request_id_header_is_a_uuid_v4_when_enabled_and_omitted_when_disabl
     let bytes = id.as_bytes();
     assert_eq!(36, bytes.len(), "{}", id);
     assert_eq!(b'4', bytes[14], "the version nibble must be 4: {}", id);
+    let parsed = uuid::Uuid::parse_str(&id).expect("the request id is a UUID");
+    assert_eq!(parsed.to_string(), id, "the request id is lower-case and hyphenated");
+    assert_eq!(4, parsed.get_version_num(), "{}", id);
+    assert_eq!(uuid::Variant::RFC4122, parsed.get_variant(), "the variant bits must be RFC 4122: {}", id);
 
     let (base_url, head) = start_head_capture_server();
     let disabled = DefaultApiClient::new(Some(
@@ -5690,7 +5767,7 @@ async fn a_put_with_a_body_is_not_replayed_across_a_301_from_https_to_http() {
     let client = DefaultApiClient::new(Some(transport));
 
     let err = client
-        .send_request("PUT", &origin.url("/start"), &HashMap::new(), Some(&RequestBody::Bytes(b"payload".to_vec())))
+        .send_request("PUT", &origin.url("/start"), &HashMap::new(), Some(&RequestBody::Bytes(b"k=v".to_vec())))
         .await
         .expect_err("a non-empty PUT body is refused across the https to http redirect");
     let api_error = err.downcast_ref::<ApiException>().unwrap_or_else(|| panic!("got: {err}"));

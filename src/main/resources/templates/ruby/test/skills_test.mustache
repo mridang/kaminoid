@@ -60,6 +60,9 @@ describe 'SKILLS' do
 
   it 'the error handling example parses as written.' do
     _(RubyVM::InstructionSequence.compile(error_handling_example)).wont_be_nil
+    _(error_handling_example.count('{')).must_equal error_handling_example.count('}')
+    _(error_handling_example.count('(')).must_equal error_handling_example.count(')')
+    _(error_handling_example).wont_include('{' + '{')
   end
 
   it 'the skill documents the environment variable of every credential.' do

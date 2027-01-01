@@ -605,18 +605,20 @@ describe('scheme authenticators the spec declares', () => {
       expect(calls[0]!.url).toBe('https://auth.example.com/oauth/token');
       expect(calls[0]!.params.get('grant_type')).toBe('client_credentials');
       expect(calls[0]!.params.get('scope')).toBe('pets:read pets:write');
+      expect(calls[0]!.params.toString()).toMatch(/(^|&)grant_type=client_credentials(&|$)/);
+      expect(calls[0]!.params.toString()).toMatch(/(^|&)scope=pets%3Aread\+pets%3Awrite(&|$)/);
     });
 
     test('a password scheme authenticator keeps its credentials and the urls the spec declares', async () => {
-      const auth = new LegacyAuthPasswordAuthenticator(host, 'my-client-id', 'my-client-secret', 'alice', 's3cret');
+      const auth = new LegacyAuthPasswordAuthenticator(host, 'my-client-id', 'my-client-secret', 'testuser', 'testpass');
       auth.setApiClient(client);
 
       await auth.getAuthHeadersAsync();
 
       expect(calls[0]!.params.get('client_id')).toBe('my-client-id');
       expect(calls[0]!.params.get('client_secret')).toBe('my-client-secret');
-      expect(calls[0]!.params.get('username')).toBe('alice');
-      expect(calls[0]!.params.get('password')).toBe('s3cret');
+      expect(calls[0]!.params.get('username')).toBe('testuser');
+      expect(calls[0]!.params.get('password')).toBe('testpass');
       expect(calls[0]!.url).toBe('https://auth.example.com/oauth/token');
       expect(util.inspect(auth)).toContain('tokenUrl=https://auth.example.com/oauth/token, refreshUrl=https://auth.example.com/oauth/refresh');
     });

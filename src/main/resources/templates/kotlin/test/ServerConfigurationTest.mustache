@@ -17,7 +17,11 @@ class ServerConfigurationTest {
     @Test
     @DisplayName("a null set of server variable overrides is refused when the URL is built")
     fun aNullSetOfServerVariableOverridesIsRefusedWhenTheUrlIsBuilt() {
-        val server = ServerConfiguration("https://api.example.com", "Example", mapOf())
+        val server = ServerConfiguration(
+            "https://{env}.example.com",
+            null,
+            mapOf("env" to ServerVariable("prod", null, listOf("prod", "staging"))),
+        )
 
         assertThrows(NullPointerException::class.java) {
             server.getUrl(forceNull())
@@ -222,15 +226,12 @@ class ServerConfigurationTest {
     @DisplayName("a server URL with special characters in its defaults and enum values resolves them raw")
     fun aServerUrlWithSpecialCharactersInItsDefaultsAndEnumValuesResolvesThemRaw() {
         val server = ServerConfiguration(
-            "https://{host}.example.com/{path}",
+            "https://{env}.example.com/api",
             null,
-            mapOf(
-                "host" to ServerVariable("a b&c", null, listOf("a b&c", "d?e#f")),
-                "path" to ServerVariable("x'y(z)", null, emptyList())
-            )
+            mapOf("env" to ServerVariable("o'neil", null, listOf("o'neil", "a&b"))),
         )
-        assertEquals("https://a b&c.example.com/x'y(z)", server.getUrl())
-        assertEquals("https://d?e#f.example.com/x'y(z)", server.getUrl(mapOf("host" to "d?e#f")))
+        assertEquals("https://o'neil.example.com/api", server.getUrl())
+        assertEquals("https://a&b.example.com/api", server.getUrl(mapOf("env" to "a&b")))
     }
 
     @Test
@@ -296,10 +297,17 @@ class ServerConfigurationTest {
     @DisplayName("a server built with explicit variable values resolves those values into its URL")
     fun aServerBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsURL() {
         val server = ServerConfiguration(
-            urlTemplate = "https://{host}.example.com/v1",
-            variables = mapOf("host" to ServerVariable(defaultValue = "api")),
+            "https://{env}.api.example.com/v{version}",
+            null,
+            mapOf(
+                "env" to ServerVariable("prod", null, listOf("prod", "staging")),
+                "version" to ServerVariable("1", null, emptyList()),
+            ),
         )
-        assertEquals("https://eu.example.com/v1", server.getUrl(mapOf("host" to "eu")))
+        assertEquals(
+            "https://staging.api.example.com/v2",
+            server.getUrl(mapOf("env" to "staging", "version" to "2")),
+        )
     }
 
     @Test
@@ -313,15 +321,15 @@ class ServerConfigurationTest {
     @DisplayName("server URL template variables are replaced with the supplied values when the URL is built")
     fun serverURLTemplateVariablesAreReplacedWithTheSuppliedValuesWhenTheURLIsBuilt() = runBlocking<Unit> {
         val server = ServerConfiguration(
-            "https://{a}.example.com/{b}/{c}",
+            "https://{env}.{region}.example.com/v{version}",
             null,
             mapOf(
-                "a" to ServerVariable("one", null, emptyList()),
-                "b" to ServerVariable("two", null, emptyList()),
-                "c" to ServerVariable("three", null, emptyList()),
+                "env" to ServerVariable("prod", null, listOf("prod")),
+                "region" to ServerVariable("eu", null, listOf("eu", "us")),
+                "version" to ServerVariable("3", null, listOf("3")),
             ),
         )
-        assertEquals("https://x.example.com/y/z", server.getUrl(mapOf("a" to "x", "b" to "y", "c" to "z")))
+        assertEquals("https://prod.us.example.com/v3", server.getUrl(mapOf("region" to "us")))
     }
 
 

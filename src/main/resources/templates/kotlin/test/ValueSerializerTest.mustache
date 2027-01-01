@@ -68,6 +68,10 @@ class ValueSerializerTest {
         @DisplayName("a scalar in the simple style is percent-encoded")
         fun aScalarInTheSimpleStyleIsPercentEncoded() {
             assertEquals(
+                "a%20b",
+                ValueSerializer.serializeStyled("color", "a b", "path", "string", null, "simple", false),
+            )
+            assertEquals(
                 "x%20y%2Fz",
                 ValueSerializer.serializeStyled("name", "x y/z", "path", "string", null, "simple", false),
             )

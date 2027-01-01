@@ -113,6 +113,7 @@ func TestBaseApi_AFormUrlencodedBodyRejectsALoneSurrogateCharacter(t *testing.T)
 		{"name": "a\xed\xa0\x80b"},
 		{"k\xed\xb0\x80": "v"},
 		{"names": []string{"ok", "a\xed\xa0\x80"}},
+		{"names": []string{"ok", "a\xed\xb0\x80"}},
 	} {
 		got, err := serializeBodyOrdered(body, "application/x-www-form-urlencoded", false, nil)
 		var refused *pkgerrors.SerializationException
@@ -545,6 +546,29 @@ func TestBaseApi_AMultipartRequestKeepsItsDeclaredSubtypeWithABoundaryOrFallsBac
 	if _, ok := multipartMediaType("application/json"); ok {
 		t.Error("application/json is not multipart")
 	}
+	for _, row := range []struct{ declared, prefix string }{
+		{"", "multipart/form-data; boundary="},
+		{"multipart/related", "multipart/related; boundary="},
+		{"multipart/mixed", "multipart/mixed; boundary="},
+		{"multipart/bad subtype", "multipart/form-data; boundary="},
+	} {
+		server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusOK)
+			_, _ = fmt.Fprint(w, r.Header.Get("Content-Type"))
+		}))
+		headers := map[string]string{}
+		if row.declared != "" {
+			headers["Content-Type"] = row.declared
+		}
+		resp, err := NewDefaultApiClient(nil).SendRequest("POST", server.URL+"/echo", headers, map[string]any{"field": "value"})
+		if err != nil {
+			t.Fatalf("declared %q: unexpected error: %v", row.declared, err)
+		}
+		if !strings.HasPrefix(resp.Body, row.prefix) {
+			t.Errorf("declared %q must be sent as %q, got %q", row.declared, row.prefix, resp.Body)
+		}
+	}
 }
 
 // Form-urlencoded keys and values percent-encode reserved characters, and a literal plus sign is sent as %2B.
@@ -556,6 +580,14 @@ func TestBaseApi_FormKeysAndValuesPercentEncodeReservedCharactersAndPlusSigns(t 
 	}
 	if string(body) != "q=a%2Bb%26c" {
 		t.Errorf("expected the reserved characters encoded, got %q", body)
+	}
+	// Keys and values take the same encoding: a key containing '=', a space, '#', '/', '?' and '+'.
+	body, err = serializeBodyOrdered(map[string]any{"note": "a&b=c+d #e/f?", "k=v": "C++"}, "application/x-www-form-urlencoded", false, []string{"note", "k=v"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(body) != "note=a%26b%3Dc%2Bd+%23e%2Ff%3F&k%3Dv=C%2B%2B" {
+		t.Errorf("expected keys and values percent-encoded, got %q", body)
 	}
 }
 
@@ -1426,31 +1458,45 @@ func TestBaseApiUnit_ACallThatIsNotRetriedAReplayAfterA401ARedirectOrARetryTheTi
 	}
 }
 
+// finishOnlyObserver is an observer that knows only Finish: a retry passes it over.
+type finishOnlyObserver struct {
+	log *attemptLog
+}
+
+func (o finishOnlyObserver) Finish(CallOutcome) {
+	o.log.add("finish plain")
+}
+
 func TestBaseApiUnit_AnErrorThrownByARetryNotificationIsSwallowedAndTheCallSucceedsAndAChainTellsEachObserverInHookOrder(t *testing.T) {
 	t.Parallel()
 	single := &attemptHook{name: "hook", log: &attemptLog{}, broken: true}
-	server := serveAttempts(t, attemptReply{status: 503}, attemptReply{status: 503})
+	server := serveAttempts(t, attemptReply{status: 503})
 	if _, err := (attemptCall{method: "GET", hook: single}).send(t, server); err != nil {
 		t.Fatalf("expected the call to succeed, got %v", err)
 	}
-	if server.count() != 3 || len(single.retries) != 2 || single.outcomes[0].Error != nil {
-		t.Errorf("expected two retries and a success, got %d requests, %+v, %+v", server.count(), single.retries, single.outcomes)
+	if server.count() != 2 || len(single.retries) != 1 || single.outcomes[0].Error != nil || single.outcomes[0].StatusCode != 200 {
+		t.Errorf("expected one retry and a success with status 200, got %d requests, %+v, %+v", server.count(), single.retries, single.outcomes)
 	}
 
 	log := &attemptLog{}
 	first := &attemptHook{name: "a", log: log, broken: true}
 	last := &attemptHook{name: "z", log: log}
-	/* An observer without a Retry method keeps working and is passed over. */
-	var plain []string
-	chain := ChainCallHooks(first, &orderHook{name: "plain", log: &plain, observe: true}, last)
-	if _, err := (attemptCall{method: "GET", hook: chain}).send(t, serveAttempts(t, attemptReply{status: 503})); err != nil {
+	/* An observer that only finishes keeps working: a retry passes it over and its finish sits in hook order. */
+	plain := CallHookFunc(func(context.Context, CallInfo, map[string]string) (CallObserver, error) {
+		return finishOnlyObserver{log: log}, nil
+	})
+	chainServer := serveAttempts(t, attemptReply{status: 503})
+	if _, err := (attemptCall{method: "GET", hook: ChainCallHooks(first, plain, last)}).send(t, chainServer); err != nil {
 		t.Fatalf("expected the call to succeed, got %v", err)
 	}
-	if got, want := log.text(), "retry:a,retry:z,finish:z,finish:a"; got != want {
+	if chainServer.count() != 2 {
+		t.Errorf("expected one retry and a success for the chain, got %d requests", chainServer.count())
+	}
+	if got, want := log.text(), "retry:a,retry:z,finish:z,finish plain,finish:a"; got != want {
 		t.Errorf("expected %q, got %q", want, got)
 	}
-	if !slices.Equal(plain, []string{"start plain", "finish plain"}) || len(last.retries) != 1 || last.retries[0] != first.retries[0] {
-		t.Errorf("expected every observer to be told the same, got %v, %+v and %+v", plain, first.retries, last.retries)
+	if len(last.retries) != 1 || last.retries[0] != first.retries[0] {
+		t.Errorf("expected every observer to be told the same, got %+v and %+v", first.retries, last.retries)
 	}
 }
 
@@ -1711,22 +1757,42 @@ func TestBaseApiUnit_A415OnACompressedBodyIsAnsweredByOnePlainSend(t *testing.T)
 	t.Parallel()
 	body := map[string]any{"name": "rex"}
 	none := 0
-	hook := &attemptHook{log: &attemptLog{}}
-	server := serveAttempts(t, attemptReply{status: 415})
-	call := attemptCall{method: "POST", maxRetries: &none, hook: hook, body: body, configure: func(b *TransportOptionsBuilder) {
+	configure := func(b *TransportOptionsBuilder) {
 		compressing(b)
 		namedAttemptHeader(b)
-	}}
-	if _, err := call.send(t, server); err != nil {
-		t.Fatalf("unexpected error: %v", err)
 	}
-	if server.count() != 2 || server.sent[1].Get("Content-Encoding") != "" || string(server.bodies[1]) != `{"name":"rex"}` {
-		t.Errorf("expected one more send of the plain body, got %q", server.bodies)
-	}
-	if numbers := server.values("{{{requestControls.exampleAttemptHeader}}}"); !slices.Equal(numbers, []string{"1", "1"}) || len(hook.retries) != 0 {
-		t.Errorf("expected no retry to be counted, got %q and %+v", numbers, hook.retries)
+	for _, hooked := range []bool{false, true} {
+		hook := &attemptHook{log: &attemptLog{}}
+		call := attemptCall{method: "POST", maxRetries: &none, body: body, configure: configure}
+		if hooked {
+			call.hook = hook
+		}
+		server := serveAttempts(t, attemptReply{status: 415})
+		if _, err := call.send(t, server); err != nil {
+			t.Fatalf("unexpected error (hooked %v): %v", hooked, err)
+		}
+		if got := server.values("Content-Encoding"); !slices.Equal(got, []string{"gzip"}) {
+			t.Errorf("expected the first send gzipped and the plain send not, got %q", got)
+		}
+		if server.count() != 2 || server.sent[1].Get("Content-Encoding") != "" || string(server.bodies[1]) != `{"name":"rex"}` {
+			t.Errorf("expected one more send of the plain body, got %q", server.bodies)
+		}
+		if numbers := server.values("{{{requestControls.exampleAttemptHeader}}}"); !slices.Equal(numbers, []string{"1", "1"}) || len(hook.retries) != 0 {
+			t.Errorf("expected no retry to be counted, got %q and %+v", numbers, hook.retries)
+		}
 	}
 
+	/* A streamed call is answered the same way. */
+	streamed := attemptCall{method: "POST", maxRetries: &none, body: body, configure: configure, stream: true}
+	server := serveAttempts(t, attemptReply{status: 415}, attemptReply{status: 200})
+	if _, err := streamed.send(t, server); err != nil {
+		t.Fatalf("streamed: unexpected error: %v", err)
+	}
+	if got := server.values("Content-Encoding"); !slices.Equal(got, []string{"gzip"}) || server.count() != 2 || string(server.bodies[1]) != `{"name":"rex"}` {
+		t.Errorf("streamed: expected the plain body after a 415, got %q after %d sends", got, server.count())
+	}
+
+	call := attemptCall{method: "POST", maxRetries: &none, body: body, configure: configure}
 	server = serveAttempts(t, attemptReply{status: 415}, attemptReply{status: 415})
 	_, err := call.send(t, server)
 	var refused *pkgerrors.UnsupportedMediaTypeException
@@ -2873,31 +2939,56 @@ func TestBaseApi_AnEmptyCookieHeaderCountsAsAbsentBeforeTheCredentialCookies(t *
 
 func TestBaseApi_ANestedMultipartPartKeepsThePropertyOrderAndEndsWithItsClosingDelimiterAndABlankLine(t *testing.T) {
 	t.Parallel()
-	nested := func(value any) any {
-		return withNestedEncoding(newEncodedPart(value, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
-	}
-	ordered := struct {
-		Zeta  int `json:"zeta"`
-		Alpha int `json:"alpha"`
-	}{1, 2}
-	source, err := buildMultipartBodyOrdered(map[string]any{"outer": nested(ordered)}, "b", nil)
-	if err != nil {
+	var method, contentType string
+	var wire []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method = r.Method
+		contentType = r.Header.Get("Content-Type")
+		wire, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(server.Close)
+
+	medication := struct {
+		DrugName string `json:"drugName"`
+		Dosage   string `json:"dosage"`
+	}{"1", "2"}
+	nested := withNestedEncoding(newEncodedPart(medication, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
+	base := newBaseApi(NewDefaultApiClient(nil), NewConfigurationBuilder().BaseURL(server.URL).Build(), nil)
+	if _, err := base.invokeApi(invokeApiParams{ctx: context.Background(), method: "POST", path: "/items", body: map[string]any{"outer": nested}, contentType: "multipart/form-data"}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	stream, _, err := source.Open()
-	if err != nil {
-		t.Fatal(err)
+	if method != "POST" {
+		t.Errorf("expected the POST method, got %q", method)
 	}
-	body, _ := io.ReadAll(stream)
-	text := string(body)
-	if zeta, alpha := strings.Index(text, `name="zeta"`), strings.Index(text, `name="alpha"`); zeta < 0 || alpha < zeta {
-		t.Errorf("expected zeta before alpha, got %q", text)
+	outer, ok := strings.CutPrefix(contentType, "multipart/form-data; boundary=")
+	if !ok {
+		t.Fatalf("expected a multipart/form-data content type with a boundary, got %q", contentType)
 	}
-	if !strings.HasSuffix(text, "--\r\n\r\n--b--\r\n") {
-		t.Errorf("expected the closing delimiter of the inner body and a line break before the outer one, got %q", text)
+	text := string(wire)
+	const innerPrefix = "multipart/mixed; boundary="
+	at := strings.Index(text, innerPrefix)
+	if at < 0 {
+		t.Fatalf("expected the nested part to declare multipart/mixed, got %q", text)
 	}
+	rest := strings.TrimPrefix(text[at+len(innerPrefix):], `"`)
+	if len(rest) < 36 {
+		t.Fatalf("expected a 36-character inner boundary, got %q", rest)
+	}
+	inner := rest[:36]
+	want := "\r\n\r\n--" + inner + "\r\nContent-Disposition: form-data; name=\"drugName\"\r\n\r\n1\r\n" +
+		"--" + inner + "\r\nContent-Disposition: form-data; name=\"dosage\"\r\n\r\n2\r\n" +
+		"--" + inner + "--\r\n\r\n--" + outer
+	if !strings.Contains(text, want) {
+		t.Errorf("expected the nested part in order with its closing delimiter and a blank line, got %q", text)
+	}
+	if drug, dosage := strings.Index(text, `name="drugName"`), strings.Index(text, `name="dosage"`); drug < 0 || dosage < drug {
+		t.Errorf("expected drugName before dosage, got %q", text)
+	}
+	badNested := withNestedEncoding(newEncodedPart(map[string]any{"a\nb": "text"}, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
 	for _, fields := range []map[string]any{
-		{"a\r\nb": "text"}, {"a\nb": 1}, {"a\x00b": BodyFromBytes([]byte("x"))}, {"outer": nested(map[string]any{"a\nb": "text"})},
+		{"a\r\nb": "text"}, {"a\nb": 1}, {"a\x00b": BodyFromBytes([]byte("x"))}, {"outer": badNested},
 	} {
 		if _, err := buildMultipartBodyOrdered(fields, "b", nil); err == nil || !strings.Contains(err.Error(), "multipart field name must not contain CR, LF, or NUL characters") {
 			t.Errorf("%q: expected the name to be refused, got %v", fields, err)
@@ -3056,6 +3147,9 @@ func TestBaseApiUnit_AChallengeCallbackThatUsesTheClientItAnswersForGetsTheAPIEr
 	_ = expectUnauthorized(t, nestedErr)
 	if runs.Load() != 1 {
 		t.Errorf("expected the callback to run once, ran %d times", runs.Load())
+	}
+	if got := server.count(); got != 2 {
+		t.Errorf("expected 2 requests (the outer call and the inner call sent once), got %d: the inner call must not be replayed", got)
 	}
 }
 

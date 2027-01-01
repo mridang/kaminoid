@@ -97,7 +97,7 @@ func TestPetApi_AddingAPetSendsThePetAndReturnsTheStoredPet(t *testing.T) {
 	t.Parallel()
 	api := newPetApiForIntegration(t)
 
-	pet := models.NewPet("Fido", models.Set[string]{"http://example.com/fido.jpg"})
+	pet := models.NewPet("TestDog", models.Set[string]{"http://example.com/photo.jpg"})
 
 	result, err := api.AddPet(context.Background(), *pet, nil)
 	if err != nil {
@@ -105,6 +105,9 @@ func TestPetApi_AddingAPetSendsThePetAndReturnsTheStoredPet(t *testing.T) {
 	}
 	if result == nil {
 		t.Fatal("expected non-nil result from AddPet")
+	}
+	if result.Name == "" {
+		t.Error("expected the returned pet to carry its name")
 	}
 }
 
@@ -168,7 +171,7 @@ func TestPetApi_UpdatingAPetSendsThePetAndReturnsTheUpdatedPet(t *testing.T) {
 	t.Parallel()
 	api := newPetApiForIntegration(t)
 
-	pet := models.NewPet("UpdatedFido", models.Set[string]{"http://example.com/fido-updated.jpg"})
+	pet := models.NewPet("UpdatedDog", models.Set[string]{"http://example.com/updated.jpg"})
 
 	result, err := api.UpdatePet(context.Background(), int64(1), *pet)
 	if err != nil {
@@ -183,7 +186,7 @@ func TestPetApi_UpdatePetWithHttpInfoReturnsTheFullResultWithItsStatusCode(t *te
 	t.Parallel()
 	api := newPetApiForIntegration(t)
 
-	pet := models.NewPet("UpdatedFido", models.Set[string]{"http://example.com/fido-updated.jpg"})
+	pet := models.NewPet("UpdatedDog", models.Set[string]{"http://example.com/updated.jpg"})
 
 	result, err := api.UpdatePetWithHTTPInfo(context.Background(), int64(1), *pet)
 	if err != nil {
@@ -2691,22 +2694,31 @@ func TestPetApi_DeletePetSendsALegalCookieValueRaw(t *testing.T) {
 	}
 }
 
-// A well-formed api_key cookie value passes validation and the call proceeds.
+// A cookie value with a character outside the RFC 6265 cookie-octet set is refused
+// with the exact message, and no request reaches the wire for any rejected value.
 func TestPetApi_DeletePetCookieParamWithACharacterOutsideCookieOctetFailsBeforeSending(t *testing.T) {
 	t.Parallel()
-	var sawCookie string
+	var hits int
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		sawCookie = r.Header.Get("Cookie")
+		hits++
 		w.WriteHeader(200)
 	}))
 
 	api := newPetApiForMock(t, server.URL)
-	good := "session-abc123"
-	if err := api.DeletePet(context.Background(), int64(1), &options.DeletePetOptions{ApiKey: &good}); err != nil {
-		t.Fatalf("DeletePet failed for a valid cookie value: %v", err)
+	want := "invalid cookie: cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
+	for _, bad := range []string{"abc\r\nInjected: yes", "abc\x00def", "a b", `a"b`, "a,b", "a;b", `a\b`, "caf\u00e9"} {
+		value := bad
+		err := api.DeletePet(context.Background(), int64(1), &options.DeletePetOptions{ApiKey: &value})
+		if !errors.Is(err, {{packageName}}.ErrInvalidCookie) {
+			t.Errorf("expected ErrInvalidCookie for %q, got %v", bad, err)
+			continue
+		}
+		if err.Error() != want {
+			t.Errorf("cookie error for %q = %q, want %q", bad, err.Error(), want)
+		}
 	}
-	if !strings.Contains(sawCookie, "api_key=session-abc123") {
-		t.Errorf("expected the api_key cookie on the wire, got %q", sawCookie)
+	if hits != 0 {
+		t.Errorf("expected no request to be sent for a rejected cookie value, got %d", hits)
 	}
 }
 
@@ -4055,11 +4067,18 @@ func TestPetApi_TheWithStreamingResponseMethodReturnsWhenTheHeadersArriveWithThe
 
 func TestPetApi_TheWithStreamingResponseMethodRaisesTheTypedErrorOfAStatusOutside2xx(t *testing.T) {
 	t.Parallel()
-	server := mount(t, http.NotFoundHandler())
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"code":404,"type":"error","message":"rex"}`))
+	}))
 	stream, err := newPetApiForMock(t, server.URL).GetPetByIdWithStreamingResponse(context.Background(), 7, nil)
 	var notFound *pkgerrors.NotFoundException
 	if !errors.As(err, &notFound) || stream != nil {
-		t.Errorf("expected a NotFoundException and no stream, got %v and %v", err, stream)
+		t.Fatalf("expected a NotFoundException and no stream, got %v and %v", err, stream)
+	}
+	if !strings.Contains(notFound.ResponseBody(), "rex") {
+		t.Errorf("expected the error to carry the response body, got %q", notFound.ResponseBody())
 	}
 }
 

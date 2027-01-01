@@ -211,7 +211,17 @@ describe {{moduleName}}::ServerConfiguration, 'variables are not shared with the
     config = {{moduleName}}::ServerConfiguration.new(url_template: 'https://{region}.example.com', variables: variables)
 
     variables['zone'] = {{moduleName}}::ServerVariable.new(default_value: 'us')
+    variables['region'] = {{moduleName}}::ServerVariable.new(default_value: 'changed')
     _(config.variables.keys).must_equal(['region'])
+    _(config.url).must_equal 'https://eu.example.com'
+  end
+
+  it 'passing null for an enum variable is rejected with an error instead of being substituted' do
+    config = {{moduleName}}::ServerConfiguration.new(
+      url_template: 'https://{env}.example.com',
+      variables: { 'env' => {{moduleName}}::ServerVariable.new(default_value: 'prod', enum_values: %w[prod staging]) }
+    )
+    _ { config.url({ 'env' => nil }) }.must_raise ArgumentError
   end
 
   it 'the list of all generated servers keeps the order in which they are declared' do

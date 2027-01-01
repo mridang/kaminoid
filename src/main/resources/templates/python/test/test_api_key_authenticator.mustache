@@ -369,14 +369,20 @@ class TestApiKeySchemeWrappers:
     def test_generated_scheme_wrappers_emit_their_key_at_their_spec_location(
         self, module: str, name: str, key_name: str, where: str
     ) -> None:
-        auth = _api_key_wrapper(module, name)("https://api.example.com", "abc123")
+        key = {
+            "ApiKeyHeaderAuthenticator": "k1",
+            "InternalApiKeyAuthenticator": "k2",
+            "ApiKeyQueryAuthenticator": "k3",
+            "SessionCookieAuthenticator": "k4",
+        }[name]
+        auth = _api_key_wrapper(module, name)("https://api.example.com", key)
 
         emitted = {
             "header": auth.get_auth_headers(),
             "query": auth.get_query_params(),
             "cookie": auth.get_cookie_params(),
         }
-        assert emitted.pop(where) == {key_name: "abc123"}
+        assert emitted.pop(where) == {key_name: key}
         assert all(value == {} for value in emitted.values())
         assert auth.get_host() == "https://api.example.com"
 

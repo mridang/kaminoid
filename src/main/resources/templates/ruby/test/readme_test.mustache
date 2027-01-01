@@ -157,9 +157,12 @@ describe 'README' do
         body.each_line do |line|
           stripped = line.strip
           _(['...', '# ...']).wont_include stripped, name
+          _(line).wont_include '(...)', name
           _(stripped).wont_match(/\A<\w+>\z/, name)
           _(stripped).wont_match(/<[A-Z]\w*>/, name)
           _(stripped).wont_match(/Models::\w+\.new(?:\(\s*\)|(?![\w(]))/, name)
+          _(stripped).wont_match(/(?<![.\w])[A-Z]\w*(?:::[A-Z]\w*)*\.new\(\s*\)/, name)
+          _(stripped).wont_match(/someApi|SomeOperation/, name)
         end
       end
     end
@@ -232,7 +235,15 @@ describe 'README' do
   end
 
   it 'generated documentation text carries no escaped characters' do
-    _(readme).wont_match(/&(quot|amp|lt|gt|#\d+);/)
+    root = File.expand_path('..', File.dirname(__FILE__))
+    entity = /&(?:[A-Za-z]+|#[0-9]+|#[xX][0-9A-Fa-f]+);/
+    _(readme).wont_match(entity, 'README.md')
+    _(File.read(File.join(root, 'SKILLS.md'))).wont_match(entity, 'SKILLS.md')
+    sources = Dir.glob(File.join(root, 'lib', '**', '*.rb'))
+    _(sources).wont_be_empty
+    sources.each do |path|
+      _(File.read(path)).wont_match(entity, path)
+    end
   end
 
   it 'the generated docs show how to stub the transport in tests' do
@@ -282,8 +293,11 @@ describe 'README' do
 
   it 'no generated doc comment carries an html entity.' do
     root = File.expand_path('..', File.dirname(__FILE__))
-    Dir.glob(File.join(root, 'lib', '**', '*.rb')).each do |path|
-      _(File.read(path)).wont_match(/&(quot|amp|lt|gt|#\d+);/)
+    entity = /&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);/
+    files = Dir.glob(File.join(root, 'lib', '**', '*.rb'))
+    _(files).wont_be_empty
+    files.each do |path|
+      _(File.read(path)).wont_match(entity, path)
     end
   end
 

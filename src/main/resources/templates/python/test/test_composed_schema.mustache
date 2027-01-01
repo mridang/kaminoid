@@ -662,6 +662,8 @@ class TestOneOfNonDiscriminatorValidator:
         """The no-match error path is preserved by the first-match rewrite."""
         with pytest.raises(ValidationError):
             SetPetAvatarThumbnailRequest.model_validate({'actual_instance': object()})
+        with pytest.raises(SerializationException):
+            ObjectSerializer().deserialize('{"unexpected": true}', SetPetAvatarThumbnailRequest)
 
     def test_an_any_of_value_with_no_matching_variant_raises_a_serialization_error(self) -> None:
         with pytest.raises(SerializationException):

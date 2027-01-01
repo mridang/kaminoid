@@ -94,13 +94,23 @@ defmodule {{moduleName}}.ReadmeTest do
     quickstart = File.read!("examples/quickstart.ex")
     [_, rest] = String.split(File.read!("README.md"), "\n## Usage\n", parts: 2)
     [section | _] = String.split(rest, "\n## ", parts: 2)
-    [{_, body} | _] = elixir_fences(section)
+    fences = elixir_fences(section)
+    assert fences != [], "expected an elixir fence in the Usage section"
+    [{_, body} | _] = fences
 
-    lines = body |> String.split("\n") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+    lines =
+      body
+      |> String.split("\n")
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == "" or String.starts_with?(&1, "import ")))
+
+    assert lines != [], "expected an elixir fence with statements in the Usage section"
 
     Enum.reduce(lines, 0, fn line, position ->
-      {found, length} = :binary.match(quickstart, line, scope: {position, byte_size(quickstart) - position})
-      found + length
+      case :binary.match(quickstart, line, scope: {position, byte_size(quickstart) - position}) do
+        {found, length} -> found + length
+        :nomatch -> flunk("expected the quickstart to hold, in order: #{line}")
+      end
     end)
   end
 
@@ -116,6 +126,8 @@ defmodule {{moduleName}}.ReadmeTest do
 
       refute trimmed in ["...", "# ..."], "#{name}: #{line}"
       refute String.starts_with?(trimmed, "<") and String.ends_with?(trimmed, ">"), "#{name}: #{line}"
+      refute line =~ "(...)", "#{name}: #{line}"
+      refute line =~ "someApi" or line =~ "SomeOperation", "#{name}: #{line}"
       refute line =~ ~r/(?<!\()%[\w.]*Models\.\w+\{\}(?! =)/, "#{name}: #{line}"
     end
   end
@@ -206,7 +218,16 @@ defmodule {{moduleName}}.ReadmeTest do
       readme = File.read!("README.md")
 
       positions =
-        for heading <- ["## API information", "## Requirements", "## Installation", "## Usage"] do
+        for heading <- [
+              "## API information",
+              "## Requirements",
+              "## Installation",
+              "## Usage",
+              "## Development",
+              "## Platform notes",
+              "## Caveats",
+              "## Not supported"
+            ] do
           {position, _length} = :binary.match(readme, heading)
           position
         end
@@ -239,6 +260,19 @@ defmodule {{moduleName}}.ReadmeTest do
           refute text =~ entity, "#{name} carries the escaped text #{entity}"
         end
       end
+
+      sources = Path.wildcard("lib/**/*.ex")
+      assert sources != []
+
+      entity = ~r/&(?:[A-Za-z]+|#[0-9]+|#[xX][0-9A-Fa-f]+);/
+
+      offenders =
+        for source <- sources,
+            line <- String.split(File.read!(source), "\n"),
+            line =~ entity,
+            do: "#{source}: #{String.trim(line)}"
+
+      assert offenders == []
     end
 
     test "the skills guide names the authenticator seam of the language" do
@@ -537,7 +571,10 @@ defmodule {{moduleName}}.ReadmeTest do
   end
 
   test "the readme makes no claim about how other sdks behave" do
-    refute File.read!("README.md") =~ ~r/other (SDKs?|languages|clients)/i
+    readme = String.replace(File.read!("README.md"), ~r/\s+/, " ")
+
+    refute readme =~ ~r/other (SDKs?|languages|clients)/i, "the README must not compare with other SDKs"
+    refute readme =~ ~r/stainless/i, "the README must not name another generator"
   end
 
   test "the readme has sections for optional and nullable, unknown enum values, response headers and streaming" do

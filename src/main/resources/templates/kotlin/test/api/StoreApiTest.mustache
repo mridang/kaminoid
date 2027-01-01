@@ -146,6 +146,7 @@ class StoreApiTest {
                 409 to "ConflictException",
                 418 to "ClientException",
                 422 to "UnprocessableEntityException",
+                500 to "InternalServerErrorException",
                 502 to "BadGatewayException",
             )
             for ((status, expected) in cases) {

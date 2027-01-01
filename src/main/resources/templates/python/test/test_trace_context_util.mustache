@@ -1,6 +1,5 @@
 """Unit tests for TraceContextUtil."""
 
-import re
 import threading
 from typing import Any
 
@@ -92,13 +91,8 @@ class TestInjectTraceContext:
             inject_trace_context(sampled_headers)
         with unsampled.start_as_current_span('unsampled'):
             inject_trace_context(unsampled_headers)
-        sampled_flags = sampled_headers['traceparent'].split('-')[3]
-        unsampled_flags = unsampled_headers['traceparent'].split('-')[3]
-        # Two lowercase hex digits; the low bit is the sampled flag.
-        assert re.fullmatch('[0-9a-f]{2}', sampled_flags)
-        assert re.fullmatch('[0-9a-f]{2}', unsampled_flags)
-        assert int(sampled_flags, 16) & TraceFlags.SAMPLED == TraceFlags.SAMPLED
-        assert int(unsampled_flags, 16) & TraceFlags.SAMPLED == 0
+        assert sampled_headers['traceparent'].endswith('-01')
+        assert unsampled_headers['traceparent'].endswith('-00')
 
     def test_a_trace_propagator_the_caller_registers_injects_trace_context_and_keeps_existing_headers(self) -> None:
         tracer, _ = _sdk_tracer()

@@ -705,16 +705,20 @@ import Testing
         let api = StoreApi(apiClient: mockClient, config: config)
         let id = try #require(UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"))
 
-        _ = try await api.getOrderByTrackingId(
+        let order = try await api.getOrderByTrackingId(
             trackingId: id,
             options: GetOrderByTrackingIdOptions(
                 sessionId: try #require(UUID(uuidString: "1B9D6BCD-BBFD-4B2D-9B5D-AB8DFBBD4BED")),
-                since: Date(timeIntervalSince1970: 1_767_225_600))
+                since: try #require(ISO8601DateFormatter().date(from: "2026-01-01T00:00:00Z")))
         )
 
+        #expect(order.id == 1)
         #expect(
             mockClient.lastURL.hasPrefix(
                 "https://example.com/store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f?"))
+        let upper = try #require(UUID(uuidString: "ABCDEF01-2345-6789-ABCD-EF0123456789"))
+        let written = try ObjectSerializer.serialize(Order(trackingId: upper))
+        #expect(written.contains("\"trackingId\":\"abcdef01-2345-6789-abcd-ef0123456789\""), "\(written)")
     }
 
     /* The response-shape operations decode a bare enum, a mutually recursive

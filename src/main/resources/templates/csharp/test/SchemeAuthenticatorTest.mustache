@@ -748,11 +748,11 @@ public sealed class SchemeAuthenticatorTest
 {{#schemeAuthTests}}
 {{#csBasics}}
         {
-            string password = "pw-" + "marker";
-            var auth = new {{qualifiedAuthenticator}}(Host, username: ExplicitValue("username"), password: password);
+            var auth = new {{qualifiedAuthenticator}}(Host, username: "alice", password: "s3cret");
 
-            Assert.Equal(BasicHeader(ExplicitValue("username"), password), auth.GetAuthHeaders()["Authorization"]);
-            Assert.DoesNotContain(password, auth.ToString(), StringComparison.Ordinal);
+            Assert.Equal("Basic YWxpY2U6czNjcmV0", auth.GetAuthHeaders()["Authorization"]);
+            Assert.DoesNotContain("s3cret", auth.ToString(), StringComparison.Ordinal);
+            Assert.Throws<ArgumentException>(() => new {{qualifiedAuthenticator}}(Host, username: "ali:ce", password: "s3cret"));
         }
 {{/csBasics}}
 {{/schemeAuthTests}}
@@ -869,6 +869,11 @@ public sealed class SchemeAuthenticatorTest
                 Assert.Contains({{builtin.Uri}}.EscapeDataString(scope), client.LastBody!, StringComparison.Ordinal);
             }
             Assert.Equal(string.Join(" ", scopes), System.Web.HttpUtility.ParseQueryString(client.LastBody!)["scope"] ?? "");
+            // The wire form pins the separator: spaces are sent as "+", not as "%20".
+            Assert.Contains(
+                "scope=" + {{builtin.Uri}}.EscapeDataString(string.Join(" ", scopes)).Replace("%20", "+", StringComparison.Ordinal),
+                client.LastBody!,
+                StringComparison.Ordinal);
         }
 {{/csClientCredentialsFlows}}
 {{/schemeAuthTests}}

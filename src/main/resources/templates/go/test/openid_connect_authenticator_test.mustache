@@ -38,6 +38,7 @@ type fakeOIDCResponse struct {
 	body       string
 	statusCode int
 	err        error
+	headers    map[string][]string
 }
 
 func (c *fakeOIDCClient) SendRequest(method, url string, headers map[string]string, body any) (*auth.ApiHttpResponse, error) {
@@ -64,6 +65,7 @@ func (c *fakeOIDCClient) SendRequestWithOptions(method, url string, headers map[
 	return &auth.ApiHttpResponse{
 		StatusCode: resp.statusCode,
 		Body:       resp.body,
+		Headers:    apierrors.NewResponseHeaders(resp.headers),
 	}, nil
 }
 
@@ -1223,19 +1225,24 @@ func TestOpenIdConnectAuthenticator_InvalidateAccessTokenKeepsTheSessionAndTheRe
 // The discovery document is cached for the default lifetime when its response has no max-age, so a second use does not fetch it again.
 func TestOpenIdConnectAuthenticator_ADiscoveryResponseWithoutAUsableMaxAgeIsCachedForTheDefaultLifetime(t *testing.T) {
 	t.Parallel()
-	client := &fakeOIDCClient{responses: []fakeOIDCResponse{
-		{body: `{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}`, statusCode: 200},
-	}}
-	authObj := createOpenIdConnectAuthenticator()
-	authObj.SetApiClient(client)
+	const discovery = `{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}`
+	for _, cacheControl := range []string{"no-cache", "max-age=soon"} {
+		headers := map[string][]string{"Cache-Control": {cacheControl}}
+		client := &fakeOIDCClient{responses: []fakeOIDCResponse{
+			{body: discovery, statusCode: 200, headers: headers},
+			{body: discovery, statusCode: 200, headers: headers},
+		}}
+		authObj := createOpenIdConnectAuthenticator()
+		authObj.SetApiClient(client)
 
-	for i := 0; i < 2; i++ {
-		if _, err := authObj.BuildAuthorizationURL(""); err != nil {
-			t.Fatalf("unexpected error on call %d: %v", i+1, err)
+		for i := 0; i < 2; i++ {
+			if _, err := authObj.BuildAuthorizationURL(""); err != nil {
+				t.Fatalf("%s: unexpected error on call %d: %v", cacheControl, i+1, err)
+			}
 		}
-	}
-	if got := atomic.LoadInt32(&client.getCount); got != 1 {
-		t.Errorf("expected one discovery fetch within the default lifetime, got %d", got)
+		if got := atomic.LoadInt32(&client.getCount); got != 1 {
+			t.Errorf("%s: expected one discovery fetch within the default lifetime, got %d", cacheControl, got)
+		}
 	}
 }
 

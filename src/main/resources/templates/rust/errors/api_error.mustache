@@ -1072,9 +1072,11 @@ mod tests {
             ("<html></html>", "The thing does not exist"),
             ("{\"message\":\"server words\"}", "server words"),
         ] {
-            let err = ApiException::from_response_with(404, &headers, body, None, None, factories);
+            let err = ApiException::from_response_with(404, &headers, body, Some("GET"), Some("/x"), factories);
             let err = err.downcast_ref::<NotFoundException>().expect("the error of the status");
             assert_eq!(err.api_error().message(), expected, "{}", body);
+            assert_eq!(err.api_error().request_method(), Some("GET"), "{}", body);
+            assert_eq!(err.api_error().request_path(), Some("/x"), "{}", body);
         }
     }
 }

@@ -24,8 +24,16 @@ public class PaginatorTest
 
         public string GetHost() => "";
         public Dictionary<string, string> GetAuthHeaders() =>
-            new() { ["Authorization"] = "Bearer t" + Interlocked.Increment(ref _counter) };
+            new() { ["Authorization"] = "Bearer token-" + Interlocked.Increment(ref _counter) };
         public Dictionary<string, string> GetQueryParams() => [];
+        public Dictionary<string, string> GetCookieParams() => [];
+    }
+
+    private sealed class KeyedAuthenticator : IAuthenticator
+    {
+        public string GetHost() => "";
+        public Dictionary<string, string> GetAuthHeaders() => [];
+        public Dictionary<string, string> GetQueryParams() => new() { ["api_key"] = "k1" };
         public Dictionary<string, string> GetCookieParams() => [];
     }
 
@@ -709,9 +717,17 @@ public class PaginatorTest
 
         _ = await NamesAsync(api.ListPetCatalogPagesAsync());
 
-        Assert.Equal("Bearer t1", server.Seen[0].Header("Authorization"));
-        Assert.Equal("Bearer t2", server.Seen[1].Header("Authorization"));
-        Assert.Equal("Bearer t3", server.Seen[2].Header("Authorization"));
+        Assert.Equal("Bearer token-1", server.Seen[0].Header("Authorization"));
+        Assert.Equal("Bearer token-2", server.Seen[1].Header("Authorization"));
+        Assert.Equal("Bearer token-3", server.Seen[2].Header("Authorization"));
+
+        using PagedServer feed = SameOriginFeed(2);
+        PetApi keyed = PetApiFor(feed, authenticator: new KeyedAuthenticator());
+
+        _ = await NamesAsync(keyed.ListPetFeedPagesAsync());
+
+        Assert.Equal("k1", feed.Seen[1].Param("api_key"));
+        Assert.Equal("1", feed.Seen[1].Param("page"));
     }
 
     [Fact(DisplayName = "an error from a Link driven page request carries the path without the query")]

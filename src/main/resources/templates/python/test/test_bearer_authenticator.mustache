@@ -26,8 +26,8 @@ class TestBearerAuthenticator:
         assert 's3cret-token' not in repr(auth)
 
     def test_token_that_merely_begins_with_the_word_bearer_is_kept_whole(self) -> None:
-        auth = BearerAuthenticator(host='https://api.example.com', token='bearerish')
-        assert auth.get_auth_headers()['Authorization'] == 'Bearer bearerish'
+        auth = BearerAuthenticator(host='https://api.example.com', token='bearerxyz')
+        assert auth.get_auth_headers()['Authorization'] == 'Bearer bearerxyz'
 
     def test_a_bearer_token_with_an_inner_space_or_tab_is_sent_as_it_is(self) -> None:
         auth = BearerAuthenticator(host='https://api.example.com', token='abc def\tghi')
@@ -67,12 +67,12 @@ class TestBearerAuthenticator:
     def test_concurrent_reads_of_a_token_provider_each_receive_the_same_token(self) -> None:
         import concurrent.futures
 
-        auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: 'shared')
+        auth = BearerAuthenticator(host='https://api.example.com', token_provider=lambda: 'shared-token')
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
             headers = list(pool.map(lambda _: auth.get_auth_headers(), range(64)))
 
-        assert all(h == {'Authorization': 'Bearer shared'} for h in headers)
+        assert all(h == {'Authorization': 'Bearer shared-token'} for h in headers)
 
     def test_a_token_provider_may_return_its_value_asynchronously(self) -> None:
         import queue

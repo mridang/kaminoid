@@ -846,6 +846,10 @@ class TestRequestContext:
 
         assert err.request_method == 'PUT'
         assert err.request_path == '/a'
+        for status in (400, 401, 403, 404, 409, 422, 429, 418, 500, 503, 302):
+            err = ApiException.from_response(status, ResponseHeaders({}), '', 'DELETE', '/things')
+            assert err.request_method == 'DELETE', f'status {status}'
+            assert err.request_path == '/things', f'status {status}'
 
     def test_an_error_built_from_a_response_with_no_request_keeps_the_plain_message(self) -> None:
         err = ApiException.from_response(404, ResponseHeaders({}), None)

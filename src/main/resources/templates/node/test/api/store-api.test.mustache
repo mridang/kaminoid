@@ -257,7 +257,7 @@ describe('StoreApi', () => {
   });
 
   test('deleting an order sends the delete request', async () => {
-    await api.deleteOrder(1n);
+    await expect(api.deleteOrder(1n)).resolves.toBeUndefined();
   });
 
   test('a map operation that receives a bare JSON null body raises an API error', async () => {

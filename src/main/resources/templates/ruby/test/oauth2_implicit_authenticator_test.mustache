@@ -50,8 +50,8 @@ describe {{moduleName}}::Auth::OAuth::OAuth2ImplicitAuthenticator do
   end
 
   it 'the authorization url carries the state value' do
-    url = auth.build_authorization_url('csrf_state_456')
-    _(url).must_include 'state=csrf_state_456'
+    url = auth.build_authorization_url('my-state')
+    _(url).must_include 'state=my-state'
   end
 
   it 'omits an empty state from the authorization url' do

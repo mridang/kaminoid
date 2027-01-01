@@ -336,9 +336,12 @@ public class ServerConfigurationTest
     public void ANullSetOfServerVariableOverridesIsRefusedWhenTheURLIsBuilt()
     {
         var server = new ServerConfiguration(
-            "https://api.example.com",
+            "https://{env}.example.com",
             null,
-            new Dictionary<string, ServerVariable>()
+            new Dictionary<string, ServerVariable>
+            {
+                ["env"] = new ServerVariable("prod", null, ["prod", "staging"]),
+            }
         );
 
         Assert.Throws<ArgumentNullException>(() => server.GetUrl(null!));

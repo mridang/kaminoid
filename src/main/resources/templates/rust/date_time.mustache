@@ -200,6 +200,13 @@ mod tests {
             instant("2024-01-01T12:30:45.123456789+00:00").to_string(),
             "2024-01-01T12:30:45.123+00:00"
         );
+        let text = instant("2020-01-02T03:04:05.123Z").to_string();
+        assert_eq!("2020-01-02T03:04:05.123+00:00", text);
+        assert_eq!(
+            instant("2020-01-02T03:04:05.123Z").into_inner(),
+            instant(&text).into_inner(),
+            "instant should match after lossless round-trip"
+        );
     }
 
     #[test]

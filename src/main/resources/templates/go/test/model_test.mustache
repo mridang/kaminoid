@@ -767,10 +767,14 @@ func TestModel_ReadingTheUndeclaredKeysReturnsACopySoChangingItLeavesTheInstance
 // Ptr returns a copy, so changing it leaves the field as it was.
 func TestNullable_ReadingANullableValueGivesACopyThatCannotChangeTheField(t *testing.T) {
 	t.Parallel()
-	field := models.NewNullable("x")
-	*field.Ptr() = "y"
-	if got, _ := field.Get(); got != "x" {
-		t.Errorf("expected the field to keep x, got %q", got)
+	update := models.PetProfileUpdate{Aliases: models.NewNullable([]string{"Rexy"})}
+	read := update.Aliases.Ptr()
+	if read == nil {
+		t.Fatal("expected a value to read")
+	}
+	*read = []string{"Max"}
+	if got, _ := update.Aliases.Get(); !reflect.DeepEqual(got, []string{"Rexy"}) {
+		t.Errorf("expected the field to keep [Rexy], got %v", got)
 	}
 }
 

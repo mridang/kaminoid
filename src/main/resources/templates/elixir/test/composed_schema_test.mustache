@@ -214,12 +214,28 @@ defmodule {{moduleName}}.ComposedSchemaTest do
   end
 
     test "a union wrapper serializes to its bare variant payload and reads back the value" do
+      medication = %{{moduleName}}.Models.Medication{drug_name: "Amoxicillin", dosage: "500mg"}
+      encoded = {{moduleName}}.ObjectSerializer.serialize({{moduleName}}.Models.PetTreatment.from_medication(medication))
+
+      # The union emits the bare variant object, not an envelope.
+      refute encoded =~ "actualInstance"
+      assert encoded =~ "Amoxicillin"
+
+      restored = {{moduleName}}.ObjectSerializer.deserialize(encoded, "PetTreatment")
+      assert {{moduleName}}.Models.PetTreatment.medication?(restored)
+      assert {{moduleName}}.Models.PetTreatment.as_medication(restored).drug_name == "Amoxicillin"
+
       dry = %{{moduleName}}.Models.DryFood{weight_kg: 2.5, food_type: "dry"}
       wrapped = {{moduleName}}.Models.PetFood.from_dry_food(dry)
       json = {{moduleName}}.ObjectSerializer.serialize(wrapped)
 
       assert Jason.decode!(json) == %{"foodType" => "dry", "weightKg" => 2.5}
       assert {{moduleName}}.ObjectSerializer.deserialize(json, "PetFood") == wrapped
+
+      raw = SetPetAvatarThumbnailRequest.build("aGk=")
+      assert raw == "hi"
+      assert SetPetAvatarThumbnailRequest.serialize(raw) == "aGk="
+      assert SetPetAvatarThumbnailRequest.build(SetPetAvatarThumbnailRequest.serialize(raw)) == raw
     end
 
     test "an unknown missing or empty discriminator fails with the SDKs serialization error" do
@@ -562,11 +578,24 @@ defmodule {{moduleName}}.ComposedSchemaTest do
     end
 
     test "a shared property keeps the value of the later declared variant emitted once" do
-      json = ~s({"drugName":"a","procedureName":"b","notes":"shared"})
+      json = ~s({"drugName":"Amoxicillin","procedureName":"Spay","notes":"shared"})
       result = {{moduleName}}.ObjectSerializer.deserialize(json, "TreatmentRecord")
-      serialized = {{moduleName}}.ObjectSerializer.serialize(result)
 
-      assert serialized =~ "shared"
+      assert %{{moduleName}}.AnyOfComposite{instances: decoded} = result
+      assert length(decoded) == 2
+
+      # Declaration order is Surgery, then Medication: the later one's notes win.
+      treatment = %{{moduleName}}.AnyOfComposite{
+        instances: [
+          %{{moduleName}}.Models.Surgery{procedure_name: "Spay", notes: "from-surgery"},
+          %{{moduleName}}.Models.Medication{drug_name: "Amoxicillin", notes: "from-medication"}
+        ]
+      }
+
+      serialized = {{moduleName}}.ObjectSerializer.serialize(treatment)
+
+      assert serialized =~ "from-medication"
+      refute serialized =~ "from-surgery"
       assert length(String.split(serialized, ~s("notes"))) == 2
     end
 

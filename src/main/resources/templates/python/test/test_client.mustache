@@ -474,12 +474,34 @@ class TestClientPoolManager:
         assert pool.cleared is False
 
     def test_a_client_built_with_a_caller_supplied_transport_sends_its_requests_through_it(self) -> None:
+        class _RecordingPool(_OwnedPool):
+            def __init__(self) -> None:
+                super().__init__()
+                self.sent: list[tuple[str, str, dict[str, str]]] = []
+
+            def request(self, method: str, url: str, **kwargs: Any) -> Any:
+                self.sent.append((method, url, dict(kwargs.get('headers') or {})))
+                return _Reply()
+
         pool = _OwnedPool()
 
         with {{clientClassName}}.with_token('{{{basePathLiteral}}}', 'test-token', pool_manager=pool):
             pass
 
         assert pool.cleared is False
+
+        supplied = _RecordingPool()
+        client = DefaultApiClient(TransportOptions.builder().user_agent('sdk-agent/1.0').build(), pool_manager=supplied)
+
+        response = client.send_request('GET', '{{{basePathLiteral}}}/echo', {}, None)
+
+        assert response.status_code == 200
+        assert len(supplied.sent) == 1
+        assert supplied.sent[0][0] == 'GET'
+        assert supplied.sent[0][1] == '{{{basePathLiteral}}}/echo'
+        sent_headers = {name.lower(): value for name, value in supplied.sent[0][2].items()}
+        assert sent_headers.get('user-agent') == 'sdk-agent/1.0'
+        assert supplied.cleared is False
 
 
 class TestCallerTransportWithoutClose:
@@ -572,6 +594,8 @@ class TestClientCloseState:
         client = DefaultApiClient(TransportOptions.builder().build())
 
         client.close()
+
+        assert client._closed is True
 
     def test_a_client_reports_itself_as_closed_only_after_close_has_been_called_on_it(self) -> None:
         client = DefaultApiClient(TransportOptions.builder().build())
@@ -764,16 +788,26 @@ class TestRequest:
             assert sent['headers']['x-over'] == 'call'
 
     async def test_a_default_header_named_in_omit_headers_is_left_out_of_that_call_and_its_retries(self, mount: Any) -> None:
-        server = _Answering(mount, (200, _JSON, b'{}'))
+        server = _Answering(mount, (503, {'Retry-After': '0'}, b''))
         client = self._client(
-            server, transport_options=TransportOptions.builder().default_header('X-Default', 'd').build()
+            server,
+            transport_options=TransportOptions.builder()
+            .default_header('X-Default', 'd')
+            .default_header('X-Kept', 'k')
+            .max_retries(1)
+            .build(),
         )
-        await client.request('GET', '/items', options=RequestOptions(omit_headers=['x-default']))
-        await client.request('GET', '/items')
+        with pytest.raises(ServiceUnavailableException):
+            await client.request('GET', '/items', options=RequestOptions(omit_headers=['X-DEFAULT', 'x-unknown']))
+        assert len(server.requests) == 2
+        assert ['x-default' in sent['headers'] for sent in server.requests] == [False, False]
+        assert [sent['headers']['x-kept'] for sent in server.requests] == ['k', 'k']
+
+        with pytest.raises(ServiceUnavailableException):
+            await client.request('GET', '/items')
+        assert ['x-default' in sent['headers'] for sent in server.requests[2:]] == [True, True]
         with pytest.raises(ValueError, match='Invalid omit headers: must be a list of header names'):
             RequestOptions(omit_headers='X-Default')
-
-        assert ['x-default' in sent['headers'] for sent in server.requests] == [False, True]
 
     async def test_the_request_method_raises_the_typed_error_of_the_status_for_a_non_2xx_answer_the_same_type_a_documented_call_raises(
         self, mount: Any

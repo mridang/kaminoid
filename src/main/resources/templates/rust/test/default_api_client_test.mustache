@@ -398,12 +398,15 @@ async fn injects_request_id_header() {
         .await
         .expect("unexpected error");
 
+    assert_eq!(resp.status_code(), 200);
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
     let h = &json["headers"];
     let request_id = h.get("x-request-id")
         .and_then(|v| v.as_str())
         .expect("missing X-Request-ID");
     assert!(!request_id.is_empty());
+    let parsed = uuid::Uuid::parse_str(request_id).expect("the request id is a UUID");
+    assert_eq!(parsed.to_string(), request_id, "the request id is lower-case and hyphenated");
 }
 
 /* The unique-request-ID guarantee is covered deterministically by
@@ -1386,13 +1389,17 @@ async fn cancelling_the_call_or_the_client_token_ends_the_request_in_flight_and_
 async fn closing_the_client_ends_open_streams_lets_a_running_call_finish_and_refuses_a_new_one() {
     use futures_util::StreamExt as _;
 
-    let streaming = RawServer::serve(RawServer::one_chunk_then_hold);
+    let half = RawServer::serve(|conn: &mut raw_server::Conn| {
+        let _ = conn.head(200, &["Content-Length: 8"]);
+        let _ = conn.write(b"half");
+        conn.await_release();
+    });
     let (url, accepted) = start_counting_server(300);
     let client = std::sync::Arc::new(DefaultApiClient::new(None));
     let (status, headers, body) = client
         .send_streaming(
             "GET",
-            &streaming.url("/items/events"),
+            &half.url("/things"),
             &HashMap::new(),
             None,
             &{{packageName}}::api_client::RequestOptions::default(),
@@ -1401,7 +1408,7 @@ async fn closing_the_client_ends_open_streams_lets_a_running_call_finish_and_ref
         .expect("the stream opens")
         .into_parts();
     let mut stream = ByteStream::new(status, headers, body);
-    assert_eq!(b"tick", stream.next().await.expect("a chunk").expect("no failure").as_ref());
+    let closed = "ApiClient has been closed and can no longer send requests";
     let running = {
         let client = client.clone();
         let url = url.clone();
@@ -1417,12 +1424,24 @@ async fn closing_the_client_ends_open_streams_lets_a_running_call_finish_and_ref
         .expect("the running call must finish after close");
     assert_eq!(200, response.status_code());
     let ended = stream.next().await.expect("the failure is an item").expect_err("closing ends the open stream");
-    assert!(ended.to_string().contains("closed"), "{}", ended);
+    assert!(
+        matches!(
+            ended.downcast_ref::<ConfigurationException>(),
+            Some(ConfigurationException::InvalidState(reason)) if reason == closed
+        ),
+        "{ended}"
+    );
     let err = client
         .send_request("GET", &url, &HashMap::new(), None)
         .await
         .expect_err("a closed client must refuse a new call");
-    assert!(err.to_string().contains("closed"), "{}", err);
+    assert!(
+        matches!(
+            err.downcast_ref::<ConfigurationException>(),
+            Some(ConfigurationException::InvalidState(reason)) if reason == closed
+        ),
+        "{err}"
+    );
     assert_eq!(1, accepted.load(std::sync::atomic::Ordering::SeqCst));
 }
 

@@ -122,7 +122,11 @@ func TestApiKeyAuthenticator_AnEmptyOrControlCharacterKeyOrTokenIsRefusedHowever
 // lib.
 func TestApiKeyAuthenticator_HEADERLocationRejectsANonASCIIKey(t *testing.T) {
 	t.Parallel()
-	expectInvalidApiKey(t, "kéy", auth.ApiKeyLocationHeader)
+	const want = "API key for header 'X-API-Key' must contain only printable ASCII characters (RFC 7230 §3.2.6)"
+	_, err := auth.NewApiKeyAuthenticator("https://api.example.com", "X-API-Key", "café", auth.ApiKeyLocationHeader)
+	if !errors.Is(err, auth.ErrInvalidApiKey) || err.Error() != want {
+		t.Errorf("expected ErrInvalidApiKey with %q, got %v", want, err)
+	}
 }
 
 // The rejection reads as the canonical sentence the other SDKs use, with the
@@ -248,19 +252,26 @@ func TestApiKeyAuthenticator_TheRedactedReprShowsTheNonSecretFieldsAndMasksTheKe
 // A CR/LF in a cookie key is refused at construction, as at every location.
 func TestApiKeyAuthenticator_ACROrLFInACookieAPIKeyIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
-	expectInvalidApiKey(t, "abc\r\n", auth.ApiKeyLocationCookie)
+	a, err := auth.NewApiKeyAuthenticator("https://api.example.com", "session", "abc\n", auth.ApiKeyLocationCookie)
+	if !errors.Is(err, auth.ErrInvalidApiKey) || a != nil {
+		t.Errorf("expected ErrInvalidApiKey and a nil authenticator, got %v and %v", a, err)
+	}
 }
 
 // A CR/LF in a query key is refused at construction.
 func TestApiKeyAuthenticator_ACROrLFInAQueryAPIKeyIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	expectInvalidApiKey(t, "abc\r\n", auth.ApiKeyLocationQuery)
+	_, err := auth.NewApiKeyAuthenticator("https://api.example.com", "api_key", "abc\r\n", auth.ApiKeyLocationQuery)
+	if err == nil || !strings.Contains(err.Error(), "forbidden control") {
+		t.Errorf("expected the refusal to name the forbidden control characters, got %v", err)
+	}
 }
 
 // A CR in a header key is refused at construction, as a CR/LF is.
 func TestApiKeyAuthenticator_RejectsACrInAHeaderAPIKeyValueAtConstruction(t *testing.T) {
 	t.Parallel()
-	expectInvalidApiKey(t, "abc\r", auth.ApiKeyLocationHeader)
+	expectInvalidApiKey(t, "abc\rdef", auth.ApiKeyLocationHeader)
 }
 
 // An API key authenticator refuses an empty key at construction and never renders the key.
@@ -300,6 +311,12 @@ func TestApiKeyAuthenticator_RejectsAKeyMadeOnlyOfASCIIWhitespaceSuchAsAVertical
 	t.Parallel()
 	for _, blank := range []string{"\f", "\v", " \t\r\n"} {
 		expectInvalidApiKey(t, blank, auth.ApiKeyLocationQuery)
+	}
+	for _, valid := range []string{"\u00A0", "\u2003"} {
+		a := mustApiKey(t, "https://api.example.com", "api_key", valid, auth.ApiKeyLocationQuery)
+		if got := a.QueryParams(); len(got) != 1 || got["api_key"] != valid {
+			t.Errorf("expected the non-ASCII space key %q to pass as api_key, got %v", valid, got)
+		}
 	}
 }
 
@@ -457,7 +474,7 @@ func TestApiKeyAuthenticator_AnAPIKeyAuthenticatorRejectsAnEmptyOrBlankKeyAtCons
 // A header value with a control or DEL character is refused rather than sent mangled.
 func TestApiKeyAuthenticator_AHeaderValueWithAControlOrNonASCIICharacterIsRejectedWithAnError(t *testing.T) {
 	t.Parallel()
-	for _, value := range []string{"abc\x01def", "abc\x1bdef", "abc\x7fdef"} {
+	for _, value := range []string{"abc\x01def", "abc\x1bdef", "abc\x7fdef", "abc\x00def", "k\u00e9y"} {
 		expectInvalidApiKey(t, value, auth.ApiKeyLocationHeader)
 	}
 }

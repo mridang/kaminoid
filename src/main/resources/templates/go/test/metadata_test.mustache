@@ -84,17 +84,13 @@ func TestMetadata_AModelDeserializesFromItsJsonForm(t *testing.T) {
 	}
 }
 
-// A model without a password field has no String method, so its JSON form is
-// what carries the additional properties.
+// A model's String method is its JSON form, so that form shows the declared
+// fields and the additional properties.
 func TestMetadata_TheStringFormShowsTheFieldsAndTheAdditionalPropertiesMap(t *testing.T) {
 	t.Parallel()
-	metadata := models.Metadata{AdditionalProperties: map[string]string{"extraKey": "extraValue"}}
-	raw, err := json.Marshal(metadata)
-	if err != nil {
-		t.Fatalf("failed to serialize Metadata: %v", err)
-	}
-	if got := string(raw); !strings.Contains(got, `"extraKey":"extraValue"`) {
-		t.Errorf("expected the additional property in the JSON form, got %s", got)
+	metadata := models.Metadata{AdditionalProperties: map[string]string{"customField": "hello"}}
+	if got, want := metadata.String(), `{"customField":"hello"}`; got != want {
+		t.Errorf("expected the string form %q (an unset createdAt is omitted), got %q", want, got)
 	}
 }
 

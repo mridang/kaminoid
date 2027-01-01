@@ -1031,17 +1031,21 @@ func TestDefaultApiClientUnit_ARedirectToADifferentOriginRemovesAuthorizationCoo
 	client := NewDefaultApiClient(transport)
 	_, err := client.SendRequest("GET", origin.URL+"/start",
 		map[string]string{
-			"Authorization":   "Bearer leaked-token",
-			"Cookie":          "session=leaked",
-			"X-Auth-Token":    "leaked-token",
-			"X-Tenant-Secret": "leaked-secret",
-			"X-Tenant-Id":     "tenant-1",
+			"Authorization":       "Bearer leaked-token",
+			"Cookie":              "session=leaked",
+			"X-Auth-Token":        "leaked-token",
+			"X-Tenant-Secret":     "leaked-secret",
+			"X-Tenant-Id":         "tenant-1",
+			"Proxy-Authorization": "Basic cHJveHk6c2VjcmV0",
 		}, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if got := received.Get("Authorization"); got != "" {
 		t.Errorf("expected Authorization to be stripped, got %q", got)
+	}
+	if got := received.Get("Proxy-Authorization"); got != "" {
+		t.Errorf("expected Proxy-Authorization to be stripped, got %q", got)
 	}
 	if got := received.Get("Cookie"); got != "" {
 		t.Errorf("expected Cookie to be stripped, got %q", got)
@@ -2426,43 +2430,57 @@ func (d deadlineRecordingDoer) Do(req *http.Request) (*http.Response, error) {
 
 // The idle watchdog of a stream is armed on the injected clock by each read: a
 // body that stays silent for the idle timeout fails the read with a timeout, and
-// one that is still silent a second earlier does not.
+// one that is still silent 1 ms earlier does not.
 func TestDefaultApiClientUnit_AStalledStreamedBodyFailsOnceTheInjectedClockPassesItsIdleTimeout(t *testing.T) {
 	t.Parallel()
+	server := serveRaw(t, func(server *rawServer, conn net.Conn, hit int, head string) {
+		rawHead(conn, 200, "Transfer-Encoding: chunked")
+		_ = rawChunk(conn, "ab")
+		server.awaitRelease()
+	})
 	clk := newTimerClock()
 	timeout := 60000
-	idle := 2000
-	opts, err := NewTransportOptionsBuilder().HttpClient(clockBlockingDoer{stream: true}).Timeout(&timeout).IdleTimeout(&idle).Build()
+	idle := 300
+	opts, err := NewTransportOptionsBuilder().Timeout(&timeout).IdleTimeout(&idle).Build()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	client := newDefaultApiClient(opts, clk)
 	t.Cleanup(func() { _ = client.Close() })
 
-	response, err := client.SendStreaming(http.MethodGet, "http://example.invalid/events", nil, nil, nil)
+	response, err := client.SendStreaming(http.MethodGet, server.url("/items/blob"), map[string]string{}, nil, nil)
 	if err != nil {
 		t.Fatalf("expected the stream to open, got %v", err)
 	}
 	t.Cleanup(func() { _ = response.Body.Close() })
-	<-clk.armed // the headers budget, stopped once the headers arrived
+	if got := readExactly(t, response.Body, 2); got != "ab" {
+		t.Fatalf("expected the first bytes %q, got %q", "ab", got)
+	}
+	// Each read arms a timer on the clock; drop those signals so the next wait sees only the stalled read.
+	for len(clk.armed) > 0 {
+		<-clk.armed
+	}
 
 	result := make(chan error, 1)
 	go func() {
 		_, err := response.Body.Read(make([]byte, 16))
 		result <- err
 	}()
-	<-clk.armed // the idle watchdog, armed by the read
-	clk.Advance(time.Second)
+	<-clk.armed // the idle watchdog, armed by the stalled read
+	clk.Advance(299 * time.Millisecond)
 	select {
 	case err := <-result:
-		t.Fatalf("expected the watchdog to wait for the full idle timeout, the read returned %v", err)
+		t.Fatalf("299 ms of silence is inside the 300 ms idle timeout, the read returned %v", err)
 	default:
 	}
-	clk.Advance(time.Second)
+	clk.Advance(time.Millisecond)
 
 	var timeoutErr *pkgerrors.NetworkTimeoutException
 	if err := <-result; !errors.As(err, &timeoutErr) {
 		t.Fatalf("expected the idle timeout to fail the read with a *NetworkTimeoutException, got %T: %v", err, err)
+	}
+	if got := server.hits.Load(); got != 1 {
+		t.Errorf("expected a stalled body not to be retried, got %d requests", got)
 	}
 }
 
@@ -3884,6 +3902,20 @@ func TestDefaultApiClientUnit_ARetryAfterMsHeaderInMillisecondsWinsOverRetryAfte
 	}
 }
 
+// unreadableRetryAfterDoer answers the first request with a 503 whose Retry-After
+// is "soon", and every later request with a 200.
+type unreadableRetryAfterDoer struct {
+	requests int
+}
+
+func (d *unreadableRetryAfterDoer) Do(req *http.Request) (*http.Response, error) {
+	d.requests++
+	if d.requests == 1 {
+		return &http.Response{StatusCode: http.StatusServiceUnavailable, Header: http.Header{"Retry-After": []string{"soon"}}, Body: http.NoBody, Request: req}, nil
+	}
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: http.NoBody, Request: req}, nil
+}
+
 // A Retry-After that cannot be read is ignored, so the wait is the first backoff step.
 func TestDefaultApiClientUnit_FallsBackToTheBackoffWhenRetryAfterIsNotUnderstood(t *testing.T) {
 	t.Parallel()
@@ -3894,6 +3926,23 @@ func TestDefaultApiClientUnit_FallsBackToTheBackoffWhenRetryAfterIsNotUnderstood
 			t.Fatalf("expected the first backoff in [375ms, 500ms], got %v", got)
 		}
 	}
+	clk := newTimerClock()
+	doer := &unreadableRetryAfterDoer{}
+	opts, err := NewTransportOptionsBuilder().HttpClient(doer).Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	client := newDefaultApiClient(opts, clk)
+	t.Cleanup(func() { _ = client.Close() })
+	started := clk.Now()
+
+	resp, err := client.SendRequest(http.MethodGet, "http://example.com/items", nil, nil)
+	if err != nil || resp.StatusCode != http.StatusOK || doer.requests != 2 {
+		t.Fatalf("expected the unreadable Retry-After to be retried once and succeed, got %v after %d requests (%v)", resp, doer.requests, err)
+	}
+	if waited := clk.Since(started); waited < 375*time.Millisecond || waited > 500*time.Millisecond {
+		t.Errorf("expected the backoff wait in [375ms, 500ms], got %v", waited)
+	}
 }
 
 // The backoff starts at 0.5 s, doubles up to 8 s and loses at most 25% to
@@ -3901,9 +3950,24 @@ func TestDefaultApiClientUnit_FallsBackToTheBackoffWhenRetryAfterIsNotUnderstood
 // A UTF-16 body whose byte order mark says little-endian decodes little-endian, even under a bare utf-16 label.
 func TestDefaultApiClientUnit_AUTF16BodyWithALittleEndianBOMIsDecodedAsLittleEndian(t *testing.T) {
 	t.Parallel()
-	body := []byte{0xFF, 0xFE, 'T', 0, 'a', 0, 'g', 0}
-	if got := decodeUtf16(body, true); got != "Tag" {
-		t.Errorf("expected the little-endian body to decode as \"Tag\", got %q", got)
+	/* A little-endian byte-order mark (FF FE) selects little-endian, so "Doc" follows the mark. */
+	body := []byte{0xFF, 0xFE, 0x44, 0x00, 0x6F, 0x00, 0x63, 0x00}
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-16")
+		w.WriteHeader(200)
+		_, _ = w.Write(body)
+	}))
+
+	client := NewDefaultApiClient(nil)
+	resp, err := client.SendRequest("GET", server.URL+"/utf16-le-bom", map[string]string{}, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.StatusCode != 200 {
+		t.Errorf("expected status 200, got %d", resp.StatusCode)
+	}
+	if resp.Body != "Doc" {
+		t.Errorf("a little-endian BOM must decode the body as little-endian, got %q", resp.Body)
 	}
 }
 
@@ -4565,6 +4629,7 @@ type hopScriptTripper struct {
 	authorizations []string
 	proxyAuths     []string
 	requestTags    []string
+	callTokens     []string
 }
 
 func (r *hopScriptTripper) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -4574,6 +4639,7 @@ func (r *hopScriptTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 	r.authorizations = append(r.authorizations, req.Header.Get("Authorization"))
 	r.proxyAuths = append(r.proxyAuths, req.Header.Get("Proxy-Authorization"))
 	r.requestTags = append(r.requestTags, req.Header.Get("X-Request-Tag"))
+	r.callTokens = append(r.callTokens, req.Header.Get("X-Call-Token"))
 	body := ""
 	if req.Body != nil {
 		data, _ := io.ReadAll(req.Body)
@@ -4755,8 +4821,8 @@ func TestDefaultApiClientUnit_ASessionTheCallerSuppliesStillHasTheSDKsRedirectRu
 	}
 }
 
-// A header the caller sets for a single call is not treated as a credential header:
-// an ordinary per-call header reaches the target of a cross-origin redirect.
+// A header the caller sets for a single call is treated as a credential header: it is sent
+// on the first request and dropped when a redirect carries the call to another origin.
 func TestDefaultApiClientUnit_AHeaderSetForASingleCallIsTreatedAsACredentialHeaderWhenARedirectIsFollowed(t *testing.T) {
 	t.Parallel()
 	tripper := &hopScriptTripper{statuses: []int{http.StatusFound}, locations: []string{"http://other.example.test/landed"}}
@@ -4766,11 +4832,17 @@ func TestDefaultApiClientUnit_AHeaderSetForASingleCallIsTreatedAsACredentialHead
 	}
 	client := NewDefaultApiClient(transport)
 	if _, err := client.SendRequest("GET", "http://origin.example.test/start",
-		map[string]string{"X-Request-Tag": "trace-1"}, nil); err != nil {
+		map[string]string{"X-Call-Token": "abc"}, nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(tripper.requestTags) != 2 || tripper.requestTags[1] != "trace-1" {
-		t.Errorf("expected the per-call header on the redirected request, got %v", tripper.requestTags)
+	if len(tripper.callTokens) != 2 {
+		t.Fatalf("expected 2 requests, got %d", len(tripper.callTokens))
+	}
+	if tripper.callTokens[0] != "abc" {
+		t.Errorf("expected the per-call header on the first request, got %q", tripper.callTokens[0])
+	}
+	if tripper.callTokens[1] != "" {
+		t.Errorf("expected the cross-origin hop to drop the per-call header, got %q", tripper.callTokens[1])
 	}
 }
 
@@ -6033,8 +6105,8 @@ func TestDefaultApiClientUnit_AGzipEncodedStreamIsDecodedIncrementallySoTheFirst
 func TestDefaultApiClientUnit_ACorruptCompressedStreamRaisesAnAPIErrorWithItsStatusAndNoRetry(t *testing.T) {
 	t.Parallel()
 	server := serveRaw(t, func(s *rawServer, conn net.Conn, hit int, request string) {
-		rawHead(conn, 200, "Content-Encoding: gzip", "Content-Length: 14")
-		_, _ = conn.Write([]byte("not-gzip-bytes"))
+		rawHead(conn, 200, "Content-Encoding: gzip", "Content-Length: 8")
+		_, _ = conn.Write([]byte("notgzip!"))
 	})
 	response := streamOf(t, server, "/items/export")
 	items := newJsonLinesStream(response, decodeText, 1024, "GET", "/items/export")

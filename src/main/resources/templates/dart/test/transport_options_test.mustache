@@ -185,11 +185,11 @@ void main() {
       final opts = TransportOptionsBuilder()
           .verifySsl(false)
           .caCertPath('/path/to/ca.pem')
-          .proxy('http://proxy.example.com:8080')
-          .timeout(30000)
+          .proxy('http://proxy:8080')
+          .timeout(5000)
           .followRedirects(false)
-          .maxRedirects(5)
-          .userAgent('CustomAgent/2.0')
+          .maxRedirects(3)
+          .userAgent('TestAgent/1.0')
           .defaultHeader('X-Custom', 'value')
           .injectRequestId(true)
           .build();
@@ -197,11 +197,11 @@ void main() {
       expect(opts.verifySsl, isFalse);
       expect(opts.caCertPath, equals('/path/to/ca.pem'));
       expect(opts.proxy, isNotNull);
-      expect(opts.proxy.toString(), contains('proxy.example.com'));
-      expect(opts.timeout, equals(30000));
+      expect(opts.proxy.toString(), equals('http://proxy:8080'));
+      expect(opts.timeout, equals(5000));
       expect(opts.followRedirects, isFalse);
-      expect(opts.maxRedirects, equals(5));
-      expect(opts.userAgent, equals('CustomAgent/2.0'));
+      expect(opts.maxRedirects, equals(3));
+      expect(opts.userAgent, equals('TestAgent/1.0'));
       expect(opts.defaultHeaders['X-Custom'], equals('value'));
       expect(opts.injectRequestId, isTrue);
     });
@@ -440,15 +440,18 @@ void main() {
     });
 
     test('modifying source map does not affect built options', () {
-      final opts = TransportOptionsBuilder()
-          .defaultHeader('X-Test', 'value')
-          .build();
+      final headers = <String, String>{'X-Original': 'original'};
+      final opts = TransportOptionsBuilder().defaultHeaders(headers).build();
 
-      final headers = opts.defaultHeaders;
-      headers['X-Mutated'] = 'should-not-affect-options';
+      headers['X-Added'] = 'added';
 
-      final original = opts.defaultHeaders;
-      expect(original.containsKey('X-Mutated'), isFalse);
+      expect(opts.defaultHeaders.length, equals(1));
+      expect(opts.defaultHeaders['X-Original'], equals('original'));
+      expect(opts.defaultHeaders.containsKey('X-Added'), isFalse);
+
+      final copy = opts.defaultHeaders;
+      copy['X-Mutated'] = 'should-not-affect-options';
+      expect(opts.defaultHeaders.containsKey('X-Mutated'), isFalse);
     });
 
     test('two objects built from one builder are separate instances', () {

@@ -669,11 +669,33 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
     @Test
     @DisplayName("the configured authorization endpoint and redirect URI reach the URL exactly as configured")
     fun theConfiguredAuthorizationEndpointAndRedirectURIReachTheURLExactlyAsConfigured() {
-        val url = createAuthenticator().buildAuthorizationUrl()
-        assertTrue(url.startsWith("https://auth.example.com/authorize?"), url)
-        assertTrue(url.contains("response_type=code"), url)
-        assertTrue(url.contains("client_id=my-client-id"), url)
-        assertTrue(url.contains("redirect_uri=") && url.contains("app.example.com"), url)
+        val redirect = "https://MyApp.example.com:443/callback"
+        val endpoint = "https://Auth.Example.com:443/authorize"
+        val auth =
+            OAuth2AuthorizationCodeAuthenticator(
+                host = "https://api.example.com",
+                clientId = "my-client-id",
+                clientSecret = "my-client-secret",
+                authorizationUrl = endpoint,
+                tokenUrl = "https://auth.example.com/token",
+                redirectUri = redirect,
+                scopes = listOf("read"),
+            )
+        val url = auth.buildAuthorizationUrl()
+        assertTrue(url.startsWith("https://Auth.Example.com:443/authorize?response_type=code&"), url)
+        assertTrue(
+            Regex("[?&]redirect_uri=https%3A%2F%2FMyApp\\.example\\.com%3A443%2Fcallback(&|$)").containsMatchIn(url),
+            url,
+        )
+
+        val implicit =
+            OAuth2ImplicitAuthenticator(
+                host = "https://api.example.com",
+                clientId = "my-client-id",
+                authorizationUrl = endpoint,
+                scopes = listOf("read"),
+            )
+        assertTrue(implicit.buildAuthorizationUrl().startsWith("https://Auth.Example.com:443/authorize?response_type=token&"), implicit.buildAuthorizationUrl())
     }
 
 

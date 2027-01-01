@@ -37,7 +37,8 @@ import Testing
     @Test("builder returns configuration builder instance")
     func testBuilderReturnsConfigurationBuilderInstance() {
         let builder = ConfigurationBuilder()
-        _ = builder
+        #expect(type(of: builder) == ConfigurationBuilder.self)
+        #expect(builder.build().baseURL == "{{{basePathLiteral}}}")
     }
 
     @Test("the base URL that is set is read back")
@@ -85,13 +86,13 @@ import Testing
     func testBuilderSetsMultipleDefaultHeaders() {
         let config = ConfigurationBuilder()
             .defaultHeaders([
-                "X-First": "one",
-                "X-Second": "two"
+                "Authorization": "Bearer token123",
+                "X-Custom": "value"
             ])
             .build()
 
-        #expect(config.defaultHeaders["X-First"] == "one")
-        #expect(config.defaultHeaders["X-Second"] == "two")
+        #expect(config.defaultHeaders["Authorization"] == "Bearer token123")
+        #expect(config.defaultHeaders["X-Custom"] == "value")
     }
 
     @Test("a configuration builder chain sets the base URL and default headers in one configuration")
@@ -214,12 +215,14 @@ import Testing
     @Test("builder server with variable overrides")
     func testBuilderServerWithVariableOverrides() throws {
         let server = ServerConfiguration(
-            urlTemplate: "https://{env}.example.com",
-            description: "Test server",
-            variables: ["env": ServerVariable(defaultValue: "api", enumValues: ["api", "staging"])]
+            urlTemplate: "https://{env}.example.com/api/{version}",
+            variables: [
+                "env": ServerVariable(defaultValue: "api", enumValues: ["api", "staging"]),
+                "version": ServerVariable(defaultValue: "v3", enumValues: ["v2", "v3"]),
+            ]
         )
-        let config = try Configuration.builder().server(server, variables: ["env": "staging"]).build()
-        #expect(config.baseURL == "https://staging.example.com")
+        let config = try Configuration.builder().server(server, variables: ["env": "staging", "version": "v2"]).build()
+        #expect(config.baseURL == "https://staging.example.com/api/v2")
     }
 
     @Test("the builder carries every field that is set onto the built object")

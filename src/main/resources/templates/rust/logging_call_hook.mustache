@@ -381,14 +381,17 @@ mod tests {
         });
 
         let records = logger.records.lock().unwrap();
+        assert_eq!(1, records.len(), "one record for the retry");
         assert_eq!(Level::Warn, records[0].0);
-        let retry: Vec<&str> = records[0]
+        let pairs: HashMap<&str, &str> = records[0]
             .1
             .iter()
-            .filter(|(name, _)| name.starts_with("retry."))
-            .map(|(_, value)| value.as_str())
+            .map(|(name, value)| (name.as_str(), value.as_str()))
             .collect();
-        assert_eq!(vec!["{{callLog.reasonRateLimit}}", "1", "0.5"], retry);
+        assert_eq!(
+            vec!["{{callLog.reasonRateLimit}}", "1", "0.5"],
+            vec![pairs["retry.reason"], pairs["retry.attempt"], pairs["retry.delay"]]
+        );
     }
 
     #[test]

@@ -161,6 +161,11 @@ test('scheme authenticators accept the same arguments as their base authenticato
 });
 
 test('generated scheme wrappers emit their key at their spec location', function (): void {
+    $expected = [
+        {{#phpSupport.apiKeySchemes}}
+        '{{invokerPackage}}\\Auth\\{{className}}',
+        {{/phpSupport.apiKeySchemes}}
+    ];
     $wrappers = 0;
     foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = '{{invokerPackage}}\\Auth\\' . basename($file, '.php');
@@ -171,21 +176,27 @@ test('generated scheme wrappers emit their key at their spec location', function
         $reflection = new \ReflectionClass($class);
 
         $auth = $reflection->newInstance('https://api.example.com', 'wrapper-key-1');
+        $keyParamName = (new \ReflectionProperty(ApiKeyAuthenticator::class, 'keyParamName'))->getValue($auth);
+        $location = (new \ReflectionProperty(ApiKeyAuthenticator::class, 'location'))->getValue($auth);
+        $slot = match ($location) {
+            ApiKeyLocation::HEADER => 'header',
+            ApiKeyLocation::QUERY => 'query',
+            ApiKeyLocation::COOKIE => 'cookie',
+        };
+        expect($keyParamName)->not->toBe('');
         $emitted = array_filter([
             'header' => $auth->getAuthHeaders(),
             'query' => $auth->getQueryParams(),
             'cookie' => $auth->getCookieParams(),
         ]);
-        expect($emitted)->toHaveCount(1, "$class must emit its key at exactly one location");
-        $pair = array_shift($emitted);
-        assert(is_array($pair));
-        expect(array_values($pair))->toBe(['wrapper-key-1']);
-        expect(array_keys($pair)[0])->not->toBe('');
+        expect($emitted)->toBe([$slot => [$keyParamName => 'wrapper-key-1']], "$class must emit its key under its own name at its location");
+        expect($auth->getHost())->toBe('https://api.example.com');
         expect(print_r($auth, true))->not->toContain('wrapper-key-1');
         expect(fn () => $reflection->newInstance('https://api.example.com', ''))
             ->toThrow(\InvalidArgumentException::class);
     }
     expect($wrappers)->toBeGreaterThan(0);
+    expect($wrappers)->toBe(count($expected));
 });
 
 test('wrappers reject an empty key at construction', function (): void {

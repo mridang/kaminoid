@@ -342,17 +342,23 @@ fn the_typed_error_body_is_null_for_an_empty_response_body() {
 /// A status-specific error reports the request method and path it answers, through its wrapper chain.
 #[test]
 fn every_status_exception_carries_the_request_context() {
-    let api = ApiException::new(404, "missing".to_string(), None, None).with_request("GET", "/items/7?token=x");
-    let not_found = NotFoundException::try_from(ClientException::try_from(api).expect("a 4xx"))
-        .expect("a 404");
-    assert_eq!(not_found.client_error().api_error().request_method(), Some("GET"));
-    assert_eq!(not_found.client_error().api_error().request_path(), Some("/items/7"));
+    for status in [400u16, 401, 403, 404, 409, 418, 422, 429] {
+        let api = ApiException::new(status, "boom".to_string(), None, None).with_request("DELETE", "/items/3");
+        let client = ClientException::try_from(api).expect("a 4xx");
+        assert_eq!(client.api_error().request_method(), Some("DELETE"), "status {status}");
+        assert_eq!(client.api_error().request_path(), Some("/items/3"), "status {status}");
+    }
 
-    let api = ApiException::new(500, "boom".to_string(), None, None).with_request("POST", "/orders?id=1");
-    let internal = InternalServerErrorException::try_from(ServerException::try_from(api).expect("a 5xx"))
-        .expect("a 500");
-    assert_eq!(internal.server_error().api_error().request_method(), Some("POST"));
-    assert_eq!(internal.server_error().api_error().request_path(), Some("/orders"));
+    for status in [500u16, 503] {
+        let api = ApiException::new(status, "boom".to_string(), None, None).with_request("DELETE", "/items/3");
+        let server = ServerException::try_from(api).expect("a 5xx");
+        assert_eq!(server.api_error().request_method(), Some("DELETE"), "status {status}");
+        assert_eq!(server.api_error().request_path(), Some("/items/3"), "status {status}");
+    }
+
+    let api = ApiException::new(302, "boom".to_string(), None, None).with_request("DELETE", "/items/3");
+    assert_eq!(api.request_method(), Some("DELETE"), "status 302");
+    assert_eq!(api.request_path(), Some("/items/3"), "status 302");
 }
 
 /// A status-specific error keeps the optional cause it was built with, and reaches it through its source chain.
@@ -650,6 +656,16 @@ fn each_named_error_pins_its_own_http_status_code() {
         let handed_back = attempt.expect_err(&format!("{name} must refuse status {wrong_status}"));
         assert_eq!(wrong_status, handed_back.api_error().status_code());
     }
+
+    /* Each leaf accepts its own status, the positive half of the pin. */
+    assert_eq!(400, BadRequestException::try_from(client_chain(400, "x")).expect("a 400").client_error().api_error().status_code());
+    assert_eq!(401, UnauthorizedException::try_from(client_chain(401, "x")).expect("a 401").client_error().api_error().status_code());
+    assert_eq!(403, ForbiddenException::try_from(client_chain(403, "x")).expect("a 403").client_error().api_error().status_code());
+    assert_eq!(404, NotFoundException::try_from(client_chain(404, "x")).expect("a 404").client_error().api_error().status_code());
+    assert_eq!(409, ConflictException::try_from(client_chain(409, "x")).expect("a 409").client_error().api_error().status_code());
+    assert_eq!(422, UnprocessableEntityException::try_from(client_chain(422, "x")).expect("a 422").client_error().api_error().status_code());
+    assert_eq!(429, TooManyRequestsException::try_from(client_chain(429, "x")).expect("a 429").client_error().api_error().status_code());
+    assert_eq!(500, InternalServerErrorException::try_from(server_chain(500, "x")).expect("a 500").server_error().api_error().status_code());
 
     refuses("BadRequestException", 404, BadRequestException::try_from(client_chain(404, "x")));
     refuses("UnauthorizedException", 400, UnauthorizedException::try_from(client_chain(400, "x")));
@@ -1243,13 +1259,24 @@ fn a_typed_view_of_an_error_body_with_a_byte_order_mark_decodes_the_same_as_with
 /// back to the last whole character.
 #[test]
 fn a_rendered_error_body_cut_at_its_size_limit_never_splits_a_multi_byte_character() {
-    /* The two-byte character starts at byte 1023, so the 1 KiB cut at byte 1024 falls inside it. */
-    let body = format!("{}\u{e9}b", "a".repeat(1023));
-    let err = ApiException::new(502, "bad gateway".to_string(), None, Some(body));
+    /* A four-byte character starts at byte 1023, so the 1 KiB cut at byte 1024 falls inside it. */
+    let emoji = format!("{}\u{1F600}tail", "x".repeat(1023));
+    let err = ApiException::new(500, "boom".to_string(), None, Some(emoji));
     assert_eq!(
         format!(
-            "bad gateway\nHTTP status code: 502\nResponse body: {}... (3 more bytes)",
-            "a".repeat(1023)
+            "boom\nHTTP status code: 500\nResponse body: {}... (8 more bytes)",
+            "x".repeat(1023)
+        ),
+        err.to_string()
+    );
+
+    /* A two-byte character starts at the same byte, so the cut falls inside it too. */
+    let accented = format!("{}\u{e9}tail", "x".repeat(1023));
+    let err = ApiException::new(500, "boom".to_string(), None, Some(accented));
+    assert_eq!(
+        format!(
+            "boom\nHTTP status code: 500\nResponse body: {}... (6 more bytes)",
+            "x".repeat(1023)
         ),
         err.to_string()
     );

@@ -70,7 +70,7 @@ void main() {
       final auth = BearerAuthenticator(
         host: 'https://explicit.example.com',
         token: 'explicit',
-        environment: {BearerAuthenticator.defaultEnvironmentVariable: 'fromenv'},
+        environment: {BearerAuthenticator.defaultEnvironmentVariable: 'env-token'},
       );
 
       expect(auth.host(), equals('https://explicit.example.com'));
@@ -639,16 +639,20 @@ void main() {
 
     test('concurrent reads of a token provider each receive the same token', () async {
       final auth = BearerAuthenticator(
-        host: '{{{basePathLiteral}}}',
-        tokenProvider: () async => 'tok',
+        host: 'https://api.example.com',
+        tokenProvider: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+          return 'shared-token';
+        },
       );
 
       final headers = await Future.wait(
         List.generate(50, (_) => auth.authHeadersAsync()),
       );
-      for (final header in headers) {
-        expect(header['Authorization'], equals('Bearer tok'));
-      }
+      expect(
+        headers.map((header) => header['Authorization']).toList(),
+        equals(List.filled(50, 'Bearer shared-token')),
+      );
     });
 
     test('replacing the access token while others read headers is race free and each read sees one token', () async {
@@ -715,9 +719,14 @@ void main() {
   group('token providers', () {
     test('a token provider may return its value asynchronously', () async {
       final auth = BearerAuthenticator(
-          host: '{{{basePathLiteral}}}', tokenProvider: () async => 'tok');
+        host: 'https://api.example.com',
+        tokenProvider: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+          return 'async-token';
+        },
+      );
 
-      expect(await auth.authHeadersAsync(), equals({'Authorization': 'Bearer tok'}));
+      expect(await auth.authHeadersAsync(), equals({'Authorization': 'Bearer async-token'}));
     });
   });
 

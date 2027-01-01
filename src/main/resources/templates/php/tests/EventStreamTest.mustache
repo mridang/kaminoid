@@ -651,6 +651,10 @@ test('an event stream read after it was closed ends with no items', function ():
 
     expect(eventData($stream))->toBe([]);
     expect($ids)->toHaveCount(1);
+
+    $lines = eventBytes("a\nb\n");
+    $lines->close();
+    expect(iterator_to_array(EventStream::jsonLines($lines, null, 1024, 'GET', '/items'), false))->toBe([]);
 });
 
 test('the text form of an event shows its name and id and never its data', function (): void {

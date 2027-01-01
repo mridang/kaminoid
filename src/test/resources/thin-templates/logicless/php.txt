@@ -480,6 +480,7 @@ loop vendorExtensions.phpView.allowEmptyRequiredOptions
 loop vendorExtensions.phpView.allowReserved
 loop vendorExtensions.phpView.authenticatedNotes
 loop vendorExtensions.phpView.anonymousNotes
+loop vendorExtensions.phpView.convertedBodies
 loop vendorExtensions.phpView.rawBodies
 loop vendorExtensions.phpView.bodies
 loop vendorExtensions.phpView.bodiless

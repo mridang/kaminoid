@@ -49,8 +49,10 @@ import Testing
             }
             return seen
         }
+        // Every value ever written is "token-0" or an even "token-i"; no read may show anything else.
+        let written = Set((0..<200).filter { $0 % 2 == 0 }.map { "Bearer token-\($0)" })
         #expect(headers.count == 100)
-        #expect(headers.allSatisfy { $0.hasPrefix("Bearer token-") })
+        #expect(headers.allSatisfy { written.contains($0) }, "\(headers)")
     }
 
     @Test("builds authorization url with response type token")

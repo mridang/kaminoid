@@ -135,6 +135,27 @@ fn additional_property_re_serializes_at_the_top_level_not_nested() {
             key
         );
     }
+
+    let decoded: Metadata = serde_json::from_str(r#"{"extra":"x"}"#)
+        .expect("failed to deserialize Metadata");
+    assert_eq!(decoded.additional_properties.get("extra").map(String::as_str), Some("x"));
+    let json = serde_json::to_string(&decoded).expect("failed to serialize Metadata");
+    assert!(json.contains(r#""extra":"x""#), "got: {json}");
+    assert!(!json.contains("additionalProperties"), "got: {json}");
+
+    let decoded: Metadata = serde_json::from_str(
+        r#"{"createdAt":"2024-01-01T00:00:00Z","region":"emea","tier":"gold"}"#,
+    )
+    .expect("failed to deserialize Metadata");
+    assert_eq!(decoded.additional_properties.get("region").map(String::as_str), Some("emea"));
+    assert_eq!(decoded.additional_properties.get("tier").map(String::as_str), Some("gold"));
+    let json = serde_json::to_string(&decoded).expect("failed to serialize Metadata");
+    assert!(json.contains(r#""region":"emea""#), "extra key must re-emit at top level, got: {json}");
+    assert!(json.contains(r#""tier":"gold""#), "extra key must re-emit at top level, got: {json}");
+    assert!(
+        !json.contains("additionalProperties"),
+        "extras must NOT nest under an additionalProperties key, got: {json}"
+    );
 }
 
 #[test]
@@ -280,14 +301,15 @@ fn equality_includes_additional_properties() {
 
 #[test]
 fn the_string_form_shows_the_fields_and_the_additional_properties_map() {
-    let metadata: Metadata = serde_json::from_str(r#"{"extra":"shown"}"#)
+    let metadata: Metadata = serde_json::from_str(r#"{"customField":"hello"}"#)
         .expect("failed to deserialize Metadata");
 
     let dump = format!("{:?}", metadata);
 
+    assert!(dump.contains("created_at: None"), "{}", dump);
     assert!(dump.contains("additional_properties"), "{}", dump);
-    assert!(dump.contains("extra"), "{}", dump);
-    assert!(dump.contains("shown"), "{}", dump);
+    assert!(dump.contains("customField"), "{}", dump);
+    assert!(dump.contains("hello"), "{}", dump);
 }
 
 #[test]

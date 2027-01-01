@@ -116,7 +116,9 @@ defmodule {{moduleName}}.DefaultApiClientTest do
 
     assert err.status_code == 0
     # The text of the alert is folded, so it is compared without its white space.
-    assert %Req.TransportError{reason: {:tls_alert, {:handshake_failure, text}}} = err.cause
+    # The alert is a handshake failure or a bad certificate, depending on the OTP release.
+    assert %Req.TransportError{reason: {:tls_alert, {alert, text}}} = err.cause
+    assert alert in [:handshake_failure, :bad_certificate]
     assert text |> to_string() |> String.replace(~r/\s/, "") =~ "hostname_check_failed"
   end
 
@@ -589,31 +591,16 @@ defmodule {{moduleName}}.DefaultApiClientTest do
     assert {{moduleName}}.DefaultApiClient.decode_text_body(<<0xE9>>, "text/plain; charset=ISO-8859-1") == "é"
   end
 
-  # Gap N1 (canonical 302 case): a 302 carrying a body over an https->http hop
-  # must PROCEED, never be refused — RFC 7231 §6.4.3 switches the follow-up to
-  # GET and drops the body, so there is nothing to leak in cleartext. node was
-  # the buggy SDK — it refused body-replay on ALL redirect statuses; the other
-  # 11 (elixir among them) guard the HTTPS->HTTP body-replay on 307/308 only.
-  # This asserts the guard DECISION deterministically with the same pure-logic
-  # predicate as the matrix test below (refuse iff status in [307, 308] AND a
-  # body is present AND the hop downgrades https -> http) — no chasm, no network
-  # round-trip — so the canonical N1 scenario (an https->http 302) is verified
-  # without depending on a harness that cannot model cross-scheme redirects.
+  # The real guard decision, not a copy of it: an https->http hop that carries a
+  # body is refused for 302, 307 and 308 so the body is never replayed in cleartext.
   test "a 302 from https to http with a body is refused rather than replayed" do
-    https = "https://example.com/x"
-    http = "http://example.com/x"
+    https = "https://api.example.com/secret"
+    http = "http://api.example.com/landed"
 
-    # Mirror of the redirect-loop decision: refuse iff status in [307, 308]
-    # AND there is a body AND the hop is an https->http downgrade.
-    refuses_replay = fn status, from, to, has_body ->
-      status in [307, 308] and has_body and {{moduleName}}.DefaultApiClient.downgrade?(from, to)
+    for status <- [302, 307, 308] do
+      assert {{moduleName}}.DefaultApiClient.refuse_body_replay?(status, https, http, "payload"),
+             "#{status} https->http with a body must be refused"
     end
-
-    # 302 https->http WITH a body: the guard must NOT fire. 302 drops the body
-    # and switches the follow-up to GET, so there is nothing to replay and
-    # nothing to leak. This is the exact case node got wrong by refusing it.
-    refute refuses_replay.(302, https, http, true),
-           "Gap N1: 302 https->http with a body must proceed (body dropped), not be refused"
   end
 
 

@@ -38,14 +38,16 @@ end
 # the second call of a wrapper goes down the refresh grant, and records the URL
 # of every request in order.
 class SchemeRefreshingClient
-  attr_reader :urls
+  attr_reader :urls, :bodies
 
   def initialize
     @urls = []
+    @bodies = []
   end
 
-  def send_request(_method, url, _headers, _body, **_kwargs)
+  def send_request(_method, url, _headers, body, **_kwargs)
     @urls << url
+    @bodies << body
     {{moduleName}}::ApiHttpResponse.new(
       status_code: 200,
       body: { 'access_token' => "tok_#{@urls.length}", 'refresh_token' => 'ref_tok', 'expires_in' => -1 }.to_json,
@@ -90,6 +92,19 @@ describe 'scheme authenticators' do
       _(emitted.length).must_equal 1, klass.name
       _(emitted.first.values).must_equal ['wrapper-key'], klass.name
       _(emitted.first.keys.first).wont_be_empty
+    end
+    {
+      'ApiKeyHeaderAuthenticator' => [:auth_headers, 'X-API-Key', 'k1'],
+      'InternalApiKeyAuthenticator' => [:auth_headers, 'X-Internal-Key', 'k2'],
+      'ApiKeyQueryAuthenticator' => [:query_params, 'api_key', 'k3'],
+      'SessionCookieAuthenticator' => [:cookie_params, 'SESSION_ID', 'k4']
+    }.each do |name, (where, key_name, key)|
+      auth = scheme_class(name).new('https://api.example.com', key)
+      _(auth.public_send(where)).must_equal({ key_name => key }, name)
+      (%i[auth_headers query_params cookie_params] - [where]).each do |other|
+        _(auth.public_send(other)).must_be_empty("#{name} #{other}")
+      end
+      _(auth.host).must_equal 'https://api.example.com'
     end
     query = scheme_class('ApiKeyQueryAuthenticator').new('https://api.example.com', 'k1')
     _(query.query_params).must_equal({ 'api_key' => 'k1' })
@@ -205,7 +220,10 @@ describe 'scheme authenticators' do
   end
 
   it 'the client provides a generated wrapper class for every security scheme the spec declares' do
-    environment_schemes.each { |name, _base, _credentials| _(scheme_class(name)).wont_be_nil }
+    environment_schemes.each do |name, _base, _credentials|
+      _(scheme_class(name)).wont_be_nil
+      _(scheme_class(name) < {{moduleName}}::Auth::Authenticator).must_equal true, name
+    end
   end
 
   it 'no two security schemes share a credential environment variable' do
@@ -509,12 +527,15 @@ describe 'scheme authenticators' do
   it 'the password wrapper sends the first grant to the token URL and refreshes at its URL' do
     wrappers_of({{moduleName}}::Auth::OAuth::OAuth2PasswordAuthenticator).each do |klass|
       client = SchemeRefreshingClient.new
-      auth = klass.new('https://api.example.com', 'wrapper_id', 'wrapper_secret', 'wrapper_user', 'wrapper_pass')
+      auth = klass.new('https://api.example.com', 'my-client-id', 'my-client-secret', 'testuser', 'testpass')
       auth.api_client = client
       auth.auth_headers
       auth.auth_headers
       expected = [auth.instance_variable_get(:@token_url), auth.instance_variable_get(:@refresh_url)]
       _(client.urls).must_equal(expected, klass.name)
+      _(client.urls).must_equal(['https://auth.example.com/oauth/token', 'https://auth.example.com/oauth/refresh'], klass.name)
+      _(client.bodies[0]).must_match(/\Agrant_type=password&/, klass.name)
+      _(client.bodies[1]).must_match(/\Agrant_type=refresh_token&/, klass.name)
     end
   end
 

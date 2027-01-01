@@ -214,13 +214,15 @@ fn a_proxy_url_error_never_carries_the_user_info() {
 
 #[test]
 fn a_proxy_url_error_drops_the_query_string_and_the_fragment() {
-    let text = TransportOptionsBuilder::new()
-        .proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=leakedvalue#part")
+    let err = TransportOptionsBuilder::new()
+        .proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part")
         .build()
-        .expect_err("the proxy URL is rejected")
-        .to_string();
+        .err()
+        .expect("the proxy URL is rejected");
+    assert!(matches!(err, ConfigurationException::InvalidProxy(_)), "{}", err);
+    let text = err.to_string();
     assert!(text.ends_with("socks5://***@proxy.example.com:1080/relay"), "{}", text);
-    for leaked in ["token=leakedvalue", "#part", "s3cret"] {
+    for leaked in ["token=query-value", "#part", "s3cret"] {
         assert!(!text.contains(leaked), "{}", text);
     }
 }
@@ -528,6 +530,20 @@ fn merges_headers_from_default_headers_call() {
 
 #[test]
 fn modifying_source_map_does_not_affect_built_options() {
+    let mut source = HashMap::new();
+    source.insert("X-Original".to_string(), "original".to_string());
+
+    let opts = TransportOptionsBuilder::new()
+        .default_headers(source.clone())
+        .build().expect("valid transport options");
+
+    source.insert("X-Added".to_string(), "added".to_string());
+
+    let built = opts.default_headers();
+    assert_eq!(built.len(), 1);
+    assert_eq!(built.get("X-Original").map(String::as_str), Some("original"));
+    assert!(!built.contains_key("X-Added"), "the builder must not see later changes to its source");
+
     let opts = TransportOptionsBuilder::new()
         .default_header("X-Test", "value")
         .build().expect("valid transport options");

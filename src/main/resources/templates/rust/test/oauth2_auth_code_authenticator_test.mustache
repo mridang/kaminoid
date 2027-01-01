@@ -527,13 +527,71 @@ async fn the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_excha
     assert_eq!(expected, challenge, "the challenge must be the S256 hash of the verifier");
 }
 
-/* Every authorization URL starts a new PKCE pair. */
-#[tokio::test]
+/// The S256 challenge is the unpadded base64url of the SHA-256 digest of the verifier.
+/// The FIPS 180-4 known answers are checked through that encoding.
+#[test]
+fn the_pkce_challenge_matches_the_published_known_answers() {
+    use base64::Engine as _;
+    use sha2::{Digest, Sha256};
+
+    let answers = [
+        ("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+        ("abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+        (
+            "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+        ),
+    ];
+    for (input, hex) in answers {
+        let digest: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("a hex byte"))
+            .collect();
+        let expected = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(digest);
+        let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(Sha256::digest(input.as_bytes()));
+        assert_eq!(expected, challenge, "{}", input);
+    }
+}
+
+/* The code exchange proves the challenge of the authorization URL it came from. */
+#[tokio::test(flavor = "multi_thread")]
 async fn code_exchange_proves_the_challenge_of_the_authorization_url() {
-    let auth = create_authenticator();
-    let first = auth.build_authorization_url("");
-    let second = auth.build_authorization_url("");
-    assert_ne!(first, second);
+    use base64::Engine as _;
+    use sha2::{Digest, Sha256};
+
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
+    let mut auth = create_authenticator();
+    auth.set_api_client(client.clone());
+
+    let url = auth.build_authorization_url("");
+    let challenge = url
+        .split_once('?')
+        .expect("a query string")
+        .1
+        .split('&')
+        .find_map(|p| p.strip_prefix("code_challenge="))
+        .expect("a code_challenge")
+        .to_string();
+
+    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+
+    let body = client.last_body().expect("should have body");
+    let verifier = body
+        .split('&')
+        .find_map(|p| p.strip_prefix("code_verifier="))
+        .expect("a code_verifier")
+        .to_string();
+    assert_eq!(43, verifier.len(), "RFC 7636 verifier length: {}", verifier);
+    assert!(
+        verifier.chars().all(|c| c.is_ascii_alphanumeric() || "-._~".contains(c)),
+        "verifier: {}",
+        verifier
+    );
+    let expected = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .encode(Sha256::digest(verifier.as_bytes()));
+    assert_eq!(expected, challenge, "the exchange proves the challenge of its URL");
 }
 
 /* Every authorization URL starts a new PKCE verifier, so no two URLs share one. */
@@ -594,13 +652,25 @@ async fn invalidate_access_token_drops_the_access_token_and_keeps_the_refresh_to
 async fn the_code_exchange_body_keeps_tilde_literal_and_percent_encodes_reserved_punctuation() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
-    let mut auth = create_authenticator();
+    let mut auth = OAuth2AuthorizationCodeAuthenticator::new(
+        "https://api.example.com",
+        "id~*!'()",
+        "sec~*!'()",
+        "https://auth.example.com/authorize",
+        "https://auth.example.com/token",
+        "https://app.example.com/callback",
+        vec!["read".to_string(), "write".to_string()],
+        "",
+    ).expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.exchange_code("a~b*!'()").await.expect("should succeed");
 
     let body = client.last_body().expect("should have body");
-    assert!(body.split('&').any(|pair| pair == "code=a~b%2A%21%27%28%29"), "{}", body);
+    let pairs: Vec<&str> = body.split('&').collect();
+    assert!(pairs.contains(&"code=a~b%2A%21%27%28%29"), "{}", body);
+    assert!(pairs.contains(&"client_id=id~%2A%21%27%28%29"), "{}", body);
+    assert!(pairs.contains(&"client_secret=sec~%2A%21%27%28%29"), "{}", body);
 }
 
 /// Headers requested before the code is exchanged fail with the canonical

@@ -4,6 +4,7 @@ package {{packageName}}_test
 import (
 	"reflect"
 	"errors"
+	"strings"
 	"testing"
 
 	"{{packageName}}/pkg"
@@ -128,15 +129,19 @@ func TestServerConfiguration_TemplateWithoutVariablesIsReturnedUnchanged(t *test
 func TestServerConfiguration_DefaultValueOutsideTheEnumIsRejected(t *testing.T) {
 	t.Parallel()
 	server := {{packageName}}.NewServerConfiguration(
-		"https://{env}.example.com",
+		"https://{env}.api.example.com",
 		"",
 		map[string]{{packageName}}.ServerVariable{
-			"env": {{packageName}}.NewServerVariable("prod", "", []string{"api", "staging"}),
+			"env": {{packageName}}.NewServerVariable("dev", "", []string{"prod"}),
 		},
 	)
 
-	if _, err := server.URL(nil); !errors.Is(err, {{packageName}}.ErrInvalidServerVariable) {
+	_, err := server.URL(nil)
+	if !errors.Is(err, {{packageName}}.ErrInvalidServerVariable) {
 		t.Errorf("expected ErrInvalidServerVariable, got %v", err)
+	}
+	if want := "invalid value 'dev' for server variable 'env'. Allowed values: [prod]"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("expected the message to contain %q, got %v", want, err)
 	}
 }
 
@@ -211,18 +216,25 @@ func TestServerConfiguration_TheThirdGlobalServerKeepsItsHostileTextUnchanged(t 
 func TestServerConfiguration_AVariableRepeatedInTheTemplateIsReplacedEverywhere(t *testing.T) {
 	t.Parallel()
 	server := {{packageName}}.NewServerConfiguration(
-		"https://{env}.example.com/{env}",
+		"https://{region}.cdn.example.com/{region}/v1",
 		"",
 		map[string]{{packageName}}.ServerVariable{
-			"env": {{packageName}}.NewServerVariable("api", "", nil),
+			"region": {{packageName}}.NewServerVariable("eu", "", []string{"eu", "us"}),
 		},
 	)
 
-	url, err := server.URL(map[string]string{"env": "staging"})
+	url, err := server.URL(nil)
 	if err != nil {
 		t.Fatalf("URL() returned error: %v", err)
 	}
-	if want := "https://staging.example.com/staging"; url != want {
+	if want := "https://eu.cdn.example.com/eu/v1"; url != want {
+		t.Errorf("URL = %q, want %q", url, want)
+	}
+	url, err = server.URL(map[string]string{"region": "us"})
+	if err != nil {
+		t.Fatalf("URL() returned error: %v", err)
+	}
+	if want := "https://us.cdn.example.com/us/v1"; url != want {
 		t.Errorf("URL = %q, want %q", url, want)
 	}
 }
@@ -252,19 +264,19 @@ func TestServerConfiguration_AcceptsAnOverrideValueThatIsInTheVariableEnum(t *te
 func TestServerConfiguration_DoesNotExpandAPlaceholderThatASubstitutedValueIntroduces(t *testing.T) {
 	t.Parallel()
 	server := {{packageName}}.NewServerConfiguration(
-		"https://{env}.example.com/{version}",
+		"https://{env}.api.example.com/{version}",
 		"",
 		map[string]{{packageName}}.ServerVariable{
-			"env":     {{packageName}}.NewServerVariable("api", "", nil),
-			"version": {{packageName}}.NewServerVariable("v2", "", nil),
+			"env":     {{packageName}}.NewServerVariable("prod", "", nil),
+			"version": {{packageName}}.NewServerVariable("v1", "", nil),
 		},
 	)
 
-	url, err := server.URL(map[string]string{"env": "{version}"})
+	url, err := server.URL(map[string]string{"env": "{version}", "version": "v2"})
 	if err != nil {
 		t.Fatalf("URL() returned error: %v", err)
 	}
-	if want := "https://{version}.example.com/v2"; url != want {
+	if want := "https://{version}.api.example.com/v2"; url != want {
 		t.Errorf("URL = %q, want %q", url, want)
 	}
 }
@@ -327,25 +339,24 @@ func TestServerConfiguration_APerOperationServerVariableValueOutsideItsEnumIsRej
 func TestServerConfiguration_AServerURLWithSpecialCharactersInItsDefaultsAndEnumValuesResolvesThemRaw(t *testing.T) {
 	t.Parallel()
 	server := {{packageName}}.NewServerConfiguration(
-		"https://{host}.example.com/{path}",
+		"https://{env}.example.com/api",
 		"",
 		map[string]{{packageName}}.ServerVariable{
-			"host": {{packageName}}.NewServerVariable("a b&c", "", []string{"a b&c", "d?e#f"}),
-			"path": {{packageName}}.NewServerVariable("x'y(z)", "", nil),
+			"env": {{packageName}}.NewServerVariable("o'neil", "", []string{"o'neil", "a&b"}),
 		},
 	)
 	got, err := server.URL(nil)
 	if err != nil {
 		t.Fatalf("URL() returned error: %v", err)
 	}
-	if want := "https://a b&c.example.com/x'y(z)"; got != want {
+	if want := "https://o'neil.example.com/api"; got != want {
 		t.Errorf("expected the default resolved raw, want %q, got %q", want, got)
 	}
-	got, err = server.URL(map[string]string{"host": "d?e#f"})
+	got, err = server.URL(map[string]string{"env": "a&b"})
 	if err != nil {
 		t.Fatalf("URL() returned error for an enum value: %v", err)
 	}
-	if want := "https://d?e#f.example.com/x'y(z)"; got != want {
+	if want := "https://a&b.example.com/api"; got != want {
 		t.Errorf("expected the enum value resolved raw, want %q, got %q", want, got)
 	}
 }
@@ -469,18 +480,18 @@ func TestServerConfiguration_TheListOfAllGeneratedServersKeepsTheOrderInWhichThe
 func TestServerConfiguration_AServerBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsURL(t *testing.T) {
 	t.Parallel()
 	server := {{packageName}}.NewServerConfiguration(
-		"https://{env}.example.com/api/{version}",
+		"https://{env}.api.example.com/v{version}",
 		"",
 		map[string]{{packageName}}.ServerVariable{
-			"env":     {{packageName}}.NewServerVariable("api", "", []string{"api", "staging"}),
-			"version": {{packageName}}.NewServerVariable("v3", "", []string{"v2", "v3"}),
+			"env":     {{packageName}}.NewServerVariable("prod", "", []string{"prod", "staging"}),
+			"version": {{packageName}}.NewServerVariable("1", "", nil),
 		},
 	)
-	url, err := server.URL(map[string]string{"env": "staging", "version": "v2"})
+	url, err := server.URL(map[string]string{"env": "staging", "version": "2"})
 	if err != nil {
 		t.Fatalf("URL() returned error: %v", err)
 	}
-	if want := "https://staging.example.com/api/v2"; url != want {
+	if want := "https://staging.api.example.com/v2"; url != want {
 		t.Errorf("URL = %q, want %q", url, want)
 	}
 }

@@ -67,15 +67,14 @@ test('rejects override value outside the variable enum', function (): void {
 });
 
 test('accepts an override value that is in the variable enum', function (): void {
-    // An empty enum array means any value is accepted.
     $server = new ServerConfiguration(
         urlTemplate: 'https://{env}.example.com',
         variables: [
-            'env' => new ServerVariable(defaultValue: 'api'),
+            'env' => new ServerVariable(defaultValue: 'api', enumValues: ['api', 'staging']),
         ],
     );
 
-    expect($server->getUrl(['env' => 'anything']))->toBe('https://anything.example.com');
+    expect($server->getUrl(['env' => 'staging']))->toBe('https://staging.example.com');
 });
 
 test('a server keeps the name it was built with and a server built without a name has none', function (): void {

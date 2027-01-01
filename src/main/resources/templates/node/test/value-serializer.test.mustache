@@ -865,7 +865,8 @@ describe('ValueSerializer misc behaviours (chunk 11)', () => {
 describe('ValueSerializer date-time query behaviour', () => {
   test('a date time query or path parameter keeps its full time and offset not just the date', () => {
     const at = new Date(Date.UTC(2026, 0, 2, 3, 4, 5));
-    expect(ValueSerializer.serializeStyled('at', at, 'query', 'Date', null, 'form', true)).toContain('2026-01-02T03:04:05');
+    const value = ValueSerializer.serializeStyled('at', at, 'query', 'Date', null, 'form', true);
+    expect(String(value).startsWith('2026-01-02T03:04:05')).toBe(true);
   });
 
   test('a date time has one canonical wire form in headers paths queries and bodies', () => {

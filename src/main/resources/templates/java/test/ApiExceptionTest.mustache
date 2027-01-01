@@ -6,6 +6,10 @@ import org.junit.jupiter.api.DisplayName;
 import {{invokerPackage}}.errors.ApiException;
 import {{invokerPackage}}.errors.BadRequestException;
 import {{invokerPackage}}.errors.ConflictException;
+import {{invokerPackage}}.errors.ForbiddenException;
+import {{invokerPackage}}.errors.TooManyRequestsException;
+import {{invokerPackage}}.errors.UnauthorizedException;
+import {{invokerPackage}}.errors.UnprocessableEntityException;
 import {{invokerPackage}}.errors.{{rootErrorClassName}};
 import {{invokerPackage}}.errors.OAuth2ServerException;
 import {{invokerPackage}}.errors.{{rootErrorClassName}};
@@ -1055,7 +1059,13 @@ class ApiExceptionTest {
     @DisplayName("each named error pins its own HTTP status code")
     void eachNamedErrorPinsItsOwnHTTPStatusCode() {
         assertEquals(400, new BadRequestException().getStatusCode());
+        assertEquals(401, new UnauthorizedException().getStatusCode());
+        assertEquals(403, new ForbiddenException().getStatusCode());
+        assertEquals(404, new NotFoundException().getStatusCode());
         assertEquals(409, new ConflictException().getStatusCode());
+        assertEquals(422, new UnprocessableEntityException().getStatusCode());
+        assertEquals(429, new TooManyRequestsException().getStatusCode());
+        assertEquals(500, new InternalServerErrorException().getStatusCode());
     }
 
     @Test

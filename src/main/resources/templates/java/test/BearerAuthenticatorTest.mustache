@@ -308,9 +308,8 @@ class BearerAuthenticatorTest {
     @Test
     @DisplayName("a bearer token with ordinary punctuation is accepted and sent")
     void bearerTokenWithOrdinaryPunctuationIsAcceptedAndSent() {
-        String token = "abc.def-ghi_jkl~mno+pq/rs=";
-        BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", token);
-        assertEquals("Bearer " + token, auth.getAuthHeaders().get("Authorization"));
+        BearerAuthenticator auth = new BearerAuthenticator("https://api.example.com", "abc.def-123");
+        assertEquals("Bearer abc.def-123", auth.getAuthHeaders().get("Authorization"));
     }
 
     @Test

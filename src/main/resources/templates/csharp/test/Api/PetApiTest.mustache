@@ -2316,10 +2316,12 @@ public class PetApiTest
 
         await api.SetPetPreferencesWithHttpInfoAsync(
             1L,
-            new SetPetPreferencesOptions { Nickname = "a b" });
+            new SetPetPreferencesOptions { Nickname = "Good Boy", Note = "be kind" });
 
         Assert.NotNull(client.CapturedBody);
-        Assert.Equal("nickname=a+b", client.CapturedBody!.ToString());
+        string wire = client.CapturedBody!.ToString()!;
+        Assert.Equal("nickname=Good+Boy&note=be+kind", wire);
+        Assert.DoesNotContain("%20", wire, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a form field whose encoding sets allow reserved keeps reserved characters literal")]
@@ -2614,11 +2616,17 @@ public class PetApiTest
             {
                 Nickname = "a b",
                 Tags = new List<string> { "x", "y" },
+                Reminder = new DateTimeOffset(2024, 1, 15, 10, 30, 0, TimeSpan.Zero),
             });
 
         Assert.NotNull(client.CapturedBody);
         string wire = client.CapturedBody!.ToString()!;
-        Assert.Equal("nickname=a+b&tags=x&tags=y", wire);
+        string[] pairs = wire.Split('&');
+        Assert.Contains("nickname=a+b", pairs);
+        Assert.Contains("tags=x", pairs);
+        Assert.Contains("tags=y", pairs);
+        Assert.Contains("reminder=2024-01-15T10%3A30%3A00.000%2B00%3A00", pairs);
+        Assert.DoesNotContain("tags=x,y", wire, StringComparison.Ordinal);
         Assert.DoesNotContain("note", wire, StringComparison.Ordinal);
         Assert.DoesNotContain("%20", wire, StringComparison.Ordinal);
     }

@@ -64,6 +64,9 @@ import org.openapitools.codegen.model.OperationsMap;
 @SuppressWarnings("unused")
 public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFileEmitter {
 
+    /** The word number, as a TypeScript type name. */
+    private static final java.util.regex.Pattern NUMBER_WORD = java.util.regex.Pattern.compile("\\bnumber\\b");
+
     /** A run of characters between two names. */
     private static final Pattern NOT_WORD_CHARACTERS = Pattern.compile("\\W+");
 
@@ -2494,7 +2497,7 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
         if (!decimal) {
             return;
         }
-        final String typed = body.dataType.replaceAll("\\bnumber\\b", "Decimal");
+        final String typed = NUMBER_WORD.matcher(body.dataType).replaceAll("Decimal");
         Stream.concat(op.allParams.stream(), Stream.concat(op.bodyParams.stream(), Stream.of(body)))
                 .filter(parameter -> parameter.isBodyParam)
                 .forEach(parameter -> {

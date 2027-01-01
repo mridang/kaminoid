@@ -84,20 +84,20 @@ fn rejects_override_value_outside_the_variable_enum() {
 fn accepts_an_override_value_that_is_in_the_variable_enum() {
     let mut variables = HashMap::new();
     variables.insert(
-        "tenant".to_string(),
-        ServerVariable::new("acme".to_string(), String::new(), vec![]),
+        "env".to_string(),
+        ServerVariable::new("prod".to_string(), String::new(), vec!["prod".to_string(), "staging".to_string()]),
     );
     let server = ServerConfiguration::new(
-        "https://{tenant}.example.com".to_string(),
+        "https://{env}.api.example.com".to_string(),
         String::new(),
         variables,
     );
 
     let mut overrides = HashMap::new();
-    overrides.insert("tenant".to_string(), "globex".to_string());
+    overrides.insert("env".to_string(), "staging".to_string());
 
-    let url = server.url(&overrides).expect("unconstrained value accepted");
-    assert_eq!(url, "https://globex.example.com");
+    let url = server.url(&overrides).expect("a value in the enum is accepted");
+    assert_eq!(url, "https://staging.api.example.com");
 }
 
 #[test]
@@ -235,6 +235,24 @@ fn a_variable_repeated_in_the_template_is_replaced_everywhere() {
     assert_eq!(
         server.url(&HashMap::new()).unwrap(),
         "https://a$&b.example.com/a$&b/{other}/{ x/{"
+    );
+
+    let cdn = ServerConfiguration::new(
+        "https://{region}.cdn.example.com/{region}/v1".to_string(),
+        String::new(),
+        HashMap::from([(
+            "region".to_string(),
+            ServerVariable::new(
+                "eu".to_string(),
+                String::new(),
+                vec!["eu".to_string(), "us".to_string()],
+            ),
+        )]),
+    );
+    assert_eq!(cdn.url(&HashMap::new()).unwrap(), "https://eu.cdn.example.com/eu/v1");
+    assert_eq!(
+        cdn.url(&HashMap::from([("region".to_string(), "us".to_string())])).unwrap(),
+        "https://us.cdn.example.com/us/v1"
     );
 }
 
@@ -441,6 +459,19 @@ fn a_null_set_of_server_variable_overrides_is_refused_when_the_url_is_built() {
     assert_eq!([true, false], accepted);
     let server = server_from_template("https://api.example.com", vec![]);
     assert_eq!(Ok("https://api.example.com".to_string()), server.url(&HashMap::new()));
+
+    let env = server_from_template(
+        "https://{env}.example.com",
+        vec![(
+            "env",
+            ServerVariable::new(
+                "prod".to_string(),
+                String::new(),
+                vec!["prod".to_string(), "staging".to_string()],
+            ),
+        )],
+    );
+    assert_eq!(Ok("https://prod.example.com".to_string()), env.url(&HashMap::new()));
 }
 
 #[test]
@@ -463,6 +494,15 @@ fn a_templated_server_url_resolves_from_each_variables_default_when_no_overrides
         ],
     );
     assert_eq!("https://prod.example.com/v2", server.url(&HashMap::new()).expect("defaults are used"));
+
+    let server = server_from_template(
+        "https://{env}.example.com/api/{version}",
+        vec![
+            ("env", ServerVariable::new("api".to_string(), String::new(), vec!["api".to_string(), "staging".to_string()])),
+            ("version", ServerVariable::new("v3".to_string(), String::new(), vec!["v2".to_string(), "v3".to_string()])),
+        ],
+    );
+    assert_eq!("https://api.example.com/api/v3", server.url(&HashMap::new()).expect("defaults are used"));
 }
 
 

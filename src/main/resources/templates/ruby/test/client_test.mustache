@@ -197,14 +197,30 @@ describe 'Client' do
 
 
   it 'a cancel signal set on the client or on a call cancels the same in flight request' do
-    authenticator = {{moduleName}}::Auth::BearerAuthenticator.new('{{{basePathLiteral}}}', 'test-token')
-    transport = {{moduleName}}::TransportOptions.builder.cancellation_token({{moduleName}}::CancellationToken.new).build
-
-    client = {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
-
-    _(client).wont_be_nil
-    _({{moduleName}}::{{clientClassName}}.with_token('{{{basePathLiteral}}}', 'test-token', transport)).wont_be_nil
-    _({{moduleName}}::{{clientClassName}}.with_authenticator(authenticator, transport)).wont_be_nil
+    [true, false].each do |on_the_client|
+      token = {{moduleName}}::CancellationToken.new
+      transport = {{moduleName}}::TransportOptions.builder.cancellation_token(on_the_client ? token : nil).build
+      options = on_the_client ? nil : {{moduleName}}::RequestOptions.new(cancellation_token: token)
+      server = RawServer.serve { |srv, _socket, _hit, _head| srv.await_release }
+      begin
+        authenticator = {{moduleName}}::Auth::BearerAuthenticator.new(server.url(''), 'test-token')
+        client = {{moduleName}}::{{clientClassName}}.new(authenticator, transport)
+        worker = Thread.new do
+          client.request('GET', '/slow', nil, nil, nil, options)
+          nil
+        rescue StandardError => e
+          e
+        end
+        deadline = Time.now + 10
+        sleep 0.01 until server.hits == 1 || Time.now > deadline
+        token.cancel
+        _(worker.join(4)).wont_be_nil
+        _(worker.value).must_be_kind_of {{moduleName}}::Errors::CancelledException
+        _(server.hits).must_equal 1
+      ensure
+        server.close
+      end
+    end
   end
 
   it 'the base URL comes from the default authenticator then the first scheme credential' do

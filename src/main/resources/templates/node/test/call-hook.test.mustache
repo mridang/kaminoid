@@ -182,18 +182,39 @@ describe('createLoggingCallHook', () => {
 
 describe('call information and outcome', () => {
   test('the call information and the outcome given to a call hook cannot be changed', () => {
-    // The writes sit in a function that is never called, so the objects below are left untouched.
-    const overwrite = (callInfo: CallInfo, callOutcome: CallOutcome): void => {
+    const clock = new FakeClock();
+    const callInfo: CallInfo = {
+      operationId: 'getItem',
+      method: 'GET',
+      urlTemplate: '/items/{id}',
+      url: 'https://api.example.com/items/7',
+      serverAddress: 'api.example.com',
+      clock,
+      tags: ['items'],
+    };
+    const callOutcome: CallOutcome = {
+      statusCode: 200,
+      headers: new ResponseHeaders(),
+      error: null,
+      duration: Temporal.Duration.from({ milliseconds: 250 }),
+    };
+    // The writes sit in a function that is never called: the types reject them at compile time.
+    const overwrite = (info: CallInfo, outcomeToChange: CallOutcome): void => {
       // @ts-expect-error operationId is readonly
-      callInfo.operationId = 'other';
+      info.operationId = 'other';
       // @ts-expect-error statusCode is readonly
-      callOutcome.statusCode = 500;
+      outcomeToChange.statusCode = 500;
     };
     expect(typeof overwrite).toBe('function');
-    expect(info.operationId).toBe('listItems');
-    expect(info.method).toBe('GET');
-    expect(info.url).toBe('https://api.example.com/items');
-    expect(outcome.statusCode).toBe(200);
-    expect(outcome.error).toBeNull();
+    expect(callInfo.operationId).toBe('getItem');
+    expect(callInfo.method).toBe('GET');
+    expect(callInfo.urlTemplate).toBe('/items/{id}');
+    expect(callInfo.url).toBe('https://api.example.com/items/7');
+    expect(callInfo.serverAddress).toBe('api.example.com');
+    expect(callInfo.clock).toBe(clock);
+    expect(callOutcome.statusCode).toBe(200);
+    expect(callOutcome.headers?.names()).toEqual([]);
+    expect(callOutcome.error).toBeNull();
+    expect(callOutcome.duration.milliseconds).toBe(250);
   });
 });

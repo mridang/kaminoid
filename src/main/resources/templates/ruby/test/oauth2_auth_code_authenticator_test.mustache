@@ -9,7 +9,7 @@ require 'uri'
 require '{{gemName}}'
 
 class FakeAuthCodeClient
-  attr_reader :last_url, :last_body, :urls
+  attr_reader :last_method, :last_url, :last_body, :urls
 
   def initialize(responses)
     @responses = responses
@@ -17,8 +17,9 @@ class FakeAuthCodeClient
     @urls = []
   end
 
-  def send_request(_method, url, _headers, body, **_kwargs)
+  def send_request(method, url, _headers, body, **_kwargs)
     @urls << url
+    @last_method = method
     @last_url = url
     @last_body = body
     response = @responses[@call_index] || @responses.last
@@ -87,12 +88,21 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url).must_include 'client_id=my_client_id'
     _(url).must_include 'redirect_uri='
     _(url).must_include 'scope=read%20write'
+
+    mixed = {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
+      'https://api.example.com', 'my-client-id', 'my-client-secret',
+      'https://Auth.Example.com:443/authorize', 'https://auth.example.com/token',
+      'https://MyApp.example.com:443/callback', %w[read]
+    )
+    mixed_url = mixed.build_authorization_url
+    _(mixed_url.start_with?('https://Auth.Example.com:443/authorize?')).must_equal true
+    _(URI.decode_www_form(URI(mixed_url).query.to_s).to_h['redirect_uri']).must_equal 'https://MyApp.example.com:443/callback'
   end
 
 
   it 'the authorization url carries the state value' do
-    url = auth.build_authorization_url('csrf_state_123')
-    _(url).must_include 'state=csrf_state_123'
+    url = auth.build_authorization_url('csrf-state-123')
+    _(url).must_include 'state=csrf-state-123'
   end
 
   it 'omits an empty state from the authorization url' do
@@ -139,6 +149,15 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     first = pkce_challenge_of(auth.build_authorization_url)['code_challenge']
     second = pkce_challenge_of(auth.build_authorization_url)['code_challenge']
     _(first).wont_equal second
+
+    client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
+    auth.api_client = client
+    auth.exchange_code('auth_code_123')
+    verifier = URI.decode_www_form(client.last_body.to_s).to_h['code_verifier'].to_s
+    _([Digest::SHA256.digest(verifier)].pack('m0').tr('+/', '-_').delete('=')).must_equal second
+
+    auth.exchange_code('auth_code_123')
+    _(client.last_body).wont_include 'code_verifier'
   end
 
   it 'a code exchange without a built authorization url sends no code verifier' do
@@ -181,6 +200,9 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     auth.api_client = client
 
     auth.exchange_code('auth_code_123')
+    _(client.urls.size).must_equal 1
+    _(client.last_method).must_equal :post
+    _(client.last_url).must_equal 'https://auth.example.com/token'
     _(client.last_body).must_include 'grant_type=authorization_code'
     _(client.last_body).must_include 'code=auth_code_123'
     _(client.last_body).must_include 'client_id=my_client_id'
@@ -199,15 +221,16 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
 
   it 'includes refresh token on refresh' do
     client = FakeAuthCodeClient.new([
-      { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => -1 } },
-      { status: 200, body: { 'access_token' => 'tok_refreshed', 'expires_in' => 3600 } }
+      { status: 200, body: { 'access_token' => 'tok1', 'refresh_token' => 'ref1', 'expires_in' => 0 } },
+      { status: 200, body: { 'access_token' => 'tok2', 'expires_in' => 3600 } }
     ])
     auth.api_client = client
 
-    auth.exchange_code('auth_code_123')
+    auth.exchange_code('auth-code-xyz')
     headers = auth.auth_headers
-    _(headers['Authorization']).must_equal 'Bearer tok_refreshed'
-    _(client.last_body).must_include 'refresh_token=ref_xyz'
+    _(client.last_body).must_include 'refresh_token=ref1'
+    _(client.last_body).must_include 'grant_type=refresh_token'
+    _(headers['Authorization']).must_equal 'Bearer tok2'
   end
 
   it 'the refresh grant carries the client credentials' do
@@ -436,6 +459,16 @@ describe {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
   it 'the authorization URL percent encodes reserved punctuation and keeps tilde literal' do
     url = auth.build_authorization_url("state~*!'()")
     _(url).must_include 'state=state~%2A%21%27%28%29'
+
+    special = {{moduleName}}::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
+      'https://api.example.com', "id-._~*!'()", 'my-client-secret', 'https://auth.example.com/authorize',
+      'https://auth.example.com/token', 'https://app.example.com/callback', ['a~b', 'c*d']
+    )
+    special_url = special.build_authorization_url("st~*!'() x")
+    _(special_url).must_include 'client_id=id-._~%2A%21%27%28%29&'
+    _(special_url).must_include 'state=st~%2A%21%27%28%29%20x'
+    _(special_url).must_include 'redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&'
+    _(special_url).must_include 'scope=a~b%20c%2Ad'
   end
 
   it 'the code exchange body keeps tilde literal and percent encodes reserved punctuation' do

@@ -360,11 +360,21 @@ fn a_client_built_with_no_credential_at_all_is_refused() {
     });
 }
 
-#[test]
-fn an_explicit_host_and_token_win_over_the_environment() {
-    with_environment(Some("https://env.example.com"), Some("env\r\ntoken"), || {
-        assert!({{clientClassName}}::with_token(Some("{{{basePathLiteral}}}"), Some("test-token"), None).is_ok());
+#[tokio::test]
+async fn an_explicit_host_and_token_win_over_the_environment() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(204, &[]);
     });
+    let host = server.url("");
+    let client = with_environment(Some("https://env.example.com"), Some("env-token"), || {
+        {{clientClassName}}::with_token(Some(&host), Some("explicit"), None).expect("a client")
+    });
+
+    client.store.delete_order(1, None).await.expect("the call");
+
+    assert_eq!(1, server.hits());
+    let heads = server.heads();
+    assert_eq!(Some("Bearer explicit".to_string()), header_of(&heads[0], "authorization"), "{}", heads[0]);
 }
 
 #[test]
@@ -474,10 +484,13 @@ async fn closing_a_client_never_closes_a_transport_the_caller_supplied() {
 #[test]
 fn the_client_provides_a_generated_wrapper_class_for_every_security_scheme_the_spec_declares() {
     let host = "{{{basePathLiteral}}}";
+    let credentials = {{packageName}}::Credentials::new()
 {{#decided.clientPerSchemeAuthEntries}}
-    let _ = {{packageName}}::Credentials::new()
-        .with_{{fieldName}}(BearerAuthenticator::new(host, "test-token").unwrap());
+        .with_{{fieldName}}(BearerAuthenticator::new(host, "test-token").unwrap())
 {{/decided.clientPerSchemeAuthEntries}}
+        ;
+    let client = {{clientClassName}}::with_credentials(host, credentials, None);
+    assert!(!client.is_closed(), "a client built from every scheme's wrapper is open");
 }
 #[test]
 fn a_client_with_no_host_or_an_empty_token_is_refused_at_construction() {

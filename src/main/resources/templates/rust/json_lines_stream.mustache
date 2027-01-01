@@ -540,22 +540,14 @@ mod tests {
         assert_eq!("{\"a\":1}", lines.next().await.expect("item").expect("decoded"));
         let failure = lines.next().await.expect("the failure").expect_err("line 2 is null");
         let failure = failure.downcast::<SerializationException>().expect("a serialization error");
-        assert!(
-            failure.to_string().contains("Line 2 of the JSON Lines response does not decode: the item is null"),
-            "{}",
-            failure
-        );
+        assert_eq!("Line 2 of the JSON Lines response does not decode: the item is null", failure.message());
         assert!(lines.next().await.is_none(), "the stream ended at the null item");
 
         let mut sequence = records("\u{1e}{\"a\":1}\n\u{1e}null\n\u{1e}{\"b\":2}\n");
         assert_eq!("{\"a\":1}", sequence.next().await.expect("item").expect("decoded"));
         let failure = sequence.next().await.expect("the failure").expect_err("record 2 is null");
         let failure = failure.downcast::<SerializationException>().expect("a serialization error");
-        assert!(
-            failure.to_string().contains("Record 2 of the JSON sequence response does not decode: the item is null"),
-            "{}",
-            failure
-        );
+        assert_eq!("Record 2 of the JSON sequence response does not decode: the item is null", failure.message());
         assert!(sequence.next().await.is_none(), "the stream ended at the null record");
     }
 

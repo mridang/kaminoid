@@ -376,7 +376,7 @@ func TestTransportOptions_AnInvalidProxyURLIsRefused(t *testing.T) {
 // the fragment and the credentials.
 func TestTransportOptions_AProxyURLErrorDropsTheQueryStringAndTheFragment(t *testing.T) {
 	t.Parallel()
-	_, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=leakedvalue#part").Build()
+	_, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part").Build()
 	if !errors.Is(err, {{packageName}}.ErrInvalidProxyURL) {
 		t.Fatalf("expected ErrInvalidProxyURL, got %v", err)
 	}
@@ -384,7 +384,7 @@ func TestTransportOptions_AProxyURLErrorDropsTheQueryStringAndTheFragment(t *tes
 	if !strings.Contains(msg, `"socks5://***@proxy.example.com:1080/relay"`) {
 		t.Errorf("expected the masked scheme, host, port and path in the message, got %q", msg)
 	}
-	for _, leaked := range []string{"token=leakedvalue", "#part", "s3cret"} {
+	for _, leaked := range []string{"token=query-value", "#part", "s3cret"} {
 		if strings.Contains(msg, leaked) {
 			t.Errorf("the message must not carry %q, got %q", leaked, msg)
 		}
@@ -449,6 +449,43 @@ func TestTransportOptions_CredentialBearingHeaderNamesAreRecognisedInAnyLetterCa
 func TestTransportOptions_BuilderMethodsReturnSameInstance(t *testing.T) {
 	t.Parallel()
 	builder := {{packageName}}.NewTransportOptionsBuilder()
+
+	if got := builder.VerifySsl(true); got != builder {
+		t.Error("VerifySsl must return the same builder")
+	}
+	if got := builder.CACertPath(""); got != builder {
+		t.Error("CACertPath must return the same builder")
+	}
+	if got := builder.Proxy("http://proxy.example.com:8080"); got != builder {
+		t.Error("Proxy must return the same builder")
+	}
+	if got := builder.ClearProxy(); got != builder {
+		t.Error("ClearProxy must return the same builder")
+	}
+	if got := builder.Timeout(nil); got != builder {
+		t.Error("Timeout must return the same builder")
+	}
+	if got := builder.FollowRedirects(true); got != builder {
+		t.Error("FollowRedirects must return the same builder")
+	}
+	if got := builder.MaxRedirects(5); got != builder {
+		t.Error("MaxRedirects must return the same builder")
+	}
+	if got := builder.MaxRetries(2); got != builder {
+		t.Error("MaxRetries must return the same builder")
+	}
+	if got := builder.UserAgent(nil); got != builder {
+		t.Error("UserAgent must return the same builder")
+	}
+	if got := builder.DefaultHeader("X-Key", "val"); got != builder {
+		t.Error("DefaultHeader must return the same builder")
+	}
+	if got := builder.DefaultHeaders(map[string]string{}); got != builder {
+		t.Error("DefaultHeaders must return the same builder")
+	}
+	if got := builder.InjectRequestID(false); got != builder {
+		t.Error("InjectRequestID must return the same builder")
+	}
 
 	testAgent := "Test/1.0"
 	testTimeout := 10000
@@ -525,17 +562,29 @@ func TestTransportOptions_MergesHeadersFromDefaultHeadersCall(t *testing.T) {
 
 func TestTransportOptions_ModifyingSourceMapDoesNotAffectBuiltOptions(t *testing.T) {
 	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().
-		DefaultHeader("X-Test", "value").
-		Build()
+	source := map[string]string{"X-Original": "original"}
+	built, err := {{packageName}}.NewTransportOptionsBuilder().DefaultHeaders(source).Build()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	headers := opts.DefaultHeaders()
+	source["X-Added"] = "added"
+
+	got := built.DefaultHeaders()
+	if len(got) != 1 {
+		t.Errorf("expected 1 default header, got %d", len(got))
+	}
+	if got["X-Original"] != "original" {
+		t.Errorf("expected X-Original='original', got %q", got["X-Original"])
+	}
+	if _, found := got["X-Added"]; found {
+		t.Error("adding to the source map after Build must not affect the transport options")
+	}
+
+	headers := built.DefaultHeaders()
 	headers["X-Mutated"] = "should-not-affect-options"
 
-	original := opts.DefaultHeaders()
+	original := built.DefaultHeaders()
 	if _, found := original["X-Mutated"]; found {
 		t.Error("modifying returned headers should not affect the transport options")
 	}
@@ -861,15 +910,18 @@ func TestTransportOptions_ANegativeMaxRedirectsIsRejectedAtConfiguration(t *test
 
 func TestTransportOptions_AProxyURLWithASchemeOtherThanHttpOrHttpsIsRejected(t *testing.T) {
 	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("ftp://proxy.example.com").Build()
-	if !errors.Is(err, {{packageName}}.ErrInvalidProxyURL) {
-		t.Fatalf("expected ErrInvalidProxyURL, got %v", err)
-	}
-	if !strings.Contains(err.Error(), "must use http or https scheme") {
-		t.Errorf("expected the scheme reason in the message, got %q", err.Error())
-	}
-	if opts != nil {
-		t.Errorf("expected no TransportOptions for a rejected proxy, got %v", opts)
+	for _, proxy := range []string{"ftp://proxy.example.com:21", "socks5://proxy.example.com:1080"} {
+		opts, err := {{packageName}}.NewTransportOptionsBuilder().Proxy(proxy).Build()
+		if !errors.Is(err, {{packageName}}.ErrInvalidProxyURL) {
+			t.Fatalf("%q: expected ErrInvalidProxyURL, got %v", proxy, err)
+		}
+		want := fmt.Sprintf("invalid proxy URL %q: must use http or https scheme", proxy)
+		if err.Error() != want {
+			t.Errorf("%q: expected message %q, got %q", proxy, want, err.Error())
+		}
+		if opts != nil {
+			t.Errorf("%q: expected no TransportOptions for a rejected proxy, got %v", proxy, opts)
+		}
 	}
 }
 

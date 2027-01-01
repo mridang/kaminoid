@@ -1252,6 +1252,7 @@ void main() {
               .having((e) => e.code, 'code', 'invalid_client'),
         ),
       );
+      expect(client.requestCount, equals(3));
     });
 
     test('the refresh grant goes to the refresh url', () async {
@@ -1364,6 +1365,8 @@ void main() {
         '{"access_token":42}': 'access_token',
         '{"access_token":["x"]}': 'access_token',
         '{"access_token":""}': 'access_token',
+        '{"access_token":true}': 'access_token',
+        '{"access_token":{"value":"tok"}}': 'access_token',
         '["x"]': 'JSON object',
       };
       for (final entry in cases.entries) {
@@ -1960,7 +1963,7 @@ void main() {
     });
 
     test('a negative or malformed device interval is five seconds and such a lifetime is zero', () async {
-      for (final raw in ['-1', '"3600."', '".5"', '"abc"', 'true']) {
+      for (final raw in ['-1', '-0.5', '-1.5', '"-1"', '"3600."', '".5"', '"abc"', 'true']) {
         final auth = _InstantDeviceAuthenticator()
           ..setApiClient(_FakeApiClient()
             ..enqueue('{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":$raw,"interval":$raw}'));
@@ -1969,6 +1972,13 @@ void main() {
         expect(authorization.interval, equals(5), reason: raw);
         expect(authorization.expiresIn, equals(0), reason: raw);
       }
+
+      final mixedAuth = _InstantDeviceAuthenticator()
+        ..setApiClient(_FakeApiClient()
+          ..enqueue('{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":-5,"interval":"soon"}'));
+      final mixed = await mixedAuth.requestDeviceAuthorization();
+      expect(mixed.expiresIn, equals(0), reason: 'a negative expires_in is read as zero');
+      expect(mixed.interval, equals(5), reason: 'a malformed interval is the default of five seconds');
 
       final client = _FakeApiClient()..enqueue('{"access_token":"device_tok","expires_in":3600}');
       final auth = _InstantDeviceAuthenticator()..setApiClient(client);

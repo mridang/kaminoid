@@ -830,12 +830,13 @@ class TestPetApi:
         assert 'session: Session token: "a<b>" & it\'s required' in (GetPetSummaryOptions.__doc__ or '')
 
     async def test_get_pet_summary_refuses_an_empty_required_cookie_before_sending(self) -> None:
-        api = PetApi(config=Configuration.builder().base_url('http://localhost').build())
-        with pytest.raises(
-            ValueError,
-            match="Missing the required parameter 'session' when calling PetApi.get_pet_summary",
-        ):
-            await api.get_pet_summary(7, datetime.date(2024, 1, 5), GetPetSummaryOptions(session=''))
+        client = _RecordingApiClient()
+        api = PetApi(api_client=client, config=Configuration.builder().base_url('http://localhost').build())
+        with pytest.raises(ValueError) as exc_info:
+            await api.get_pet_summary(7, datetime.date(2024, 1, 15), GetPetSummaryOptions(session=''))
+        assert type(exc_info.value) is ValueError
+        assert "Missing the required parameter 'session' when calling PetApi.get_pet_summary" in str(exc_info.value)
+        assert client.calls == 0
 
     async def test_get_pet_by_name_refuses_an_empty_required_header_before_sending(self) -> None:
         api = PetApi(config=Configuration.builder().base_url('http://localhost').build())
@@ -919,9 +920,12 @@ class TestPetApi:
         api = PetApi(api_client=client, config=Configuration.builder().base_url('http://localhost').build())
         with pytest.raises(ValueError, match=r"Path parameter 'name' must not be '\.' or '\.\.'"):
             await api.get_pet_by_name(
-                name, GetPetByNameOptions(category='c', x_correlation_id='r')
+                name, GetPetByNameOptions(category='cats', x_correlation_id='corr-1')
             )
         assert client.calls == 0
+        client.reply = '{"id":1,"name":"x","photoUrls":[]}'
+        await api.get_pet_by_name('a..b', GetPetByNameOptions(category='cats', x_correlation_id='corr-1'))
+        assert client.url.startswith('http://localhost/pet/byName/a..b?')
 
     async def test_get_pet_by_name_keeps_a_name_that_only_contains_dots(self, mount: Any) -> None:
         captured = await _capture_get(
@@ -1021,8 +1025,14 @@ class TestPetApi:
     async def test_delete_pet_cookie_param_with_a_character_outside_cookie_octet_fails_before_sending(self) -> None:
         client = _RecordingApiClient()
         api = PetApi(api_client=client, config=Configuration.builder().base_url('http://localhost').build())
-        with pytest.raises(ValueError, match='cookie-octet'):
-            await api.delete_pet(1, DeletePetOptions(api_key='a b'))
+        message = (
+            "Cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; "
+            'percent-encode the value before passing it'
+        )
+        for value in ['abc\r\nInjected: yes', 'abc\x00def', 'a b', 'a"b', 'a,b', 'a;b', 'a\\b', 'caf\u00e9']:
+            with pytest.raises(ValueError) as exc_info:
+                await api.delete_pet(1, DeletePetOptions(api_key=value))
+            assert str(exc_info.value) == message
         assert client.calls == 0
 
     async def test_delete_pet_cookie_param_with_crlf_fails_before_sending(self) -> None:
@@ -1157,16 +1167,18 @@ class TestPetApi:
             mount,
             lambda api: api.find_pets_by_status(
                 FindPetsByStatusOptions(
-                    born_after=datetime.date(2024, 1, 5),
-                    report_date=datetime.date(2024, 2, 6),
+                    born_after=datetime.date(2024, 1, 1),
+                    report_date=datetime.date(2024, 1, 1),
                 )
             ),
             'application/json',
             b'[]',
         )
-        assert 'bornAfter=2024-01-05' in captured['path']
+        assert 'bornAfter=2024-01-01' in captured['path']
+        assert 'bornAfter=2024-01-01T' not in captured['path']
+        assert 'bornAfter=2024-01-01%' not in captured['path']
         sent = {name.lower(): value for name, value in captured['headers'].items()}
-        assert sent['report-date'] == '2024-02-06'
+        assert sent['report-date'] == '2024-01-01'
 
     async def test_the_generated_staging_server_variant_resolves_its_variables_into_the_request_url(self) -> None:
         client = _RecordingApiClient()
@@ -1350,12 +1362,12 @@ class TestPetApiErrorHandling:
         # Parity with go/rust/swift/elixir: a required STRING parameter must
         # reject the empty string the same way it rejects None, so the caller
         # gets a clear error instead of silently sending an empty value.
-        api = PetApi(config=Configuration.builder().base_url('http://localhost').build())
-        with pytest.raises(
-            ValueError,
-            match="Missing the required parameter 'category' when calling PetApi.get_pet_by_name",
-        ):
-            await api.get_pet_by_name('Fido', GetPetByNameOptions(category='', x_correlation_id='r'))
+        client = _RecordingApiClient()
+        api = PetApi(api_client=client, config=Configuration.builder().base_url('http://localhost').build())
+        with pytest.raises(ValueError) as exc_info:
+            await api.get_pet_by_name('Rex', GetPetByNameOptions(category='', x_correlation_id='corr-1'))
+        assert "Missing the required parameter 'category' when calling PetApi.get_pet_by_name" in str(exc_info.value)
+        assert client.calls == 0
 
 
     async def test_downloading_a_binary_mock_returns_the_bytes(self, mount: Any) -> None:
@@ -1500,14 +1512,14 @@ class TestPetApiErrorHandling:
         base_url = mount(Handler)
         config = Configuration.builder() \
             .base_url(base_url) \
-            .default_header('Authorization', 'Bearer config-default-token') \
+            .default_header('Authorization', 'Bearer default-token') \
             .build()
         api = PetApi(config=config)
 
-        pet = Pet(id=3, name='NoAuthDog', photoUrls={'http://example.com/n.jpg'})
+        pet = Pet(id=1, name='DefaultDog', photoUrls={'http://example.com/p.jpg'})
         await api.add_pet(pet)
 
-        assert captured.get('Authorization') == 'Bearer config-default-token'
+        assert captured.get('Authorization') == 'Bearer default-token'
 
     async def test_add_pet_uses_the_credential_of_the_scheme_the_spec_requires(self, mount: Any) -> None:
         pet = Pet(id=1, name='BearerDog', photoUrls={'http://example.com/b.jpg'})

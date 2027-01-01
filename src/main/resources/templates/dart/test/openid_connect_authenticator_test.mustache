@@ -214,18 +214,31 @@ void main() {
     });
 
     test('the authorization url always requests the openid scope once', () async {
-      final client = _FakeApiClient();
-      client.enqueue(
-          '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
-          '"token_endpoint":"https://auth.example.com/token"}');
-      final auth = _createAuthenticator();
-      auth.setApiClient(client);
+      for (final configured in [
+        ['profile'],
+        ['openid', 'profile'],
+        ['profile', 'openid', 'openid'],
+      ]) {
+        final client = _FakeApiClient();
+        client.enqueue(
+            '{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize",'
+            '"token_endpoint":"https://auth.example.com/token"}');
+        final auth = OpenIdConnectAuthenticator(
+          'https://api.example.com',
+          'https://auth.example.com/.well-known/openid-configuration',
+          'my-client-id',
+          'my-client-secret',
+          'https://app.example.com/callback',
+          configured,
+        );
+        auth.setApiClient(client);
 
-      final url = await auth.buildAuthorizationUrl('s');
-      final scopes = Uri.parse(url).queryParameters['scope']!.split(' ');
+        final url = await auth.buildAuthorizationUrl('s');
+        final scopes = Uri.parse(url).queryParameters['scope']!.split(' ');
 
-      expect(scopes.where((s) => s == 'openid').length, equals(1));
-      expect(scopes, contains('profile'));
+        expect(scopes.where((s) => s == 'openid').length, equals(1), reason: url);
+        expect(scopes, contains('profile'), reason: url);
+      }
     });
 
     test('a cancelled code exchange keeps the discovery document for later calls', () async {

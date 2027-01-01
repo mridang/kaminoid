@@ -140,6 +140,10 @@ describe 'DefaultApiClientUnit' do
     client = {{moduleName}}::DefaultApiClient.new
     body = multipart_bytes(client.send(:build_multipart_body, { 'file' => {{moduleName}}::BodySource.once(StringIO.new('payload')) }, 'b'))
     _(body).wont_include 'Content-Transfer-Encoding'
+
+    text = multipart_bytes(client.send(:build_multipart_body, { 'text' => 'value' }, 'b'))
+    _(text).wont_include 'Content-Transfer-Encoding'
+    _(text).must_include "name=\"text\"\r\n\r\nvalue"
   end
 
   it 'each element of a multipart array is sent as its own part in order' do
@@ -715,6 +719,10 @@ describe 'DefaultApiClientUnit' do
     require 'stringio'
     client = {{moduleName}}::DefaultApiClient.new
     io = StringIO.new('payload')
+    ["a\rb.pdf", "a\nb.pdf", "a\r\nb.pdf"].each do |bad|
+      assert_raises(ArgumentError) { client.send(:build_content_disposition, 'file', bad) }
+    end
+    _(client.send(:build_content_disposition, 'file', 'file.png')).must_include('filename="file.png"')
     assert_raises(ArgumentError) do
       client.send_request('POST', 'http://localhost/upload', {}, { "a\r\nX-Injected: yes" => {{moduleName}}::BodySource.once(io) })
     end
@@ -1531,42 +1539,44 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a redirect that turns the follow-up into a GET drops the body and its length' do
-    [301, 302, 303].each do |status|
-      seen = nil
-      stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-        stub.post('/r') do
-          [status, { 'location' => 'http://localhost/landing' }, '']
-        end
-        stub.get('/landing') do |env|
-          seen = env.request_headers.keys.map(&:downcase)
-          [200, { 'content-type' => 'text/plain' }, 'ok']
-        end
+    seen = []
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.post('/start') do |env|
+        seen << { method: env.method, body: env.body, headers: env.request_headers.keys.map(&:downcase) }
+        [303, { 'location' => '/landed' }, '']
       end
-      transport = {{moduleName}}::TransportOptions.builder.follow_redirects(true).build
-      client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
-      client.send_request(:POST, 'http://localhost/r', {}, nil)
-      _(seen).wont_include 'content-length'
-      _(seen).wont_include 'content-type'
+      stub.get('/landed') do |env|
+        seen << { method: env.method, body: env.body, headers: env.request_headers.keys.map(&:downcase) }
+        [200, {}, 'ok']
+      end
     end
+    transport = {{moduleName}}::TransportOptions.builder.follow_redirects(true).build
+    client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
+    client.send_request(:POST, 'http://localhost/start', {}, '{"a":1}')
+    _(seen.length).must_equal 2
+    _(seen[1][:method]).must_equal :get
+    _(seen[1][:body].to_s).must_be_empty
+    _(seen[1][:headers]).wont_include 'content-length'
   end
 
   it 'a 301 to 303 turning post into get sends no content length or type' do
     [301, 302, 303].each do |status|
       seen = nil
       stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-        stub.post('/r') do
-          [status, { 'location' => 'http://localhost/landing' }, '']
+        stub.post('/start') do
+          [status, { 'location' => '/landed' }, '']
         end
-        stub.get('/landing') do |env|
-          seen = env.request_headers.keys.map(&:downcase)
+        stub.get('/landed') do |env|
+          seen = { method: env.method, headers: env.request_headers.keys.map(&:downcase) }
           [200, { 'content-type' => 'text/plain' }, 'ok']
         end
       end
       transport = {{moduleName}}::TransportOptions.builder.follow_redirects(true).build
       client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
-      client.send_request(:POST, 'http://localhost/r', {}, nil)
-      _(seen).wont_include 'content-length'
-      _(seen).wont_include 'content-type'
+      client.send_request(:POST, 'http://example.test/start', { 'Content-Type' => 'text/plain' }, 'payload')
+      _(seen[:method]).must_equal :get
+      _(seen[:headers]).wont_include 'content-length'
+      _(seen[:headers]).wont_include 'content-type'
     end
   end
 
@@ -4001,17 +4011,14 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'retries exactly the retryable statuses' do
-    flaky = lambda do |attempt|
-      raise Faraday::ConnectionFailed, 'reset' if attempt < 3
+    [408, 409, 429, 500, 502, 503, 504, 599].each do |status|
+      outcome, envs, = run_retry_probe(call_max_retries: 1, &ok_after(1, [status, {}, '0']))
 
-      [200, { 'content-type' => 'text/plain' }, 'ok']
+      _(outcome.status_code).must_equal 200
+      _(envs.length).must_equal 2
     end
-    outcome, envs, = run_retry_probe(&flaky)
 
-    _(outcome.status_code).must_equal 200
-    _(envs.length).must_equal 3
-
-    [400, 401, 403, 404, 422, 501].each_case do |status|
+    [400, 401, 403, 404, 422, 501].each do |status|
       refused, sent, delays = run_retry_probe { [status, {}, 'no'] }
 
       _(refused.status_code).must_equal status
@@ -4205,7 +4212,9 @@ describe 'DefaultApiClientUnit' do
 
   it 'the package manifest declares no redirect following library' do
     spec = Gem::Specification.load('{{gemName}}.gemspec')
-    _(spec.runtime_dependencies.map(&:name)).wont_include 'faraday-follow_redirects'
+    names = spec.runtime_dependencies.map(&:name)
+    _(names).wont_be_empty
+    _(names.grep(/redirect/i)).must_be_empty
   end
 
   it 'a redirect response is returned to the caller when following redirects is disabled' do
@@ -4678,18 +4687,23 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a header set for a single call is treated as a credential header when a redirect is followed' do
-    seen = nil
+    seen = []
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      stub.get('/start') { [302, { 'location' => 'http://other.example.com/end' }, ''] }
+      stub.get('/start') do |env|
+        seen << env.request_headers.to_h.transform_keys(&:downcase)
+        [302, { 'location' => 'https://other.example.invalid/end' }, '']
+      end
       stub.get('/end') do |env|
-        seen = env.request_headers.to_h.transform_keys(&:downcase)
+        seen << env.request_headers.to_h.transform_keys(&:downcase)
         [200, {}, 'ok']
       end
     end
     transport = {{moduleName}}::TransportOptions.builder.follow_redirects(true).build
     client = {{moduleName}}::DefaultApiClient.new(with_connection(stub_connection(stubs), transport))
-    client.send_request(:GET, 'http://localhost/start', { 'X-Call-Token' => 'abc' }, nil)
-    _(seen.keys).wont_include 'x-call-token'
+    client.send_request(:GET, 'https://api.example.invalid/start', { 'X-Call-Token' => 'abc' }, nil)
+    _(seen.length).must_equal 2
+    _(seen[0]['x-call-token']).must_equal 'abc'
+    _(seen[1].keys).wont_include 'x-call-token'
   end
 
   it 'a 300 or 305 response is returned unchanged even with a location header' do
@@ -5192,9 +5206,13 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'closing the client ends open streams, lets a running call finish and refuses a new one' do
+    closed = 'ApiClient has been closed and can no longer send requests'
     server = RawServer.serve do |self_server, socket, hit, _head|
       if hit == 1
-        RawHttp.one_chunk_then_hold(self_server, socket, hit, nil)
+        RawHttp.head(socket, 200, 'Content-Length: 8')
+        socket.write('half')
+        socket.flush
+        self_server.await_release
       else
         self_server.await_release
         RawHttp.reply_ok(self_server, socket, hit, nil)
@@ -5209,7 +5227,7 @@ describe 'DefaultApiClientUnit' do
 
     _(running.value.status_code).must_equal 200
     [-> { stream.read }, -> { client.send_request(:GET, server.url('/things'), {}, nil) }].each do |call|
-      _(assert_raises(RuntimeError) { call.call }.message).must_include 'closed'
+      _(assert_raises(RuntimeError) { call.call }.message).must_equal closed
     end
     _(server.hits).must_equal 2
   ensure
@@ -5244,12 +5262,13 @@ describe 'DefaultApiClientUnit' do
 
   # A server that reads every request body, remembers it with the head that framed it, and answers
   # with the status the +statuses+ list holds for that hit (the last one repeats).
-  def upload_server(*statuses, location: nil)
+  def upload_server(*statuses, location: nil, retry_after: nil)
     received = []
     server = RawServer.serve do |_self_server, socket, hit, head|
       received << [head, RawHttp.read_body(socket, head)]
       status = statuses[[hit, statuses.length].min - 1]
       extra = location ? ["Location: #{location}"] : []
+      extra << "Retry-After: #{retry_after}" unless retry_after.nil?
       RawHttp.head(socket, status, 'Content-Length: 0', *extra)
     end
     [server, received]
@@ -5295,7 +5314,7 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a streamed upload with a known length sends Content-Length' do
-    payload = (0...150_000).map { |i| ((i * 13) % 256).chr }.join.b
+    payload = (0...100_000).map { |i| ((i * 31 + 7) % 256).chr }.join.b
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'payload.bin')
       File.binwrite(path, payload)
@@ -5317,20 +5336,29 @@ describe 'DefaultApiClientUnit' do
           server.close
         end
       end
+      _(sources[0].to_s).must_equal 'BodySource[bytes, 100000 bytes]'
+      _(sources[2].to_s).must_equal 'BodySource[single use, 100000 bytes]'
+      _({{moduleName}}::BodySource.from_factory { StringIO.new(payload) }.to_s).must_equal 'BodySource[factory, length unknown]'
     end
   end
 
   it 'a caller supplied upload stream is never closed by the SDK' do
-    server, = upload_server(204, 204)
-    mine = StringIO.new('caller bytes')
-    upload(uploading_client, server, {{moduleName}}::BodySource.once(mine))
+    payload = (0...5_000).map { |i| ((i * 31 + 7) % 256).chr }.join.b
+    server, received = upload_server(200, 503, 200, retry_after: 0)
+    mine = StringIO.new(payload)
+    _(upload(uploading_client, server, {{moduleName}}::BodySource.once(mine)).status_code).must_equal 200
     _(mine.closed?).must_equal false
 
+    refused = StringIO.new(payload)
+    _(upload(uploading_client, server, {{moduleName}}::BodySource.once(refused)).status_code).must_equal 503
+    _(refused.closed?).must_equal false
+
     opened = []
-    factory = {{moduleName}}::BodySource.from_factory { StringIO.new('factory bytes').tap { |io| opened << io } }
-    upload(uploading_client, server, factory)
+    factory = {{moduleName}}::BodySource.from_factory { StringIO.new(payload).tap { |io| opened << io } }
+    _(upload(uploading_client, server, factory).status_code).must_equal 200
     _(opened.length).must_equal 1
     _(opened.first.closed?).must_equal true
+    _(received.map(&:last)).must_equal [payload, payload, payload]
   ensure
     server&.close
   end
@@ -5531,16 +5559,17 @@ describe 'DefaultApiClientUnit' do
     payload = Zlib.gzip("\0" * 100_000)
     _(payload.bytesize).must_be :<, 1024
     server = RawServer.serve do |_self_server, socket, _hit, _head|
-      RawHttp.head(socket, 200, 'Content-Type: text/plain', 'Content-Encoding: gzip', "Content-Length: #{payload.bytesize}")
+      RawHttp.head(socket, 200, 'Content-Type: application/octet-stream', 'Content-Encoding: gzip', "Content-Length: #{payload.bytesize}")
       socket.write(payload)
     end
-    client = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.max_response_bytes(1024).build)
+    client = {{moduleName}}::DefaultApiClient.new({{moduleName}}::TransportOptions.builder.max_response_bytes(1024).max_retries(0).build)
     error = assert_raises({{moduleName}}::Errors::ResponseTooLargeException) do
       client.send_request('GET', server.url('/items/blob'), {}, nil)
     end
     _(error.class).must_equal {{moduleName}}::Errors::ResponseTooLargeException
     _(error.status_code).must_equal 200
     _(error.limit).must_equal 1024
+    _(error.detail_message).must_equal 'Response body exceeds the limit of 1024 bytes'
   ensure
     server&.close
   end

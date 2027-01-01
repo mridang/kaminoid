@@ -29,9 +29,9 @@ test('exposes the default value description and enum values', function (): void 
 });
 
 test('enum does not contain a value outside the allowed set', function (): void {
-    $variable = new ServerVariable(defaultValue: 'v3', enumValues: ['v2', 'v3']);
+    $variable = new ServerVariable(defaultValue: 'prod', enumValues: ['prod', 'staging']);
 
-    expect($variable->enumValues)->not->toContain('v9');
+    expect($variable->enumValues)->not->toContain('dev');
 });
 
 test('a server variable freezes its enum values so they cannot be mutated', function (): void {

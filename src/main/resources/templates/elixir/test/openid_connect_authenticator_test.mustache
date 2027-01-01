@@ -964,11 +964,16 @@ defmodule {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
 
     test "a failed OIDC discovery request reports its request path without the query string" do
-      fake_client = FakeApiClient.new([%{{moduleName}}.ApiHttpResponse{status_code: 404, body: "missing"}])
-      auth = {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+      fake_client = FakeApiClient.new([%{{moduleName}}.ApiHttpResponse{status_code: 500, body: "down"}])
+
+      auth =
+        {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator("https://auth.example.com/.well-known/openid-configuration?tenant=a"),
+          fake_client
+        )
 
       error =
-        assert_raise {{moduleName}}.Errors.NotFoundException, fn ->
+        assert_raise {{moduleName}}.Errors.InternalServerErrorException, fn ->
           {{moduleName}}.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
         end
 

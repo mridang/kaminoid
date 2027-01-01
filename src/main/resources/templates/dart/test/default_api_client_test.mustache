@@ -869,10 +869,15 @@ Future<void> main(List<String> args) async {
         {},
         null,
       );
+      expect(resp.statusCode, equals(200));
       final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
       final headers = parsed['headers'] as Map<String, dynamic>;
       expect(headers.containsKey('x-request-id'), isTrue);
       expect(headers['x-request-id'], isNotEmpty);
+      expect(
+        headers['x-request-id'],
+        matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')),
+      );
     });
 
     test('generates unique request ids', () async {

@@ -76,10 +76,32 @@ void main() {
     });
 
     test('the configured authorization endpoint and redirect URI reach the URL exactly as configured', () {
-      final url = _createAuthenticator().buildAuthorizationUrl();
+      const endpoint = 'https://Auth.Example.com:443/authorize';
+      const redirect = 'https://MyApp.example.com:443/callback';
+      final auth = OAuth2AuthorizationCodeAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'my-client-secret',
+        endpoint,
+        'https://auth.example.com/token',
+        redirect,
+        ['read'],
+      );
 
-      expect(url, startsWith('https://auth.example.com/authorize?'));
-      expect(url, contains('redirect_uri=${Uri.encodeQueryComponent('https://app.example.com/callback')}'));
+      final url = auth.buildAuthorizationUrl();
+
+      /* The endpoint is kept as configured: no default port dropped, no host lower-cased. */
+      expect(url, startsWith('https://Auth.Example.com:443/authorize?response_type=code&'));
+      expect(url, contains('redirect_uri=${Uri.encodeQueryComponent(redirect)}&'));
+
+      final browser = OAuth2ImplicitAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        endpoint,
+        ['read'],
+      );
+      expect(browser.buildAuthorizationUrl(),
+          startsWith('https://Auth.Example.com:443/authorize?response_type=token&'));
     });
 
     test('builds authorization url with required params', () {
@@ -564,23 +586,44 @@ void main() {
   group('OAuth2AuthorizationCodeAuthenticator wire format', () {
 
     test('the authorization URL percent encodes reserved punctuation and keeps tilde literal', () {
-      final url = _createAuthenticator().buildAuthorizationUrl("a~b*c!d'e(f)");
+      final auth = OAuth2AuthorizationCodeAuthenticator(
+        'https://api.example.com',
+        "id-._~*!'()",
+        'my-client-secret',
+        'https://auth.example.com/authorize',
+        'https://auth.example.com/token',
+        'https://app.example.com/callback',
+        ['a~b', 'c*d'],
+      );
 
-      expect(url, contains('&state=a~b%2Ac%21d%27e%28f%29&code_challenge='));
+      final url = auth.buildAuthorizationUrl("st~*!'() x");
+
+      expect(url, contains('client_id=id-._~%2A%21%27%28%29&'));
+      expect(url, contains('redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&'));
+      expect(url, contains('scope=a~b%20c%2Ad&'));
+      expect(url, contains('state=st~%2A%21%27%28%29%20x'));
     });
 
     test('the code exchange body keeps tilde literal and percent encodes reserved punctuation', () async {
       final client = _FakeApiClient();
       client.enqueue('{"access_token":"tok1","expires_in":3600}');
-      final auth = _createAuthenticator();
+      final auth = OAuth2AuthorizationCodeAuthenticator(
+        'https://api.example.com',
+        "id~*!'()",
+        "sec~*!'()",
+        'https://auth.example.com/authorize',
+        'https://auth.example.com/token',
+        'https://app.example.com/callback',
+        ['read'],
+      );
       auth.setApiClient(client);
 
-      await auth.exchangeCode("a~b*c!d'e(f) g");
+      await auth.exchangeCode("co~*!'()de x");
 
       expect(
         client.lastBody,
         equals(
-          'grant_type=authorization_code&code=a~b%2Ac%21d%27e%28f%29+g&client_id=my-client-id&client_secret=my-client-secret&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback',
+          "grant_type=authorization_code&code=co~%2A%21%27%28%29de+x&client_id=id~%2A%21%27%28%29&client_secret=sec~%2A%21%27%28%29&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback",
         ),
       );
     });

@@ -330,7 +330,9 @@ import Testing
     @Test("the Basic and Bearer scheme authenticators send the same header as their base authenticators")
     func testTheBasicAndBearerSchemeAuthenticatorsSendTheSameHeaderAsTheirBaseAuthenticators() async throws {
         let basicExpected = try await BasicAuthenticator(host: "https://api.example.com", username: "user", password: "pass").authHeaders()
-        let bearerExpected = try await BearerAuthenticator(host: "https://api.example.com", token: "xyz").authHeaders()
+        let bearerExpected = try await BearerAuthenticator(host: "https://api.example.com", token: "tok-123").authHeaders()
+        #expect(basicExpected["Authorization"] == "Basic dXNlcjpwYXNz")
+        #expect(bearerExpected["Authorization"] == "Bearer tok-123")
 {{#swiftClient.basicSchemes}}
         do {
             let wrapper = try {{className}}(host: "https://api.example.com", username: "user", password: "pass")
@@ -342,10 +344,10 @@ import Testing
 {{/swiftClient.basicSchemes}}
 {{#swiftClient.bearerSchemes}}
         do {
-            let wrapper = try {{className}}(host: "https://api.example.com", token: "xyz")
+            let wrapper = try {{className}}(host: "https://api.example.com", token: "tok-123")
             #expect(try await wrapper.authHeaders() == bearerExpected)
             #expect(throws: ConfigurationException.invalidArgument("Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")) {
-                _ = try {{className}}(host: "https://api.example.com", token: "abc\r\nX-Forwarded: yes")
+                _ = try {{className}}(host: "https://api.example.com", token: "tok\r\nInjected: yes")
             }
         }
 {{/swiftClient.bearerSchemes}}

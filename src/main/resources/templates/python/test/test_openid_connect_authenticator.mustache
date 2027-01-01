@@ -140,14 +140,16 @@ class TestOpenIdConnectAuthenticator:
     def test_builds_authorization_url_from_discovery(self) -> None:
         auth, api_client = _create_authenticator_with_discovery()
 
-        url = auth.build_authorization_url()
+        url = auth.build_authorization_url('my-state')
         parsed = urlparse(url)
         params = parse_qs(parsed.query)
 
+        assert url.startswith('https://auth.example.com/authorize?')
         assert parsed.netloc == 'auth.example.com'
         assert parsed.path == '/authorize'
         assert params['client_id'] == ['oidc_client']
         assert params['response_type'] == ['code']
+        assert params['state'] == ['my-state']
         assert params['scope'] == ['openid profile']
 
     def test_the_open_id_connect_authenticator_fetches_the_discovery_document(self) -> None:
@@ -230,14 +232,14 @@ class TestOpenIdConnectAuthenticator:
         ],
     )
     def test_a_discovery_response_with_a_failing_status_raises_the_matching_error_class(self, status: int, expected: type[ApiException]) -> None:
-        # Discovery is an HTTP call like any other: a non-2xx answer (e.g. a
-        # 500-HTML error page) raises the same status-specific error an API
-        # call would, not a confusing "invalid JSON" from json.loads.
+        # Discovery is an HTTP call like any other: a non-2xx answer raises the
+        # same status-specific error an API call would, not a confusing
+        # "invalid JSON" from json.loads.
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(ApiHttpResponse(
             status_code=status,
-            body='<html>Error</html>',
-            headers=ResponseHeaders({'content-type': 'text/html'}),
+            body='{"error":"failing"}',
+            headers=ResponseHeaders({'content-type': 'application/json'}),
         ))
         auth.set_api_client(api_client)
         with pytest.raises(expected) as exc_info:
@@ -452,14 +454,23 @@ class TestDiscoveryDocumentIsChecked:
         assert auth.build_authorization_url().startswith('https://auth.example.com/authorize?')
 
     def test_a_discovery_issuer_that_does_not_match_the_discovery_url_is_refused(self) -> None:
-        auth = self._authenticator_serving()
-        assert auth.build_authorization_url().startswith('https://auth.example.com/authorize?')
+        auth = self._authenticator_serving(issuer='https://evil.example.com')
+        with pytest.raises(SerializationException) as exc_info:
+            auth.build_authorization_url()
+        assert str(exc_info.value) == 'OIDC discovery document issuer does not match the discovery URL'
 
     @pytest.mark.parametrize('field', ['authorization_endpoint', 'token_endpoint'])
     def test_discovery_rejects_a_clear_text_endpoint_unless_it_is_loopback(self, field: str) -> None:
+        loopback = self._authenticator_serving(**{field: 'http://localhost:8080/x'})
+        if field == 'authorization_endpoint':
+            assert loopback.build_authorization_url().startswith('http://localhost:8080/x?')
+        else:
+            assert loopback.build_authorization_url().startswith('https://auth.example.com/authorize?')
+
         auth = self._authenticator_serving(**{field: 'http://auth.example.com/x'})
-        with pytest.raises(SerializationException, match=f"OIDC discovery document '{field}' must be an https URL"):
+        with pytest.raises(SerializationException) as exc_info:
             auth.build_authorization_url()
+        assert str(exc_info.value) == f"OIDC discovery document '{field}' must be an https URL"
 
     @pytest.mark.parametrize('issuer', [{}, {'issuer': None}, {'issuer': 7}])
     def test_a_discovery_document_without_an_issuer_is_rejected(self, issuer: Dict[str, Any]) -> None:
@@ -543,27 +554,38 @@ class TestDiscoveryDocumentIsChecked:
 
 class TestDiscoveryCacheLifetime:
     @pytest.mark.parametrize(
-        ("headers", "expected"),
+        ("header_name", "value", "expected_fetches"),
         [
-            (ResponseHeaders({"Cache-Control": "max-age=120"}), 120),
-            (ResponseHeaders({"cache-control": "public, MAX-AGE=45"}), 45),
-            (ResponseHeaders({"Cache-Control": "max-age=0"}), 0),
-            (ResponseHeaders({"Cache-Control": "max-age=9999999999"}), 31536000),
-            (ResponseHeaders({"Cache-Control": "no-store"}), 86400),
-            (ResponseHeaders({"Cache-Control": "max-age=abc"}), 86400),
-            (ResponseHeaders({"content-type": "application/json"}), 86400),
-            (ResponseHeaders({}), 86400),
-            (None, 86400),
+            ("Cache-Control", "max-age=0", 2),
+            ("cache-control", "public, MAX-AGE=0, must-revalidate", 2),
+            ("Cache-Control", "max-age=3600", 1),
+            ("Cache-Control", "no-store", 1),
+            ("Cache-Control", "max-age=99999999999999999999", 1),
+            ("Cache-Control", "max-age=9223372036854775807", 1),
+            ("X-Other", "max-age=0", 1),
         ],
     )
     def test_caches_the_discovery_document_for_the_cache_control_max_age(
-        self, headers: Any, expected: int
+        self, header_name: str, value: str, expected_fetches: int
     ) -> None:
-        from {{packageName}}.auth.oauth.openid_connect_authenticator import (
-            _parse_max_age,
-        )
+        # The discovery document is cached for the Cache-Control max-age, and
+        # for a day when the response carries no usable max-age.
+        api_client = _ScriptedApiClient(ApiHttpResponse(
+            status_code=200,
+            body=json.dumps({
+                "issuer": "https://auth.example.com",
+                "authorization_endpoint": "https://auth.example.com/authorize",
+                "token_endpoint": "https://auth.example.com/token",
+            }),
+            headers=ResponseHeaders({header_name: value}),
+        ))
+        auth = _create_authenticator()
+        auth.set_api_client(api_client)
 
-        assert _parse_max_age(headers) == expected
+        auth.build_authorization_url()
+        auth.build_authorization_url()
+
+        assert len(api_client.requests) == expected_fetches
 
     def test_a_max_age_beyond_one_year_is_clamped_to_one_year(self, fake_clock: Any) -> None:
         # A max-age beyond one year is capped at one year: the cached discovery
@@ -621,11 +643,12 @@ class TestDiscoveryCacheLifetime:
 
     def test_failed_rediscovery_keeps_the_old_delegate(self, fake_clock: Any) -> None:
         auth = _create_authenticator()
-        discovery = _discovery_client("max-age=100").replies[0]
+        # A max-age of 0 makes every call rediscover: the second discovery fails.
+        discovery = _discovery_client("max-age=0").replies[0]
         failing = ApiHttpResponse(
             status_code=500,
-            body='<html>Error</html>',
-            headers=ResponseHeaders({'content-type': 'text/html'}),
+            body='{}',
+            headers=ResponseHeaders({}),
         )
         answers = {'discovery_up': True}
         api_client = _ScriptedApiClient(clock=fake_clock)
@@ -635,44 +658,57 @@ class TestDiscoveryCacheLifetime:
                 return discovery if answers['discovery_up'] else failing
             return ApiHttpResponse(
                 status_code=200,
-                body=json.dumps({'access_token': 'at-1', 'token_type': 'Bearer', 'expires_in': 3600}),
+                body=json.dumps({'access_token': 'oidc-tok', 'expires_in': 3600}),
                 headers=ResponseHeaders({'content-type': 'application/json'}),
             )
 
         api_client.replies = [respond]
         auth.set_api_client(api_client)
-        auth.exchange_code('the-code')
+        auth.exchange_code('oidc-code')
         answers['discovery_up'] = False
-        # The max-age of 100 s runs out on the injected clock.
-        fake_clock.advance(100)
         with pytest.raises(InternalServerErrorException) as exc_info:
             auth.get_auth_headers()
         assert type(exc_info.value) is InternalServerErrorException
         answers['discovery_up'] = True
-        assert auth.get_auth_headers() == {'Authorization': 'Bearer at-1'}
+        assert auth.get_auth_headers() == {'Authorization': 'Bearer oidc-tok'}
+        assert [r.method for r in api_client.requests].count('GET') == 3
+        assert [r.method for r in api_client.requests].count('POST') == 1
 
     def test_rediscovery_after_max_age_expiry_keeps_the_exchanged_session(self, fake_clock: Any) -> None:
         auth = _create_authenticator()
-        api_client = _discovery_client("max-age=100", clock=fake_clock)
-        discovery = api_client.replies[0]
+        api_client = _discovery_client("max-age=0", clock=fake_clock)
+        # The second discovery answers with the login host, so the rebuilt
+        # authorization endpoint shows that the delegate was rebuilt.
+        rebuilt = ApiHttpResponse(
+            status_code=200,
+            body=json.dumps({
+                "issuer": "https://auth.example.com",
+                "authorization_endpoint": "https://login.example.com/authorize",
+                "token_endpoint": "https://login.example.com/token",
+            }),
+            headers=ResponseHeaders({"cache-control": "max-age=0", "content-type": "application/json"}),
+        )
+        discoveries = [api_client.replies[0], rebuilt]
 
         def respond(method: str, url: str, *args: Any, **kwargs: Any) -> ApiHttpResponse:
             if url.endswith("openid-configuration"):
-                return discovery
+                return discoveries.pop(0) if len(discoveries) > 1 else discoveries[0]
             return ApiHttpResponse(
                 status_code=200,
-                body=json.dumps({"access_token": "at-1", "token_type": "Bearer", "expires_in": 3600}),
+                body=json.dumps({"access_token": "oidc-tok", "expires_in": 3600}),
                 headers=ResponseHeaders({"content-type": "application/json"}),
             )
 
         api_client.replies = [respond]
         auth.set_api_client(api_client)
-        auth.exchange_code("the-code")
-        # The max-age of 100 s runs out on the injected clock.
-        fake_clock.advance(100)
+        auth.exchange_code("oidc-code")
         # The cached document has expired: it is fetched again, and the code
         # exchange made before it must still count.
-        assert auth.get_auth_headers() == {"Authorization": "Bearer at-1"}
+        assert auth.get_auth_headers() == {"Authorization": "Bearer oidc-tok"}
+        methods = [r.method for r in api_client.requests]
+        assert methods.count("GET") == 2
+        assert methods.count("POST") == 1
+        assert auth.build_authorization_url().startswith("https://login.example.com/authorize?")
 
     def test_a_cached_discovery_document_is_fetched_again_once_its_max_age_has_elapsed(self, fake_clock: Any) -> None:
         auth = _create_authenticator()
@@ -690,7 +726,7 @@ class TestDiscoveryCacheLifetime:
         assert len(api_client.requests) == 2
 
 
-    @pytest.mark.parametrize("cache_control", ["public", "max-age=abc", "no-cache, must-revalidate"])
+    @pytest.mark.parametrize("cache_control", ["public", "max-age=abc", "max-age=soon", "no-cache", "no-cache, must-revalidate"])
     def test_a_discovery_response_without_a_usable_max_age_is_cached_for_the_default_lifetime(
         self, cache_control: str
     ) -> None:
@@ -812,6 +848,25 @@ class TestOidcAuthorizationUrl:
             "&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"
             "&scope=openid%20profile"
         )
+
+        for scopes in (['profile'], ['profile', 'openid', 'openid']):
+            auth = OpenIdConnectAuthenticator(
+                host='https://api.example.com',
+                openid_connect_url='https://auth.example.com/.well-known/openid-configuration',
+                client_id='oidc_client',
+                client_secret='oidc_secret',
+                redirect_uri='https://app.example.com/callback',
+                scopes=scopes,
+            )
+            auth.set_api_client(_client_serving({
+                'issuer': 'https://auth.example.com',
+                'authorization_endpoint': 'https://auth.example.com/authorize',
+                'token_endpoint': 'https://auth.example.com/token',
+            }))
+
+            params = parse_qs(urlparse(auth.build_authorization_url()).query)
+
+            assert params['scope'] == ['openid profile'], scopes
 
 
 class TestSsoAuthWrapper:

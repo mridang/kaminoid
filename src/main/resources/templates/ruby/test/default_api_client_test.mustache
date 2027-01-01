@@ -1448,12 +1448,22 @@ describe {{moduleName}}::DefaultApiClient do
 
     it 'a 301 or 302 turns only post into get and drops its body' do
       [301, 302].each do |status|
-        seen = [] # : Array[Array[String]]
-        transport = {{moduleName}}::TransportOptions.builder
-                                                    .connection(redirect_connection(status, seen))
-                                                    .follow_redirects(true).build
-        {{moduleName}}::DefaultApiClient.new(transport).send_request(:post, 'http://localhost/start', {}, 'payload')
-        _(seen).must_equal([['GET', '']])
+        { post: ['GET', ''], put: ['PUT', 'payload'], patch: ['PATCH', 'payload'], delete: ['DELETE', 'payload'] }.each do |verb, expected|
+          seen = [] # : Array[Array[String]]
+          transport = {{moduleName}}::TransportOptions.builder
+                                                      .connection(redirect_connection(status, seen))
+                                                      .follow_redirects(true).build
+          {{moduleName}}::DefaultApiClient.new(transport).send_request(verb, 'http://localhost/start', {}, 'payload')
+          _(seen).must_equal([expected])
+        end
+        %i[head get].each do |verb|
+          seen = [] # : Array[Array[String]]
+          transport = {{moduleName}}::TransportOptions.builder
+                                                      .connection(redirect_connection(status, seen))
+                                                      .follow_redirects(true).build
+          {{moduleName}}::DefaultApiClient.new(transport).send_request(verb, 'http://localhost/start', {}, nil)
+          _(seen.map(&:first)).must_equal([verb.to_s.upcase])
+        end
       end
     end
 
