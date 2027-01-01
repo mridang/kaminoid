@@ -6597,10 +6597,12 @@ func backchannelSignIn(
     defer { server.stop() }
     let host = server.origin
     let started = LockedValue(0)
+    let release = LockedValue(false)
     let authenticator = try BearerAuthenticator(host: host, token: "old")
     authenticator.setChallengeCallback { _, _, _ in
       started.update { $0 += 1 }
-      try await _Concurrency.Task.sleep(for: .milliseconds(300))
+      // The callback runs until the test has cancelled the waiter, so the order never depends on the speed of the machine.
+      while !release.get() { try await _Concurrency.Task.sleep(for: .milliseconds(5)) }
       return try BearerAuthenticator(host: host, token: "new")
     }
     let api = try observedApi(server, authenticator: authenticator)
@@ -6613,6 +6615,7 @@ func backchannelSignIn(
 
     waiter.cancel()
     await #expect(throws: CancellationError.self) { _ = try await waiter.value }
+    release.set(true)
     #expect(try await owner.value == 200)
     #expect(started.get() == 1, "the cancelled call does not start a second run of the callback")
   }
