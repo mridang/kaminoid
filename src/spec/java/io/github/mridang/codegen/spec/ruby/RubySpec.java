@@ -26,7 +26,7 @@ interface RubySpec extends LanguageSpec {
   @Override
   default List<String> getSetupCommands() {
     return List.of(
-        "bundle install --verbose 2>&1 | grep -aE \"Fetching|Downloading|GET|Installing|Using|Resolving\" | head -80");
+        "bundle install --quiet");
   }
 
   @Override
@@ -40,6 +40,10 @@ interface RubySpec extends LanguageSpec {
      * BUNDLE_WITHOUT: the :optional codec group is installed as well. */
     return Map.of(
         "GEM_HOME", "/root/.cache/ruby/gems",
+        /* Without a lockfile Bundler downloads the RubyGems index, about 25 MB, on every run. Its
+         * user home holds the index cache, so it lives in the cached folder and the next run only
+         * asks for what changed. */
+        "BUNDLE_USER_HOME", "/root/.cache/ruby/bundle",
         "RUBOCOP_CACHE_ROOT", "/root/.cache/ruby/rubocop");
   }
 }
