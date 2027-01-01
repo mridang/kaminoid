@@ -251,6 +251,14 @@ final class SharedRuntimeContainer {
                         container.copyFileToContainer(
                             MountableFile.forClasspathResource(resource), path));
 
+            /* The mounted cache folder belongs to the runner user, and a restored cache is
+             * extracted as that user. The tools run as root, and some of them refuse what
+             * root does not own: pip turns its cache off, and git will not use a repository
+             * of another owner, so SwiftPM clones its dependencies again on every run. The
+             * workflow gives the folder back to the runner user before it saves the cache. */
+            container.execInContainer(
+                "sh", "-c", "chown -R root:root " + containerCacheRoot + " 2>/dev/null || true");
+
             long receivedBefore = receivedBytes(container);
             List<String> setupCommands = spec.getSetupCommands();
             for (String command : setupCommands) {
