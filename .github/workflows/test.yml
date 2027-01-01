@@ -190,7 +190,26 @@ jobs:
         run: gradle dependencies --no-daemon
 
       - name: Run Junit
-        run: gradle verify --no-daemon
+        # Temporary: a watchdog shows where a hang sticks, and the timeout ends the step so the log is kept.
+        timeout-minutes: 150
+        run: |
+          (
+            sleep 1800
+            while true; do
+              echo "=== WATCHDOG $(date -u +%H:%M)"
+              df -h / | tail -1
+              jps -l 2>/dev/null | head -10
+              docker ps -a --format '{{.Image}} {{.Status}}' | head -20
+              ls -t build/test-results/*/*.xml 2>/dev/null | head -3
+              tail -3 build/setup-network.log 2>/dev/null | cut -c1-200
+              for p in $(pgrep -f 'Gradle Test Executor'); do
+                echo "--- threads of $p"
+                jcmd "$p" Thread.print 2>/dev/null | grep -A14 -E '"(Test worker|junit-jupiter|ForkJoinPool)' | head -150
+              done
+              sleep 600
+            done
+          ) &
+          gradle verify --no-daemon
 
       - name: Give the cache folders back to the runner user
         if: always()
