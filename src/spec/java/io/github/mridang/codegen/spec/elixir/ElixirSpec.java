@@ -22,7 +22,7 @@ interface ElixirSpec extends LanguageSpec {
      * no later spec copies it back. */
     return List.of(
 "find .out/reports -mindepth 1 -delete 2>/dev/null; true",
-        "mix local.hex --force && mix local.rebar --force",
+        "mix local.hex --if-missing --force && mix local.rebar --if-missing --force",
         "mix deps.get",
         /* Compile the dependencies once here so every spec starts from the
          * compiled snapshot instead of rebuilding them: the lint spec uses the
