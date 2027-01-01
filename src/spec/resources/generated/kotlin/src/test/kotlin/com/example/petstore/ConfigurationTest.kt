@@ -392,12 +392,13 @@ class ConfigurationTest {
         val text =
             Configuration
                 .builder()
-                .baseUrl("http://localhost/api")
-                .defaultHeader("X-Trace", "on")
+                .baseUrl("https://api.example.com")
+                .defaultHeader("Accept", "text/plain")
                 .defaultHeader("Authorization", "secret")
                 .build()
                 .toString()
-        assertTrue(text.contains("http://localhost/api") && text.contains("X-Trace=on"), text)
+        assertTrue(text.contains("https://api.example.com"), text)
+        assertTrue(text.contains("Accept=text/plain"), text)
         assertFalse(text.contains("secret"), text)
     }
 

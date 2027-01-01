@@ -1202,16 +1202,18 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     test "a failed OIDC discovery request reports its request path without the query string" do
       fake_client =
-        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 404, body: "missing"}])
+        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 500, body: "down"}])
 
       auth =
         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
-          create_authenticator(),
+          create_authenticator(
+            "https://auth.example.com/.well-known/openid-configuration?tenant=a"
+          ),
           fake_client
         )
 
       error =
-        assert_raise PetstoreClient.Errors.NotFoundException, fn ->
+        assert_raise PetstoreClient.Errors.InternalServerErrorException, fn ->
           PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
         end
 

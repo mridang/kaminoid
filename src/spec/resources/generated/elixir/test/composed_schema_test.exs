@@ -274,12 +274,34 @@ defmodule PetstoreClient.ComposedSchemaTest do
     end
 
     test "a union wrapper serializes to its bare variant payload and reads back the value" do
+      medication = %PetstoreClient.Models.Medication{drug_name: "Amoxicillin", dosage: "500mg"}
+
+      encoded =
+        PetstoreClient.ObjectSerializer.serialize(
+          PetstoreClient.Models.PetTreatment.from_medication(medication)
+        )
+
+      # The union emits the bare variant object, not an envelope.
+      refute encoded =~ "actualInstance"
+      assert encoded =~ "Amoxicillin"
+
+      restored = PetstoreClient.ObjectSerializer.deserialize(encoded, "PetTreatment")
+      assert PetstoreClient.Models.PetTreatment.medication?(restored)
+      assert PetstoreClient.Models.PetTreatment.as_medication(restored).drug_name == "Amoxicillin"
+
       dry = %PetstoreClient.Models.DryFood{weight_kg: 2.5, food_type: "dry"}
       wrapped = PetstoreClient.Models.PetFood.from_dry_food(dry)
       json = PetstoreClient.ObjectSerializer.serialize(wrapped)
 
       assert Jason.decode!(json) == %{"foodType" => "dry", "weightKg" => 2.5}
       assert PetstoreClient.ObjectSerializer.deserialize(json, "PetFood") == wrapped
+
+      raw = SetPetAvatarThumbnailRequest.build("aGk=")
+      assert raw == "hi"
+      assert SetPetAvatarThumbnailRequest.serialize(raw) == "aGk="
+
+      assert SetPetAvatarThumbnailRequest.build(SetPetAvatarThumbnailRequest.serialize(raw)) ==
+               raw
     end
 
     test "an unknown missing or empty discriminator fails with the SDKs serialization error" do
@@ -662,11 +684,24 @@ defmodule PetstoreClient.ComposedSchemaTest do
     end
 
     test "a shared property keeps the value of the later declared variant emitted once" do
-      json = ~s({"drugName":"a","procedureName":"b","notes":"shared"})
+      json = ~s({"drugName":"Amoxicillin","procedureName":"Spay","notes":"shared"})
       result = PetstoreClient.ObjectSerializer.deserialize(json, "TreatmentRecord")
-      serialized = PetstoreClient.ObjectSerializer.serialize(result)
 
-      assert serialized =~ "shared"
+      assert %PetstoreClient.AnyOfComposite{instances: decoded} = result
+      assert length(decoded) == 2
+
+      # Declaration order is Surgery, then Medication: the later one's notes win.
+      treatment = %PetstoreClient.AnyOfComposite{
+        instances: [
+          %PetstoreClient.Models.Surgery{procedure_name: "Spay", notes: "from-surgery"},
+          %PetstoreClient.Models.Medication{drug_name: "Amoxicillin", notes: "from-medication"}
+        ]
+      }
+
+      serialized = PetstoreClient.ObjectSerializer.serialize(treatment)
+
+      assert serialized =~ "from-medication"
+      refute serialized =~ "from-surgery"
       assert length(String.split(serialized, ~s("notes"))) == 2
     end
 

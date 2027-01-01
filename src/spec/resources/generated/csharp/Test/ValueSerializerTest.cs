@@ -1717,6 +1717,30 @@ public class ValueSerializerTest
         int? value = 7;
         Assert.Equal("7", ObjectSerializer.ToPathValue(value));
         Assert.Equal("7", ObjectSerializer.ToHeaderValue(value));
+        Assert.Equal(
+            "7",
+            ValueSerializer
+                .SerializeStyled("count", 7, "path", "integer", null, "simple", false)!
+                .ToString()
+        );
+        Assert.Equal(
+            "7",
+            ValueSerializer
+                .SerializeStyled("count", 7, "query", "integer", null, "simple", false)!
+                .ToString()
+        );
+        Assert.Equal(
+            "7",
+            ValueSerializer
+                .SerializeStyled("count", 7, "header", "integer", null, "simple", false)!
+                .ToString()
+        );
+        Assert.Equal(
+            "7",
+            ValueSerializer
+                .SerializeStyled("count", 7, "cookie", "integer", null, "simple", false)!
+                .ToString()
+        );
     }
 
     [Fact(

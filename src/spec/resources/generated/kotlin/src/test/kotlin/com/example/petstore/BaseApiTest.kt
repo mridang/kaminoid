@@ -156,16 +156,26 @@ class BaseApiTest {
     @Test
     @DisplayName("a status outside the retryable set is sent once and not replayed")
     fun aStatusOutsideTheRetryableSetIsSentOnceAndNotReplayed() {
-        val client = ScriptedApiClient(listOf(403, 200))
-        val auth = RotatingOAuthAuthenticator()
-        val api =
-            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-                suspend fun call() = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
-            }
+        val cases =
+            listOf(
+                400 to BadRequestException::class.java,
+                403 to ForbiddenException::class.java,
+                404 to NotFoundException::class.java,
+                501 to NotImplementedException::class.java,
+            )
+        for ((status, expected) in cases) {
+            val client = ScriptedApiClient(listOf(status, 200))
+            val auth = RotatingOAuthAuthenticator()
+            val api =
+                object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                    suspend fun call() = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+                }
 
-        assertThrowsExactly(ForbiddenException::class.java) { runBlocking { api.call() } }
-        assertEquals(1, client.sentHeaders.size)
-        assertEquals(0, auth.invalidations)
+            val thrown = assertThrows(Throwable::class.java, { runBlocking { api.call() } }, "status $status")
+            assertEquals(expected, thrown.javaClass, "status $status")
+            assertEquals(1, client.sentHeaders.size, "status $status")
+            assertEquals(0, auth.invalidations, "status $status")
+        }
     }
 
     @Test
@@ -695,7 +705,35 @@ class BaseApiTest {
 
     @Test
     @DisplayName("a request with no body sends no Content-Type header whatever the default headers case")
-    fun aRequestWithNoBodySendsNoContentTypeHeaderWhateverTheDefaultHeadersCase() = nullBodyPostDoesNotSendContentType()
+    fun aRequestWithNoBodySendsNoContentTypeHeaderWhateverTheDefaultHeadersCase() =
+        runBlocking<Unit> {
+            var sent: io.ktor.http.Headers? = null
+            val engine =
+                FakeEngine { request ->
+                    sent = request.headers
+                    respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+                }
+            val wire = DefaultApiClient(HttpClient(engine) { followRedirects = false }, TransportOptions.builder().build())
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = wire.sendRequest(method, url, headers, body, noRedirect)
+                }
+            val config =
+                Configuration
+                    .builder()
+                    .baseUrl("http://localhost")
+                    .defaultHeader("content-type", "application/json")
+                    .build()
+            val response = TestableApiWithConfig(client, config).call("POST", "/test/echo", body = null)
+            assertNotNull(response)
+            assertFalse(sent!!.names().any { it.equals("Content-Type", ignoreCase = true) }, "no Content-Type on a request without a body")
+        }
 
     @Test
     @DisplayName("a POST with a null body sends no Content-Type header")
@@ -3956,6 +3994,29 @@ class BaseApiTest {
         @Test
         @DisplayName("a void operation ignores a success body of any kind and returns no data")
         fun aVoidOperationIgnoresASuccessBodyOfAnyKindAndReturnsNoData() {
+            val cases = listOf("text/plain" to "Deleted", "application/json" to "42")
+            for ((contentType, responseBody) in cases) {
+                val client =
+                    object : CapturingApiClient() {
+                        override suspend fun sendRequest(
+                            method: String,
+                            url: String,
+                            headers: Map<String, String>,
+                            body: Any?,
+                            noRedirect: Boolean,
+                        ): ApiHttpResponse = ApiHttpResponse(200, responseBody, ResponseHeaders.of(mapOf("Content-Type" to listOf(contentType))))
+                    }
+                val testApi = TestableApiWithClient(client, "http://localhost")
+                val result = runBlocking { testApi.callForResult<Unit>("DELETE", "/test/echo") }
+                assertEquals(200, result.statusCode, contentType)
+                assertNull(result.data, contentType)
+                assertEquals(responseBody, result.rawBody, contentType)
+            }
+        }
+
+        @Test
+        @DisplayName("a text plain response is returned as raw text and never decoded even if it looks like base64 text")
+        fun aTextPlainResponseIsReturnedAsRawTextAndNeverDecodedEvenIfItLooksLikeBase64Text() {
             val client =
                 object : CapturingApiClient() {
                     override suspend fun sendRequest(
@@ -3964,18 +4025,16 @@ class BaseApiTest {
                         headers: Map<String, String>,
                         body: Any?,
                         noRedirect: Boolean,
-                    ): ApiHttpResponse = ApiHttpResponse(200, "Deleted", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"))))
+                    ): ApiHttpResponse = ApiHttpResponse(200, "aGVsbG8=", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"))))
                 }
             val testApi = TestableApiWithClient(client, "http://localhost")
-            val result = runBlocking { testApi.callForResult<Unit>("DELETE", "/test/echo") }
+            val result =
+                runBlocking {
+                    testApi.callForResult<String>("GET", "/api/text", accepts = arrayOf("text/plain"))
+                }
             assertEquals(200, result.statusCode)
-            assertNull(result.data)
-            assertEquals("Deleted", result.rawBody)
+            assertEquals("aGVsbG8=", result.data)
         }
-
-        @Test
-        @DisplayName("a text plain response is returned as raw text and never decoded even if it looks like base64 text")
-        fun aTextPlainResponseIsReturnedAsRawTextAndNeverDecodedEvenIfItLooksLikeBase64Text() = textPlainResponseReturnsString()
 
         @Test
         @DisplayName("a text plain response returns a string")
@@ -5369,11 +5428,11 @@ class BaseApiTest {
         @Test
         @DisplayName("a bounded read of a streamed response gives a buffered response")
         fun aBoundedReadOfAStreamedResponseGivesABufferedResponse() {
-            val body = CloseTrackingBody("hello, this body is longer than the bound".toByteArray(Charsets.UTF_8))
-            val streamed = ApiStreamResponse(500, ResponseHeaders.of(mapOf("content-type" to listOf("text/plain"))), body)
-            val buffered = runBlocking { streamed.readBounded(5) }
-            assertEquals(500, buffered.statusCode)
-            assertEquals("hello", buffered.body)
+            val body = CloseTrackingBody("abcdef".toByteArray(Charsets.UTF_8))
+            val streamed = ApiStreamResponse(503, ResponseHeaders.of(mapOf("content-type" to listOf("text/plain"))), body)
+            val buffered = runBlocking { streamed.readBounded(4) }
+            assertEquals(503, buffered.statusCode)
+            assertEquals("abcd", buffered.body)
             assertEquals("text/plain", buffered.headers["content-type"])
             assertTrue(body.closed, "the body is closed once the bounded read has taken its part")
         }

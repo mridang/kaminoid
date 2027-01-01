@@ -167,18 +167,19 @@ describe Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator do
     auth = Petstore::Client::Auth::OAuth::OpenIdConnectAuthenticator.new(
       'https://api.example.com',
       'https://auth.example.com/.well-known/openid-configuration',
-      'my_client_id',
+      'my-client-id',
       'my_client_secret',
       'https://app.example.com/callback',
       %w[openid profile]
     )
     auth.api_client = client
 
-    url = auth.build_authorization_url('state_abc')
+    url = auth.build_authorization_url('my-state')
+    _(client.requests.first[:url]).must_equal 'https://auth.example.com/.well-known/openid-configuration'
     _(url).must_include 'https://auth.example.com/authorize?'
     _(url).must_include 'response_type=code'
-    _(url).must_include 'client_id=my_client_id'
-    _(url).must_include 'state=state_abc'
+    _(url).must_include 'client_id=my-client-id'
+    _(url).must_include 'state=my-state'
     _(url).must_include 'scope=openid%20profile'
   end
 

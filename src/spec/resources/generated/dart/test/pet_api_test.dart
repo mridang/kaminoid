@@ -669,13 +669,31 @@ void main() {
     );
 
     test('setting a pet avatar uploads the avatar bytes', () async {
-      final api = _newPetApiForIntegration();
+      List<int>? capturedBody;
+      String? capturedContentType;
+      final serverUrl = await mount((request) async {
+        capturedContentType = request.headers.contentType?.toString();
+        final builder = BytesBuilder();
+        await for (final chunk in request) {
+          builder.add(chunk);
+        }
+        capturedBody = builder.takeBytes();
+        request.response
+          ..statusCode = 204
+          ..close();
+      });
+
+      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+      final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
       await api.setPetAvatarJpeg(
         1,
         BodySource.of([0xFF, 0xD8, 0xFF, 0xE0]),
         null,
       );
+
+      expect(capturedBody, equals([0xFF, 0xD8, 0xFF, 0xE0]));
+      expect(capturedContentType, equals('image/jpeg'));
     });
 
     test(

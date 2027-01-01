@@ -3385,14 +3385,12 @@ class ObjectSerializerTest {
         @DisplayName("a copy with changed fields keeps every other field of the source model")
         fun aCopyWithChangedFieldsKeepsEveryOtherFieldOfTheSourceModel() {
             val original =
-                com.example.petstore.models.StockItem(
-                    priority = com.example.petstore.models.Priority.NUMBER_1,
-                    availability = com.example.petstore.models.Availability.SOLD,
-                )
-            val copy = original.copy(availability = com.example.petstore.models.Availability.ON_HOLD)
-            assertEquals(com.example.petstore.models.Priority.NUMBER_1, copy.priority)
-            assertEquals(com.example.petstore.models.Availability.ON_HOLD, copy.availability)
-            assertEquals(com.example.petstore.models.Availability.SOLD, original.availability)
+                com.example.petstore.models
+                    .Reservation(31L, 4)
+            val copy = original.copy(quantity = 9)
+            assertEquals(31L, copy.reservationId)
+            assertEquals(9, copy.quantity)
+            assertEquals(4, original.quantity)
             assertNotSame(original, copy)
             assertEquals(original, original.copy())
         }
@@ -4896,6 +4894,28 @@ class ObjectSerializerTest {
         fun aNullInsideADecodedArrayOrMapKeepsItsOwnPosition() {
             assertEquals(listOf("a", null), serializer.deserialize<List<String?>>("[\"a\",null]"))
             assertEquals(mapOf("a" to null), serializer.deserialize<Map<String, OffsetDateTime?>>("{\"a\":null}"))
+
+            val dates =
+                serializer.deserialize<List<OffsetDateTime?>>(
+                    "[\"2020-01-02T03:04:05.123Z\",null,\"2021-06-15T00:00:00.000Z\"]",
+                )
+            assertEquals(
+                listOf(
+                    OffsetDateTime.parse("2020-01-02T03:04:05.123Z"),
+                    null,
+                    OffsetDateTime.parse("2021-06-15T00:00:00.000Z"),
+                ),
+                dates,
+            )
+            val map =
+                serializer.deserialize<Map<String, OffsetDateTime?>>(
+                    "{\"a\":\"2024-01-02T03:04:05.123Z\",\"b\":null}",
+                )
+            assertEquals(
+                mapOf("a" to OffsetDateTime.parse("2024-01-02T03:04:05.123Z"), "b" to null),
+                map,
+            )
+            assertNull(map!!["b"])
         }
 
         @Test
@@ -5569,8 +5589,12 @@ class ObjectSerializerTest {
     @DisplayName("a wire key named additional properties is kept as an extra rather than clashing with them")
     fun aWireKeyNamedAdditionalPropertiesIsKeptAsAnExtraRatherThanClashingWithThem() =
         runBlocking<Unit> {
-            val meta = serializer.deserialize<com.example.petstore.models.Metadata>("{\"additional_properties\":\"kept\"}")
-            assertEquals("kept", meta!!.additionalProperties["additional_properties"])
+            val meta =
+                serializer.deserialize<com.example.petstore.models.Metadata>(
+                    "{\"createdAt\":\"2024-01-01T00:00:00Z\",\"additional_properties\":\"bar\",\"region\":\"eu\"}",
+                )
+            assertEquals("bar", meta!!.additionalProperties["additional_properties"])
+            assertEquals("eu", meta.additionalProperties["region"])
         }
 
     @Test
@@ -5707,8 +5731,8 @@ class ObjectSerializerTest {
     @DisplayName("a time of day is written as zero padded hh mm ss with a fraction only when non zero")
     fun aTimeOfDayIsWrittenAsZeroPaddedHhMmSsWithAFractionOnlyWhenNonZero() =
         runBlocking<Unit> {
-            assertEquals("09:05:00", serializer.stringify(java.time.LocalTime.of(9, 5, 0)))
-            assertTrue(serializer.stringify(java.time.LocalTime.of(9, 5, 0, 500000000)).startsWith("09:05:00."))
+            assertEquals("09:05:03", serializer.stringify(java.time.LocalTime.of(9, 5, 3)))
+            assertEquals("09:05:03.500", serializer.stringify(java.time.LocalTime.of(9, 5, 3, 500000000)))
         }
 
     @Test

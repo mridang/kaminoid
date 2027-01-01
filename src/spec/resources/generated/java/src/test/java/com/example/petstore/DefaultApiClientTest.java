@@ -460,15 +460,23 @@ class DefaultApiClientTest {
 
     @Test
     @DisplayName("a caller header in any case suppresses the injected user agent and request id")
-    void callerHeaderInAnyLetterCaseSuppressesTheInjectedUserAgentAndXRequestId() {
-      DefaultApiClient client = new DefaultApiClient();
+    void callerHeaderInAnyLetterCaseSuppressesTheInjectedUserAgentAndXRequestId() throws Exception {
+      TransportOptions transport =
+          TransportOptions.builder()
+              .injectRequestId(true)
+              .defaultHeader("user-agent", "MyApp")
+              .defaultHeader("x-request-id", "abc")
+              .build();
+      DefaultApiClient client = new DefaultApiClient(transport);
       ApiHttpResponse response =
           client.sendRequest(
-              "GET", ChasmContainer.getBaseUrl() + "/test/response-headers", new HashMap<>(), null);
+              "GET", ChasmContainer.getBaseUrl() + "/test/echo", new HashMap<>(), null);
+
       assertEquals(200, response.statusCode());
-      assertTrue(
-          response.headers().firstValue("x-custom-header").orElse(null) != null,
-          "headers were: " + response.headers());
+      JsonNode headers = new ObjectMapper().readTree(response.body()).get("headers");
+      assertEquals("MyApp", headers.get("user-agent").asText());
+      assertEquals("abc", headers.get("x-request-id").asText());
+      assertFalse(response.body().contains("(java)"), response.body());
     }
   }
 

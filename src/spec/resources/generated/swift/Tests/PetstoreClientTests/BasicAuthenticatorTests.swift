@@ -464,8 +464,10 @@ import Testing
       host: "https://api.example.com", username: "user", password: "pass"
     ).authHeaders()
     let bearerExpected = try await BearerAuthenticator(
-      host: "https://api.example.com", token: "xyz"
+      host: "https://api.example.com", token: "tok-123"
     ).authHeaders()
+    #expect(basicExpected["Authorization"] == "Basic dXNlcjpwYXNz")
+    #expect(bearerExpected["Authorization"] == "Bearer tok-123")
     do {
       let wrapper = try PetStoreBasicAuthenticator(
         host: "https://api.example.com", username: "user", password: "pass")
@@ -491,25 +493,26 @@ import Testing
       }
     }
     do {
-      let wrapper = try PetStoreBearerAuthenticator(host: "https://api.example.com", token: "xyz")
+      let wrapper = try PetStoreBearerAuthenticator(
+        host: "https://api.example.com", token: "tok-123")
       #expect(try await wrapper.authHeaders() == bearerExpected)
       #expect(
         throws: ConfigurationException.invalidArgument(
           "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")
       ) {
         _ = try PetStoreBearerAuthenticator(
-          host: "https://api.example.com", token: "abc\r\nX-Forwarded: yes")
+          host: "https://api.example.com", token: "tok\r\nInjected: yes")
       }
     }
     do {
-      let wrapper = try ServiceTokenAuthenticator(host: "https://api.example.com", token: "xyz")
+      let wrapper = try ServiceTokenAuthenticator(host: "https://api.example.com", token: "tok-123")
       #expect(try await wrapper.authHeaders() == bearerExpected)
       #expect(
         throws: ConfigurationException.invalidArgument(
           "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")
       ) {
         _ = try ServiceTokenAuthenticator(
-          host: "https://api.example.com", token: "abc\r\nX-Forwarded: yes")
+          host: "https://api.example.com", token: "tok\r\nInjected: yes")
       }
     }
   }

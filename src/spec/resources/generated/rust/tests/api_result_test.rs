@@ -21,13 +21,24 @@ fn sample_headers() -> HashMap<String, String> {
 
 #[test]
 fn exposes_status_code_data_raw_body_and_headers() {
+    let headers = ResponseHeaders::from(HashMap::from([(
+        "content-type".to_string(),
+        "application/json".to_string(),
+    )]));
     let result: ApiResult<String> = ApiResult::new(
         200,
-        Some("ok".to_string()),
-        "ok".to_string(),
-        ResponseHeaders::default(),
+        Some("payload".to_string()),
+        "{\"value\":\"payload\"}".to_string(),
+        headers,
     );
+
     assert_eq!(result.status_code(), 200);
+    assert_eq!(result.data().map(|s| s.as_str()), Some("payload"));
+    assert_eq!(result.raw_body(), "{\"value\":\"payload\"}");
+    assert_eq!(
+        result.headers().get("content-type").as_deref(),
+        Some("application/json")
+    );
 }
 
 #[test]

@@ -2350,28 +2350,50 @@ func TestSchemeAuthenticator_PetStoreBearerAuthenticator_EveryBearerSchemeCounts
 
 // A per-scheme basic wrapper emits the same Authorization header as the base authenticator it wraps.
 func TestSchemeWrapper_GeneratedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator(t *testing.T) {
-	base, err := auth.NewBasicAuthenticator(schemeHost, schemeArgValue("username"), schemeArgValue("password"))
+	const wantHeader = "Basic YWxpY2U6czNjcmV0"
+	base, err := auth.NewBasicAuthenticator(schemeHost, "alice", "s3cret")
 	if err != nil {
 		t.Fatalf("unexpected error from NewBasicAuthenticator: %v", err)
 	}
+	if got := base.AuthHeaders()["Authorization"]; got != wantHeader {
+		t.Fatalf("expected the Basic header %q, got %q", wantHeader, got)
+	}
 
 	t.Run("PetStoreBasicAuthenticator", func(t *testing.T) {
-		a, err := auth.NewPetStoreBasicAuthenticator(schemeHost, schemeArgValue("username"), schemeArgValue("password"))
+		a, err := auth.NewPetStoreBasicAuthenticator(schemeHost, "alice", "s3cret")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if got, want := a.AuthHeaders()["Authorization"], base.AuthHeaders()["Authorization"]; got != want {
 			t.Errorf("expected the base Basic header %q, got %q", want, got)
+		}
+		if got := a.AuthHeaders()["Authorization"]; got != wantHeader {
+			t.Errorf("expected the Basic header %q, got %q", wantHeader, got)
+		}
+		if got := a.Host(); got != schemeHost {
+			t.Errorf("expected the host %q, got %q", schemeHost, got)
+		}
+		if got := a.String(); !strings.HasPrefix(got, "PetStoreBasicAuthenticator{") {
+			t.Errorf("expected the text form to name PetStoreBasicAuthenticator, got %q", got)
 		}
 	})
 
 	t.Run("AdminBasicAuthenticator", func(t *testing.T) {
-		a, err := auth.NewAdminBasicAuthenticator(schemeHost, schemeArgValue("username"), schemeArgValue("password"))
+		a, err := auth.NewAdminBasicAuthenticator(schemeHost, "alice", "s3cret")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		if got, want := a.AuthHeaders()["Authorization"], base.AuthHeaders()["Authorization"]; got != want {
 			t.Errorf("expected the base Basic header %q, got %q", want, got)
+		}
+		if got := a.AuthHeaders()["Authorization"]; got != wantHeader {
+			t.Errorf("expected the Basic header %q, got %q", wantHeader, got)
+		}
+		if got := a.Host(); got != schemeHost {
+			t.Errorf("expected the host %q, got %q", schemeHost, got)
+		}
+		if got := a.String(); !strings.HasPrefix(got, "AdminBasicAuthenticator{") {
+			t.Errorf("expected the text form to name AdminBasicAuthenticator, got %q", got)
 		}
 	})
 

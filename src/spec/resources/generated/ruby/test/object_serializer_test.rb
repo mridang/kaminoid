@@ -1755,9 +1755,12 @@ describe Petstore::Client::ObjectSerializer do
     end
 
     it 'a non standard base64 value is rejected on decode' do
-      _(proc {
-        Petstore::Client::ObjectSerializer.deserialize('{"blob":"-_8="}', 'TestFormatModel')
-      }).must_raise(Petstore::Client::Errors::SerializationException)
+      ['dGVzdA', 'dGVz dA==', "dGVz\ndA==", '-_8=', '!!!!'].each do |encoded|
+        json = JSON.generate({ 'blob' => encoded })
+        _(proc {
+          Petstore::Client::ObjectSerializer.deserialize(json, 'TestFormatModel')
+        }).must_raise(Petstore::Client::Errors::SerializationException)
+      end
     end
 
     it 'invalid base64 in a byte field raises SerializationException' do
@@ -1945,6 +1948,9 @@ describe Petstore::Client::ObjectSerializer do
     end
 
     it 'a time of day is written as zero padded hh mm ss with a fraction only when non zero' do
+      _(Petstore::Client::ObjectSerializer.stringify(Tod::TimeOfDay.new(9, 5, 3))).must_equal('09:05:03')
+      fraction = Petstore::Client::ObjectSerializer.convert_to_type('09:05:03.500', 'Tod::TimeOfDay')
+      _(Petstore::Client::ObjectSerializer.stringify(fraction)).must_equal('09:05:03.500')
       whole = Petstore::Client::ObjectSerializer.deserialize('{"cutoff":"10:30:00"}', 'EdgeCases')
       zero = Petstore::Client::ObjectSerializer.deserialize('{"cutoff":"10:30:00.000"}', 'EdgeCases')
       _(Petstore::Client::ObjectSerializer.serialize(whole)).must_equal('{"cutoff":"10:30:00"}')
@@ -2007,6 +2013,14 @@ describe Petstore::Client::ObjectSerializer do
       _(pet.nickname).must_equal('X!')
       edge = Petstore::Client::ObjectSerializer.deserialize('{"slug":"not-a-slug"}', 'EdgeCases')
       _(edge.slug).must_equal('not-a-slug')
+
+      slug_edge = Petstore::Client::ObjectSerializer.deserialize('{"slug":"12/ab"}', 'EdgeCases')
+      _(slug_edge.slug).must_equal('12/ab')
+      _(Petstore::Client::ObjectSerializer.serialize(slug_edge)).must_equal('{"slug":"12/ab"}')
+      nick_pet = Petstore::Client::ObjectSerializer.deserialize('{"name":"Rex","photoUrls":["u"],"nickname":"ZZZZZZZZZZ"}', 'Pet')
+      _(nick_pet.nickname).must_equal('ZZZZZZZZZZ')
+      order = Petstore::Client::ObjectSerializer.deserialize('{"quantity":500}', 'Order')
+      _(order.quantity).must_equal(500)
     end
   end
 
@@ -2070,6 +2084,10 @@ describe Petstore::Client::ObjectSerializer do
     end
 
     it 'a list of byte arrays is not equal to a map of them' do
+      left = decode.call('{"seal":"AQID","shards":["BAU=","Bg=="]}')
+      right = decode.call('{"seal":"AQID","shards":["BAU=","CQ=="]}')
+      _(left).wont_equal(right)
+
       as_list = decode.call('{"shards":["AQID"]}')
       as_map = decode.call('{"labels":{"0":"AQID"}}')
       _(as_list).wont_equal(as_map)
@@ -2108,6 +2126,13 @@ describe Petstore::Client::ObjectSerializer do
       Petstore::Client::Models::Availability::VALUES.each do |value|
         member = Petstore::Client::ObjectSerializer.deserialize(JSON.generate(value), 'Availability')
         _(Petstore::Client::ObjectSerializer.serialize(member)).must_equal(JSON.generate(value))
+      end
+
+      ["o'clock", 'a\\b', '$eq', '#{x}'].each do |wire|
+        quoted = JSON.generate(wire)
+        member = Petstore::Client::ObjectSerializer.deserialize(quoted, 'Availability')
+        _(member).must_equal(wire)
+        _(Petstore::Client::ObjectSerializer.serialize(member)).must_equal(quoted)
       end
     end
 
@@ -2264,6 +2289,14 @@ describe Petstore::Client::ObjectSerializer do
       serialized = Petstore::Client::ObjectSerializer.stringify(original)
       parsed = Petstore::Client::ObjectSerializer.convert_to_type(serialized, 'Tod::TimeOfDay')
       _(parsed).must_equal(original)
+
+      _(Petstore::Client::ObjectSerializer.stringify(Tod::TimeOfDay.new(11, 22, 33))).must_equal('11:22:33')
+      _(Tod::TimeOfDay.parse('11:22:33')).must_equal(Tod::TimeOfDay.new(11, 22, 33))
+      _(Petstore::Client::ObjectSerializer.stringify(Petstore::Client::ObjectSerializer.convert_to_type('14:25:00', 'Tod::TimeOfDay'))).must_equal('14:25:00')
+      fraction = Petstore::Client::ObjectSerializer.convert_to_type('09:05:03.500', 'Tod::TimeOfDay')
+      _(Petstore::Client::ObjectSerializer.stringify(fraction)).must_equal('09:05:03.500')
+      fraction_text = Petstore::Client::ObjectSerializer.stringify(fraction)
+      _(Petstore::Client::ObjectSerializer.stringify(Petstore::Client::ObjectSerializer.convert_to_type(fraction_text, 'Tod::TimeOfDay'))).must_equal(fraction_text)
     end
 
     it 'a midnight time of day is written as zero padded hours, minutes and seconds' do
@@ -3084,8 +3117,10 @@ describe Petstore::Client::ObjectSerializer do
     end
 
     it 'an ipv4 or ipv6 parameter is written in the same canonical text as a body field' do
+      _(Petstore::Client::ObjectSerializer.stringify('2001:db8::1')).must_equal('2001:db8::1')
       _(Petstore::Client::ObjectSerializer.stringify(IPAddr.new('192.0.2.1'))).must_equal('192.0.2.1')
       _(Petstore::Client::ObjectSerializer.stringify(IPAddr.new('2001:0DB8::1'))).must_equal('2001:db8::1')
+      _(Petstore::Client::ValueSerializer.serialize_styled('color', 'blue', :query, 'string', nil, 'form', true)).must_equal('blue')
     end
 
     it 'a deep object parameter built from a model keeps its declaration order' do
@@ -6811,6 +6846,17 @@ describe Petstore::Client::ObjectSerializer, 'union defaults' do
     local = Petstore::Client::ObjectSerializer.deserialize('"2024-01-01T10:00:00+05:30"', 'Time')
     _(local).must_equal(Time.utc(2024, 1, 1, 4, 30, 0))
     _(Petstore::Client::ObjectSerializer.serialize(local)).must_equal('"2024-01-01T10:00:00.000+05:30"')
+
+    negative = Petstore::Client::ObjectSerializer.deserialize('"2024-01-01T12:30:45-08:00"', 'Time')
+    _(negative).must_equal(Time.utc(2024, 1, 1, 20, 30, 45))
+    written = Petstore::Client::ObjectSerializer.stringify(Time.new(2024, 1, 1, 12, 30, 45, '-08:00'))
+    _(Petstore::Client::ObjectSerializer.deserialize("\"#{written}\"", 'Time')).must_equal(Time.utc(2024, 1, 1, 20, 30, 45))
+
+    order = Petstore::Client::ObjectSerializer.deserialize('{"shipDate":"2024-01-02T10:00:00+02:00"}', 'Order')
+    back = Petstore::Client::ObjectSerializer.deserialize(
+      Petstore::Client::ObjectSerializer.serialize(order), 'Order'
+    )
+    _(back.ship_date).must_equal(Time.utc(2024, 1, 2, 8, 0, 0))
   end
 
   it 'a date value refuses a value that is not a calendar date' do

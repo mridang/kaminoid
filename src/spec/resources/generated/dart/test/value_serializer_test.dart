@@ -495,6 +495,16 @@ void main() {
         false,
       );
       expect(result, equals(';id=5'));
+      final exploded = serializeStyled(
+        'color',
+        'blue',
+        'path',
+        'string',
+        '',
+        'matrix',
+        true,
+      );
+      expect(exploded, equals(';color=blue'));
     });
 
     test('matrix array with explode true repeats name', () {
@@ -536,6 +546,16 @@ void main() {
         false,
       );
       expect(result, equals('.5'));
+      final exploded = serializeStyled(
+        'color',
+        'blue',
+        'path',
+        'string',
+        '',
+        'label',
+        true,
+      );
+      expect(exploded, equals('.blue'));
     });
 
     test('label array with explode true joins with dot separator', () {
@@ -603,6 +623,16 @@ void main() {
         false,
       );
       expect(result, equals('red,green'));
+      final three = serializeStyled(
+        'id',
+        ['3', '4', '5'],
+        'path',
+        'array',
+        '',
+        'simple',
+        false,
+      );
+      expect(three, equals('3,4,5'));
     });
 
     test('simple null returns empty string', () {
@@ -929,12 +959,16 @@ void main() {
 
     test('basic map returns bracketed keys', () {
       final result = serializeDeepObject('filter', {
-        'status': 'active',
-        'type': 'dog',
+        'color': 'blue',
+        'size': 'large',
       });
 
-      expect(result['filter[status]'], equals('active'));
-      expect(result['filter[type]'], equals('dog'));
+      expect(result['filter[color]'], equals('blue'));
+      expect(result['filter[size]'], equals('large'));
+      expect(
+        serializeDeepObject('expand', indexedObject(['a', 'b'])),
+        equals({'expand[0]': 'a', 'expand[1]': 'b'}),
+      );
     });
 
     test('a null deep object parameter serializes to no pairs', () {
@@ -1546,6 +1580,10 @@ void main() {
         'a date at a day or year boundary still emits a date only value',
         () {
           expect(
+            stringifyDate(DateTime.utc(2024, 12, 31)),
+            equals('2024-12-31'),
+          );
+          expect(
             stringifyDate(DateTime.utc(2025, 12, 31, 23, 59, 59)),
             equals('2025-12-31'),
           );
@@ -1621,6 +1659,17 @@ void main() {
         encodeRfc3986QueryComponent("a~b*c!d'e(f)g h", spaceToPlus: true),
         equals('a~b%2Ac%21d%27e%28f%29g+h'),
       );
+
+      final nickname = encodeRfc3986QueryComponent(
+        'Good Boy',
+        spaceToPlus: true,
+      );
+      final note = encodeRfc3986QueryComponent('be kind', spaceToPlus: true);
+      expect(
+        'nickname=$nickname&note=$note',
+        equals('nickname=Good+Boy&note=be+kind'),
+      );
+      expect('nickname=$nickname&note=$note', isNot(contains('%20')));
     });
   });
 

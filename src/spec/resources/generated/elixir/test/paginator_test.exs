@@ -1,6 +1,6 @@
 defmodule PetstoreClient.PaginatorTest do
   use ExUnit.Case, async: true
-  alias __MODULE__.CountingAuthenticator
+  alias __MODULE__.{CountingAuthenticator, KeyedAuthenticator}
   alias PetstoreClient.RawServer
 
   defmodule CountingAuthenticator do
@@ -14,8 +14,20 @@ defmodule PetstoreClient.PaginatorTest do
     @impl true
     def auth_headers(%__MODULE__{counter: counter}) do
       count = Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end)
-      %{"X-Attempt" => "n#{count}"}
+      %{"Authorization" => "Bearer token-#{count}"}
     end
+  end
+
+  defmodule KeyedAuthenticator do
+    use PetstoreClient.Auth.BaseAuthenticator
+
+    defstruct [:host]
+
+    @impl true
+    def host(%__MODULE__{host: host}), do: host
+
+    @impl true
+    def query_params(_self), do: %{"api_key" => "k1"}
   end
 
   defp request_headers(head) do
@@ -621,10 +633,22 @@ defmodule PetstoreClient.PaginatorTest do
       |> PetstoreClient.Api.PetApi.list_pet_catalog_pages()
     )
 
-    attempts = server |> seen() |> Enum.map(fn request -> request.headers["x-attempt"] end)
-    assert length(attempts) == 3
-    assert attempts == Enum.uniq(attempts), "each page request rebuilt its authentication headers"
-    assert hd(attempts) == "n1"
+    authorizations =
+      server |> seen() |> Enum.map(fn request -> request.headers["authorization"] end)
+
+    assert authorizations == ["Bearer token-1", "Bearer token-2", "Bearer token-3"]
+
+    feed = feed_server(2)
+    keyed = %KeyedAuthenticator{host: RawServer.url(feed, "")}
+
+    names_of(
+      feed
+      |> pet_api([max_retries: 0], %{}, keyed)
+      |> PetstoreClient.Api.PetApi.list_pet_feed_pages()
+    )
+
+    assert Enum.at(seen_param(feed, "api_key"), 1) == "k1"
+    assert Enum.at(seen_param(feed, "page"), 1) == "1"
   end
 
   test "an error from a Link driven page request carries the path without the query" do

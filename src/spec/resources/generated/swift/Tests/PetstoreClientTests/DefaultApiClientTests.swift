@@ -29,6 +29,13 @@ import Testing
   import Security
 #endif
 
+/* The mock server's /test/echo answers with the request it received; this returns its echoed headers. */
+private func echoedHeaders(_ response: ApiHttpResponse) throws -> [String: Any] {
+  let object = try JSONSerialization.jsonObject(with: Data(response.body.utf8))
+  let echo = try #require(object as? [String: Any])
+  return try #require(echo["headers"] as? [String: Any])
+}
+
 @Suite(.enabled(if: containersSupported)) final class DefaultApiClientLoopbackTests {
 
   init() async throws {
@@ -104,15 +111,19 @@ import Testing
 
   @Test("a caller header in any case suppresses the injected user agent and request id")
   func testACallerHeaderInAnyCaseSuppressesTheInjectedUserAgentAndRequestID() async throws {
-    var capturedRequest: URLRequest?
-    let (client, origin) = try makeClient { req in
-      capturedRequest = req
-      return (self.jsonBody(), 200, [:])
-    }
-    _ = try await client.sendRequest(
-      method: "GET", url: origin,
-      headers: ["User-Agent": "custom-agent/1.0"], body: nil)
-    #expect(capturedRequest?.value(forHTTPHeaderField: "User-Agent") == "custom-agent/1.0")
+    let transport = try TransportOptionsBuilder()
+      .injectRequestID(true)
+      .defaultHeader(name: "user-agent", value: "MyApp")
+      .defaultHeader(name: "x-request-id", value: "abc")
+      .build()
+    let client = try DefaultApiClient(transportOptions: transport)
+    let response = try await client.sendRequest(
+      method: "GET", url: chasmHttpUrl + "/test/echo", headers: [:], body: nil)
+    #expect(response.statusCode == 200)
+    let headers = try echoedHeaders(response)
+    #expect(headers["user-agent"] as? String == "MyApp")
+    #expect(headers["x-request-id"] as? String == "abc")
+    #expect(!response.body.contains("(swift)"), "\(response.body)")
   }
 
   @Test("injects request id header")
@@ -186,17 +197,14 @@ import Testing
   @Test("caller headers override transport defaults")
   func testCallerHeadersOverrideTransportDefaults() async throws {
     let transport = try TransportOptionsBuilder()
-      .defaultHeader(name: "X-Custom", value: "default")
+      .defaultHeader(name: "Accept", value: "text/plain")
       .build()
-    var capturedRequest: URLRequest?
-    let (client, origin) = try makeClient(transport: transport) { req in
-      capturedRequest = req
-      return (self.jsonBody(), 200, [:])
-    }
-    _ = try await client.sendRequest(
-      method: "GET", url: origin,
-      headers: ["X-Custom": "override"], body: nil)
-    #expect(capturedRequest?.value(forHTTPHeaderField: "X-Custom") == "override")
+    let client = try DefaultApiClient(transportOptions: transport)
+    let response = try await client.sendRequest(
+      method: "GET", url: chasmHttpUrl + "/test/echo",
+      headers: ["Accept": "application/json"], body: nil)
+    #expect(response.statusCode == 200)
+    #expect(try echoedHeaders(response)["accept"] as? String == "application/json")
   }
 
   @Test("a redirect response is returned to the caller when following redirects is disabled")
@@ -1945,6 +1953,14 @@ private final class HopCounter: @unchecked Sendable {
       #expect(absent(name, from: landed), "\(name) must not reach a different origin")
     }
     #expect(landed.header("X-Custom") == "kept")
+    let mixedCase = try await followUp(headers: [
+      "AUTHORIZATION": "Bearer secret", "cookie": "session=secret",
+      "PROXY-AUTHORIZATION": "Basic c2VjcmV0", "X-Trace": "keep",
+    ]) { _, other in other.alternateOrigin + "/landing" }
+    #expect(absent("Authorization", from: mixedCase))
+    #expect(absent("Cookie", from: mixedCase))
+    #expect(absent("Proxy-Authorization", from: mixedCase))
+    #expect(mixedCase.header("X-Trace") == "keep")
     let upperCase = try await followUp(headers: [
       "AUTHORIZATION": "Bearer kept-out", "COOKIE": "session=kept-out",
     ]) {
@@ -1957,7 +1973,7 @@ private final class HopCounter: @unchecked Sendable {
   /* The spec-declared API key header is dropped on a cross-origin hop, the same as Authorization. */
   @Test("api key header stripped on cross origin redirect")
   func testApiKeyHeaderStrippedOnCrossOriginRedirect() async throws {
-    let landed = try await followUp(headers: Self.credentialHeaders) { _, other in
+    let landed = try await followUp(headers: ["X-API-Key": "secret-api-key-value"]) { _, other in
       other.alternateOrigin + "/landing"
     }
     #expect(
@@ -1978,9 +1994,16 @@ private final class HopCounter: @unchecked Sendable {
   @Test("same origin redirect keeps sensitive headers")
   func testSameOriginRedirectKeepsSensitiveHeaders() async throws {
     let landed = try await followUp(
+      status: 307, headers: ["Authorization": "Bearer secret", "Cookie": "session=secret"]
+    ) {
+      source, _ in source.origin + "/landed"
+    }
+    #expect(landed.header("Authorization") == "Bearer secret")
+    #expect(landed.header("Cookie") == "session=secret")
+    let defaulted = try await followUp(
       builder: follow().defaultHeader(name: "X-Tenant-Token", value: "tenant-secret")
     ) { _, _ in "/landing" }
-    #expect(landed.header("X-Tenant-Token") == "tenant-secret")
+    #expect(defaulted.header("X-Tenant-Token") == "tenant-secret")
   }
 
   /* A cross-origin redirect removes the caller's own authorization header. */
@@ -1990,10 +2013,14 @@ private final class HopCounter: @unchecked Sendable {
   func testOnACrossOriginRedirectTheSDKKeepsItsOwnProxyCredentialAndDropsAuthorizationHeaders()
     async throws
   {
-    let landed = try await followUp(headers: ["Authorization": "Bearer caller-token"]) { _, other in
+    let landed = try await followUp(
+      headers: ["Authorization": "Bearer caller-secret", "X-Tenant-Token": "tenant-secret"]
+    ) { _, other in
       other.origin + "/next"
     }
+    #expect(landed.target == "/next")
     #expect(absent("Authorization", from: landed))
+    #expect(absent("X-Tenant-Token", from: landed))
   }
 
   /* A proxy credential the client adds to every request stays on the origin it was sent to. */

@@ -329,15 +329,33 @@ import Testing
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
 
-    let auth = try createAuthenticator()
+    let auth = try OAuth2AuthorizationCodeAuthenticator(
+      host: "https://api.example.com",
+      clientID: "id-._~*!'()",
+      clientSecret: "my-client-secret",
+      authorizationURL: "https://auth.example.com/authorize",
+      tokenURL: "https://auth.example.com/token",
+      redirectURI: "https://app.example.com/callback",
+      scopes: ["read"]
+    )
     auth.setApiClient(client)
 
-    try await auth.exchangeCode("co+de/with*stars!")
+    try await auth.exchangeCode("c~*!'()")
 
     let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
     let fields = bodyString.split(separator: "&")
-    #expect(fields.contains("code=co%2Bde%2Fwith%2Astars%21"))
+    #expect(fields.contains("code=c~%2A%21%27%28%29"), "\(bodyString)")
     #expect(fields.contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"))
+
+    let plain = MockApiClient()
+    plain.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+    let plainAuth = try createAuthenticator()
+    plainAuth.setApiClient(plain)
+    try await plainAuth.exchangeCode("co+de/with*stars!")
+    let plainBody = String(data: plain.lastBody!, encoding: .utf8) ?? ""
+    let plainFields = plainBody.split(separator: "&")
+    #expect(plainFields.contains("code=co%2Bde%2Fwith%2Astars%21"))
+    #expect(plainFields.contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"))
   }
 
   @Test("auth headers before the code exchange fail naming the exchange call to make first")

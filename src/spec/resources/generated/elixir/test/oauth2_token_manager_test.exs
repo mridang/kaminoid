@@ -594,7 +594,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
 
       {:ok, manager} = OAuth2TokenManager.start_link()
       OAuth2TokenManager.set_api_client(manager, %HeldApiClient{test: self()})
-      url = "http://localhost:8080/oauth/token"
+      url = "https://auth.example.com/token"
       params = %{"grant_type" => "client_credentials"}
 
       refresh = Task.async(fn -> OAuth2TokenManager.get_access_token(manager, url, params) end)
@@ -613,6 +613,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManagerTest do
       send(second, {:answer, "new"})
       assert Task.await(login) == "new-tok"
 
+      # Exactly two token requests were made: the exchange did not trigger a third.
+      refute_receive {:token_request, _}, 50
       assert OAuth2TokenManager.get_access_token(manager, url, params) == "new-tok"
       assert OAuth2TokenManager.refresh_token(manager) == "new-ref"
     end

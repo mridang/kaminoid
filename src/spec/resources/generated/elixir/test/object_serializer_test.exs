@@ -1309,20 +1309,18 @@ defmodule PetstoreClient.ObjectSerializerTest do
 
   describe "inline enum with non-identifier wire values (EdgeCases.phase)" do
     test "the four Separator wire values decode to distinct constants and re encode" do
-      for {wire, member} <- [
-            {"In-Stock", :in_stock},
-            {"on-hold", :on_hold},
-            {"OUT_OF_STOCK", :out_of_stock}
-          ] do
-        decoded =
-          PetstoreClient.ObjectSerializer.deserialize(
-            Jason.encode!(%{"phase" => wire}),
-            "EdgeCases"
-          )
+      members =
+        for wire <- [" ", "@@", "a-b", "a_b"] do
+          json = Jason.encode!(wire)
+          member = PetstoreClient.ObjectSerializer.deserialize(json, "Separator")
 
-        assert decoded.phase == member
-        assert Jason.decode!(PetstoreClient.ObjectSerializer.serialize(decoded))["phase"] == wire
-      end
+          assert PetstoreClient.Models.Separator.value(member) == wire
+          assert PetstoreClient.Models.Separator.from_value(wire) == member
+          assert Jason.encode!(PetstoreClient.Models.Separator.value(member)) == json
+          member
+        end
+
+      assert length(Enum.uniq(members)) == 4
     end
 
     test "every Availability member hostile ones included round trips its wire value" do
@@ -1469,6 +1467,10 @@ defmodule PetstoreClient.ObjectSerializerTest do
       mapped = decode_vault("c2VhbA==", [], %{"0" => "YQ=="})
 
       refute listed == mapped
+
+      # Two lists of byte arrays with different content are not equal either.
+      other_shards = decode_vault("c2VhbA==", ["BAU=", "CQ=="], %{})
+      refute listed == other_shards
     end
   end
 
@@ -1822,6 +1824,43 @@ defmodule PetstoreClient.ObjectSerializerTest do
                "a",
                nil
              ]
+
+      assert PetstoreClient.ObjectSerializer.deserialize(~s(["a",null,"b"]), "[String.t()]") == [
+               "a",
+               nil,
+               "b"
+             ]
+
+      assert PetstoreClient.ObjectSerializer.deserialize(
+               ~s({"a":"x","b":null}),
+               "%{String.t() => String.t()}"
+             ) == %{"a" => "x", "b" => nil}
+
+      {:ok, first_instant, _} = DateTime.from_iso8601("2020-01-02T03:04:05.123Z")
+      {:ok, last_instant, _} = DateTime.from_iso8601("2021-06-15T00:00:00.000Z")
+
+      dates =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s(["2020-01-02T03:04:05.123Z",null,"2021-06-15T00:00:00.000Z"]),
+          "[DateTime]"
+        )
+
+      assert [%DateTime{} = first, nil, %DateTime{} = last] = dates
+      assert DateTime.compare(first, first_instant) == :eq
+      assert DateTime.compare(last, last_instant) == :eq
+
+      map =
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"a":"2024-01-02T03:04:05.123Z","b":null}),
+          "%{String.t() => DateTime}"
+        )
+
+      assert Enum.sort(Map.keys(map)) == ["a", "b"]
+      assert %DateTime{} = map["a"]
+      {:ok, map_instant, _} = DateTime.from_iso8601("2024-01-02T03:04:05.123Z")
+      assert DateTime.compare(map["a"], map_instant) == :eq
+      # Guard against the regression: a null must not become the epoch DateTime.
+      assert map["b"] == nil
     end
 
     test "deserializing empty input returns null" do
@@ -2613,9 +2652,13 @@ defmodule PetstoreClient.ObjectSerializerTest do
 
     test "a wire key named additional properties is kept as an extra rather than clashing with them" do
       meta =
-        PetstoreClient.ObjectSerializer.deserialize(~s({"additional_properties":"x"}), "Metadata")
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"createdAt":"2024-01-01T00:00:00Z","additional_properties":"bar","region":"eu"}),
+          "Metadata"
+        )
 
-      assert meta.additional_properties["additional_properties"] == "x"
+      assert meta.additional_properties["additional_properties"] == "bar"
+      assert meta.additional_properties["region"] == "eu"
     end
 
     test "additional property re serializes at the top level not nested" do
@@ -3465,6 +3508,21 @@ defmodule PetstoreClient.ObjectSerializerTest do
         PetstoreClient.ObjectSerializer.deserialize(~s({"confirmed":true}), "Allowance")
 
       assert allowance.confirmed == :_true
+
+      for {wire, member} <- [
+            {"In-Stock", :in_stock},
+            {"on-hold", :on_hold},
+            {"OUT_OF_STOCK", :out_of_stock}
+          ] do
+        decoded =
+          PetstoreClient.ObjectSerializer.deserialize(
+            Jason.encode!(%{"phase" => wire}),
+            "EdgeCases"
+          )
+
+        assert decoded.phase == member
+        assert Jason.decode!(PetstoreClient.ObjectSerializer.serialize(decoded))["phase"] == wire
+      end
     end
 
     test "a generated enum lists its members maps each to its wire value and refuses other values" do
@@ -4055,12 +4113,11 @@ defmodule PetstoreClient.ObjectSerializerTest do
     end
 
     test "a decimal field is the languages exact decimal type and never a binary float" do
-      values = native_values(~s({"amount":0.1,"ledger":"0.1"}))
+      values = native_values(~s({"amount":0.1,"ledger":"0.2"}))
 
       assert %Decimal{} = values.amount
       assert %Decimal{} = values.ledger
-      assert Decimal.to_string(values.amount, :normal) == "0.1"
-      assert Decimal.to_string(values.ledger, :normal) == "0.1"
+      assert Decimal.equal?(Decimal.add(values.amount, values.ledger), Decimal.new("0.3"))
     end
 
     test "a decimal field in a loosely built request body is written as a bare JSON number" do
@@ -4391,10 +4448,27 @@ defmodule PetstoreClient.ObjectSerializerTest do
   end
 
   test "an unset optional field is left out of the serialized output at any depth" do
-    pet = %PetstoreClient.Models.Pet{name: "Rex", photo_urls: []}
-    decoded = Jason.decode!(PetstoreClient.ObjectSerializer.serialize(pet))
+    pet = %PetstoreClient.Models.Pet{
+      name: "fido",
+      photo_urls: MapSet.new(["http://example.com/fido.png"])
+    }
 
+    json = PetstoreClient.ObjectSerializer.serialize(pet)
+    decoded = Jason.decode!(json)
+
+    assert decoded["photoUrls"] == ["http://example.com/fido.png"]
     refute Map.has_key?(decoded, "category")
+    refute Map.has_key?(decoded, "tags")
+    refute Map.has_key?(decoded, "location")
+    refute json =~ "\"location\""
+
+    # The same holds for a member of a discriminated variant: an unset
+    # property of DryFood must not be sent as null.
+    dry = %PetstoreClient.Models.DryFood{weight_kg: 1.5, food_type: "dry"}
+    dry_json = PetstoreClient.ObjectSerializer.serialize(dry)
+
+    refute dry_json =~ "null"
+    assert Jason.decode!(dry_json)["weightKg"] == 1.5
   end
 
   test "a strict model rejects an undeclared key with an error where a plain model discards it" do
@@ -8402,12 +8476,15 @@ defmodule PetstoreClient.ObjectSerializerTest do
   test "a secret held by a nested model is masked at any depth." do
     account = %PetstoreClient.Models.Account{
       username: "u",
-      password: PetstoreClient.SecretString.new("hunter2-nested")
+      password: PetstoreClient.SecretString.new("hunter2")
     }
 
     holder = %{"accounts" => [{:first, [%{owner: account}]}]}
+    text = inspect(holder, limit: :infinity, printable_limit: :infinity)
 
-    refute inspect(holder, limit: :infinity, printable_limit: :infinity) =~ "hunter2-nested"
+    refute text =~ "hunter2"
+    # The nested model is still printed (the masking leaves its other fields in place).
+    assert text =~ "username: \"u\""
   end
 
   test "object fields are keyed by their wire names and null fields are left out." do

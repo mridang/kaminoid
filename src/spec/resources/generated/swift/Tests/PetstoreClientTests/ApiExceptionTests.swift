@@ -299,6 +299,13 @@ import Testing
       ApiException.renderedBody(body) == String(repeating: "a", count: 1024)
         + "... (476 more bytes)")
     #expect(err.responseBody == body)
+
+    let long = String(repeating: "a", count: 3000)
+    let rendered = ApiException(statusCode: 502, message: "bad gateway", responseBody: long)
+    #expect(
+      rendered.errorDescription == "bad gateway\nHTTP status code: 502\nResponse body: "
+        + String(repeating: "a", count: 1024) + "... (1976 more bytes)")
+    #expect(rendered.responseBody == long)
   }
 
   @Test("a control character in an error body appears escaped in the rendered message")
@@ -804,9 +811,12 @@ import Testing
   @Test("from response records the request method and path without the query string")
   func testFromResponseRecordsTheRequestMethodAndPathWithoutTheQueryString() {
     let err = ApiException.fromResponse(
-      statusCode: 500, headers: [:], body: "", requestMethod: "GET")
-    #expect(err.requestMethod == nil)
-    #expect(err.message == "API returned status code 500")
+      statusCode: 404, headers: [:], body: "", requestMethod: "GET",
+      requestPath: "/items/7?token=secret#top")
+    #expect(err.requestMethod == "GET")
+    #expect(err.requestPath == "/items/7")
+    #expect(err.errorDescription?.contains("\nRequest: GET /items/7") == true)
+    #expect(err.errorDescription?.contains("secret") == false)
   }
 
   @Test(arguments: [302, 400, 401, 403, 404, 409, 418, 422, 429, 500, 503])
@@ -1073,9 +1083,13 @@ import Testing
   @Test("rendered form masks credential headers")
   func testRenderedFormMasksCredentialHeaders() {
     let error = ApiException(
-      statusCode: 401, message: "denied",
-      responseHeaders: ["Authorization": "Bearer leaked-token-value"])
-    #expect(!(error.errorDescription ?? "").contains("leaked-token-value"))
+      statusCode: 401, message: "no",
+      responseHeaders: ["set-cookie": "sid=abc", "x-api-key": "k", "retry-after": "5"])
+    #expect(
+      error.errorDescription
+        == "no\nHTTP status code: 401\nResponse headers: {\"retry-after\":\"5\",\"set-cookie\":\"***\",\"x-api-key\":\"***\"}"
+    )
+    #expect(error.responseHeaders?.value(forName: "set-cookie") == "sid=abc")
   }
 
   @Test("an error message shows each invalid byte as the replacement character")

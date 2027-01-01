@@ -271,9 +271,10 @@ import Testing
    * property: the declared value wins and the key is written once. */
   @Test("a declared property wins over a colliding additional property")
   func testADeclaredPropertyWinsOverACollidingAdditionalProperty() throws {
-    let when = Date(timeIntervalSince1970: 1_705_315_800)
+    let when = Date(timeIntervalSince1970: 1_704_067_200)
     let metadata = Metadata(createdAt: when, additionalProperties: ["createdAt": "x"])
     let json = try ObjectSerializer.serialize(metadata)
+    #expect(json == "{\"createdAt\":\"2024-01-01T00:00:00.000+00:00\"}")
     #expect(json.components(separatedBy: "\"createdAt\"").count == 2)
     #expect(!json.contains("\"x\""))
   }

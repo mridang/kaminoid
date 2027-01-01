@@ -22,9 +22,9 @@ void main() {
       () {
         expect(
           () => BasicAuthenticator(
-            host: '/api/v3',
-            username: 'us:er',
-            password: 'pw',
+            host: 'https://api.example.com',
+            username: 'ali:ce',
+            password: 's3cret',
           ),
           throwsA(
             isA<ArgumentError>().having(
@@ -34,14 +34,24 @@ void main() {
             ),
           ),
         );
-        expect(
-          () => BasicAuthenticator(
-            host: '/api/v3',
-            username: 'user',
-            password: 'pw\nx',
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
+        final rejected = <(String, String)>[
+          ('alice', 'line\nbreak'),
+          ('alice\u0000', 's3cret'),
+          ('bad:user', 'pw'),
+          ('user', 'pass\u0000word'),
+          ('user', 'pass\r\nX: y'),
+        ];
+        for (final (username, password) in rejected) {
+          expect(
+            () => BasicAuthenticator(
+              host: 'https://api.example.com',
+              username: username,
+              password: password,
+            ),
+            throwsA(isA<ArgumentError>()),
+            reason: '$username / $password',
+          );
+        }
       },
     );
   });

@@ -318,12 +318,14 @@ test('the Makefile has the target names that every SDK shares', function (): voi
 
 test('the README has a Testing your code section that names the interfaces and shows a fake', function (): void {
     $readme = (string) file_get_contents(__DIR__ . '/../README.md');
-    $section = strpos($readme, '### Testing your code');
+    $start = strpos($readme, "\n### Testing your code\n");
 
-    expect($section)->not->toBeFalse();
-    $text = substr($readme, (int) $section, 3000);
+    expect($start)->not->toBeFalse();
+    $start = (int) $start;
+    $end = strpos($readme, "\n### ", $start + 4);
+    $text = $end === false ? substr($readme, $start) : substr($readme, $start, $end - $start);
     expect($text)->toContain('ClientInterface');
-    expect($text)->toContain('Interface');
+    expect($text)->toContain('AdoptionsApiInterface');
     expect($text)->toContain('function fake(');
 });
 

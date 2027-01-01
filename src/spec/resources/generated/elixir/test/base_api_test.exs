@@ -243,6 +243,22 @@ defmodule PetstoreClient.Api.BaseApiTest do
     end
   end
 
+  # Hands out a new bearer token on every call, so a test can check which token was sent.
+  defmodule RotatingBearerAuthenticator do
+    use PetstoreClient.Auth.BaseAuthenticator
+
+    defstruct [:counter]
+
+    @impl true
+    def host(%__MODULE__{}), do: "http://retry.invalid"
+
+    @impl true
+    def auth_headers(%__MODULE__{counter: counter}) do
+      count = Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end)
+      %{"Authorization" => "Bearer t#{count}"}
+    end
+  end
+
   # The petstore calls over the HTTP/2 front of the mock server (test/fixtures/http2/nginx.conf).
   # The test CA is pinned, so TLS runs the normal verification path.
   defp alpn_api(module, path, transport_options \\ [], config_options \\ []) do
@@ -1224,10 +1240,14 @@ defmodule PetstoreClient.Api.BaseApiTest do
     fields = %PetstoreClient.Models.Medication{drug_name: "1", dosage: "2"}
     nested = PetstoreClient.ValueSerializer.nested_encoding(%{}, [], nil)
     part = PetstoreClient.ValueSerializer.encoded_part(fields, "multipart/mixed", [], nested)
-    body = PetstoreClient.DefaultApiClient.build_multipart_body([{"meta", part}], "BOUNDARY")
+    body = PetstoreClient.DefaultApiClient.build_multipart_body([{"outer", part}], "BOUNDARY")
 
     assert [_, inner] = Regex.run(~r/boundary=([0-9a-f-]{36})\r\n/, body)
-    assert body =~ "--#{inner}--\r\n\r\n--BOUNDARY--\r\n"
+
+    assert body =~
+             "\r\n\r\n--#{inner}\r\nContent-Disposition: form-data; name=\"drugName\"\r\n\r\n1\r\n" <>
+               "--#{inner}\r\nContent-Disposition: form-data; name=\"dosage\"\r\n\r\n2\r\n" <>
+               "--#{inner}--\r\n\r\n--BOUNDARY--\r\n"
 
     {first, _length} = :binary.match(body, "name=\"drugName\"")
     {second, _length} = :binary.match(body, "name=\"dosage\"")
@@ -1530,6 +1550,26 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     assert [request] = attempts()
     assert IO.iodata_to_binary(request.body) == "name=%233+items"
+
+    state = retry_state([200])
+
+    PetstoreClient.Api.BaseApi.invoke_api(
+      state,
+      :post,
+      "/things",
+      %{},
+      %{},
+      %{"nickname" => "Good Boy", "note" => "be kind"},
+      ["application/json"],
+      "application/x-www-form-urlencoded",
+      nil
+    )
+
+    assert [request] = attempts()
+    wire = IO.iodata_to_binary(request.body)
+    assert String.contains?(wire, "nickname=Good+Boy"), "got: #{wire}"
+    assert String.contains?(wire, "note=be+kind"), "got: #{wire}"
+    refute String.contains?(wire, "%20"), "got: #{wire}"
   end
 
   test "a form urlencoded body keeps only the unreserved set literal and escapes the rest" do
@@ -2705,7 +2745,13 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
   test "a request with no body sends no Content-Type header whatever the default headers case" do
     {:ok, name} = CapturingHeadersApiClient.start()
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+
+    config =
+      PetstoreClient.Configuration.new(
+        base_url: "http://localhost",
+        default_headers: %{"content-type" => "application/json"}
+      )
+
     state = %{config: config, api_client: CapturingHeadersApiClient}
 
     _result =
@@ -2723,6 +2769,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     headers = CapturingHeadersApiClient.captured_headers(name)
     refute Map.has_key?(headers, "Content-Type")
+    refute Enum.any?(Map.keys(headers), &(String.downcase(&1) == "content-type"))
 
     Agent.stop(name)
   end
@@ -3470,6 +3517,18 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     refute String.contains?(url, "#"),
            "A raw hash would truncate the query as a fragment, got: #{url}"
+
+    # The public operation: getPetTag with the reference revision value.
+    {:ok, tag_name} = UrlCapturingApiClient.start()
+    api = PetstoreClient.Api.PetApi.new(UrlCapturingApiClient, config)
+    options = %PetstoreClient.Api.Options.GetPetTagOptions{revision: "v1.0/beta:rc1#frag"}
+    _tag_result = PetstoreClient.Api.PetApi.get_pet_tag(api, 5, "cute", options)
+    tag_url = UrlCapturingApiClient.captured_url(tag_name)
+
+    assert String.contains?(tag_url, "revision=v1.0/beta:rc1%23frag"),
+           "Expected the reserved characters kept and the hash percent-encoded, got: #{tag_url}"
+
+    Agent.stop(tag_name)
 
     Agent.stop(name)
   end
@@ -4816,6 +4875,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
   test "a 401 replays with a token another call renewed and drops the refused one" do
     holder = start_supervised!({Agent, fn -> nil end})
+    {:ok, refused} = Agent.start_link(fn -> [] end)
 
     client =
       ScriptedApiClient.new(
@@ -4825,6 +4885,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
             auth = Agent.get(holder, & &1)
             OAuth2ClientCredentialsAuthenticator.invalidate_access_token(auth)
             OAuth2ClientCredentialsAuthenticator.auth_headers(auth)
+            Agent.update(refused, &["tok1" | &1])
             401
 
           _ ->
@@ -4835,6 +4896,8 @@ defmodule PetstoreClient.Api.BaseApiTest do
     state = oauth_state(client)
     Agent.update(holder, fn _ -> state.authenticator end)
     assert {:ok, _} = put_thing(state, nil, "application/json")
+
+    assert Agent.get(refused, &Enum.reverse/1) == ["tok1"]
 
     assert Enum.map(api_requests(client), fn {_, headers} -> headers["Authorization"] end) ==
              ["Bearer tok1", "Bearer tok2"]
@@ -7416,48 +7479,68 @@ defmodule PetstoreClient.Api.BaseApiTest do
   end
 
   test "a streamed upload with a known length sends Content-Length" do
+    payload = for index <- 0..99_999, into: <<>>, do: <<index * 31 + 7>>
+    path = Path.join(System.tmp_dir!(), "upload-#{System.unique_integer([:positive])}.bin")
+    File.write!(path, payload)
+    on_exit(fn -> File.rm(path) end)
+
     server = upload_server([200])
     state = raw_state(server, max_retries: 0)
 
-    assert {:ok, _result} =
-             upload_call(state, PetstoreClient.BodySource.once(chunks(["ab", "cd", "ef"]), 6))
+    bytes_source = PetstoreClient.BodySource.of(payload)
+    file_source = PetstoreClient.BodySource.of_file(path)
 
-    assert_received {:uploaded, 1, "abcdef"}
+    factory_source =
+      PetstoreClient.BodySource.from_factory(fn -> chunks([payload]) end, byte_size(payload))
 
-    path = Path.join(System.tmp_dir!(), "upload-#{System.unique_integer([:positive])}.bin")
-    File.write!(path, String.duplicate("0123456789", 20_000))
-    on_exit(fn -> File.rm(path) end)
+    once_source = PetstoreClient.BodySource.once(chunks([payload]), byte_size(payload))
 
-    assert {:ok, _result} = upload_call(state, PetstoreClient.BodySource.of_file(path))
-    assert_received {:uploaded, 2, body}
-    assert body == String.duplicate("0123456789", 20_000)
+    for source <- [bytes_source, file_source, factory_source, once_source] do
+      assert {:ok, _result} = upload_call(state, source)
+    end
 
-    assert {:ok, _result} = upload_call(state, PetstoreClient.BodySource.of(<<1, 2, 3>>))
-    assert_received {:uploaded, 3, <<1, 2, 3>>}
+    for index <- 1..4 do
+      assert_received {:uploaded, ^index, ^payload}
+    end
 
-    [once, file, bytes] = server |> RawServer.heads() |> Enum.map(&request_headers/1)
-    assert once["content-length"] == "6"
-    assert file["content-length"] == "200000"
-    assert bytes["content-length"] == "3"
+    heads = server |> RawServer.heads() |> Enum.map(&request_headers/1)
+    assert length(heads) == 4
 
-    for headers <- [once, file, bytes] do
+    for headers <- heads do
+      assert headers["content-length"] == "100000"
       refute Map.has_key?(headers, "transfer-encoding")
     end
+
+    assert to_string(bytes_source) == "BodySource[bytes, 100000 bytes]"
+    assert to_string(once_source) == "BodySource[single use, 100000 bytes]"
+
+    assert to_string(PetstoreClient.BodySource.from_factory(fn -> chunks([payload]) end)) ==
+             "BodySource[factory, length unknown]"
   end
 
   test "a caller supplied upload stream is never closed by the SDK" do
-    server = upload_server([200])
+    payload = for index <- 0..4_999, into: <<>>, do: <<index * 31 + 7>>
+    server = upload_server([200, 503, 200])
     state = raw_state(server, max_retries: 0)
 
     path = Path.join(System.tmp_dir!(), "upload-#{System.unique_integer([:positive])}.bin")
-    File.write!(path, "caller bytes")
+    File.write!(path, payload)
     on_exit(fn -> File.rm(path) end)
 
     {:ok, device} = File.open(path, [:read, :binary])
-    assert {:ok, _result} = upload_call(state, PetstoreClient.BodySource.once(device, 12))
-    assert_received {:uploaded, 1, "caller bytes"}
+    assert {:ok, _result} = upload_call(state, PetstoreClient.BodySource.once(device, 5000))
+    assert_received {:uploaded, 1, ^payload}
     assert Process.alive?(device), "the device the caller opened is still open"
     assert :ok = File.close(device)
+
+    {:ok, refused} = File.open(path, [:read, :binary])
+
+    assert {:error, %PetstoreClient.Errors.ServiceUnavailableException{status_code: 503}} =
+             upload_call(state, PetstoreClient.BodySource.once(refused, 5000))
+
+    assert_received {:uploaded, 2, ^payload}
+    assert Process.alive?(refused), "an error does not close it either"
+    assert :ok = File.close(refused)
 
     {:ok, counter} = Agent.start_link(fn -> %{opened: 0, closed: 0} end)
 
@@ -7465,7 +7548,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
       Stream.resource(
         fn ->
           Agent.update(counter, &%{&1 | opened: &1.opened + 1})
-          ["sdk ", "bytes"]
+          [payload]
         end,
         fn
           [] -> {:halt, []}
@@ -7476,7 +7559,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
     end
 
     assert {:ok, _result} = upload_call(state, PetstoreClient.BodySource.from_factory(opened))
-    assert_received {:uploaded, 2, "sdk bytes"}
+    assert_received {:uploaded, 3, ^payload}
 
     assert Agent.get(counter, & &1) == %{opened: 1, closed: 1},
            "a stream the SDK opened is closed by the SDK"
@@ -7647,31 +7730,31 @@ defmodule PetstoreClient.Api.BaseApiTest do
         case hit do
           1 ->
             event_head(socket)
-            RawServer.chunk(socket, "id: 5\ndata: a\n\n")
-            Process.sleep(50)
-            RawServer.reset(socket)
+            RawServer.chunk(socket, "id: 1\ndata: a\n\nid: 2\ndata: b\n\n")
+            RawServer.finish(socket)
 
           2 ->
             event_head(socket)
-            RawServer.chunk(socket, "data: b\n\n")
+            RawServer.chunk(socket, "id: 3\ndata: c\n\n")
             RawServer.finish(socket)
 
           _ ->
-            RawServer.head(socket, 204, [])
+            RawServer.head(socket, 204, ["Content-Length: 0"])
         end
       end)
 
     assert {:ok, stream} = server |> raw_state(max_retries: 0) |> sse_over()
 
-    assert Enum.map(stream, & &1.data) == ["a", "b"]
-    [first, second | _] = server |> RawServer.heads() |> Enum.map(&lowered/1)
+    assert Enum.map(stream, & &1.data) == ["a", "b", "c"]
+    [first, second, third | _] = server |> RawServer.heads() |> Enum.map(&lowered/1)
     refute first =~ "last-event-id"
-    assert second =~ "last-event-id: 5"
+    assert second =~ "last-event-id: 2"
+    assert third =~ "last-event-id: 3"
   end
 
   test "an SSE reconnect rebuilds the headers so a refreshed token is the one sent" do
     {:ok, counter} = Agent.start_link(fn -> 0 end)
-    authenticator = %CountingAuthenticator{counter: counter}
+    authenticator = %RotatingBearerAuthenticator{counter: counter}
 
     server =
       RawServer.start(fn _server, socket, hit, _head ->
@@ -7688,8 +7771,8 @@ defmodule PetstoreClient.Api.BaseApiTest do
 
     assert Enum.map(stream, & &1.data) == ["a"]
     [first, second] = server |> RawServer.heads() |> Enum.map(&lowered/1)
-    assert first =~ "x-attempt: n1"
-    assert second =~ "x-attempt: n2"
+    assert first =~ "authorization: bearer t1"
+    assert second =~ "authorization: bearer t2"
   end
 
   test "an idle timeout on an SSE stream counts as a lost connection and reconnects" do
@@ -7698,12 +7781,12 @@ defmodule PetstoreClient.Api.BaseApiTest do
         case hit do
           1 ->
             event_head(socket)
-            RawServer.chunk(socket, "data: a\n\n")
+            RawServer.chunk(socket, "id: 1\ndata: a\n\n")
             RawServer.hold(server)
 
           2 ->
             event_head(socket)
-            RawServer.chunk(socket, "data: b\n\n")
+            RawServer.chunk(socket, "id: 2\ndata: b\n\n")
             RawServer.finish(socket)
 
           _ ->
@@ -7714,9 +7797,11 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert {:ok, stream} =
              server
              |> raw_state(max_retries: 0)
-             |> sse_over(reconnect_delay: 1, idle_timeout: 200)
+             |> sse_over(reconnect_delay: 1, idle_timeout: 300, max_reconnects: 1)
 
-    assert Enum.map(stream, & &1.data) == ["a", "b"]
+    assert Enum.map(stream, & &1.data) == ["a", "b"], "the stalled connection was replaced"
+    [_first, second | _] = server |> RawServer.heads() |> Enum.map(&lowered/1)
+    assert second =~ "last-event-id: 1"
     assert RawServer.hits(server) >= 2
     RawServer.release(server)
   end
@@ -7726,12 +7811,12 @@ defmodule PetstoreClient.Api.BaseApiTest do
       RawServer.start(fn _server, socket, _hit, _head ->
         event_head(socket)
 
-        for _beat <- 1..4 do
-          RawServer.chunk(socket, ": heartbeat\n")
-          Process.sleep(150)
+        for _beat <- 1..8 do
+          RawServer.chunk(socket, ": heartbeat\n\n")
+          Process.sleep(100)
         end
 
-        RawServer.chunk(socket, "data: x\n\n")
+        RawServer.chunk(socket, "data: late\n\n")
         RawServer.finish(socket)
       end)
 
@@ -7740,10 +7825,8 @@ defmodule PetstoreClient.Api.BaseApiTest do
              |> raw_state(max_retries: 0)
              |> sse_over(reconnect_delay: 1, idle_timeout: 400, max_reconnects: 0)
 
-    assert Enum.map(stream, & &1.data) == ["x"],
-           "the quiet stretches were shorter than the idle timeout"
-
-    assert RawServer.hits(server) == 1
+    assert Enum.map(stream, & &1.data) == ["late"], "the quiet feed outlived the idle timeout"
+    assert RawServer.hits(server) == 1, "no reconnect was needed"
   end
 
   # ---------------------------------------------------------------------------
@@ -8606,7 +8689,17 @@ defmodule PetstoreClient.Api.BaseApiTest do
     body = {:raw_body, PetstoreClient.BodySource.once([<<1, 2, 3>>])}
 
     assert {:error, %PetstoreClient.Errors.UnauthorizedException{}} =
-             put_thing(state, body, "application/octet-stream")
+             PetstoreClient.Api.BaseApi.invoke_api(
+               state,
+               :post,
+               "/items",
+               %{},
+               %{},
+               body,
+               ["application/json"],
+               "application/octet-stream",
+               nil
+             )
 
     assert callback_runs() == 0
     assert length(ChallengingServer.requests(server)) == 1
@@ -9814,19 +9907,25 @@ defmodule PetstoreClient.Api.BaseApiTest do
   end
 
   test "a 401 on several schemes renews the cached token and replays the request" do
+    {:ok, refused} = Agent.start_link(fn -> [] end)
+
     client =
       ScriptedApiClient.new(
         token_answer(fn
-          "Bearer tok1" -> 401
-          _ -> 200
+          "Bearer tok1" ->
+            Agent.update(refused, &["tok1" | &1])
+            401
+
+          _ ->
+            200
         end)
       )
 
     api_key =
       PetstoreClient.Auth.ApiKeyAuthenticator.new(
         "https://api.example.com",
-        "X-Extra-Key",
-        "extra",
+        "X-Key",
+        "api-key-cred",
         :header
       )
 
@@ -9840,10 +9939,11 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert {:ok, _} = get_thing(state)
 
     assert Enum.map(api_requests(client), fn {_url, headers} ->
-             {headers["Authorization"], headers["X-Extra-Key"]}
+             {headers["Authorization"], headers["X-Key"]}
            end) ==
-             [{"Bearer tok1", "extra"}, {"Bearer tok2", "extra"}]
+             [{"Bearer tok1", "api-key-cred"}, {"Bearer tok2", "api-key-cred"}]
 
+    assert Agent.get(refused, &Enum.reverse/1) == ["tok1"]
     assert length(token_requests(client)) == 2
   end
 

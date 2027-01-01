@@ -180,13 +180,13 @@ test('includes refresh token on refresh', function (): void {
     $client = new MockTokenApiClient();
     // First call (exchangeCode) returns a refresh token with an expired access token
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'access1',
-        'refresh_token' => 'refresh1',
+        'access_token' => 'tok1',
+        'refresh_token' => 'ref1',
         'expires_in' => 0,
     ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
     // Second call (getAuthHeaders refresh) returns new token
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'access2',
+        'access_token' => 'tok2',
         'expires_in' => 3600,
     ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
 
@@ -200,15 +200,16 @@ test('includes refresh token on refresh', function (): void {
         []
     );
     $authenticator->setApiClient($client);
-    $authenticator->exchangeCode('auth-code-123');
+    $authenticator->exchangeCode('auth-code-xyz');
 
     // GetAuthHeaders triggers a refresh since token is expired (expires_in=0)
     $headers = $authenticator->getAuthHeaders();
 
+    expect($client->capturedRequests)->toHaveCount(2);
     $refreshRequest = $client->capturedRequests[1];
-    expect($refreshRequest['body'] ?? '')->toContain('refresh_token=refresh1');
+    expect($refreshRequest['body'] ?? '')->toContain('refresh_token=ref1');
     expect($refreshRequest['body'] ?? '')->toContain('grant_type=refresh_token');
-    expect($headers['Authorization'])->toBe('Bearer access2');
+    expect($headers['Authorization'])->toBe('Bearer tok2');
 });
 
 test('auth headers before the code exchange fail naming the exchange call to make first', function (): void {

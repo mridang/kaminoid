@@ -128,9 +128,11 @@ class TestDateTimeOffsetPreservation:
     ) -> None:
         dt = datetime.datetime(2024, 1, 1, 12, 30, 45, tzinfo=datetime.timezone.utc)
         result = ObjectSerializer.stringify(dt)
+        assert result == "2024-01-01T12:30:45.000+00:00"
+        assert not result.endswith("Z"), f"must not use the Z designator: {result}"
         import re
 
-        assert re.search(r"[+-]\d{2}:\d{2}$|Z$", result), (
+        assert re.search(r"[+-]\d{2}:\d{2}$", result), (
             f"should end with offset: {result}"
         )
 
@@ -1063,11 +1065,19 @@ class TestDecimalNumberSerializesUnquoted:
     def test_a_big_decimal_number_field_serializes_as_an_unquoted_json_number(
         self,
     ) -> None:
-        pet = Pet(name="Fido", photoUrls=set(), weightKg=Decimal("1.5"))
+        pet = Pet(
+            name="Fido",
+            photoUrls={"http://example.com/fido.png"},
+            weightKg=Decimal("1.5"),
+        )
         serialized = ObjectSerializer().serialize(pet)
         # Unquoted number on the wire, NOT a quoted string.
         assert '"weightKg":1.5' in serialized
         assert '"weightKg":"1.5"' not in serialized
+        # It survives a serialize -> deserialize round trip as a Decimal with the same value.
+        decoded = ObjectSerializer().deserialize(serialized, "Pet")
+        assert decoded is not None
+        assert decoded.weight_kg == Decimal("1.5")
 
     def test_a_kilogram_weight_survives_a_serialize_and_deserialize_round_trip_as_a_number(
         self,
@@ -1098,6 +1108,12 @@ class TestNativeValueFormats:
         )
         large = Pet(name="Fido", photoUrls=set(), weightKg=Decimal("1E+3"))
         assert '"weightKg":1000' in ObjectSerializer().serialize(large)
+        big = ObjectSerializer().deserialize(
+            '{"name": "Fido", "photoUrls": [], "weightKg": 12345678901234567890.5}',
+            "Pet",
+        )
+        assert big is not None
+        assert '"weightKg":12345678901234567890.5' in ObjectSerializer().serialize(big)
 
     def test_a_duration_field_is_the_languages_native_duration_type_or_the_documented_fallback(
         self,
@@ -1320,6 +1336,15 @@ class TestNativeValueFormats:
             ObjectSerializer.stringify(ipaddress.IPv6Address("2001:0DB8::1"))
             == "2001:db8::1"
         )
+        from petstore_client.value_serializer import ValueSerializer
+
+        assert ObjectSerializer.stringify("2001:db8::1") == "2001:db8::1"
+        assert (
+            ValueSerializer.serialize_styled(
+                "color", "blue", "query", "string", None, "form", True
+            )
+            == "blue"
+        )
 
     def test_a_null_style_path_parameter_behaves_like_the_simple_style(self) -> None:
         from petstore_client.value_serializer import ValueSerializer
@@ -1386,12 +1411,12 @@ class TestNumberIsLossless:
         assert '"weightKg":0.1234567890123456789' in ObjectSerializer().serialize(pet)
 
     def test_numeric_schema_defaults_are_exact_typed_values(self) -> None:
-        wire = '{"name": "Fido", "photoUrls": [], "weightKg": 12345678901234567890.5}'
-        restored = ObjectSerializer().deserialize(wire, "Pet")
-        assert restored is not None
-        assert '"weightKg":12345678901234567890.5' in ObjectSerializer().serialize(
-            restored
-        )
+        defaults = ObjectSerializer().deserialize("{}", Defaults)
+        assert defaults is not None
+        assert defaults.ratio == Decimal("1.5")
+        assert defaults.scale == 0.25
+        assert defaults.weight == 2.0
+        assert defaults.ceiling == 9000000000
 
 
 class TestDurationRoundTrip:
@@ -1723,12 +1748,17 @@ class TestStringify:
         assert str(secret) == "***"
 
     def test_a_long_is_stringified_to_its_exact_decimal_digits(self) -> None:
+        assert ObjectSerializer.stringify(9007199254740993) == "9007199254740993"
         assert (
             ObjectSerializer.stringify(-9223372036854775808) == "-9223372036854775808"
         )
 
     def test_an_int64_is_stringified_to_its_decimal_digits(self) -> None:
         assert ObjectSerializer.stringify(9223372036854775807) == "9223372036854775807"
+        assert (
+            ObjectSerializer.stringify(-9223372036854775808) == "-9223372036854775808"
+        )
+        assert ObjectSerializer.stringify(9999999999) == "9999999999"
 
     def test_stringify_a_list_of_bytes_writes_each_byte_element_as_base64_text(
         self,
@@ -1752,6 +1782,7 @@ class TestStringify:
         assert out.strip('"') == base64.b64encode(raw).decode("ascii")
 
     def test_stringify_bytes_is_written_as_padded_standard_base64_text(self) -> None:
+        assert ObjectSerializer.stringify(b"hi") == "aGk="
         assert ObjectSerializer.stringify(b"\xfb\xff") == "+/8="
 
     def test_an_integer_is_written_as_its_decimal_string(self) -> None:
@@ -1943,6 +1974,18 @@ class TestSerialize:
             == moment
         )
 
+        order = ObjectSerializer().deserialize(
+            '{"shipDate":"2024-01-02T10:00:00+02:00"}', Order
+        )
+        assert order is not None
+        back = ObjectSerializer().deserialize(
+            ObjectSerializer().serialize(order), Order
+        )
+        assert back is not None
+        assert back.ship_date == datetime.datetime(
+            2024, 1, 2, 8, 0, tzinfo=datetime.timezone.utc
+        )
+
     def test_serializes_a_model_to_valid_json(self) -> None:
         import json
 
@@ -1957,6 +2000,10 @@ class TestSerialize:
         from petstore_client.models.strict_tag import StrictTag
 
         assert ObjectSerializer().serialize(StrictTag()) == "{}"
+
+        category = ObjectSerializer().serialize(Category(id=None, name=None))
+        assert '"id"' not in category, category
+        assert '"name"' not in category, category
 
     def test_serializing_null_writes_the_json_literal_null(self) -> None:
         result = ObjectSerializer().serialize(None)
@@ -1997,10 +2044,13 @@ class TestUuidRoundtrip:
         import uuid
 
         result = ObjectSerializer()._deserialize(
-            "12345678-1234-5678-1234-567812345678", "uuid.UUID"
+            "550e8400-e29b-41d4-a716-446655440000", "uuid.UUID"
         )
         assert isinstance(result, uuid.UUID)
-        assert str(result) == "12345678-1234-5678-1234-567812345678"
+        assert result == uuid.UUID("550e8400-e29b-41d4-a716-446655440000")
+        assert (
+            ObjectSerializer.stringify(result) == "550e8400-e29b-41d4-a716-446655440000"
+        )
 
     def test_malformed_uuid_string_raises_serialization_exception_on_decode(
         self,
@@ -2835,6 +2885,17 @@ class TestDeserialize:
         assert category.id == 1
         assert category.name == "Dogs"
 
+        from petstore_client.models.metadata import Metadata
+
+        metadata = ObjectSerializer().deserialize(
+            '{"createdAt":"2024-01-01T00:00:00Z","customField":"hello"}', "Metadata"
+        )
+        assert isinstance(metadata, Metadata)
+        assert metadata.created_at == datetime.datetime(
+            2024, 1, 1, tzinfo=datetime.timezone.utc
+        )
+        assert metadata.additional_properties == {"customField": "hello"}
+
     def test_deserializing_empty_input_returns_null(self) -> None:
         assert ObjectSerializer().deserialize("", "Category") is None
 
@@ -3068,6 +3129,9 @@ class TestUnknownEnumRejection:
         assert '"teleported" is not a value of enum OrderStatusEnum' in str(
             exc_info.value
         )
+        with pytest.raises(SerializationException) as tier_error:
+            ObjectSerializer().deserialize('{"rank":1,"tier":"xl"}', "Subscription")
+        assert '"xl" is not a value of enum Tier' in str(tier_error.value)
 
 
 class TestNanInfinityRejection:
@@ -3708,6 +3772,9 @@ class TestDurationFormat:
         ) == -datetime.timedelta(seconds=bound)
         with pytest.raises(ValueError):
             ObjectSerializer()._deserialize(f"{bound + 1}s", "datetime.timedelta")
+        for text in (f"{bound + 1}s", f"-{bound + 1}s", f"{bound}.000000001s"):
+            with pytest.raises(SerializationException):
+                ObjectSerializer().deserialize(f'"{text}"', datetime.timedelta)
 
     def test_a_duration_string_without_its_seconds_suffix_is_rejected(self) -> None:
         # A second count without the trailing 's' is not a valid duration.
@@ -3913,7 +3980,18 @@ class TestEnumStringFormIsTheWireValue:
         assert str(Priority(3)) == "3"
 
     def test_an_inline_enum_round_trips_its_non_identifier_wire_values(self) -> None:
-        assert str(OrderStatusEnum.PLACED) == "placed"
+        from petstore_client.models.edge_cases import EdgeCases, EdgeCasesPhaseEnum
+
+        assert len(EdgeCasesPhaseEnum) == 3
+        for wire in ("In-Stock", "on-hold", "OUT_OF_STOCK"):
+            text = '{"phase":"' + wire + '"}'
+            edge = ObjectSerializer().deserialize(text, EdgeCases)
+            assert edge is not None
+            assert edge.phase is not None
+            assert edge.phase.value == wire
+            assert ObjectSerializer().serialize(edge) == text
+        with pytest.raises(SerializationException):
+            ObjectSerializer().deserialize('{"phase":"in-stock"}', EdgeCases)
 
 
 class TestNonLowercaseStringEnum:
@@ -4056,8 +4134,12 @@ class TestByteModelFieldHoldsRawBytes:
         )
 
     def test_a_non_standard_base64_value_is_rejected_on_decode(self) -> None:
-        with pytest.raises(SerializationException):
-            ObjectSerializer().deserialize('{"seal":"-_8="}', "BinaryVault")
+        # Unpadded, embedded space, embedded newline, URL-safe alphabet and invalid characters.
+        for encoded in ["dGVzdA", "dGVz dA==", "dGVz\ndA==", "-_8=", "!!!!"]:
+            with pytest.raises(SerializationException):
+                ObjectSerializer().deserialize(
+                    '{"seal":"' + encoded.replace("\n", "\\n") + '"}', "BinaryVault"
+                )
 
     def test_deserializing_an_array_of_base64_strings_decodes_each_element_to_raw_bytes(
         self,
@@ -4351,9 +4433,10 @@ class TestResponseLeavesAreStrict:
     def test_a_top_level_body_that_is_a_json_scalar_decodes_to_a_value_of_its_own_scalar_type(
         self,
     ) -> None:
-        assert ObjectSerializer().deserialize("5", "Int32") == 5
-        assert ObjectSerializer().deserialize("false", "StrictBool") is False
+        assert ObjectSerializer().deserialize("42", "Int32") == 42
         assert ObjectSerializer().deserialize('"x"', "StrictStr") == "x"
+        assert ObjectSerializer().deserialize("true", "StrictBool") is True
+        assert ObjectSerializer().deserialize("false", "StrictBool") is False
 
 
 class TestReferencedEnumFieldRejection:
@@ -4639,7 +4722,12 @@ class TestNicknameConstraints:
     ) -> None:
         import importlib
 
+        from petstore_client.models.edge_cases import EdgeCases
+
         assert importlib.import_module("petstore_client.models") is not None
+        decoded = ObjectSerializer().deserialize('{"slug":"12/ab"}', "EdgeCases")
+        assert isinstance(decoded, EdgeCases)
+        assert decoded.slug == "12/ab"
 
 
 class TestPasswordFormatSendsTheRealValue:
@@ -4741,8 +4829,32 @@ class TestScalarTextAtEveryLocation:
             assert to_text(None) == ""
 
     def test_a_date_value_refuses_a_value_that_is_not_a_calendar_date(self) -> None:
+        texts = [
+            "2024-02-30",
+            "2024-1-5",
+            "2024-01-15T10:00:00Z",
+            "20240115",
+            "monday",
+            "15",
+            "-2024-01-15",
+            "2024-01-15\\n",
+        ]
+        for text in texts:
+            with pytest.raises(SerializationException):
+                ObjectSerializer().deserialize('"' + text + '"', datetime.date)
+            with pytest.raises(SerializationException):
+                ObjectSerializer().deserialize(
+                    '{"since":"' + text + '"}', "NativeValues"
+                )
+            with pytest.raises(SerializationException):
+                ObjectSerializer().deserialize('{"dates":["' + text + '"]}', "Defaults")
         with pytest.raises(SerializationException):
-            ObjectSerializer().deserialize('"2024-02-30"', datetime.date)
+            ObjectSerializer().deserialize('{"since":[2024,1,15]}', "NativeValues")
+        with pytest.raises(SerializationException):
+            ObjectSerializer().deserialize('{"since":"2023-02-30"}', "Defaults")
+        assert ObjectSerializer().deserialize(
+            '"2024-02-29"', datetime.date
+        ) == datetime.date(2024, 2, 29)
 
 
 class TestPatternIsTheSpecRegex:
@@ -4930,6 +5042,10 @@ class TestObjectSerializerBehaviours:
     ) -> None:
         with pytest.raises(SerializationException):
             ObjectSerializer().deserialize('{"ratio":' + token + "}", "Defaults")
+        with pytest.raises(SerializationException):
+            ObjectSerializer().deserialize('{"amount":' + token + "}", "NativeValues")
+        with pytest.raises(SerializationException):
+            ObjectSerializer().deserialize('{"w":abc}', "Freeform")
 
     def test_a_whole_number_float_is_written_with_a_decimal_point_and_zero_fraction(
         self,
@@ -8504,13 +8620,21 @@ class TestSharedSerializerDatesAndNumbersHarmonised:
         from petstore_client.models.metadata import Metadata
 
         moment = datetime.datetime(
-            2024, 1, 2, 3, 4, 5, 600000, tzinfo=datetime.timezone.utc
+            2024,
+            1,
+            1,
+            12,
+            30,
+            45,
+            0,
+            tzinfo=datetime.timezone(datetime.timedelta(hours=-5)),
         )
-        expected = ObjectSerializer.stringify(moment)
-        assert expected == "2024-01-02T03:04:05.600+00:00"
+        expected = "2024-01-01T12:30:45.000-05:00"
+        assert ObjectSerializer.stringify(moment) == expected
         assert ObjectSerializer.to_header_value(moment) == expected
         assert ObjectSerializer.to_path_value(moment) == expected
         assert ObjectSerializer.to_query_value(moment) == expected
+        assert ObjectSerializer().serialize(moment) == '"' + expected + '"'
         body = json.loads(ObjectSerializer().serialize(Metadata(createdAt=moment)))
         assert body["createdAt"] == expected
 

@@ -724,39 +724,31 @@ class ComposedSchemaTest {
         @Test
         @DisplayName("a PetWithOwner serializes to JSON")
         fun testAPetwithownerSerializesToJson() {
-            val petWithOwner =
-                PetWithOwner(
-                    name = "doggie",
-                    photoUrls = setOf("http://example.com/photo.jpg"),
-                    ownerName = "John",
-                    ownerEmail = "john@example.com",
-                )
+            val jsonString = """{"name":"Fido","photoUrls":["http://example.com/fido.jpg"],"ownerName":"John Doe"}"""
+            val petWithOwner = json.decodeFromString<PetWithOwner>(jsonString)
 
-            val jsonString = json.encodeToString(petWithOwner)
+            val serialized = json.encodeToString(petWithOwner)
 
-            assertNotNull(jsonString)
-            assertTrue(jsonString.contains("doggie"))
-            assertTrue(jsonString.contains("John"))
-            assertTrue(jsonString.contains("john@example.com"))
+            assertNotNull(serialized)
+            assertTrue(serialized.contains("Fido"))
+            assertTrue(serialized.contains("http://example.com/fido.jpg"))
+            assertTrue(serialized.contains("John Doe"))
         }
 
         @Test
         @DisplayName("an allOf PetWithOwner round trip preserves all fields")
         fun testAnAllofPetwithownerRoundTripPreservesAllFields() {
-            val original =
-                PetWithOwner(
-                    name = "doggie",
-                    photoUrls = setOf("http://example.com/photo.jpg"),
-                    ownerName = "John",
-                    ownerEmail = "john@example.com",
-                )
+            val wire = """{"name":"Buddy","photoUrls":["http://example.com/buddy.jpg"],"ownerName":"Jane Smith"}"""
+            val original = json.decodeFromString<PetWithOwner>(wire)
 
-            val jsonString = json.encodeToString(original)
-            val deserialized = json.decodeFromString<PetWithOwner>(jsonString)
+            val serialized = json.encodeToString(original)
+            val restored = json.decodeFromString<PetWithOwner>(serialized)
 
-            assertEquals(original.name, deserialized.name)
-            assertEquals(original.ownerName, deserialized.ownerName)
-            assertEquals(original.ownerEmail, deserialized.ownerEmail)
+            assertEquals(original.name, restored.name)
+            assertEquals(original.ownerName, restored.ownerName)
+            assertEquals("Buddy", restored.name)
+            assertEquals("Jane Smith", restored.ownerName)
+            assertEquals(setOf("http://example.com/buddy.jpg"), restored.photoUrls)
         }
     }
 

@@ -310,6 +310,17 @@ class TestExceptionDispatch:
         assert exc_info.value.status_code == status
         assert exc_info.value.response_body is not None
         assert len(exc_info.value.response_body) > 0
+        err = ApiException.from_response(
+            status, ResponseHeaders({"x-request-id": "abc"}), '{"code":7}'
+        )
+        assert type(err) is expected_class
+        assert err.status_code == status
+        assert (
+            err.response_headers is not None
+            and err.response_headers.get("x-request-id") == "abc"
+        )
+        assert err.response_body == '{"code":7}'
+        assert err.error_body == {"code": 7}
 
     async def test_an_unmarked_query_value_percent_encodes_reserved_characters_such_as_slash_and_colon(
         self,
@@ -1017,17 +1028,17 @@ class TestSuccessDeserialization:
         )
         assert result == "hello"
 
-    async def test_a_binary_return_type_gets_the_raw_bytes_of_a_json_body(
-        self, api: Any
-    ) -> None:
+    async def test_a_binary_return_type_gets_the_raw_bytes_of_a_json_body(self) -> None:
         # A binary operation that also declares application/json (content
         # negotiation) can be answered with a JSON document: the caller gets its
         # raw bytes, never a parsed dict.
-        import json
-
-        result = await api.call(
+        client = _ScriptedJsonClient('{"ok":true}')
+        stub = StubApi(
+            api_client=client, config=Configuration(base_url="http://localhost")
+        )
+        result = await stub.call(
             "GET",
-            "/test/echo",
+            "/api/binary",
             {},
             {},
             None,
@@ -1035,8 +1046,7 @@ class TestSuccessDeserialization:
             "application/json",
             "bytes",
         )
-        assert isinstance(result, bytes)
-        assert json.loads(result)["method"] == "GET"
+        assert result == b'{"ok":true}'
 
     async def test_a_binary_result_keeps_the_bytes_of_any_json_body_that_is_not_a_string(
         self,
@@ -1131,7 +1141,7 @@ class TestSuccessDeserialization:
         assert result.raw_body == "{}"
 
     @pytest.mark.parametrize(
-        "content_type,body", [("text/plain", "ok"), ("application/json", "42")]
+        "content_type,body", [("text/plain", "Deleted"), ("application/json", "42")]
     )
     async def test_a_void_operation_ignores_a_success_body_of_any_kind_and_returns_no_data(
         self, content_type: str, body: str
@@ -1145,8 +1155,8 @@ class TestSuccessDeserialization:
 
         assert (
             await stub.call(
-                "GET",
-                "/items",
+                "DELETE",
+                "/test/echo",
                 {},
                 {},
                 None,
@@ -1576,6 +1586,7 @@ class TestAuthInjection:
     ) -> None:
         started = threading.Event()
         release = threading.Event()
+        token_requests: list[str] = []
 
         class _BlockingTokenClient(ApiClient):
             def send_request(
@@ -1589,6 +1600,7 @@ class TestAuthInjection:
                 no_default_headers: bool = False,
                 omit_default_headers: Any = (),
             ) -> ApiHttpResponse:
+                token_requests.append(url)
                 started.set()
                 release.wait(5)
                 return _json(200, '{"access_token":"tok","expires_in":3600}')
@@ -1636,14 +1648,23 @@ class TestAuthInjection:
             )
         )
         await asyncio.sleep(0.1)
+        assert not second.done(), (
+            "the second call must still be waiting on the token request"
+        )
         second.cancel()
         try:
             with pytest.raises(asyncio.CancelledError):
                 await asyncio.wait_for(second, timeout=2)
-            assert not first.done()
+            assert second.cancelled()
+            assert not first.done(), "the request in flight must still be running"
+            assert len(token_requests) == 1, (
+                "the waiting call must not send a token request of its own"
+            )
         finally:
             release.set()
         await asyncio.wait_for(first, timeout=5)
+        assert not first.cancelled()
+        assert authenticator.get_auth_headers() == {"Authorization": "Bearer tok"}
 
     async def test_a_call_waiting_for_discovery_leaves_when_its_own_cancellation_fires(
         self,
@@ -2651,7 +2672,7 @@ class TestBodySerialization:
             api_client=client, config=Configuration(base_url="http://localhost")
         )
         await stub.call(
-            "POST",
+            "GET",
             "/test/echo",
             {},
             {},
@@ -2661,6 +2682,13 @@ class TestBodySerialization:
             None,
         )
         assert client.captured_body is None
+        for name in client.captured_headers:
+            assert name.lower() != "content-type", (
+                f"a body-less call must not carry Content-Type, found: {name}"
+            )
+            assert name.lower() != "content-length", (
+                f"a body-less call must not carry Content-Length, found: {name}"
+            )
 
     async def test_a_request_with_no_body_is_answered_with_a_200_status_response(
         self, api: Any
@@ -4981,6 +5009,26 @@ class TestAutomaticRetries:
 
         assert len(server.requests) == 1
 
+        server = scripted((503, _SOON, "{}"), _OK)
+        auth = OAuthStubAuthenticator(
+            fail_second_fetch=True, fail_with=RuntimeError("the disk is full")
+        )
+
+        with pytest.raises(RuntimeError, match="the disk is full"):
+            await _retry_api(server).call(
+                "GET",
+                "/x",
+                {},
+                {},
+                None,
+                ["application/json"],
+                "application/json",
+                None,
+                auth,
+            )
+
+        assert len(server.requests) == 1
+
     async def test_the_default_client_retries_a_503_over_a_real_connection_and_returns_the_later_success(
         self, scripted: Any
     ) -> None:
@@ -5676,12 +5724,13 @@ class OAuthStubAuthenticator(StubAuthenticator, HttpAwareAuthenticator):
     def set_api_client(self, api_client: Any) -> None:
         pass
 
-    def __init__(self, fail_second_fetch: bool = False) -> None:
+    def __init__(self, fail_second_fetch: bool = False, fail_with: Any = None) -> None:
         super().__init__()
         self.token = "t1"
         self.invalidations = 0
         self.fetches = 0
         self._fail_second_fetch = fail_second_fetch
+        self._fail_with = fail_with
 
     def invalidate_access_token(self) -> None:
         self.invalidations += 1
@@ -5690,7 +5739,9 @@ class OAuthStubAuthenticator(StubAuthenticator, HttpAwareAuthenticator):
     def get_auth_headers(self) -> dict[str, str]:
         self.fetches += 1
         if self._fail_second_fetch and self.fetches > 1:
-            raise OpenAPIException("token endpoint refused")
+            if self._fail_with is not None:
+                raise self._fail_with
+            raise OpenAPIException("no token")
         return {"Authorization": f"Bearer {self.token}"}
 
 
@@ -7605,6 +7656,7 @@ class TestCallHook:
             )
 
         assert raised.value is failure
+        assert str(raised.value) == "handler failed"
         assert client.captured_url == ""
 
     async def test_call_info_reads_the_host_without_port_userinfo_or_brackets(
@@ -7841,7 +7893,9 @@ class TestCallHook:
     async def test_finish_gets_the_status_and_lower_cased_response_headers_with_no_error_on_a_2xx(
         self, scripted: Any, fake_clock: Any
     ) -> None:
-        server = scripted((200, {"X-Mixed-Case": "v"}, "{}"))
+        server = scripted(
+            (200, {"Content-Type": "application/json", "X-Mixed-Case": "v"}, "{}")
+        )
         # The hook's start takes 100 ms; the send takes 250 ms. Only the send is in the duration.
         hook = _RecordingHook(edit=lambda headers: fake_clock.advance(0.1))
 
@@ -7851,6 +7905,10 @@ class TestCallHook:
         assert outcome.status_code == 200
         assert (
             outcome.headers is not None and outcome.headers.get("x-mixed-case") == "v"
+        )
+        assert (
+            outcome.headers is not None
+            and outcome.headers.get("content-type") == "application/json"
         )
         assert outcome.error is None
         assert outcome.duration == datetime.timedelta(seconds=0.25)
@@ -9590,12 +9648,13 @@ class TestEventStreams:
             assert f"{operation}_stream" in names, operation
             assert operation not in names, f"no buffered {operation}"
             assert f"{operation}_with_http_info" not in names, f"no raw {operation}"
-        assert "JsonLinesStream" in str(
-            inspect.signature(StoreApi.export_orders_stream).return_annotation
-        )
-        assert "SseStream" in str(
-            inspect.signature(StoreApi.watch_notices_stream).return_annotation
-        )
+        import typing
+        from petstore_client.json_lines_stream import JsonLinesStream
+
+        returned = typing.get_type_hints(StoreApi.export_orders_stream)["return"]
+        assert (typing.get_origin(returned) or returned) is JsonLinesStream
+        notices = typing.get_type_hints(StoreApi.watch_notices_stream)["return"]
+        assert (typing.get_origin(notices) or notices) is SseStream
 
     async def test_a_json_lines_stream_asks_the_server_for_the_json_lines_media_type(
         self,
@@ -10554,9 +10613,11 @@ class TestRulesOfOneCall:
     ) -> None:
         answer = threading.Event()
         token_requests: list[str] = []
+        heads: list[str] = []
 
         def script(connection: Any) -> None:
             connection.upload()
+            heads.append(connection.request_head)
             body = b"{}"
             if "/token " in connection.request_head.split("\r\n")[0]:
                 token_requests.append(connection.request_head)
@@ -10605,12 +10666,14 @@ class TestRulesOfOneCall:
             second.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await second
+            assert second.cancelled()
             assert time.monotonic() - started < 5
             assert not first.done()
         finally:
             answer.set()
         assert (await asyncio.wait_for(first, 5)).status_code == 200
         assert len(token_requests) == 1
+        assert any("authorization: bearer tok" in head.lower() for head in heads)
         client.close()
 
 

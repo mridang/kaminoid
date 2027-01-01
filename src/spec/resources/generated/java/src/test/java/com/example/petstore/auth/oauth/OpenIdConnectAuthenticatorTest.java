@@ -265,6 +265,9 @@ class OpenIdConnectAuthenticatorTest {
                           + "/token\"}")
                   .getBytes(java.nio.charset.StandardCharsets.UTF_8);
           exchange.getResponseHeaders().set("Retry-After", "0");
+          if (!busy) {
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+          }
           exchange.sendResponseHeaders(busy ? 503 : 200, body.length);
           exchange.getResponseBody().write(body);
           exchange.close();

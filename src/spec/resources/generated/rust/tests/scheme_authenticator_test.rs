@@ -249,28 +249,60 @@ fn every_generated_scheme_authenticator_can_be_loaded_from_the_package() {
 fn every_scheme_authenticator_is_exported_from_the_package_entry_point_and_builds_on_its_base_authenticator(
 ) {
     fn builds_on_authenticator<T: Authenticator>() {}
+    /* A wrapper derefs to the authenticator it wraps, and that one is an Authenticator. */
+    fn derefs_to_an_authenticator<T: std::ops::Deref>()
+    where
+        T::Target: Authenticator,
+    {
+    }
     builds_on_authenticator::<petstore::auth::PetStoreBasicAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::PetStoreBasicAuthenticator>();
     builds_on_authenticator::<petstore::auth::AdminBasicAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::AdminBasicAuthenticator>();
     builds_on_authenticator::<petstore::auth::ArchiveDigestAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ArchiveDigestAuthenticator>();
     builds_on_authenticator::<petstore::auth::PetStoreBearerAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::PetStoreBearerAuthenticator>();
     builds_on_authenticator::<petstore::auth::ServiceTokenAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ServiceTokenAuthenticator>();
     builds_on_authenticator::<petstore::auth::ApiKeyHeaderAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ApiKeyHeaderAuthenticator>();
     builds_on_authenticator::<petstore::auth::InternalApiKeyAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::InternalApiKeyAuthenticator>();
     builds_on_authenticator::<petstore::auth::ApiKeyQueryAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ApiKeyQueryAuthenticator>();
     builds_on_authenticator::<petstore::auth::SessionCookieAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::SessionCookieAuthenticator>();
     builds_on_authenticator::<petstore::auth::ApiKeySchemeAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ApiKeySchemeAuthenticator>();
     builds_on_authenticator::<petstore::auth::oauth::MachineAuthClientCredentialsAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::MachineAuthClientCredentialsAuthenticator>(
+    );
     builds_on_authenticator::<petstore::auth::oauth::LegacyAuthPasswordAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::LegacyAuthPasswordAuthenticator>();
     builds_on_authenticator::<petstore::auth::oauth::UserAuthAuthorizationCodeAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::UserAuthAuthorizationCodeAuthenticator>();
     builds_on_authenticator::<petstore::auth::oauth::BrowserAuthImplicitAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::BrowserAuthImplicitAuthenticator>();
     builds_on_authenticator::<petstore::auth::oauth::DeviceAuthDeviceAuthorizationAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::DeviceAuthDeviceAuthorizationAuthenticator>(
+    );
     builds_on_authenticator::<petstore::auth::oauth::AdoptionAuthAuthorizationCodeAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::AdoptionAuthAuthorizationCodeAuthenticator>(
+    );
     builds_on_authenticator::<petstore::auth::oauth::PkceAuthAuthorizationCodeAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::PkceAuthAuthorizationCodeAuthenticator>();
     builds_on_authenticator::<
         petstore::auth::oauth::AdoptionClientAuthClientCredentialsAuthenticator,
     >();
+    derefs_to_an_authenticator::<
+        petstore::auth::oauth::AdoptionClientAuthClientCredentialsAuthenticator,
+    >();
     builds_on_authenticator::<petstore::auth::oauth::SsoAuthAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::SsoAuthAuthenticator>();
     builds_on_authenticator::<petstore::auth::oauth::PartnerAuthClientCredentialsAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::PartnerAuthClientCredentialsAuthenticator>(
+    );
 }
 
 #[test]
@@ -566,11 +598,27 @@ mod pet_store_basic_authenticator {
         ]
     }
 
-    #[test]
-    fn basic_credentials_are_read_from_the_environment_when_none_are_passed() {
-        with_variables(&set_all(), || {
-            assert!(PetStoreBasicAuthenticator::new("https://api.example.com", None, None).is_ok());
+    #[tokio::test(flavor = "multi_thread")]
+    async fn basic_credentials_are_read_from_the_environment_when_none_are_passed() {
+        let auth = with_variables(&set_all(), || {
+            PetStoreBasicAuthenticator::new("https://api.example.com", None, None)
+                .expect("the credentials are read from the environment")
         });
+        let headers = auth.auth_headers().await;
+        let expected = {
+            use base64::Engine as _;
+            let pair: Vec<String> =
+                vec!["value-username".to_string(), "value-password".to_string()];
+            format!(
+                "Basic {}",
+                base64::engine::general_purpose::STANDARD.encode(pair.join(":"))
+            )
+        };
+        assert_eq!(
+            Some(&expected),
+            headers.get("Authorization"),
+            "the environment values reach the header"
+        );
     }
 
     #[test]
@@ -775,8 +823,8 @@ mod pet_store_basic_authenticator {
         });
     }
 
-    #[test]
-    fn explicit_credentials_win_over_the_environment() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn explicit_credentials_win_over_the_environment() {
         let unusable: Vec<(&str, Option<&str>)> = vec![
             (
                 "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
@@ -787,14 +835,31 @@ mod pet_store_basic_authenticator {
                 Some("bad\r\nvalue"),
             ),
         ];
-        with_variables(&unusable, || {
-            assert!(PetStoreBasicAuthenticator::new(
+        let auth = with_variables(&unusable, || {
+            PetStoreBasicAuthenticator::new(
                 "https://api.example.com",
                 Some("explicit-username"),
-                Some("explicit-password")
+                Some("explicit-password"),
             )
-            .is_ok());
+            .expect("explicit credentials need no valid environment")
         });
+        let headers = auth.auth_headers().await;
+        let expected = {
+            use base64::Engine as _;
+            let pair: Vec<String> = vec![
+                "explicit-username".to_string(),
+                "explicit-password".to_string(),
+            ];
+            format!(
+                "Basic {}",
+                base64::engine::general_purpose::STANDARD.encode(pair.join(":"))
+            )
+        };
+        assert_eq!(
+            Some(&expected),
+            headers.get("Authorization"),
+            "the explicit values reach the header"
+        );
     }
 
     #[test]

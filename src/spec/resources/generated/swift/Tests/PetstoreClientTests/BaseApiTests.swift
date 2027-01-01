@@ -1207,15 +1207,19 @@ func backchannelSignIn(
   @Test("a hand written transport still serves a call that omits a header")
   func testAHandWrittenTransportStillServesACallThatOmitsAHeader() async throws {
     /* The transport has the shape of the released protocol: it says nothing of the request controls. */
-    let transport = ScriptedTransport([.status(503), .status(200)])
+    let transport = ScriptedTransport([
+      .status(503), .status(200, body: "{\"name\":\"rex\",\"photoUrls\":[]}"),
+    ])
     let config = ConfigurationBuilder().baseURL("https://example.com")
       .defaultHeaders(["X-Config": "c", "X-Kept": "k"]).build()
     var params = call("GET")
     params.omitHeaders = ["x-config"]
     _ = try? await BaseApi(apiClient: transport, config: config).invokeAPI(params)
-    _ = try await BaseApi(apiClient: transport, config: config).invokeAPI(call("GET"))
+    let response = try await BaseApi(apiClient: transport, config: config).invokeAPI(call("GET"))
     #expect(transport.sent.map { $0["X-Config"] } == [nil, "c"])
     #expect(transport.sent.map { $0["X-Kept"] } == ["k", "k"])
+    #expect(transport.sent.allSatisfy { $0["Content-Encoding"] == nil })
+    #expect(response.body.contains("\"name\":\"rex\""))
 
     /* An undocumented call leaves them out too. */
     let server = try scriptedStatuses([200])
@@ -1297,9 +1301,17 @@ func backchannelSignIn(
   /* Authenticator cookies go out sorted by name, so two or more are in the
    * same order on every run; a bad name or value is refused. */
   @Test("appends auth cookies to a Cookie header the operation already set")
-  func testAppendsAuthCookiesToACookieHeaderTheOperationAlreadySet() throws {
-    let value = try BaseApi.cookieHeaderValue(["b": "2", "c": "3", "a": "1", "d": "4"])
-    #expect(value == "a=1; b=2; c=3; d=4")
+  func testAppendsAuthCookiesToACookieHeaderTheOperationAlreadySet() async throws {
+    let mockClient = MockApiClient()
+    mockClient.responseBody = "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[]}"
+    let config = ConfigurationBuilder().baseURL("http://localhost").build()
+    let auth = MockAuth(cookies: ["session": "abc123"])
+    let api = PetApi(apiClient: mockClient, config: config, authenticator: auth)
+
+    _ = try await api.getPetByIdWithHTTPInfo(
+      petId: 1, options: GetPetByIdOptions(headers: ["Cookie": "a=1"]))
+
+    #expect(mockClient.lastHeaders["Cookie"] == "a=1; session=abc123")
   }
 
   @Test("an auth cookie with a forbidden character raises an argument error and not an api error")
@@ -1417,14 +1429,17 @@ func backchannelSignIn(
   @Test("a JSON response body is deserialized into the declared return type")
   func testAJsonResponseBodyIsDeserializedIntoTheDeclaredReturnType() async throws {
     let mockClient = MockApiClient()
-    mockClient.responseBody =
-      "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[\"http://example.com/fido.jpg\"]}"
+    mockClient.responseBody = "{\"method\":\"GET\"}"
 
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    let result = try await api.getPetByIdWithHTTPInfo(petId: 1)
-    #expect(!(result.rawBody.isEmpty))
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let params = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/test/echo", queryParams: [:], headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "Object", auth: nil)
+    let result = try await api.invokeAPIForResult(params, as: [String: String].self)
+    #expect(result.data != nil)
+    #expect(result.data?["method"] == "GET")
   }
 
   // MARK: - Non-JSON content type skips deserialization
@@ -1495,18 +1510,21 @@ func backchannelSignIn(
   func testVendorJSONMediaTypesSuchAsApplicationProblemJsonAreParsedAsJSON() async throws {
     let mockClient = MockApiClient()
     mockClient.responseStatusCode = 200
-    mockClient.responseBody =
-      "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[\"http://example.com/fido.jpg\"]}"
+    mockClient.responseBody = "{\"title\":\"Not Found\"}"
     mockClient.responseHeaders = ["Content-Type": "application/problem+json"]
 
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    let result = try await api.getPetByIdWithHTTPInfo(petId: 1)
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let params = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/test/echo", queryParams: [:], headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "Object", auth: nil)
+    let result = try await api.invokeAPIForResult(params, as: [String: String].self)
     #expect(result.statusCode == 200)
     #expect(
       result.data != nil,
       "Data should not be nil for vendor JSON MIME type application/problem+json")
+    #expect(result.data?["title"] == "Not Found")
   }
 
   // MARK: - An authenticator that makes a request
@@ -1645,7 +1663,7 @@ func backchannelSignIn(
     mockClient.responseBody = "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[]}"
 
     let config = ConfigurationBuilder()
-      .baseURL("https://example.com")
+      .baseURL("http://localhost")
       .defaultHeader(name: "accept", value: "application/xml")
       .build()
     let api = PetApi(apiClient: mockClient, config: config)
@@ -3491,18 +3509,17 @@ func backchannelSignIn(
   @Test("serializes JSON body for POST")
   func testSerializesJSONBodyForPOST() async throws {
     let mockClient = MockApiClient()
-    mockClient.responseBody = "{\"id\":1,\"name\":\"TestPet\",\"photoUrls\":[]}"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    let pet = Pet(name: "TestPet", photoUrls: [])
-    _ = try? await api.addPet(pet: pet)
-    #expect(mockClient.lastBody != nil, "Expected body to be captured")
-    if let body = mockClient.lastBody {
-      let bodyStr = String(data: body, encoding: .utf8) ?? ""
-      #expect(bodyStr.contains("TestPet"), "Expected body to contain 'TestPet'")
-    }
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let call = BaseApi.InvokeAPIParams(
+      method: "POST", path: "/test/echo", queryParams: [:],
+      headerParams: [:], body: ["key": "value"],
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(call)
+    let sent = try #require(mockClient.lastBody, "Expected body to be captured")
+    let object = try JSONSerialization.jsonObject(with: sent) as? [String: Any]
+    #expect(object?["key"] as? String == "value")
   }
 
   @Test("a request body that is already JSON text is not encoded a second time")
@@ -3512,13 +3529,17 @@ func backchannelSignIn(
   }
 
   @Test("a text plain body is serialized as text")
-  func testATextPlainBodyIsSerializedAsText() {
+  func testATextPlainBodyIsSerializedAsText() throws {
     let result = try? BaseApi.serializeBody("hello world", contentType: "text/plain")
     #expect(result != nil)
     if let data = result {
       let str = String(data: data, encoding: .utf8)
       #expect(str == "hello world")
     }
+    let flag = try BaseApi.serializeBody(true, contentType: "text/plain").map {
+      String(decoding: $0, as: UTF8.self)
+    }
+    #expect(flag == "true")
   }
 
   @Test("a plain text body that is not a string is written as canonical text")
@@ -3692,6 +3713,27 @@ func backchannelSignIn(
     #expect(mockClient.calls == 1)
     #expect(mockClient.lastBody == nil)
     #expect(mockClient.lastHeaders["Content-Type"] == nil)
+
+    // The reference call: GET /test/echo with a null body.
+    let echoClient = MockApiClient()
+    let echoApi = PetApi(
+      apiClient: echoClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let echo = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/test/echo", queryParams: [:],
+      headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await echoApi.invokeAPI(echo)
+    #expect(echoClient.lastMethod == "GET")
+    #expect(echoClient.lastBody == nil, "a null body must reach the transport as no body")
+    for name in echoClient.lastHeaders.keys {
+      #expect(
+        name.lowercased() != "content-type",
+        "a body-less call must not carry Content-Type, found: \(name)")
+      #expect(
+        name.lowercased() != "content-length",
+        "a body-less call must not carry Content-Length, found: \(name)")
+    }
   }
 
   @Test("a call with an order sends the order as a json body")
@@ -3733,12 +3775,26 @@ func backchannelSignIn(
   // '%20', matching the 9-SDK majority. A literal '+' in the value must be
   // percent-encoded to %2B so the two are unambiguous on the wire.
   @Test("a form-urlencoded body encodes a space as a plus sign and never as percent twenty")
-  func testAFormUrlencodedBodyEncodesASpaceAsAPlusSignAndNeverAsPercentTwenty() {
+  func testAFormUrlencodedBodyEncodesASpaceAsAPlusSignAndNeverAsPercentTwenty() async throws {
     let params: [String: Any] = ["q": "a b c"]
     let result = try? BaseApi.serializeBody(
       params, contentType: "application/x-www-form-urlencoded")
     let str = result.flatMap { String(data: $0, encoding: .utf8) }
     #expect(str == "q=a+b+c")
+
+    let mockClient = MockApiClient()
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let call = BaseApi.InvokeAPIParams(
+      method: "POST", path: "/test/echo", queryParams: [:], headerParams: [:],
+      body: ["full name": "Ada Lovelace"],
+      accepts: ["application/json"], contentType: "application/x-www-form-urlencoded",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(call)
+    let wire = String(data: mockClient.lastBody ?? Data(), encoding: .utf8)
+    #expect(wire == "full+name=Ada+Lovelace")
+    #expect(!(wire ?? "").contains("%20"), "a space must never be %20")
+    #expect(mockClient.lastHeaders["Content-Type"] == "application/x-www-form-urlencoded")
   }
 
   @Test("form urlencoded body writes a nested object field as JSON")
@@ -3776,6 +3832,7 @@ func backchannelSignIn(
       (["name": text([0x61, 0xD800, 0x62])], "name=a%EF%BF%BDb"),
       ([text([0x6B, 0xDC00]): "v"], "k%EF%BF%BD=v"),
       (["names": ["ok", text([0x61, 0xD800])]], "names=ok&names=a%EF%BF%BD"),
+      (["names": ["ok", text([0x61, 0xDC00])]], "names=ok&names=a%EF%BF%BD"),
     ]
     for (params, expected) in cases {
       let result = try BaseApi.serializeBody(
@@ -3890,12 +3947,15 @@ func backchannelSignIn(
     let error = await #expect(throws: ConfigurationException.self) {
       _ = try await api.addPet(pet: pet)
     }
-    guard case .invalidArgument? = error else {
+    guard case .invalidArgument(let message)? = error else {
       Issue.record(
         "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
       return
     }
+    #expect(message.contains("RFC 6265"), "message must name the RFC, got: \(message)")
+    #expect(message.contains("session"), "message must name the cookie, got: \(message)")
     #expect(mockClient.lastURL.isEmpty, "transport must NOT be called")
+    #expect(mockClient.calls == 0, "no request may be sent")
   }
 
   // MARK: - Constraint validation (D189)
@@ -4060,14 +4120,15 @@ func backchannelSignIn(
   @Test("query parameters are appended to the request URL after the path")
   func testQueryParametersAreAppendedToTheRequestUrlAfterThePath() async throws {
     let mockClient = MockApiClient()
-    mockClient.responseBody = "[]"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    let options = FindPetsByStatusOptions(status: "available")
-    _ = try? await api.findPetsByStatus(options: options)
-    #expect(mockClient.lastURL == "https://example.com/pet/findByStatus?status=available")
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let params = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/test/echo", queryParams: ["foo": "bar"],
+      headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(params)
+    #expect(mockClient.lastURL == "http://localhost/test/echo?foo=bar")
   }
 
   @Test("a call with no query parameters sends no query string")
@@ -4119,17 +4180,17 @@ func backchannelSignIn(
   @Test("includes empty value param in query string when value is empty string")
   func testIncludesEmptyValueParamInQueryStringWhenValueIsEmptyString() async throws {
     let mockClient = MockApiClient()
-    mockClient.responseBody = "[]"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    let opts = FindPetsByStatusOptions(status: "")
-    _ = try? await api.findPetsByStatus(options: opts)
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let call = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/test/echo", queryParams: ["filter": ""],
+      headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(call)
     #expect(
-      mockClient.lastURL.contains("status="),
-      "expected URL to contain status= for empty string allowEmptyValue param, got: \(mockClient.lastURL)"
-    )
+      mockClient.lastURL == "http://localhost/test/echo?filter=",
+      "an empty value param must stay in the query string, got: \(mockClient.lastURL)")
   }
 
   @Test("an allowEmptyValue query parameter is sent when its value is an empty string")
@@ -4239,24 +4300,17 @@ func backchannelSignIn(
   @Test("an array query parameter is expanded into one pair per element by default")
   func testAnArrayQueryParameterIsExpandedIntoOnePairPerElementByDefault() async throws {
     let mockClient = MockApiClient()
-    mockClient.responseBody = "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[]}"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    let opts = GetPetTagOptions(colors: ["red", "blue"])
-    _ = try? await api.getPetTag(petId: 1, tagName: "tag1", options: opts)
-    // The spec defines colors as pipeDelimited (explode: false), so both values appear
-    // in a single param separated by pipe: colors=red%7Cblue
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let params = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/test/echo", queryParams: ["tags": ["a", "b"]], headerParams: [:],
+      body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(params)
     #expect(
-      mockClient.lastURL.contains("colors="),
-      "expected URL to contain colors= param, got: \(mockClient.lastURL)")
-    #expect(
-      mockClient.lastURL.contains("red"),
-      "expected URL to contain red, got: \(mockClient.lastURL)")
-    #expect(
-      mockClient.lastURL.contains("blue"),
-      "expected URL to contain blue, got: \(mockClient.lastURL)")
+      mockClient.lastURL == "http://localhost/test/echo?tags=a&tags=b",
+      "expected the array expanded into one pair per element, got: \(mockClient.lastURL)")
   }
 
   @Test(
@@ -4300,30 +4354,36 @@ func backchannelSignIn(
   @Test("serializes boolean query params")
   func testSerializesBooleanQueryParams() async throws {
     let mockClient = MockApiClient()
-    mockClient.responseBody = "[]"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    let opts = FindPetsByStatusOptions(status: "true")
-    _ = try? await api.findPetsByStatus(options: opts)
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let call = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/test/echo", queryParams: ["active": true],
+      headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(call)
     #expect(
-      mockClient.lastURL.contains("status=true"),
-      "expected URL to contain status=true, got: \(mockClient.lastURL)")
+      mockClient.lastURL == "http://localhost/test/echo?active=true",
+      "expected active=true, got: \(mockClient.lastURL)")
   }
 
   @Test("serializes number query params")
   func testSerializesNumberQueryParams() async throws {
     let mockClient = MockApiClient()
-    mockClient.responseBody = "{\"id\":10,\"name\":\"Fido\",\"photoUrls\":[]}"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-
-    _ = try? await api.getPetById(petId: 10)
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let call = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/test/echo", queryParams: ["limit": 10],
+      headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(call)
     #expect(
-      !(mockClient.lastURL.contains("10.0")),
-      "should not contain 10.0, got: \(mockClient.lastURL)")
+      mockClient.lastURL == "http://localhost/test/echo?limit=10",
+      "expected limit=10, got: \(mockClient.lastURL)")
+    #expect(
+      !mockClient.lastURL.contains("limit=10.0"),
+      "should not contain limit=10.0, got: \(mockClient.lastURL)")
   }
 
   // MARK: - allowReserved query encoding
@@ -4445,16 +4505,17 @@ func backchannelSignIn(
   }
 
   @Test("form urlencoded body keeps a well formed surrogate pair")
-  func testFormUrlencodedBodyKeepsAWellFormedSurrogatePair() throws {
-    var fields: OrderedParams<Any> = [:]
-    let names = ["zulu", "alpha", "mike", "bravo", "yankee", "charlie", "x", "delta", "kilo"]
-    for (index, name) in names.enumerated() {
-      fields[name] = index
-    }
-    let body = try BaseApi.serializeBody(
-      fields, contentType: "application/x-www-form-urlencoded")
-    let expected = names.enumerated().map { "\($1)=\($0)" }.joined(separator: "&")
-    #expect(String(data: body ?? Data(), encoding: .utf8) == expected)
+  func testFormUrlencodedBodyKeepsAWellFormedSurrogatePair() async throws {
+    let mockClient = MockApiClient()
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let call = BaseApi.InvokeAPIParams(
+      method: "POST", path: "/test/echo", queryParams: [:], headerParams: [:],
+      body: ["emoji": "\u{1F600}"],
+      accepts: ["application/json"], contentType: "application/x-www-form-urlencoded",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(call)
+    #expect(String(data: mockClient.lastBody ?? Data(), encoding: .utf8) == "emoji=%F0%9F%98%80")
   }
 
   /* A form-urlencoded body keeps only the unreserved set literal and escapes the rest. */
@@ -4523,6 +4584,21 @@ func backchannelSignIn(
     #expect(result.data == nil)
     try await api.deletePet(petId: 1)
     #expect(mockClient.calls == 2)
+
+    // The reference call: GET /test/echo with a declared application/json accept.
+    let echoClient = MockApiClient()
+    echoClient.responseBody = ""
+    let echoApi = PetApi(
+      apiClient: echoClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let echo = BaseApi.InvokeAPIParams(
+      method: "GET", path: "/test/echo", queryParams: [:],
+      headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "Void", auth: nil)
+    let echoResult = try await echoApi.invokeAPI(echo)
+    #expect(echoResult.statusCode == 200)
+    #expect(echoClient.lastMethod == "GET")
+    #expect(echoClient.lastURL.hasSuffix("/test/echo"))
   }
 
   // MARK: - BinaryResponseTests
@@ -4539,6 +4615,10 @@ func backchannelSignIn(
     let result = try await api.invokeAPIForResult(reading("Data"), as: Data.self)
     #expect(result.statusCode == 200)
     #expect(result.data == nil)
+    #expect(result.rawBody.isEmpty, "an empty binary body is an empty raw body")
+    #expect(
+      Data(base64Encoded: result.rawBody)?.isEmpty == true,
+      "the empty raw body decodes to zero bytes")
   }
 
   @Test("octet stream response decoded as base64 bytes")
@@ -4667,13 +4747,21 @@ func backchannelSignIn(
     let mockClient = MockApiClient()
     mockClient.responseBody = "{\"id\":1,\"name\":\"Fido\",\"photoUrls\":[]}"
 
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
+    let config = ConfigurationBuilder().baseURL("http://localhost").build()
     let api = PetApi(apiClient: mockClient, config: config)
-    // getPetById is a GET with no body
-    _ = try await api.getPetById(petId: 1)
+    let params = BaseApi.InvokeAPIParams(
+      method: "POST", path: "/test/echo", queryParams: [:],
+      headerParams: [:], body: nil,
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(params)
+    #expect(mockClient.lastMethod == "POST")
     #expect(
       mockClient.lastBody == nil,
-      "body should be nil for GET request with no body")
+      "body should be nil for a POST with a null body")
+    #expect(
+      mockClient.lastHeaders["Content-Type"] == nil,
+      "Content-Type must NOT be sent when body is null")
   }
 
   @Test("empty string body includes content type")
@@ -4689,6 +4777,20 @@ func backchannelSignIn(
     #expect(
       mockClient.lastHeaders["Content-Type"] != nil,
       "Content-Type must be sent when body is non-nil")
+
+    // An empty string body is still a body: POST it to /test/echo and expect a Content-Type.
+    let echoClient = MockApiClient()
+    let echoApi = PetApi(
+      apiClient: echoClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let echo = BaseApi.InvokeAPIParams(
+      method: "POST", path: "/test/echo", queryParams: [:],
+      headerParams: [:], body: "",
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await echoApi.invokeAPI(echo)
+    #expect(
+      echoClient.lastHeaders["Content-Type"] == "application/json",
+      "Content-Type must be sent when body is an empty string")
   }
 
   // MARK: - Auth optional fallback
@@ -4871,10 +4973,26 @@ func backchannelSignIn(
   /* A declared multipart content type other than form-data reaches the transport with its subtype kept. */
   @Test("a multipart body other than form data keeps its parts and content type")
   func testAMultipartBodyOtherThanFormDataKeepsItsPartsAndContentType() async throws {
-    let client = try await multipartSend("multipart/related", ["note": "x"])
-    #expect(client.lastHeaders["Content-Type"]?.hasPrefix("multipart/related; boundary=") == true)
-    let body = String(decoding: client.lastBody ?? Data(), as: UTF8.self)
-    #expect(body.contains("name=\"note\"\r\n\r\nx\r\n"), "\(body)")
+    for declared in ["multipart/mixed", "multipart/related"] {
+      let client = try await multipartSend(declared, ["meta": "x", "file": Data("abc".utf8)])
+      #expect(client.lastHeaders["Content-Type"]?.hasPrefix(declared + "; boundary=") == true)
+      let body = String(decoding: client.lastBody ?? Data(), as: UTF8.self)
+      #expect(body.contains("name=\"meta\"\r\n\r\nx\r\n"), "\(body)")
+      #expect(body.contains("name=\"file\""), "\(body)")
+      #expect(body.contains("abc"), "\(body)")
+    }
+
+    let plain = MockApiClient()
+    let api = PetApi(
+      apiClient: plain, config: ConfigurationBuilder().baseURL("https://example.com").build())
+    let params = BaseApi.InvokeAPIParams(
+      method: "POST", path: "/items", queryParams: [:],
+      headerParams: [:], body: ["part": "x"],
+      accepts: ["application/json"], contentType: "multipart/mixed",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(params)
+    let type = plain.lastHeaders.first { $0.key.lowercased() == "content-type" }?.value
+    #expect(type?.hasPrefix("multipart/mixed") == true)
   }
 
   /* A caller-supplied stream used as a multipart part is read into the body and never closed. */
@@ -4908,23 +5026,23 @@ func backchannelSignIn(
   func testANestedMultipartPartKeepsThePropertyOrderAndEndsWithItsClosingDelimiterAndABlankLine()
     throws
   {
-    struct Ranked: Codable {
-      let zeta: Int
-      let alpha: Int
-      enum CodingKeys: String, CodingKey, CaseIterable {
-        case zeta
-        case alpha
-      }
-    }
     let nested = ValueSerializer.NestedEncoding(named: [:], prefix: [], item: nil)
     var fields: OrderedParams<Any> = [:]
-    fields["payload"] = ValueSerializer.EncodedPart(
-      value: Ranked(zeta: 1, alpha: 2), contentType: "multipart/mixed", headers: [], nested: nested)
+    fields["outer"] = ValueSerializer.EncodedPart(
+      value: Medication(drugName: "1", dosage: "2"), contentType: "multipart/mixed", headers: [],
+      nested: nested)
     let body = try BaseApi.buildMultipartSource(ordered: fields, boundary: "b").joinedInMemory()
     let text = String(decoding: body, as: UTF8.self)
-    let zeta = try #require(text.range(of: "name=\"zeta\""))
-    let alpha = try #require(text.range(of: "name=\"alpha\""))
-    #expect(zeta.lowerBound < alpha.lowerBound)
+    let mixed = try #require(text.range(of: "multipart/mixed; boundary="))
+    var rest = text[mixed.upperBound...]
+    if rest.hasPrefix("\"") { rest = rest.dropFirst() }
+    /* "\r\n" is one Character in Swift, so the boundary ends at the first line break found in the text. */
+    let inner = String(rest[..<(rest.range(of: "\r\n")?.lowerBound ?? rest.endIndex)])
+    #expect(
+      text.contains(
+        "\r\n\r\n--\(inner)\r\nContent-Disposition: form-data; name=\"drugName\"\r\n\r\n1\r\n"
+          + "--\(inner)\r\nContent-Disposition: form-data; name=\"dosage\"\r\n\r\n2\r\n"
+          + "--\(inner)--\r\n\r\n--b--\r\n"))
     #expect(text.hasSuffix("--\r\n\r\n--b--\r\n"))
   }
 
@@ -4932,20 +5050,20 @@ func backchannelSignIn(
   @Test("a per call auth option overrides the client level authenticator")
   func testAPerCallAuthOptionOverridesTheClientLevelAuthenticator() async throws {
     let mockClient = MockApiClient()
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
+    let config = ConfigurationBuilder().baseURL("http://localhost").build()
     let api = PetApi(
       apiClient: mockClient, config: config,
-      authenticator: MockAuth(headers: ["Authorization": "Bearer client-level"]))
+      authenticator: MockAuth(headers: ["X-Client-Auth": "client-level-token"]))
     let params = BaseApi.InvokeAPIParams(
-      method: "GET", path: "/items", queryParams: [:],
+      method: "GET", path: "/test/echo", queryParams: [:],
       headerParams: [:], body: nil,
       accepts: ["application/json"], contentType: "application/json",
       returnType: "String",
-      auth: MockAuth(headers: ["Authorization": "Bearer per-call"]))
+      auth: MockAuth(headers: ["X-Client-Auth": "per-call-token"]))
 
     _ = try await api.invokeAPI(params)
 
-    #expect(mockClient.lastHeaders["Authorization"] == "Bearer per-call")
+    #expect(mockClient.lastHeaders["X-Client-Auth"] == "per-call-token")
   }
 
   @Test("resolves the credential of the first listed scheme the client holds")
@@ -5266,16 +5384,19 @@ func backchannelSignIn(
 
   @Test("empty json object body includes content type")
   func testEmptyJsonObjectBodyIncludesContentType() async throws {
+    struct EmptyObject: Encodable, Sendable {}
     let mockClient = MockApiClient()
-    mockClient.responseBody = "{\"id\":1,\"name\":\"EmptyPet\",\"photoUrls\":[]}"
-
-    let config = ConfigurationBuilder().baseURL("https://example.com").build()
-    let api = PetApi(apiClient: mockClient, config: config)
-    let pet = Pet(name: "EmptyPet", photoUrls: [])
-    _ = try? await api.addPet(pet: pet)
+    let api = BaseApi(
+      apiClient: mockClient, config: ConfigurationBuilder().baseURL("http://localhost").build())
+    let params = BaseApi.InvokeAPIParams(
+      method: "POST", path: "/test/echo", queryParams: [:], headerParams: [:], body: EmptyObject(),
+      accepts: ["application/json"], contentType: "application/json",
+      returnType: "String", auth: nil)
+    _ = try await api.invokeAPI(params)
     #expect(
       mockClient.lastHeaders["Content-Type"] == "application/json",
-      "Content-Type must be application/json when body is a JSON object")
+      "Content-Type must be sent when body is {}")
+    #expect(String(data: mockClient.lastBody ?? Data(), encoding: .utf8) == "{}")
   }
 
   // MARK: - Operation cookie param RFC-6265 fail-closed
@@ -6076,8 +6197,20 @@ func backchannelSignIn(
     let data = try BaseApi.serializeBody(
       ["a+b": "c+d&e"] as [String: Any], contentType: "application/x-www-form-urlencoded")
     let text = String(data: data ?? Data(), encoding: .utf8) ?? ""
+    #expect(text == "a%2Bb=c%2Bd%26e")
 
-    #expect(text.contains("a%2Bb=c%2Bd%26e"))
+    let query = try BaseApi.serializeBody(
+      ["q": "a+b&c"] as [String: Any], contentType: "application/x-www-form-urlencoded")
+    #expect(query.flatMap { String(data: $0, encoding: .utf8) } == "q=a%2Bb%26c")
+
+    let spaced = try BaseApi.serializeBody(
+      ["note": "a&b=c+d #e/f?"] as [String: Any], contentType: "application/x-www-form-urlencoded")
+    #expect(
+      spaced.flatMap { String(data: $0, encoding: .utf8) } == "note=a%26b%3Dc%2Bd+%23e%2Ff%3F")
+
+    let keyWithEquals = try BaseApi.serializeBody(
+      ["k=v": "C++"] as [String: Any], contentType: "application/x-www-form-urlencoded")
+    #expect(keyWithEquals.flatMap { String(data: $0, encoding: .utf8) } == "k%3Dv=C%2B%2B")
   }
 
   /* A non-ASCII multipart field name is preserved as UTF-8 in the part header. */
@@ -6928,10 +7061,24 @@ extension BaseApiTests {
 
   @Test("a scheme slot sends whatever authenticator the client holds for it")
   func testASchemeSlotSendsWhateverAuthenticatorTheClientHoldsForIt() async throws {
-    let api = BaseApi(
+    let mockClient = MockApiClient()
+    mockClient.responseStatusCode = 200
+    mockClient.responseBody = "{\"id\":1,\"name\":\"x\",\"photoUrls\":[]}"
+    mockClient.responseHeaders = ["Content-Type": "application/json"]
+    let config = ConfigurationBuilder().baseURL("http://localhost").build()
+    let bearer = try BearerAuthenticator(host: "http://localhost", token: "b-token")
+    let basic = try BasicAuthenticator(host: "http://localhost", username: "u", password: "p")
+    let api = PetApi(
+      apiClient: mockClient, config: config,
+      schemeAuthenticators: ["petStoreBearer": bearer, "apiKeyHeader": basic])
+    _ = try await api.addPet(pet: Pet(name: "x", photoUrls: []))
+    #expect(mockClient.calls == 1)
+    #expect(mockClient.lastHeaders["Authorization"] == "Basic dTpw")
+
+    let api2 = BaseApi(
       apiClient: MockApiClient(), config: ConfigurationBuilder().build(),
       schemeAuthenticators: ["petAuth": MockAuth(headers: ["X-Scheme": "pet"])])
-    let slot = try #require(api.schemeAuthenticator(["unknownScheme", "petAuth"]))
+    let slot = try #require(api2.schemeAuthenticator(["unknownScheme", "petAuth"]))
     #expect(try await slot.authHeaders()["X-Scheme"] == "pet")
   }
 

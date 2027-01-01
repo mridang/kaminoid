@@ -644,6 +644,15 @@ void main() {
         expect((tooLarge as ResponseTooLargeException).limit, equals(1024));
         expect(tooLarge.statusCode, equals(200));
         expect(tooLarge.requestPath, equals('/blob'));
+
+        final leaked = const ApiException(
+          statusCode: 404,
+          message: 'API returned status code 404',
+        ).withRequest('GET', '/items/7?token=secret#top');
+        expect(leaked.requestMethod, equals('GET'));
+        expect(leaked.requestPath, equals('/items/7'));
+        expect(leaked.toString(), contains('\nRequest: GET /items/7'));
+        expect(leaked.toString(), isNot(contains('secret')));
       },
     );
   });
@@ -1354,9 +1363,9 @@ void main() {
       () {
         expect(
           () => BasicAuthenticator(
-            host: 'api.example.com',
-            username: 'us:er',
-            password: 'pw',
+            host: 'https://api.example.com',
+            username: 'ali:ce',
+            password: 's3cret',
           ),
           throwsA(
             isA<ArgumentError>().having(
@@ -1368,9 +1377,9 @@ void main() {
         );
         expect(
           () => BasicAuthenticator(
-            host: 'api.example.com',
-            username: 'user',
-            password: 'p\u0000w',
+            host: 'https://api.example.com',
+            username: 'alice',
+            password: 's3\u0000cret',
           ),
           throwsA(
             isA<ArgumentError>().having(

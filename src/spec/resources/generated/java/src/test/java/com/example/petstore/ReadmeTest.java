@@ -139,25 +139,14 @@ class ReadmeTest {
     int position = -1;
     for (String heading :
         new String[] {
+          "## API information",
+          "## Requirements",
           "## Installation",
           "## Usage",
-          "### Raw responses",
-          "### Timeouts",
-          "### Automatic retries",
-          "### Expired tokens",
-          "### Request id",
-          "### Cancellation",
-          "### Custom HTTP client",
-          "### Testing your code",
-          "### Build",
-          "### Test",
+          "## Development",
+          "## Platform notes",
           "## Caveats",
-          "### Schema constraints",
-          "## Not supported",
-          "### Webhooks and callbacks",
-          "### XML bodies and `nodeType`",
-          "### Link Objects",
-          "### Mutual TLS security schemes"
+          "## Not supported"
         }) {
       int next = readme.indexOf("\n" + heading + "\n");
       assertTrue(next >= 0, "expected the README to contain the heading " + heading);

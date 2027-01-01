@@ -830,8 +830,17 @@ class PetApiTest {
         @Test
         @DisplayName("adding pet photos sends the photos and returns the pet")
         fun testAddingPetPhotosSendsThePhotosAndReturnsThePet() {
-            val files = listOf(BodySource.of(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())))
-            runBlocking { api.addPetPhotos(1L, AddPetPhotosOptions(files, PhotoMetadata())) }
+            var wire = ""
+            val api = capturingPetApi("[{\"id\":1,\"url\":\"u\"}]") { _, body -> wire = body }
+            val files = listOf(BodySource.of("fake-image-data".toByteArray(Charsets.UTF_8)))
+            val metadata = PhotoMetadata(caption = "Test photo", isPrimary = true)
+
+            val result = runBlocking { api.addPetPhotos(1L, AddPetPhotosOptions(files, metadata)) }
+
+            assertNotNull(result)
+            assertTrue(wire.contains("fake-image-data"), wire)
+            assertTrue(wire.contains("\"caption\":\"Test photo\""), wire)
+            assertTrue(wire.contains("\"isPrimary\":true"), wire)
         }
 
         @Test
@@ -1978,17 +1987,20 @@ class PetApiTest {
             var contentType: String? = null
             var path = ""
             val api =
-                capturingPetApi("""{"procedureName":"spay"}""") { request, text ->
+                capturingPetApi("""{"drugName":"aspirin"}""") { request, text ->
                     body = text
                     path = request.url.encodedPath
                     contentType = request.body.contentType?.toString()
                 }
+            val medication = Medication(drugName = "aspirin", dosage = "10mg")
 
-            runBlocking { api.addPetTreatment(5L, PetTreatment(actualInstance = Surgery(procedureName = "spay"))) }
+            val result = runBlocking { api.addPetTreatment(9L, PetTreatment(actualInstance = medication)) }
 
-            assertTrue(path.endsWith("/pet/5/treatment"), path)
+            assertTrue(path.contains("/pet/9/"), path)
             assertTrue(contentType!!.startsWith("application/json"), contentType)
-            assertTrue(body.contains("\"procedureName\":\"spay\""), body)
+            assertTrue(body.contains("\"drugName\":\"aspirin\""), body)
+            assertTrue(body.contains("\"dosage\":\"10mg\""), body)
+            assertTrue(result.actualInstance is Medication, result.actualInstance.toString())
         }
 
         @Test
@@ -2546,6 +2558,7 @@ class PetApiTest {
                         nickname = "a b",
                         tags = listOf("x", "y"),
                         note = null,
+                        reminder = OffsetDateTime.parse("2024-01-15T10:30:00Z"),
                     ),
                 )
             }
@@ -2554,7 +2567,18 @@ class PetApiTest {
                 capturedContentType!!.startsWith("application/x-www-form-urlencoded"),
                 "Content-Type must be application/x-www-form-urlencoded, got: $capturedContentType",
             )
-            assertEquals("nickname=a+b&tags=x&tags=y", capturedBody)
+            val wire = capturedBody!!
+            val pairs = wire.split("&")
+            assertTrue(
+                pairs.containsAll(
+                    listOf("nickname=a+b", "tags=x", "tags=y", "reminder=2024-01-15T10%3A30%3A00.000%2B00%3A00"),
+                ),
+                "canonical form pairs missing in: $wire",
+            )
+            assertFalse(wire.contains("note="), wire)
+            assertFalse(wire.contains("tags=x,y"), wire)
+            assertFalse(wire.contains("tags%5B%5D"), wire)
+            assertFalse(wire.contains("%20"), wire)
         }
 
         @Test

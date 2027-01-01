@@ -908,8 +908,8 @@ defmodule PetstoreClient.ValueSerializerTest do
     test "expands an exploded form query value to one entry per property" do
       result =
         PetstoreClient.ValueSerializer.serialize_styled(
-          "filter",
-          %{"a" => "1", "b" => "2"},
+          "criteria",
+          %{"breed" => "lab", "min_age" => "3"},
           :query,
           "object",
           nil,
@@ -917,7 +917,7 @@ defmodule PetstoreClient.ValueSerializerTest do
           true
         )
 
-      assert result == {:exploded_object, [{"a", "1"}, {"b", "2"}]}
+      assert result == {:exploded_object, [{"breed", "lab"}, {"min_age", "3"}]}
     end
 
     test "form not exploded is one comma separated key and value list" do

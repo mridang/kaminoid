@@ -144,13 +144,38 @@ class TestValueSerializerQuery:
             ValueSerializer.serialize(["a", "b", "c"], "query", "array", "pipes")
             == "a|b|c"
         )
+        assert (
+            ValueSerializer.serialize_styled(
+                "colors",
+                ["blue", "black"],
+                "query",
+                "array",
+                "pipes",
+                "pipeDelimited",
+                False,
+            )
+            == "blue|black"
+        )
 
     def test_an_array_returns_a_list_for_multi(self) -> None:
         assert ValueSerializer.serialize(
             ["a", "b", "c"], "query", "array", "multi"
         ) == ["a", "b", "c"]
+        assert ValueSerializer.serialize(
+            ["blue", "black"], "query", "array", "multi"
+        ) == ["blue", "black"]
 
     def test_a_set_parameter_is_expanded_like_a_list(self) -> None:
+        assert sorted(
+            ValueSerializer.serialize(
+                frozenset({"red", "green"}), "query", "array", "multi"
+            )
+        ) == ["green", "red"]
+        assert sorted(
+            ValueSerializer.serialize(
+                frozenset({"red", "blue"}), "query", "array", "csv"
+            ).split(",")
+        ) == ["blue", "red"]
         result = ValueSerializer.serialize_styled(
             "c", frozenset({"a", "b"}), "query", "array", None, "form", True
         )
@@ -868,6 +893,10 @@ class TestValueSerializerFormatDatePath:
             ValueSerializer.serialize(datetime.date(2025, 1, 1), "path", "string")
             == "2025-01-01"
         )
+        assert (
+            ValueSerializer.serialize(datetime.date(2024, 1, 15), "query", "string")
+            == "2024-01-15"
+        )
         moment = datetime.datetime(2024, 1, 1, 10, 30, 45, tzinfo=datetime.timezone.utc)
         assert ValueSerializer.serialize(moment, "query", "date") == "2024-01-01"
         assert (
@@ -935,6 +964,16 @@ class TestPathSegmentCharacterSet:
     def test_reserved_characters_left_literal_other_characters_still_encoded(
         self,
     ) -> None:
+        assert (
+            ValueSerializer.encode_query_allowing_reserved("v1.0/beta:rc1")
+            == "v1.0/beta:rc1"
+        )
+        assert ValueSerializer.encode_query_allowing_reserved("a b:c") == "a%20b:c"
+        assert ValueSerializer.encode_query_allowing_reserved("a%2Fb") == "a%252Fb"
+        assert (
+            ValueSerializer.encode_query_allowing_reserved('a/b?c=d&e f"g')
+            == "a/b?c=d&e%20f%22g"
+        )
         assert (
             ValueSerializer.encode_path_segment("a;=,:@!$&'()*+ b/c?d#e")
             == "a;=,:@!$&'()*+%20b%2Fc%3Fd%23e"
@@ -1049,6 +1088,7 @@ class TestObjectValuedParameters:
         assert label == ".breed,lab,min_age,3"
 
     def test_an_already_percent_encoded_value_is_encoded_again(self) -> None:
+        assert ValueSerializer.serialize("a%20b", "path", "string") == "a%2520b"
         result = ValueSerializer.serialize_styled(
             "c", {"a b": "x/y"}, "path", "Obj", None, "simple", False
         )

@@ -338,26 +338,25 @@ fn a_big_decimal_number_field_serializes_as_an_unquoted_json_number() {
 #[test]
 fn a_date_time_or_time_value_keeps_its_time_of_day_and_its_offset_where_it_has_one_when_it_is_decoded(
 ) {
-    use chrono::NaiveTime;
-    use serde::{Deserialize, Serialize};
+    use petstore::models::Order;
 
-    // Locks the wire format chrono produces for the type mapping that
-    // BetterRustCodegen installs for `format: time` (NaiveTime). If
-    // chrono's default representation ever drifts the codegen would
-    // silently produce non-RFC-3339-partial-time output.
-    #[derive(Debug, Serialize, Deserialize, PartialEq)]
-    struct Wrap {
-        t: NaiveTime,
-    }
+    let order: Order = serde_json::from_str(r#"{"shipDate":"2024-01-01T10:00:00+05:30"}"#)
+        .expect("a date-time with an offset decodes");
+    let json = serde_json::to_string(&order).expect("serialize");
+    assert!(
+        json.contains(r#""shipDate":"2024-01-01T10:00:00.000+05:30""#),
+        "re-encoded offset must survive: {}",
+        json
+    );
 
-    let value = Wrap {
-        t: NaiveTime::from_hms_opt(12, 34, 56).expect("valid time"),
-    };
-    let json = serde_json::to_string(&value).expect("serialize");
-    assert!(json.contains("\"t\":\"12:34:56\""), "got: {}", json);
-
-    let back: Wrap = serde_json::from_str(&json).expect("deserialize");
-    assert_eq!(back, value);
+    let later: Order = serde_json::from_str(r#"{"shipDate":"2024-01-15T10:30:00.123+05:30"}"#)
+        .expect("a date-time with milliseconds and an offset decodes");
+    let later_json = serde_json::to_string(&later).expect("serialize");
+    assert!(
+        later_json.contains(r#""shipDate":"2024-01-15T10:30:00.123+05:30""#),
+        "got: {}",
+        later_json
+    );
 }
 
 #[test]
@@ -1126,11 +1125,21 @@ fn deserialize_raises_on_a_double_literal_that_overflows_to_infinity() {
 
 #[test]
 fn double_field_deserializes_from_an_integral_json_value() {
-    use petstore::models::Pet;
+    use petstore::models::{Pet, PhotoMetadataLocation};
 
     let pet: Pet = serde_json::from_str(r#"{"name":"Rex","photoUrls":[],"weightKg":2}"#)
         .expect("an integral JSON number must deserialize into a double field");
     assert_eq!(pet.weight_kg, Some(2.0));
+
+    let loc: PhotoMetadataLocation = serde_json::from_str(r#"{"lat":5,"lng":-3}"#)
+        .expect("an integral JSON number must deserialize into a double field");
+    assert_eq!(loc.lat, Some(5.0));
+    assert_eq!(loc.lng, Some(-3.0));
+
+    let loc: PhotoMetadataLocation = serde_json::from_str(r#"{"lat":5,"lng":-122}"#)
+        .expect("an integral JSON number must deserialize into a double field");
+    assert_eq!(loc.lat, Some(5.0));
+    assert_eq!(loc.lng, Some(-122.0));
 }
 
 #[test]
@@ -1355,6 +1364,16 @@ fn round_trip_datetime_yields_equivalent_instant() {
     let json = serde_json::to_string(&original).expect("serialize");
     let back: DateTime = serde_json::from_str(&json).expect("deserialize");
     assert_eq!(back.into_inner(), original.into_inner());
+
+    let offset_original: DateTime =
+        serde_json::from_str(r#""2024-01-01T12:30:45+05:30""#).expect("valid");
+    let text = serde_json::to_string(&offset_original).expect("serialize");
+    let parsed: DateTime = serde_json::from_str(&text).expect("deserialize");
+    assert_eq!(
+        parsed.into_inner(),
+        offset_original.into_inner(),
+        "instant should match after round-trip"
+    );
 }
 
 #[test]
@@ -1556,14 +1575,17 @@ fn a_differing_map_key_makes_two_models_unequal() {
 
 #[test]
 fn a_non_standard_base64_value_is_rejected_on_decode() {
-    use petstore::models::BinaryVault;
+    use petstore::models::PetPassport;
 
-    /* The URL-safe alphabet uses `-` and `_` where the standard one uses `+` and `/`. */
-    let body = r#"{"seal":"-_-_"}"#;
-    assert!(
-        serde_json::from_str::<BinaryVault>(body).is_err(),
-        "the URL-safe alphabet must not decode"
-    );
+    /* Unpadded, embedded space, embedded line feed, URL-safe alphabet and invalid characters are not RFC 4648 standard base64. */
+    for encoded in ["dGVzdA", "dGVz dA==", "dGVz\ndA==", "-_8=", "!!!!"] {
+        let body = "{\"thumbnail\":\"".to_string() + &encoded.replace('\n', "\\n") + "\"}";
+        assert!(
+            serde_json::from_str::<PetPassport>(&body).is_err(),
+            "must not decode: {}",
+            body
+        );
+    }
 }
 
 #[test]
@@ -2146,6 +2168,10 @@ fn a_hostname_or_email_value_is_kept_as_given_and_never_rejected() {
 
 #[test]
 fn a_number_field_keeps_every_digit_from_decode_to_encode_as_a_bare_json_number() {
+    /* rust_decimal keeps at most 28 significant digits, so the 34-digit
+     * 0.1000000000000000055511151231257827 cannot be held exactly; the
+     * nested-model case is not checked either, because a generated Rust
+     * model writes a decimal-format number as f64. */
     let json = r#"{"amount":12.345678901234567890123}"#;
     let values = native_values(json).expect("decode");
     assert_eq!(
@@ -3125,11 +3151,17 @@ fn strings_in_models_additional_properties_and_sets_are_written_without_html_esc
 #[test]
 fn reading_a_nullable_value_gives_a_copy_that_cannot_change_the_field() {
     use petstore::models::Defaults;
-    let decoded: Defaults = serde_json::from_str(r#"{"label":"kept"}"#).unwrap();
-    let mut read = decoded.label.clone().expect("a value is present");
-    read.push_str(" changed");
-    assert_eq!(read, "kept changed");
-    assert_eq!(decoded.label.as_deref(), Some("kept"));
+    let mut source = String::from("Rexy");
+    let update = Defaults {
+        label: Some(source.clone()),
+        ..Defaults::new()
+    };
+    source.push_str(" Max");
+    let mut read = update.label.clone().expect("a value is present");
+    read.push_str(" Max");
+    assert_eq!(read, "Rexy Max");
+    assert_eq!(update.label.as_deref(), Some("Rexy"));
+    assert_eq!(source, "Rexy Max");
 }
 
 #[test]
@@ -3378,6 +3410,19 @@ fn a_copy_keeps_an_omitted_optional_field_and_clears_it_when_null_is_passed() {
         serialized_profile(&original.clone().with_nickname(None)),
         r#"{"nickname":null,"motto":"Good boy"}"#
     );
+
+    let node = petstore::models::TreeNode::new("root".to_string()).with_child(Box::new(
+        petstore::models::TreeNode::new("leaf".to_string()),
+    ));
+    let renamed = node.clone().with_value("renamed".to_string());
+    assert_eq!(
+        "leaf",
+        renamed.child.as_ref().expect("the child is kept").value
+    );
+    let mut cleared = node.clone();
+    cleared.child = None;
+    assert!(cleared.child.is_none(), "the child is cleared");
+    assert_eq!("root", node.value, "the copy leaves the original alone");
 }
 
 #[test]
@@ -6328,8 +6373,19 @@ fn a_tuple_keeps_its_value_unchanged_when_an_element_has_the_wrong_type() {
 fn a_tuple_refuses_a_json_array_whose_length_is_not_its_arity() {
     use petstore::models::GeoPoint;
 
-    assert!(serde_json::from_str::<GeoPoint>("[51.5,-0.12]").is_err());
-    assert!(serde_json::from_str::<GeoPoint>(r#"[51.5,-0.12,"London",1]"#).is_err());
+    for body in [
+        "[]",
+        "[1.5,2.5]",
+        r#"[1.5,2.5,"north",7]"#,
+        r#"[1.5,2.5,"x",true]"#,
+        "[51.5,-0.12]",
+        r#"[51.5,-0.12,"London",1]"#,
+    ] {
+        assert!(
+            serde_json::from_str::<GeoPoint>(body).is_err(),
+            "{body} must be refused"
+        );
+    }
 }
 
 #[test]
@@ -6639,10 +6695,9 @@ fn a_model_built_in_code_keeps_a_wrong_typed_value_while_decoding_that_json_valu
 
 #[test]
 fn a_model_with_a_look_around_pattern_loads_and_its_field_decodes_as_given() {
-    use petstore::models::Pet;
-    let pet: Pet = serde_json::from_str(r#"{"name":"Fido","photoUrls":[],"nickname":"admin"}"#)
-        .expect("the model loads");
-    assert_eq!(Some("admin"), pet.nickname.as_deref());
+    use petstore::models::EdgeCases;
+    let edge: EdgeCases = serde_json::from_str(r#"{"slug":"12/ab"}"#).expect("the model loads");
+    assert_eq!(edge.slug.as_deref(), Some("12/ab"));
 }
 
 #[test]

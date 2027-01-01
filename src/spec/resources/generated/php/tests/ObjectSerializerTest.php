@@ -6,6 +6,7 @@ use PetstoreClient\ApiHttpResponse;
 use PetstoreClient\Configuration;
 use PetstoreClient\ObjectSerializer;
 use PetstoreClient\ResponseHeaders;
+use PetstoreClient\ValueSerializer;
 use PetstoreClient\Errors\SerializationException;
 use PetstoreClient\Test\ScriptedApiClient;
 use PetstoreClient\Test\TestableApi;
@@ -37,7 +38,6 @@ use PetstoreClient\Models\StockItem;
 use PetstoreClient\Models\Swatch;
 use PetstoreClient\Models\Tag;
 use PetstoreClient\Models\TreeNode;
-use PetstoreClient\ValueSerializer;
 
 test('a tuple round trips through a json array of its elements', function (): void {
     $point = new GeoPoint(1.5, -2.25, 'north');
@@ -306,13 +306,23 @@ test('a fractional number in a free form value is decoded as a floating point nu
 });
 
 test('an inline enum round trips its non identifier wire values', function (): void {
-    foreach (\PetstoreClient\Models\EdgeCasesPhaseEnum::cases() as $case) {
-        $json = ObjectSerializer::serialize(new EdgeCases(phase: $case));
-
-        /** @var EdgeCases $back */
-        $back = ObjectSerializer::deserialize($json, EdgeCases::class);
-        expect($back->phase)->toBe($case);
+    $members = [];
+    foreach (['In-Stock', 'on-hold', 'OUT_OF_STOCK'] as $wire) {
+        /** @var EdgeCases $edge */
+        $edge = ObjectSerializer::deserialize('{"phase":"' . $wire . '"}', EdgeCases::class);
+        \assert($edge->phase !== null);
+        $members[] = $edge->phase;
+        expect($edge->phase->value)->toBe($wire);
+        expect(ObjectSerializer::serialize($edge))->toContain('"phase":"' . $wire . '"');
     }
+    expect($members)->toBe([
+        \PetstoreClient\Models\EdgeCasesPhaseEnum::IN_STOCK,
+        \PetstoreClient\Models\EdgeCasesPhaseEnum::ON_HOLD,
+        \PetstoreClient\Models\EdgeCasesPhaseEnum::OUT_OF_STOCK,
+    ]);
+
+    expect(fn (): mixed => ObjectSerializer::deserialize('{"phase":"in-stock"}', EdgeCases::class))
+        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
 });
 
 test('deserializes an inline model enum with a known value', function (): void {
@@ -481,11 +491,18 @@ test('round trip datetime yields equivalent instant', function (): void {
 });
 
 test('a date-time value keeps its instant when converted to and from the date type', function (): void {
-    $utc = new \DateTimeImmutable('2024-01-01T12:30:45Z');
-    $wire = ObjectSerializer::stringify($utc);
-    $back = new \DateTimeImmutable($wire);
+    $instant = new \DateTime('2024-01-01T12:30:45Z');
 
-    expect($back->getTimestamp())->toBe($utc->getTimestamp());
+    $order = ObjectSerializer::deserialize('{"shipDate":"2024-01-01T12:30:45Z"}', Order::class);
+    \assert($order instanceof Order);
+    expect($order->shipDate?->getTimestamp())->toBe($instant->getTimestamp());
+
+    $written = ObjectSerializer::serialize(new Order(shipDate: $instant));
+    $back = ObjectSerializer::deserialize($written, Order::class);
+    \assert($back instanceof Order);
+    expect($back->shipDate?->getTimestamp())->toBe($instant->getTimestamp());
+
+    expect(ObjectSerializer::stringify(new \DateTimeImmutable('@0')))->toBe('1970-01-01T00:00:00.000+00:00');
 });
 
 test('an optional map of byte arrays is written with its keys in ascending order', function (): void {
@@ -1591,12 +1608,14 @@ test('a duration round trips through its string form to the same value', functio
 });
 
 test('a malformed duration string is refused with a serialization error', function (): void {
-    // ISO-8601 "PT1H" is no longer accepted — protobuf-JSON only.
-    expect(fn () => ObjectSerializer::deserialize('"PT1H"', 'DateInterval'))
-        ->toThrow(function (\Exception $e): void {
-            expect($e::class)->toBe(\PetstoreClient\Errors\SerializationException::class);
-            expect($e)->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
-        });
+    // Not a protobuf duration: no 's' suffix, a bare number, or ISO-8601 ("PT1H" is no longer accepted).
+    foreach (['not-a-duration', '3600', '18000.000000000', 'PT1H', 'soon'] as $text) {
+        expect(fn () => ObjectSerializer::deserialize('"' . $text . '"', 'DateInterval'))
+            ->toThrow(function (\Exception $e): void {
+                expect($e::class)->toBe(\PetstoreClient\Errors\SerializationException::class);
+                expect($e)->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
+            });
+    }
 });
 
 test('a protobuf JSON duration decodes encodes back and keeps its sign', function (): void {
@@ -2118,17 +2137,19 @@ test('the four Separator wire values decode to distinct constants and re encode'
 });
 
 test('constraint keywords are not enforced so the constrained fields decode as given', function (): void {
+    /** @var EdgeCases $edge */
+    $edge = ObjectSerializer::deserialize('{"slug":"12/ab"}', EdgeCases::class);
+    expect($edge->slug)->toBe('12/ab');
+    expect(ObjectSerializer::serialize($edge))->toContain('"slug":"12/ab"');
+
     /** @var Pet $pet */
-    $pet = ObjectSerializer::deserialize('{"name":"n","photoUrls":[],"nickname":"x"}', Pet::class);
-    expect($pet->nickname)->toBe('x');
+    $pet = ObjectSerializer::deserialize('{"name":"Rex","photoUrls":["u"],"nickname":"ZZZZZZZZZZ"}', Pet::class);
+    expect($pet->nickname)->toBe('ZZZZZZZZZZ');
+    expect(ObjectSerializer::serialize($pet))->toContain('"nickname":"ZZZZZZZZZZ"');
 
     /** @var Order $order */
     $order = ObjectSerializer::deserialize('{"quantity":500}', Order::class);
     expect($order->quantity)->toBe(500);
-
-    /** @var EdgeCases $model */
-    $model = ObjectSerializer::deserialize('{"slug":"abc"}', EdgeCases::class);
-    expect($model->slug)->toBe('abc');
 });
 
 test('builds a model with an out of range integer and rejects it when decoded', function (): void {
@@ -2422,6 +2443,9 @@ test('a list of byte arrays is not equal to a map of them', function (): void {
 });
 
 test('a byte array parameter is sent as one padded base64 string', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(ValueSerializer::serialize(ObjectSerializer::encodeBase64Param("\xfb\xff"), 'query', 'string'))->toBe('+/8=');
+
     $request = new SetPetAvatarRequest("\x01\x02", 'image/png');
 
     $json = ObjectSerializer::serialize($request);
@@ -4002,12 +4026,23 @@ test('an integer with no format decodes exactly above the largest 32 bit signed 
 });
 
 test('an int32 field accepts exactly its range and refuses overflow and fractions', function (): void {
+    $high = ObjectSerializer::deserialize('{"quantity":2147483647}', Order::class);
+    \assert($high instanceof Order);
+    expect($high->quantity)->toBe(2147483647);
+    $low = ObjectSerializer::deserialize('{"quantity":-2147483648}', Order::class);
+    \assert($low instanceof Order);
+    expect($low->quantity)->toBe(-2147483648);
+
     $counters = ObjectSerializer::deserialize('{"a":2147483647}', \PetstoreClient\Models\Counters::class);
     \assert($counters instanceof \PetstoreClient\Models\Counters);
-
     expect($counters->additionalProperties->toArray())->toBe(['a' => 2147483647]);
-    expect(fn () => ObjectSerializer::deserialize('{"a":2147483648}', \PetstoreClient\Models\Counters::class))
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+
+    foreach (['2147483648', '-2147483649', '1.5', '3000000000'] as $bad) {
+        expect(fn () => ObjectSerializer::deserialize('{"quantity":' . $bad . '}', Order::class))
+            ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+        expect(fn () => ObjectSerializer::deserialize('{"a":' . $bad . '}', \PetstoreClient\Models\Counters::class))
+            ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+    }
 });
 
 test('when a payload has a property and a differently cased duplicate the exact case is decoded', function (): void {
@@ -7786,6 +7821,7 @@ test('a composed wrapper cannot be reassigned and equal wrappers hash equally', 
 });
 
 test('an integer above the signed 64 bit range is refused when serialized', function (): void {
+    expect(ObjectSerializer::serialize(new Order(id: PHP_INT_MAX)))->toContain('"id":9223372036854775807');
     /* PHP turns an integer past the range into a float, which an integer property does not take. */
     expect(fn (): string => ObjectSerializer::serialize(newUnchecked(Order::class, ['id' => PHP_INT_MAX + 1])))
         ->toThrow(\TypeError::class);

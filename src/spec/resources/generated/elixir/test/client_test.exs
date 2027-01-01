@@ -564,12 +564,8 @@ defmodule PetstoreClient.ClientTest do
   end
 
   test "a client built with a token provider asks it for the token" do
-    {:ok, counter} = Agent.start_link(fn -> 0 end)
-
-    provider = fn ->
-      "t" <> Integer.to_string(Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end))
-    end
-
+    {:ok, tokens} = Agent.start_link(fn -> ["one", "two"] end)
+    provider = fn -> Agent.get_and_update(tokens, fn [next | rest] -> {next, rest} end) end
     test_pid = self()
 
     adapter = fn request ->
@@ -581,7 +577,7 @@ defmodule PetstoreClient.ClientTest do
       PetstoreClient.TransportOptions.new(req_options: [adapter: adapter], max_retries: 0)
 
     authenticator =
-      PetstoreClient.Auth.BearerAuthenticator.new("http://request.invalid", provider)
+      PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", provider)
 
     client = PetstoreClient.Client.new(authenticator, transport)
 
@@ -589,8 +585,8 @@ defmodule PetstoreClient.ClientTest do
     assert {:ok, _} = PetstoreClient.Api.StoreApi.delete_order(client.store, 1)
 
     assert Enum.map(attempts(), &Req.Request.get_header(&1, "authorization")) == [
-             ["Bearer t1"],
-             ["Bearer t2"]
+             ["Bearer one"],
+             ["Bearer two"]
            ]
   end
 
@@ -604,8 +600,25 @@ defmodule PetstoreClient.ClientTest do
   end
 
   test "whitespace only token is rejected at construction" do
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "   ")
+    for token <- [
+          "   ",
+          "\t",
+          "\f",
+          "\v",
+          " \f ",
+          " \t\n\v\f\r",
+          " \t\r\n\f\v ",
+          " ",
+          "\n",
+          "\r",
+          "  \n"
+        ] do
+      error =
+        assert_raise ArgumentError, fn ->
+          PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", token)
+        end
+
+      assert error.message == "Bearer token must not be empty"
     end
   end
 

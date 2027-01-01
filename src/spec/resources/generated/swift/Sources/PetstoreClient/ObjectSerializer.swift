@@ -195,7 +195,24 @@ internal enum ObjectSerializer {
         var text = String.UnicodeScalarView()
         while j < scalars.count, scalars[j] != "\"" {
           if scalars[j] == "\\", j + 1 < scalars.count {
-            text.append(scalars[j + 1])
+            /* A JSON escape is decoded, so the key equals the one the decoder reads. */
+            let escaped = scalars[j + 1]
+            switch escaped {
+            case "n": text.append("\n")
+            case "r": text.append("\r")
+            case "t": text.append("\t")
+            case "b": text.append("\u{8}")
+            case "f": text.append("\u{c}")
+            case "u" where j + 5 < scalars.count:
+              let hex = String(String.UnicodeScalarView(scalars[(j + 2)...(j + 5)]))
+              if let code = UInt32(hex, radix: 16), let scalar = Unicode.Scalar(code) {
+                text.append(scalar)
+                j += 4
+              } else {
+                text.append(escaped)
+              }
+            default: text.append(escaped)
+            }
             j += 2
           } else {
             text.append(scalars[j])

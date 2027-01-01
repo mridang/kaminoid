@@ -88,6 +88,11 @@ describe Petstore::Client::ApiResult do
     )
     _(headers).wont_be :frozen?
     _(result.headers).wont_be_same_as headers
+    _(headers).must_equal({ 'Content-Type' => 'application/json' })
+    headers['X-Added'] = 'later'
+    headers['Content-Type'] = 'text/plain'
+    _(result.headers.get('Content-Type')).must_equal 'application/json'
+    _(result.headers.get('X-Added')).must_be_nil
   end
 
   it 'the response headers give the first value of a header whatever the letter case of its name' do

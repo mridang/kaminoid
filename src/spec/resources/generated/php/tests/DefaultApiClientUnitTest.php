@@ -3093,14 +3093,27 @@ test('a service unavailable response is sent again after about half a second', f
 });
 
 test('retries exactly the retryable statuses', function (): void {
-    /** @var \ArrayObject<int, string> $log */
-    $log = new \ArrayObject();
-    $client = retryTestClient([500, 502, 200], null, $log);
+    foreach ([408, 409, 429, 500, 502, 503, 504, 599] as $status) {
+        /** @var \ArrayObject<int, string> $log */
+        $log = new \ArrayObject();
+        $client = retryTestClient([$status, 200], null, $log);
 
-    $response = $client->sendWithRetries('GET', 'http://example.com/flaky', static fn (): array => [], null);
+        $response = $client->sendWithRetries('GET', 'http://example.com/flaky', static fn (): array => [], null);
 
-    expect($response->statusCode)->toBe(200);
-    expect(count($log))->toBe(3);
+        expect($response->statusCode)->toBe(200);
+        expect(count($log))->toBe(2);
+    }
+    foreach ([400, 401, 403, 404, 422, 501] as $status) {
+        /** @var \ArrayObject<int, string> $log */
+        $log = new \ArrayObject();
+        $client = retryTestClient([$status], null, $log);
+
+        $response = $client->sendWithRetries('GET', 'http://example.com/flaky', static fn (): array => [], null);
+
+        expect($response->statusCode)->toBe($status);
+        expect(count($log))->toBe(1);
+        expect($client->pauses)->toBe([]);
+    }
 });
 
 test('a per call max retries replaces the transport setting for that call only', function (): void {
@@ -4439,17 +4452,16 @@ test('a request body that is already JSON text is not encoded a second time', fu
 });
 
 test('a client built with a caller supplied transport sends its requests through it', function (): void {
-    $sentTo = '';
-    $mockClient = new MockHttpClient(
-        function (string $method, string $url) use (&$sentTo): MockResponse {
-            $sentTo = $method . ' ' . $url;
-            return new MockResponse('{}', ['http_code' => 200]);
-        }
-    );
-    $client = new StubbedDefaultApiClient($mockClient);
+    $server = RawServer::serve(<<<'PHP'
+        recordBody($socket, $head, $hit);
+        replyJson($socket, 200, '{}');
+        PHP);
+    $supplied = \Symfony\Component\HttpClient\HttpClient::create(['max_redirects' => 0]);
+    $client = new StubbedDefaultApiClient($supplied, TransportOptions::builder()->userAgent('sdk-agent/1.0')->build());
 
-    expect($client->sendRequest('GET', 'http://example.com/transport', [], null)->statusCode)->toBe(200);
-    expect($sentTo)->toBe('GET http://example.com/transport');
+    expect($client->sendRequest('GET', $server->url('/echo'), [], null)->statusCode)->toBe(200);
+    expect($server->hits())->toBe(1);
+    expect($server->header('User-Agent'))->toBe('sdk-agent/1.0');
 });
 
 test('reserved characters in an allow reserved query value stay literal on the wire', function (): void {
@@ -4945,10 +4957,49 @@ test('a client built with default configuration or only a timeout completes a re
 });
 
 test('a multipart field or file name with a NUL or line break is refused', function (): void {
+    foreach (["a\rb", "a\nb", "a\0b"] as $name) {
+        $sent = 0;
+        $client = new StubbedDefaultApiClient(new MockHttpClient(static function () use (&$sent): MockResponse {
+            $sent++;
+
+            return new MockResponse('{}', ['http_code' => 200]);
+        }));
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(fn (): mixed => $client->sendRequest('POST', 'http://example.com/upload', ['Content-Type' => 'multipart/form-data'], [$name => 'value']))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, 'multipart field name must not contain CR, LF, or NUL characters');
+        expect($sent)->toBe(0);
+    }
+    foreach (["bad\0name", "bad\r\nname", "bad\nname"] as $name) {
+        $sent = 0;
+        $client = new StubbedDefaultApiClient(new MockHttpClient(static function () use (&$sent): MockResponse {
+            $sent++;
+
+            return new MockResponse('{}', ['http_code' => 200]);
+        }));
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(fn (): mixed => $client->sendRequest('POST', 'http://example.com/upload', ['Content-Type' => 'multipart/form-data'], [$name => 'value']))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, 'multipart field name must not contain CR, LF, or NUL characters');
+        expect($sent)->toBe(0);
+    }
+    $sent = 0;
+    $client = new StubbedDefaultApiClient(new MockHttpClient(static function () use (&$sent): MockResponse {
+        $sent++;
+
+        return new MockResponse('{}', ['http_code' => 200]);
+    }));
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($client->sendRequest('POST', 'http://example.com/upload', ['Content-Type' => 'multipart/form-data'], ['plain' => 'value'])->statusCode)->toBe(200);
+    expect($sent)->toBe(1);
     expect(fn () => DefaultApiClient::validateMultipartFilename("a\nb.pdf"))
-        ->toThrow(\InvalidArgumentException::class);
+        ->toThrow(\InvalidArgumentException::class, 'multipart filename must not contain CR, LF, or NUL characters');
     expect(fn () => DefaultApiClient::validateMultipartFilename("a\rb.pdf"))
-        ->toThrow(\InvalidArgumentException::class);
+        ->toThrow(\InvalidArgumentException::class, 'multipart filename must not contain CR, LF, or NUL characters');
+    expect(fn () => DefaultApiClient::validateMultipartFilename("a\0b.pdf"))
+        ->toThrow(\InvalidArgumentException::class, 'multipart filename must not contain CR, LF, or NUL characters');
+    expect(fn () => DefaultApiClient::validateMultipartFilename("file\nname.txt"))
+        ->toThrow(\InvalidArgumentException::class, 'multipart filename must not contain CR, LF, or NUL characters');
 });
 
 test('closing a client a second time raises no error and releases nothing further', function (): void {
@@ -6511,7 +6562,7 @@ test('a streamed upload of unknown length is sent chunked and arrives intact', f
 });
 
 test('a streamed upload with a known length sends Content-Length', function (): void {
-    $payload = random_bytes(150_000);
+    $payload = implode('', array_map(static fn (int $i): string => chr(($i * 13) % 256), range(0, 99_999)));
     $path = (string) tempnam(sys_get_temp_dir(), 'upload');
     file_put_contents($path, $payload);
     $sources = [
@@ -6538,6 +6589,8 @@ test('a streamed upload with a known length sends Content-Length', function (): 
             expect((string) $source)->toBe('BodySource[' . $kind . ', ' . strlen($payload) . ' bytes]');
         }
     }
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect((string) BodySource::fromFactory(static fn () => streamOver($payload)))->toBe('BodySource[factory, length unknown]');
     unlink($path);
 });
 
@@ -6649,18 +6702,27 @@ function closeCountingStream(string $bytes, int &$closes): \Psr\Http\Message\Str
 }
 
 test('a caller supplied upload stream is never closed by the SDK', function (): void {
-    $payload = 'caller-owned-bytes';
+    $payload = implode('', array_map(static fn (int $i): string => chr(($i * 13) % 256), range(0, 4_999)));
+    $script = <<<'PHP'
+        recordBody($socket, $head, $hit);
+        if ($hit === 2) {
+            reply($socket, 503, 'Retry-After: 0', 'Content-Length: 0');
+            return;
+        }
+        reply($socket, 204, 'Content-Length: 0');
+        PHP;
     foreach (uploadTransports() as $client) {
-        $server = RawServer::serve(<<<'PHP'
-            recordBody($socket, $head, $hit);
-            reply($socket, 204, 'Content-Length: 0');
-            PHP);
+        $server = RawServer::serve($script);
         $resource = streamOver($payload);
         $closes = 0;
         $psr = closeCountingStream($payload, $closes);
 
-        $client->sendRequest('PUT', $server->url('/items/blob'), [], BodySource::once($resource, strlen($payload)));
-        $client->sendRequest('PUT', $server->url('/items/blob'), [], BodySource::once($psr, strlen($payload)));
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $accepted = $client->sendRequest('PUT', $server->url('/items/blob'), [], BodySource::once($resource, strlen($payload)));
+        expect($accepted->statusCode)->toBe(204);
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        $refused = $client->sendRequest('PUT', $server->url('/items/blob'), [], BodySource::once($psr, strlen($payload)));
+        expect($refused->statusCode)->toBe(503);
 
         expect(is_resource($resource))->toBeTrue();
         expect($closes)->toBe(0);

@@ -735,7 +735,10 @@ func TestOAuth2AuthorizationCodeAuthenticator_CodeExchangeProvesTheChallengeOfTh
 	authObj := createAuthCodeAuthenticator()
 	authObj.SetApiClient(client)
 
-	challenge, _ := pkceParams(t, authObj.BuildAuthorizationURL(""))
+	challenge, method := pkceParams(t, authObj.BuildAuthorizationURL(""))
+	if method != "S256" {
+		t.Errorf("expected the code_challenge_method S256, got %q", method)
+	}
 	if err := authObj.ExchangeCode("C"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -743,7 +746,11 @@ func TestOAuth2AuthorizationCodeAuthenticator_CodeExchangeProvesTheChallengeOfTh
 	if err != nil {
 		t.Fatalf("exchange body does not parse: %v", err)
 	}
-	digest := sha256.Sum256([]byte(form.Get("code_verifier")))
+	verifier := form.Get("code_verifier")
+	if len(verifier) != 43 {
+		t.Errorf("expected a 43-character code_verifier, got %d characters", len(verifier))
+	}
+	digest := sha256.Sum256([]byte(verifier))
 	if want := base64.RawURLEncoding.EncodeToString(digest[:]); challenge != want {
 		t.Errorf("expected the exchange to prove challenge %q, the S256 of its verifier is %q", challenge, want)
 	}

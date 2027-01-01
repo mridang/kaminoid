@@ -964,6 +964,15 @@ func TestApiException_TheTypedErrorBodyIsNullForAnEmptyResponseBody(t *testing.T
 
 func TestApiException_AnAPIErrorCarriesItsStatusInItsStringForm(t *testing.T) {
 	t.Parallel()
+	plain := apierrors.NewApiException(500, "boom", "the body", petstore.NewResponseHeaders(map[string][]string{"x-request-id": {"abc"}}), nil, nil)
+	if got, want := plain.Msg(), "boom"; got != want {
+		t.Errorf("expected message %q, got %q", want, got)
+	}
+	want := "boom\nHTTP status code: 500\nResponse headers: {\"x-request-id\":\"abc\"}\nResponse body: the body"
+	if got := plain.Error(); got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+
 	var err error = apierrors.FromResponse(409, petstore.NewResponseHeaders(nil), "")
 
 	var conflict *apierrors.ConflictException
@@ -986,16 +995,29 @@ func TestApiException_OmitsEmptyHeadersAndAnEmptyBody(t *testing.T) {
 
 func TestApiException_RenderedFormMasksCredentialHeaders(t *testing.T) {
 	t.Parallel()
-	err := apierrors.NewApiException(401, "denied", "", petstore.NewResponseHeaders(map[string][]string{
-		"Authorization": {"Bearer zz-masked"},
-		"Cookie":        {"sid=zz-masked"},
+	err := apierrors.NewApiException(401, "no", "", petstore.NewResponseHeaders(map[string][]string{
+		"Set-Cookie":         {"sid=abc"},
+		"WWW-Authenticate":   {"Bearer realm=x"},
+		"Proxy-Authenticate": {"Basic"},
+		"Authorization":      {"Bearer t"},
+		"X-Api-Key":          {"k"},
+		"X-Session-Token":    {"s"},
+		"X-Client-Secret":    {"c"},
+		"Retry-After":        {"5"},
 	}), nil, nil)
 
-	if rendered := err.Error(); strings.Contains(rendered, "zz-masked") {
-		t.Errorf("expected credential headers masked in the rendered form, got %q", rendered)
+	if got := err.StatusCode(); got != 401 {
+		t.Errorf("expected status 401, got %d", got)
 	}
-	if err.ResponseHeaders().Get("Authorization") != "Bearer zz-masked" {
-		t.Error("the real header value must stay on ResponseHeaders")
+	want := "no\nHTTP status code: 401\nResponse headers: " +
+		"{\"authorization\":\"***\",\"proxy-authenticate\":\"***\",\"retry-after\":\"5\"," +
+		"\"set-cookie\":\"***\",\"www-authenticate\":\"***\",\"x-api-key\":\"***\"," +
+		"\"x-client-secret\":\"***\",\"x-session-token\":\"***\"}"
+	if got := err.Error(); got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+	if got := err.ResponseHeaders().Get("Set-Cookie"); got != "sid=abc" {
+		t.Errorf("the real Set-Cookie value must stay on ResponseHeaders, got %q", got)
 	}
 }
 
@@ -1568,9 +1590,19 @@ func TestApiException_WhenARenderedMessageTruncatesAResponseBodyItStatesHowManyB
 
 func TestApiException_ACorruptCompressedErrorResponseKeepsItsStatus(t *testing.T) {
 	t.Parallel()
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set("Content-Length", "8")
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte("not gzip"))
+	}))
+	client := petstore.NewDefaultApiClient(nil)
+	t.Cleanup(func() { _ = client.Close() })
+
+	_, err := client.SendRequest("GET", server.URL+"/gz", map[string]string{}, nil)
 	var apiErr *apierrors.ApiException
-	if !errors.As(apierrors.FromResponse(502, petstore.NewResponseHeaders(nil), "\x1f\x8b not gzip"), &apiErr) {
-		t.Fatal("expected an *ApiException")
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected an *ApiException, got %T: %v", err, err)
 	}
 	if got := apiErr.StatusCode(); got != 502 {
 		t.Errorf("expected status 502, got %d", got)

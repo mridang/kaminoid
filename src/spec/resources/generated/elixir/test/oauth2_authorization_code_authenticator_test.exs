@@ -1138,13 +1138,40 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     end
 
     test "the configured authorization endpoint and redirect URI reach the URL exactly as configured" do
-      url =
-        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(
-          create_authenticator()
+      auth =
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.new(
+          "https://api.example.com",
+          "my-client-id",
+          "my-client-secret",
+          "https://Auth.Example.com:443/authorize",
+          "https://auth.example.com/token",
+          "https://MyApp.example.com:443/callback",
+          ["read"]
         )
 
-      assert String.starts_with?(url, "https://auth.example.com/authorize?")
-      refute url =~ "/authorize/?"
+      url =
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(
+          auth
+        )
+
+      assert String.starts_with?(url, "https://Auth.Example.com:443/authorize?")
+      assert query_params(url)["redirect_uri"] == "https://MyApp.example.com:443/callback"
+
+      implicit =
+        PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.new(
+          "https://api.example.com",
+          "my-client-id",
+          "https://Auth.Example.com:443/authorize",
+          ["read"]
+        )
+
+      implicit_url =
+        PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.build_authorization_url(implicit)
+
+      assert String.starts_with?(
+               implicit_url,
+               "https://Auth.Example.com:443/authorize?response_type=token&"
+             )
     end
 
     test "auth headers before the code exchange fail naming the exchange call to make first" do

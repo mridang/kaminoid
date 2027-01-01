@@ -972,23 +972,25 @@ mod tests {
 
     #[test]
     fn path_styled_simple_keeps_dots_inside_a_value() {
-        let result = super::serialize_styled(
-            "id",
-            Some("a.b.c"),
-            None,
-            "path",
-            "string",
-            "",
-            "simple",
-            false,
-        );
-        let written = unwrap_single(result);
-        assert_eq!(written, "a.b.c");
-        assert!(super::reject_dot_segment("id", &written).is_ok());
+        for value in ["a..b", ".hidden", "a.b.c"] {
+            let result = super::serialize_styled(
+                "name",
+                Some(value),
+                None,
+                "path",
+                "string",
+                "",
+                "simple",
+                false,
+            );
+            let written = unwrap_single(result);
+            assert_eq!(written, value);
+            assert!(super::reject_dot_segment("name", &written).is_ok());
+        }
 
         let write = |value: &str, style: &str| {
             unwrap_single(super::serialize_styled(
-                "id",
+                "name",
                 Some(value),
                 None,
                 "path",
@@ -1000,22 +1002,35 @@ mod tests {
         };
         for (value, style, expected) in [
             ("..", "label", "..."),
-            (".", "matrix", ";id=."),
-            ("..", "matrix", ";id=.."),
+            (".", "matrix", ";name=."),
+            ("..", "matrix", ";name=.."),
         ] {
             assert_eq!(expected, write(value, style));
-            assert!(super::reject_dot_segment("id", &write(value, style)).is_ok());
+            assert!(super::reject_dot_segment("name", &write(value, style)).is_ok());
         }
         for (value, style) in [(".", "simple"), ("..", "simple"), (".", "label")] {
-            let err = super::reject_dot_segment("id", &write(value, style))
+            let err = super::reject_dot_segment("name", &write(value, style))
                 .expect_err("a written dot segment is refused");
             assert_eq!(
                 crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
-                    "Path parameter 'id' must not be '.' or '..'".to_string()
+                    "Path parameter 'name' must not be '.' or '..'".to_string()
                 ),
                 err
             );
         }
+
+        let dot_items = vec![".".to_string()];
+        let written = unwrap_single(super::serialize_styled(
+            "name",
+            None,
+            Some(&dot_items),
+            "path",
+            "array",
+            "",
+            "simple",
+            false,
+        ));
+        assert!(super::reject_dot_segment("name", &written).is_err());
     }
 
     #[test]
@@ -1271,6 +1286,17 @@ mod tests {
 
     #[test]
     fn matrix_scalar_returns_semicolon_prefixed_name_value() {
+        let result = super::serialize_styled(
+            "color",
+            Some("blue"),
+            None,
+            "path",
+            "string",
+            "",
+            "matrix",
+            true,
+        );
+        assert_eq!(unwrap_single(result), ";color=blue");
         let result =
             super::serialize_styled("id", Some("5"), None, "path", "string", "", "matrix", false);
         assert_eq!(unwrap_single(result), ";id=5");
@@ -1311,6 +1337,17 @@ mod tests {
 
     #[test]
     fn label_scalar_returns_dot_prefixed_value() {
+        let result = super::serialize_styled(
+            "color",
+            Some("blue"),
+            None,
+            "path",
+            "string",
+            "",
+            "label",
+            true,
+        );
+        assert_eq!(unwrap_single(result), ".blue");
         let result =
             super::serialize_styled("id", Some("5"), None, "path", "string", "", "label", false);
         assert_eq!(unwrap_single(result), ".5");
@@ -1318,7 +1355,7 @@ mod tests {
 
     #[test]
     fn label_array_with_explode_true_joins_with_dot_separator() {
-        let items: Vec<String> = vec!["red".into(), "green".into()];
+        let items: Vec<String> = vec!["blue".into(), "black".into()];
         let result = super::serialize_styled(
             "color",
             None,
@@ -1327,13 +1364,9 @@ mod tests {
             "array",
             "",
             "label",
-            false,
+            true,
         );
-        assert_eq!(unwrap_single(result), ".red,green");
-    }
-
-    #[test]
-    fn label_array_with_explode_false_joins_with_comma() {
+        assert_eq!(unwrap_single(result), ".blue.black");
         let items: Vec<String> = vec!["red".into(), "green".into()];
         let result = super::serialize_styled(
             "color",
@@ -1346,6 +1379,34 @@ mod tests {
             true,
         );
         assert_eq!(unwrap_single(result), ".red.green");
+    }
+
+    #[test]
+    fn label_array_with_explode_false_joins_with_comma() {
+        let items: Vec<String> = vec!["blue".into(), "black".into()];
+        let result = super::serialize_styled(
+            "color",
+            None,
+            Some(&items),
+            "path",
+            "array",
+            "",
+            "label",
+            false,
+        );
+        assert_eq!(unwrap_single(result), ".blue,black");
+        let items: Vec<String> = vec!["red".into(), "green".into()];
+        let result = super::serialize_styled(
+            "color",
+            None,
+            Some(&items),
+            "path",
+            "array",
+            "",
+            "label",
+            false,
+        );
+        assert_eq!(unwrap_single(result), ".red,green");
     }
 
     #[test]
@@ -1389,9 +1450,9 @@ mod tests {
 
     #[test]
     fn simple_array_joins_with_comma() {
-        let items: Vec<String> = vec!["red".into(), "green".into()];
+        let items: Vec<String> = vec!["3".into(), "4".into(), "5".into()];
         let result = super::serialize_styled(
-            "color",
+            "id",
             None,
             Some(&items),
             "path",
@@ -1400,7 +1461,7 @@ mod tests {
             "simple",
             false,
         );
-        assert_eq!(unwrap_single(result), "red,green");
+        assert_eq!(unwrap_single(result), "3,4,5");
     }
 
     /* -- serialize_styled: form -- */
@@ -1451,11 +1512,22 @@ mod tests {
             .expect("a finite value"),
             "0.00000001"
         );
+        let long =
+            rust_decimal::Decimal::from_str_exact("12.345678901234567890123").expect("exact");
+        assert_eq!(
+            crate::object_serializer::stringify(&long).expect("a finite value"),
+            "12.345678901234567890123"
+        );
+        let scientific = rust_decimal::Decimal::from_scientific("1E+3").expect("exact");
+        assert_eq!(
+            crate::object_serializer::stringify(&scientific).expect("a finite value"),
+            "1000"
+        );
     }
 
     #[test]
     fn form_array_with_explode_false_joins_with_comma() {
-        let items: Vec<String> = vec!["red".into(), "green".into()];
+        let items: Vec<String> = vec!["blue".into(), "black".into()];
         let result = super::serialize_styled(
             "color",
             None,
@@ -1466,7 +1538,7 @@ mod tests {
             "form",
             false,
         );
-        assert_eq!(unwrap_single(result), "red,green");
+        assert_eq!(unwrap_single(result), "blue,black");
     }
 
     #[test]
@@ -1600,6 +1672,24 @@ mod tests {
 
     #[test]
     fn basic_map_returns_bracketed_keys() {
+        let mut filter = std::collections::HashMap::new();
+        filter.insert("color".to_string(), "blue".to_string());
+        filter.insert("size".to_string(), "large".to_string());
+        assert_eq!(
+            super::serialize_deep_object("filter", &filter),
+            vec![
+                ("filter[color]".to_string(), "blue".to_string()),
+                ("filter[size]".to_string(), "large".to_string()),
+            ]
+        );
+        let list = vec!["a".to_string(), "b".to_string()];
+        assert_eq!(
+            crate::object_serializer::deep_object_pairs("expand", &list).expect("serializes"),
+            vec![
+                ("expand[0]".to_string(), "a".to_string()),
+                ("expand[1]".to_string(), "b".to_string()),
+            ]
+        );
         let mut obj = std::collections::HashMap::new();
         for key in ["m", "z", "a", "q", "b"] {
             obj.insert(key.to_string(), "v".to_string());
@@ -2103,26 +2193,30 @@ mod tests {
 
     #[test]
     fn a_set_optional_scalar_parameter_sends_its_value_in_every_location_and_style() {
-        for location in ["path", "query", "header"] {
-            for style in ["simple", "form"] {
-                let value = serialize_styled(
-                    "limit",
-                    Some("20"),
-                    None,
-                    location,
-                    "integer",
-                    "",
-                    style,
-                    false,
-                );
-                assert_eq!(
-                    unwrap_single(value),
-                    "20",
-                    "location {} style {}",
-                    location,
-                    style
-                );
-            }
+        let cases = [
+            ("path", "simple", false),
+            ("query", "form", true),
+            ("header", "simple", false),
+            ("cookie", "form", true),
+        ];
+        for (location, style, explode) in cases {
+            let value = serialize_styled(
+                "status",
+                Some("on-hold"),
+                None,
+                location,
+                "string",
+                "",
+                style,
+                explode,
+            );
+            assert_eq!(
+                unwrap_single(value),
+                "on-hold",
+                "location {} style {}",
+                location,
+                style
+            );
         }
     }
 

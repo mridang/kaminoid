@@ -48,6 +48,30 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
                                                            Petstore::Client::Auth::ApiKeyLocation::HEADER)
 
     _(auth.inspect).wont_include 'abc123'
+
+    bearer = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', 'super-secret-token')
+    _(bearer.to_s).must_equal("#<#{bearer.class.name} host=\"https://api.example.com\" token=\"***\">")
+    _(bearer.to_s).wont_include 'super-secret-token'
+
+    basic = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'admin', 'secret-password')
+    _(basic.to_s).must_equal(
+      "#<#{basic.class.name} host=\"https://api.example.com\" username=\"admin\" password=\"***\">"
+    )
+    _(basic.to_s).wont_include 'secret-password'
+  end
+
+  it 'printing dumping or debugging an authenticator never reveals its secret' do
+    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-API-Key', 'abc123',
+                                                           Petstore::Client::Auth::ApiKeyLocation::HEADER)
+    _(auth.inspect).wont_include 'abc123'
+    _(auth.to_s).wont_include 'abc123'
+    _(auth.to_s).wont_include 'abc123'
+
+    cookie = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'SESSION_ID', 's3cr3t-value',
+                                                             Petstore::Client::Auth::ApiKeyLocation::COOKIE)
+    _(cookie.inspect).wont_include 's3cr3t-value'
+    _(cookie.to_s).wont_include 's3cr3t-value'
+    _(cookie.to_s).wont_include 's3cr3t-value'
   end
 
   it 'a valid header api key is sent in the request headers' do
@@ -184,11 +208,12 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   # absent and a *** redaction marker present.
   it 'the string form of an API key authenticator masks the key' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
-      'https://api.example.com', 'X-Api-Key', 'super-secret-key', Petstore::Client::Auth::ApiKeyLocation::HEADER
+      'https://api.example.com', 'X-API-Key', 'abc123', Petstore::Client::Auth::ApiKeyLocation::HEADER
     )
-    _(auth.inspect).wont_include 'super-secret-key'
-    _(auth.to_s).wont_include 'super-secret-key'
-    _(auth.to_s).wont_include 'super-secret-key'
+    _(auth.inspect).wont_include 'abc123'
+    _(auth.to_s).wont_include 'abc123'
+    _(auth.to_s).wont_include 'abc123'
+    _([auth].inspect).wont_include 'abc123'
     _(auth.inspect).must_include '***'
   end
 

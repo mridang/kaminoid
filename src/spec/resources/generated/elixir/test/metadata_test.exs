@@ -470,6 +470,15 @@ defmodule PetstoreClient.Models.MetadataTest do
 
       refute first == second
       refute first == third
+
+      pet = fn weight ->
+        %PetstoreClient.Models.Pet{name: "Rex", photo_urls: MapSet.new(["u"]), weight_kg: weight}
+      end
+
+      refute pet.(Decimal.new("1.5")) == pet.(Decimal.new("1.6"))
+      refute pet.(Decimal.new("1.5")) == pet.(nil)
+      refute pet.(nil) == pet.(Decimal.new("1.5"))
+      assert pet.(nil) == pet.(nil)
     end
 
     test "models with the same field values compare equal and hash alike so a set stores them once" do

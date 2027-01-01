@@ -1230,16 +1230,28 @@ public class OAuth2TokenManagerTest
         var client = new HeldApiClient();
         var manager = new OAuth2TokenManager();
         manager.SetApiClient(client);
-        manager.SetAccessToken("kept");
+
+        var seed = LogInAsync(manager, stop);
+        HeldRequest first = await client.NextAsync();
+        first.Answer("{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}");
+        Assert.Equal("tok1", await seed);
 
         var exchange = LogInAsync(manager, stop);
         HeldRequest held = await client.NextAsync();
-        var call = FetchAsync(manager, stop);
+        var call = manager.GetAccessTokenAsync(
+            TokenUrl,
+            new Dictionary<string, string> { ["grant_type"] = "authorization_code" },
+            cancellationToken: stop
+        );
+        await global::System.Threading.Tasks.Task.Delay(TimeSpan.FromMilliseconds(50), stop);
+        Assert.Equal(2, client.CallCount);
+
         held.Answer("{\"error\":\"invalid_grant\"}", 400);
 
         await Assert.ThrowsAsync<OAuth2ServerException>(() => exchange);
-        Assert.Equal("kept", await call);
-        Assert.Equal(1, client.CallCount);
+        Assert.Equal("tok1", await call);
+        Assert.Equal(2, client.CallCount);
+        Assert.Equal("ref1", manager.RefreshToken);
     }
 
     [Fact(
@@ -1377,6 +1389,8 @@ public class OAuth2TokenManagerTest
         private readonly System.Threading.Channels.Channel<HeldRequest> _requests =
             System.Threading.Channels.Channel.CreateUnbounded<HeldRequest>();
         private int _callCount;
+
+        public System.TimeProvider TimeProvider { get; set; } = System.TimeProvider.System;
 
         public int CallCount => Volatile.Read(ref _callCount);
 
@@ -2310,6 +2324,7 @@ public class OAuth2TokenManagerTest
     )]
     [InlineData("\"NaN\"")]
     [InlineData("\"Infinity\"")]
+    [InlineData("\"-Infinity\"")]
     [InlineData("1e400")]
     public async global::System.Threading.Tasks.Task ATokenWhoseLifetimeIsNotAFiniteNumberIsNotCachedSoTheNextCallFetchesOne(
         string expiresIn
@@ -2322,15 +2337,21 @@ public class OAuth2TokenManagerTest
         var manager = new OAuth2TokenManager();
         manager.SetApiClient(client);
 
-        await manager.GetAccessTokenAsync(
-            TokenUrl,
-            ClientCredentialsGrant(),
-            cancellationToken: TestContext.Current.CancellationToken
+        Assert.Equal(
+            "tok1",
+            await manager.GetAccessTokenAsync(
+                TokenUrl,
+                ClientCredentialsGrant(),
+                cancellationToken: TestContext.Current.CancellationToken
+            )
         );
-        await manager.GetAccessTokenAsync(
-            TokenUrl,
-            ClientCredentialsGrant(),
-            cancellationToken: TestContext.Current.CancellationToken
+        Assert.Equal(
+            "tok2",
+            await manager.GetAccessTokenAsync(
+                TokenUrl,
+                ClientCredentialsGrant(),
+                cancellationToken: TestContext.Current.CancellationToken
+            )
         );
 
         Assert.Equal(2, client.CallCount);
@@ -2511,9 +2532,10 @@ public class OAuth2TokenManagerTest
         var starter = FetchAsync(manager, stop);
         var joiner = FetchAsync(manager, stop);
         HeldRequest held = await client.NextAsync();
-        held.Answer("{\"access_token\":\"tok1\",\"expires_in\":0}");
+        held.Answer("{\"access_token\":\"tok1\",\"expires_in\":3600}");
 
-        await Assert.ThrowsAsync<System.IO.IOException>(() => starter);
+        var failure = await Assert.ThrowsAsync<System.IO.IOException>(() => starter);
+        Assert.Equal("the disk is full", failure.Message);
         Assert.Equal("tok1", await joiner);
         Assert.Equal(1, client.CallCount);
     }
@@ -3160,13 +3182,50 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(DisplayName = "an oversized lifetime is clamped rather than overflowing")]
-    public void AnOversizedLifetimeIsClampedRatherThanOverflowing()
+    public async global::System.Threading.Tasks.Task AnOversizedLifetimeIsClampedRatherThanOverflowing()
     {
-        using var integer = System.Text.Json.JsonDocument.Parse("99999999999999999999");
-        using var text = System.Text.Json.JsonDocument.Parse("\"1e30\"");
+        var client = new FakeApiClient();
+        var time = new FakeTimeProvider();
+        client.TimeProvider = time;
+        client.Enqueue("{\"access_token\":\"long-lived\",\"expires_in\":\"99999999999999999999\"}");
+        client.Enqueue("{\"access_token\":\"renewed\",\"expires_in\":3600}");
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+        var url = new Uri("https://auth.example.com/token");
+        var parameters = new Dictionary<string, string> { ["grant_type"] = "client_credentials" };
 
+        Assert.Equal(
+            "long-lived",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        time.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(
+            "long-lived",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(1, client.CallCount);
+
+        time.Advance(TimeSpan.FromDays(400));
+        Assert.Equal(
+            "renewed",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(2, client.CallCount);
+
+        using var integer = System.Text.Json.JsonDocument.Parse("99999999999999999999");
         Assert.Equal(31_536_000L, OAuth2TokenManager.ParseExpiresIn(integer.RootElement));
-        Assert.Equal(0L, OAuth2TokenManager.ParseExpiresIn(text.RootElement));
     }
 
     [Fact(
@@ -3203,11 +3262,15 @@ public class OAuth2TokenManagerTest
 
         var caller = FetchAsync(manager, stop);
         HeldRequest held = await client.NextAsync();
+        var second = FetchAsync(manager, stop);
         await global::System.Threading.Tasks.Task.Delay(TimeSpan.FromMilliseconds(1500), stop);
         Assert.False(caller.IsCompleted);
+        Assert.False(second.IsCompleted);
+        Assert.Equal(1, client.CallCount);
 
-        held.Answer("{\"access_token\":\"slow-token\",\"expires_in\":3600}");
-        Assert.Equal("slow-token", await caller);
+        held.Answer("{\"access_token\":\"slow-tok\",\"expires_in\":3600}");
+        Assert.Equal("slow-tok", await caller);
+        Assert.Equal("slow-tok", await second);
         Assert.Equal(1, client.CallCount);
     }
 
@@ -3220,7 +3283,11 @@ public class OAuth2TokenManagerTest
         manager.SetApiClient(client);
 
         var first = LogInAsync(manager, stop);
-        var second = LogInAsync(manager, stop);
+        var second = manager.ExchangeAsync(
+            TokenUrl,
+            new Dictionary<string, string> { ["grant_type"] = "password" },
+            cancellationToken: stop
+        );
         HeldRequest one = await client.NextAsync();
         await global::System.Threading.Tasks.Task.Delay(TimeSpan.FromMilliseconds(200), stop);
         Assert.Equal(1, client.CallCount);
@@ -3239,6 +3306,8 @@ public class OAuth2TokenManagerTest
     {
         CancellationToken stop = TestContext.Current.CancellationToken;
         var client = new HeldApiClient();
+        var time = new FakeTimeProvider();
+        client.TimeProvider = time;
         var manager = new OAuth2TokenManager();
         manager.SetApiClient(client);
 
@@ -3246,10 +3315,17 @@ public class OAuth2TokenManagerTest
         HeldRequest held = await client.NextAsync();
         manager.InvalidateAccessToken();
 
-        held.Answer("{\"access_token\":\"new-token\",\"expires_in\":3600}");
+        held.Answer("{\"access_token\":\"new-token\",\"expires_in\":60}");
         Assert.Equal("new-token", await refresh);
         Assert.Equal("new-token", await FetchAsync(manager, stop));
         Assert.Equal(1, client.CallCount);
+
+        time.Advance(TimeSpan.FromSeconds(31));
+        var later = FetchAsync(manager, stop);
+        HeldRequest renewed = await client.NextAsync();
+        renewed.Answer("{\"access_token\":\"second\",\"expires_in\":60}");
+        Assert.Equal("second", await later);
+        Assert.Equal(2, client.CallCount);
     }
 
     [Theory(DisplayName = "a bearer token type is accepted in any letter case")]

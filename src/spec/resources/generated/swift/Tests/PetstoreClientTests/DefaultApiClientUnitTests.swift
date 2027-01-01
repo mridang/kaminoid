@@ -523,11 +523,29 @@ import Testing
   }
 
   @Test("a multipart name with a line break or nul is refused at every depth")
-  func testAMultipartNameWithALineBreakOrNulIsRefusedAtEveryDepth() {
-    for name in ["a\r\nb", "a\nb", "a\u{0}b"] {
-      let parts: [String: Any] = [name: Data([0x01])]
-      #expect(throws: ConfigurationException.self, "\(name)") {
-        _ = try DefaultApiClient.buildMultipartBody(parts, boundary: "BOUNDARY")
+  func testAMultipartNameWithALineBreakOrNulIsRefusedAtEveryDepth() async throws {
+    let nested = ValueSerializer.NestedEncoding(named: [:], prefix: [], item: nil)
+    let bodies: [[String: Any]] = [
+      ["a\r\nb": "text"],
+      ["a\nb": ["held": 1]],
+      ["a\u{0}b": Data([0x01])],
+      [
+        "a\r\nb": ValueSerializer.EncodedPart(
+          value: ["inner": "x"], contentType: "multipart/mixed", headers: [], nested: nested)
+      ],
+      [
+        "outer": ValueSerializer.EncodedPart(
+          value: ["a\nb": "x"], contentType: "multipart/mixed", headers: [], nested: nested)
+      ],
+    ]
+    for body in bodies {
+      await #expect(
+        throws: ConfigurationException.invalidArgument(
+          "value must not contain CR, LF, or NUL characters")
+      ) {
+        _ = try await DefaultApiClient().sendRequest(
+          method: "POST", url: "http://localhost/echo",
+          headers: ["Content-Type": "multipart/form-data"], body: body)
       }
     }
   }
@@ -535,11 +553,15 @@ import Testing
   // MARK: - Multipart filename sanitisation (Gap F)
 
   @Test("a multipart filename with a CR or LF is refused before sending")
-  func testAMultipartFilenameWithACROrLFIsRefusedBeforeSending() {
-    let formParts: [String: Any] = ["a\r\nX-Injected: yes": Data([0x01, 0x02])]
-    #expect(throws: ConfigurationException.self) {
-      _ = try DefaultApiClient.buildMultipartBody(formParts, boundary: "BOUNDARY")
+  func testAMultipartFilenameWithACROrLFIsRefusedBeforeSending() throws {
+    for bad in ["a\rb.pdf", "a\nb.pdf", "a\r\nb.pdf"] {
+      let part = BodySource.of(Data([0x01, 0x02])).withFilename(bad)
+      #expect(throws: ConfigurationException.self) {
+        _ = try DefaultApiClient.buildMultipartBody(["file": part], boundary: "BOUNDARY")
+      }
     }
+    let accepted = BodySource.of(Data([0x01, 0x02])).withFilename("file.png")
+    _ = try DefaultApiClient.buildMultipartBody(["file": accepted], boundary: "BOUNDARY")
   }
 
   @Test(
@@ -898,7 +920,7 @@ import Testing
     let listed = Set(DefaultApiClient.sensitiveRedirectHeaders.map { $0.lowercased() })
     for name in [
       "x-functions-key", "x-amz-security-token", "ocp-apim-subscription-key",
-      "cf-access-client-secret", "fastly-key",
+      "cf-access-client-secret", "fastly-key", "content-type", "accept", "user-agent",
     ] {
       #expect(
         !listed.contains(name), "\(name) is not declared by any spec so it must not be listed")
@@ -3592,8 +3614,25 @@ import Testing
   }
 
   @Test("falls back to the backoff when Retry-After is not understood")
-  func testFallsBackToTheBackoffWhenRetryAfterIsNotUnderstood() {
-    #expect(DefaultApiClient.retryDelay(attempt: 2, retryAfter: "soon", jitter: 0) == 2)
+  func testFallsBackToTheBackoffWhenRetryAfterIsNotUnderstood() async throws {
+    #expect(DefaultApiClient.retryDelay(attempt: 0, retryAfter: "soon", jitter: 0) == 0.5)
+    #expect(
+      DefaultApiClient.retryDelay(attempt: 2, retryAfter: "not a date or a number", jitter: 0)
+        == 2)
+    var calls = 0
+    let clock = SleepRecordingClock()
+    let (client, origin) = try retryClient(clock: clock) { _ in
+      calls += 1
+      return calls < 2
+        ? (Data(), 503, ["Retry-After": "soon"])
+        : (Data("{}".utf8), 200, [:])
+    }
+    let response = try await client.sendRequest(
+      method: "GET", url: origin + "/retry-soon", headers: [:], body: nil)
+    #expect(response.statusCode == 200)
+    #expect(calls == 2)
+    #expect(clock.sleeps.count == 1)
+    #expect(clock.sleeps.first.map { $0 >= .milliseconds(375) && $0 <= .milliseconds(500) } == true)
   }
 
   @Test("an X-Should-Retry header decides whether an error response is retried")
@@ -4467,13 +4506,19 @@ import Testing
       }
       let text = try #require(refusal, "the CA file of row \(index) was accepted")
       #if os(Linux)
+        /* A recorded platform limit: URLSession on Linux has no trust override, so a block that needs X.509
+           parsing is refused with the text of that limit and not with a parse reason. */
         if row.needsX509 {
-          #expect(text.contains("URLSessionCertificateAuthorityInfoFile"), "\(text)")
+          #expect(
+            text.hasPrefix(
+              "Disabling TLS verification or pinning a CA certificate is not supported on this platform: "
+                + "URLSession on Linux has no trust override"),
+            "\(text)")
           continue
         }
       #endif
       let prefix = "failed to parse CA certificate from \"\(file.path)\": "
-      #expect(text.hasPrefix(prefix))
+      #expect(text.hasPrefix(prefix), "\(text)")
       let reason = String(text.dropFirst(prefix.count))
       #expect(!reason.isEmpty)
       #expect((reason == "no PEM blocks found") == (index == rows.count - 1), "\(reason)")
@@ -4619,8 +4664,25 @@ import Testing
 
   /* A redirect to another origin drops Authorization, Cookie, Proxy-Authorization and any secret-named header. */
   @Test(arguments: ["Authorization", "Cookie", "Proxy-Authorization", "X-Api-Secret"])
-  func testARedirectToADifferentOriginRemovesAuthorizationCookieAndSecretHeaders(name: String) {
+  func testARedirectToADifferentOriginRemovesAuthorizationCookieAndSecretHeaders(name: String)
+    async throws
+  {
     #expect(DefaultApiClient.isSensitiveRedirectHeader(name))
+    let values = ["Authorization": "Bearer t", "Cookie": "s=1", "Proxy-Authorization": "Basic x"]
+    let other = try LoopbackServer { _, _ in .ok() }
+    defer { other.stop() }
+    let source = try LoopbackServer { _, position in
+      position == 1 ? .redirect(302, to: other.origin + "/landed") : .ok()
+    }
+    defer { source.stop() }
+    let client = try DefaultApiClient(
+      transportOptions: TransportOptionsBuilder().followRedirects(true).build())
+    _ = try await client.sendRequest(
+      method: "GET", url: source.origin + "/start",
+      headers: [name: values[name] ?? "k", "X-Tenant-Id": "tenant-1"], body: nil)
+    let landed = try #require(other.requests.first)
+    #expect(landed.header(name) == nil)
+    #expect(landed.header("X-Tenant-Id") == "tenant-1")
   }
 
   /* A request that completes after the client is closed still returns its response. */
@@ -4677,7 +4739,7 @@ import Testing
         method: "GET", url: server.url("/"), headers: headers, body: nil)
     }
     #expect(server.hits == 2)
-    #expect(server.heads.allSatisfy { $0.contains("a\tb\r\n") })
+    #expect(server.heads.allSatisfy { $0.lowercased().contains("x-name: a\tb\r\n") })
 
     let loopback = try LoopbackServer.mount { _, _ in .ok() }
     defer { loopback.stop() }

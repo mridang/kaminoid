@@ -315,6 +315,16 @@ describe 'generated file header' do
     path = String(Object.const_source_location(Petstore::Client::Models::Metadata.name)&.first)
     header = File.readlines(path).take_while { |line| line.start_with?('#') }.join
     _(header).wont_include('\\"')
+
+    root = File.expand_path('..', File.dirname(__FILE__))
+    headers = Dir.glob(File.join(root, 'lib', '**', '*.rb')).sort.filter_map do |file|
+      head = File.readlines(file).first(3)
+      head if head.first.to_s.start_with?('#')
+    end
+    _(headers).wont_be_empty
+    headers.each do |head|
+      head.each { |line| _(line).wont_include('\\"') }
+    end
   end
 end
 
@@ -386,7 +396,12 @@ describe 'gem manifest' do
     gemspec_path = File.join(File.expand_path('..', File.dirname(__FILE__)), 'petstore_client.gemspec')
 
     spec = Gem::Specification.load(gemspec_path)
-    _(spec.dependencies.map(&:name)).wont_include('set')
+    names = spec.dependencies.map(&:name)
+    _(names).wont_be_empty
+    # Default gems of Ruby 4.0 that the standard library already provides and the SDK does not declare.
+    %w[set date time uri stringio securerandom digest openssl zlib pp strscan monitor].each do |gem_name|
+      _(names).wont_include(gem_name)
+    end
   end
 
   # minimum-ruby-4: the gem declares Ruby 4.0 as its floor, so Ruby 3.4 is
@@ -414,6 +429,7 @@ describe 'Metadata', 'copy, equality and enum contract' do
   it 'once a model is built its properties cannot be reassigned' do
     _(Petstore::Client::Models::Metadata.new).wont_respond_to(:created_at=)
     _(Petstore::Client::Models::Metadata.new).wont_respond_to(:additional_properties=)
+    _(Petstore::Client::Models::Metadata.public_instance_methods.grep(/\A\w+=\z/)).must_equal([])
   end
 
   it 'a changed copy of a model keeps the additional properties of the original' do
@@ -447,6 +463,13 @@ describe 'Metadata', 'copy, equality and enum contract' do
   it 'two models with a different value in any field compare unequal' do
     _(Petstore::Client::Models::Metadata.new(created_at: Time.utc(2024, 1, 1)))
       .wont_equal(Petstore::Client::Models::Metadata.new(created_at: Time.utc(2025, 1, 1)))
+
+    pet = ->(weight) { Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: ['u'], weight_kg: weight) }
+    _(pet.call(BigDecimal('1.5'))).wont_equal(pet.call(BigDecimal('1.51')))
+    _(pet.call(BigDecimal('1.5'))).wont_equal(pet.call(BigDecimal('1.6')))
+    _(pet.call(BigDecimal('1.5'))).wont_equal(pet.call(nil))
+    _(pet.call(nil)).wont_equal(pet.call(BigDecimal('1.5')))
+    _(pet.call(nil)).must_equal(pet.call(nil))
   end
 
   it 'models with the same field values compare equal and hash alike so a set stores them once' do
@@ -611,7 +634,9 @@ describe 'Metadata', 'copies and equality' do
   it 'the manifest names the contact of the specification as its author' do
     root = File.expand_path('..', File.dirname(__FILE__))
     spec = Gem::Specification.load(File.join(root, 'petstore_client.gemspec'))
-    _(spec.authors).wont_be_empty
+    contact = File.read(File.join(root, 'README.md'))[/^- \*\*Contact:\*\* (.+)$/, 1]
+    _(contact).wont_be_nil
+    _(spec.authors).must_include contact.strip
   end
 
   it 'the projects own build compiles runs and lints the hand written spec directory' do

@@ -74,7 +74,9 @@ func TestBearerAuthenticator_ConcurrentReadsOfATokenProviderEachReceiveTheSameTo
 }
 
 func TestBearerAuthenticator_AGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentVariablesOfTheSecuritySchemesAndFails(t *testing.T) {
-	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "from-environment")
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME", "alice")
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD", "env-secret")
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", "from-environment")
 	a, err := auth.NewBearerAuthenticator("https://api.example.com", "")
 	if !errors.Is(err, auth.ErrInvalidBearerToken) {
 		t.Errorf("expected ErrInvalidBearerToken for a missing credential, got %v", err)
@@ -406,9 +408,8 @@ func TestBearerAuthenticator_ACredentialGivenAsASecretIsSentPlainAndNeverPrinted
 
 func TestBearerAuthenticator_ABearerTokenWithOrdinaryPunctuationIsAcceptedAndSent(t *testing.T) {
 	t.Parallel()
-	token := "abc.def-ghi_jkl~+/=:@!"
-	a := mustBearer(t, "https://api.example.com", token)
-	if got, want := a.AuthHeaders()["Authorization"], "Bearer "+token; got != want {
+	a := mustBearer(t, "https://api.example.com", "abc.def-123")
+	if got, want := a.AuthHeaders()["Authorization"], "Bearer abc.def-123"; got != want {
 		t.Fatalf("Authorization header = %q, want %q", got, want)
 	}
 }

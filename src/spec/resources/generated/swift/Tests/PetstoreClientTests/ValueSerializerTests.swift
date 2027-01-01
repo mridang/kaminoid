@@ -139,6 +139,9 @@ import Testing
     let result = try ValueSerializer.serializeValue(
       "2024-02-29", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "2024-02-29")
+    let january = try ValueSerializer.serializeValue(
+      "2024-01-15", location: "path", schemaType: "string", collectionFormat: "")
+    #expect(january as? String == "2024-01-15")
   }
 
   @Test("a set parameter is expanded like a list")
@@ -181,6 +184,11 @@ import Testing
     #expect(
       try ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "pipes") as? String
         == "a|b|c")
+    let colors = ["blue", "black"]
+    let piped = try ValueSerializer.serializeStyled(
+      "colors", value: colors, location: "query", schemaType: "array", collectionFormat: "pipes",
+      style: "pipeDelimited", explode: false)
+    #expect(piped as? String == "blue|black")
   }
 
   @Test("an array returns a list for multi")
@@ -342,9 +350,13 @@ import Testing
   @Test("matrix scalar returns semicolon prefixed name value")
   func testMatrixScalarReturnsSemicolonPrefixedNameValue() throws {
     let result = try ValueSerializer.serializeStyled(
+      "color", value: "blue", location: "path", schemaType: "string", collectionFormat: "",
+      style: "matrix", explode: true)
+    #expect(result as? String == ";color=blue")
+    let named = try ValueSerializer.serializeStyled(
       "id", value: "5", location: "path", schemaType: "string", collectionFormat: "",
       style: "matrix", explode: false)
-    #expect(result as? String == ";id=5")
+    #expect(named as? String == ";id=5")
   }
 
   @Test("matrix array with explode true repeats name")
@@ -376,9 +388,13 @@ import Testing
   @Test("label scalar returns dot prefixed value")
   func testLabelScalarReturnsDotPrefixedValue() throws {
     let result = try ValueSerializer.serializeStyled(
+      "color", value: "blue", location: "path", schemaType: "string", collectionFormat: "",
+      style: "label", explode: true)
+    #expect(result as? String == ".blue")
+    let named = try ValueSerializer.serializeStyled(
       "id", value: "5", location: "path", schemaType: "string", collectionFormat: "",
       style: "label", explode: false)
-    #expect(result as? String == ".5")
+    #expect(named as? String == ".5")
   }
 
   @Test("label array with explode true joins with dot separator")
@@ -421,6 +437,10 @@ import Testing
       "color", value: ["red", "green"], location: "path", schemaType: "array", collectionFormat: "",
       style: "simple", explode: false)
     #expect(result as? String == "red,green")
+    let ids = try ValueSerializer.serializeStyled(
+      "id", value: ["3", "4", "5"], location: "path", schemaType: "array", collectionFormat: "",
+      style: "simple", explode: false)
+    #expect(ids as? String == "3,4,5")
   }
 
   @Test("simple null returns empty string")
@@ -494,10 +514,15 @@ import Testing
 
   @Test("a space delimited array joins with space")
   func testASpaceDelimitedArrayJoinsWithSpace() throws {
+    let colors = ["blue", "black"]
     let result = try ValueSerializer.serializeStyled(
-      "color", value: ["red", "green", "blue"], location: "query", schemaType: "array",
-      collectionFormat: "", style: "spaceDelimited", explode: false)
-    #expect(result as? String == "red green blue")
+      "color", value: colors, location: "query", schemaType: "array", collectionFormat: "",
+      style: "spaceDelimited", explode: false)
+    #expect(result as? String == "blue black")
+    let exploded = try ValueSerializer.serializeStyled(
+      "color", value: colors, location: "query", schemaType: "array", collectionFormat: "",
+      style: "spaceDelimited", explode: true)
+    #expect(exploded as? [String] == ["blue", "black"])
   }
 
   @Test("space Delimited array with explode true returns list")
@@ -708,6 +733,8 @@ import Testing
   func testANullStylePathParameterBehavesLikeTheSimpleStyle() throws {
     let small = try #require(Decimal(string: "0.0000001"))
     let large = try #require(Decimal(string: "12345678901234567890.5"))
+    let precise = try #require(Decimal(string: "12.345678901234567890123"))
+    let whole = try #require(Decimal(string: "1E+3"))
     func written(_ value: Decimal, style: String) throws -> String {
       let result = try ValueSerializer.serializeStyled(
         "n", value: value, location: "path", schemaType: "Decimal", collectionFormat: "",
@@ -718,10 +745,20 @@ import Testing
     #expect(try written(small, style: "") == written(small, style: "simple"))
     #expect(try written(small, style: "") == "0.0000001")
     #expect(try written(large, style: "") == "12345678901234567890.5")
+    #expect(try written(precise, style: "") == "12.345678901234567890123")
+    #expect(try written(whole, style: "") == "1000")
+    let text = try ValueSerializer.serializeStyled(
+      "id", value: "5", location: "path", schemaType: "string", collectionFormat: "", style: "",
+      explode: false)
+    #expect(text as? String == "5")
   }
 
   @Test("the time of a date time parameter that is not a date format is kept")
   func testTheTimeOfADateTimeParameterThatIsNotADateFormatIsKept() throws {
+    let at = ISO8601DateFormatter().date(from: "2024-05-06T07:08:09Z")!
+    let written = try ValueSerializer.serializeValue(
+      at, location: "query", schemaType: "string", collectionFormat: "")
+    #expect(written as? String == "2024-05-06T07:08:09.000+00:00")
     #expect(try ValueSerializer.objectFields("text", of: "p") == nil)
     #expect(try ValueSerializer.objectFields(5, of: "p") == nil)
     #expect(try ValueSerializer.objectFields(Date(), of: "p") == nil)
@@ -771,6 +808,13 @@ import Testing
       "criteriaDeep", value: Criteria(breed: "lab", minAge: 3))
     #expect(pairs.map { $0.key } == ["criteriaDeep[breed]", "criteriaDeep[min_age]"])
     #expect(pairs.map { $0.value } == ["lab", "3"])
+    let map = try ValueSerializer.serializeDeepObjectValue(
+      "filter", value: ["color": "blue", "size": "large"] as [String: Any])
+    #expect(map.map { $0.key } == ["filter[color]", "filter[size]"])
+    #expect(map.map { $0.value } == ["blue", "large"])
+    let list = try ValueSerializer.serializeDeepObjectValue("expand", value: ["a", "b"] as [Any])
+    #expect(list.map { $0.key } == ["expand[0]", "expand[1]"])
+    #expect(list.map { $0.value } == ["a", "b"])
   }
 
   @Test("a nested object leaf in a styled parameter is rejected with a serialization error")
@@ -994,6 +1038,17 @@ import Testing
     let result = try ValueSerializer.serializeValue(
       "a" + raw + "b", location: "path", schemaType: "string", collectionFormat: "")
     #expect(result as? String == "a" + encoded + "b")
+    // Reserved characters kept literal by the allow-reserved path encoder; other characters still encoded.
+    #expect(
+      ValueSerializer.allowReservedInPath(ValueSerializer.encodeStyledPathValue("v1.0/beta:rc1"))
+        == "v1.0/beta:rc1")
+    #expect(
+      ValueSerializer.allowReservedInPath(ValueSerializer.encodeStyledPathValue("a b:c"))
+        == "a%20b:c")
+    // A percent sign is encoded like any character, so an existing triplet is not kept.
+    #expect(
+      ValueSerializer.allowReservedInPath(ValueSerializer.encodeStyledPathValue("a%2Fb"))
+        == "a%252Fb")
   }
 
   @Test("unicode encoded as UTF-8 percent")
@@ -1296,11 +1351,13 @@ import Testing
   @Test(
     "a cookie parameter carrying a JSON model is fully percent encoded colons and dots included")
   func testACookieParameterCarryingAJSONModelIsFullyPercentEncodedColonsAndDotsIncluded() throws {
-    let cookie = ValueSerializer.encodeCookieValue("{\"label\":\"a.b:c\"}")
-    #expect(!cookie.contains(":"))
+    let cookie = ValueSerializer.encodeCookieValue("{\"a\":1.5}")
+    #expect(cookie == "%7B%22a%22%3A1%2E5%7D")
+    #expect(cookie.contains("%7B"))
     #expect(cookie.contains("%3A"))
-    #expect(!cookie.contains("."))
     #expect(cookie.contains("%2E"))
+    #expect(!cookie.contains(":"))
+    #expect(!cookie.contains("."))
   }
 
   @Test("a json content value in a cookie is fully percent encoded")

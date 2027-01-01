@@ -151,6 +151,18 @@ describe Petstore::Client::Auth::OAuth::OAuth2TokenManager do
     _(token).must_equal 'tok_abc'
   end
 
+  it 'a token response with an empty or non string access token or a non object body is refused' do
+    ['{"access_token":12345}', '{"access_token":true}', '{"access_token":["tok"]}',
+     '{"access_token":{"value":"tok"}}', '{"access_token":""}'].each do |body|
+      manager = Petstore::Client::Auth::OAuth::OAuth2TokenManager.new
+      manager.api_client = FakeTokenClient.new([{ status: 200, body: body }])
+      err = assert_raises(Petstore::Client::Errors::OAuth2TokenException) do
+        manager.get_access_token('https://auth.example.com/token', { 'grant_type' => 'client_credentials' })
+      end
+      _(err.message).must_include 'access_token'
+    end
+  end
+
   it 'a cancelled token refresh is rethrown and the original grant is not run as a fallback' do
     cancelled = Class.new(StandardError)
     client = Class.new do

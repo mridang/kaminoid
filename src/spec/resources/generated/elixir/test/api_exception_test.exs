@@ -359,6 +359,16 @@ defmodule PetstoreClient.ApiExceptionTest do
       assert err.request_path == "/a/b"
       assert Exception.message(err) =~ "\nRequest: PUT /a/b"
     end
+
+    for status <- [400, 401, 403, 404, 409, 418, 422, 429, 500, 503, 302] do
+      err =
+        PetstoreClient.Errors.ApiException.from_response(status, %{}, nil)
+        |> PetstoreClient.Errors.ApiException.with_request(:delete, "/items/3")
+
+      assert err.request_method == "DELETE"
+      assert err.request_path == "/items/3"
+      assert Exception.message(err) =~ "\nRequest: DELETE /items/3"
+    end
   end
 
   test "an error built from a response keeps a scalar JSON body as its error body" do
@@ -418,6 +428,15 @@ defmodule PetstoreClient.ApiExceptionTest do
     end
   end
 
+  defmodule TokenAnswerClient do
+    @moduledoc false
+    defstruct [:status, :body]
+
+    def send_request(%__MODULE__{status: status, body: body}, _method, _url, _headers, _body) do
+      %PetstoreClient.ApiHttpResponse{status_code: status, body: body}
+    end
+  end
+
   describe "OAuth2ServerError message" do
     test "an OAuth2 server exception message takes one of three forms by which fields the response carries" do
       raw =
@@ -464,15 +483,30 @@ defmodule PetstoreClient.ApiExceptionTest do
     end
 
     test "a token server error shows the words of the server as its message" do
-      err =
-        PetstoreClient.Errors.OAuth2ServerException.exception(
-          status_code: 400,
-          code: "invalid_grant",
-          description: "refresh token expired"
-        )
+      for {body, expected} <- [
+            {~s({"error":"invalid_grant","error_description":"refresh token expired"}),
+             "refresh token expired"},
+            {~s({"error":"invalid_grant"}), "invalid_grant"},
+            {"upstream exploded", "upstream exploded"}
+          ] do
+        {:ok, manager} = PetstoreClient.Auth.OAuth.OAuth2TokenManager.start_link()
 
-      assert Exception.message(err) ==
-               "refresh token expired"
+        PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_api_client(manager, %TokenAnswerClient{
+          status: 400,
+          body: body
+        })
+
+        err =
+          assert_raise PetstoreClient.Errors.OAuth2ServerException, fn ->
+            PetstoreClient.Auth.OAuth.OAuth2TokenManager.get_access_token(
+              manager,
+              "https://auth.example.com/token",
+              %{"grant_type" => "client_credentials"}
+            )
+          end
+
+        assert Exception.message(err) == expected
+      end
     end
   end
 
@@ -1037,6 +1071,15 @@ defmodule PetstoreClient.ApiExceptionTest do
     end
 
     test "each named error pins its own HTTP status code" do
+      assert PetstoreClient.Errors.BadRequestException.exception(%{}).status_code == 400
+      assert PetstoreClient.Errors.UnauthorizedException.exception(%{}).status_code == 401
+      assert PetstoreClient.Errors.ForbiddenException.exception(%{}).status_code == 403
+      assert PetstoreClient.Errors.NotFoundException.exception(%{}).status_code == 404
+      assert PetstoreClient.Errors.ConflictException.exception(%{}).status_code == 409
+      assert PetstoreClient.Errors.UnprocessableEntityException.exception(%{}).status_code == 422
+      assert PetstoreClient.Errors.TooManyRequestsException.exception(%{}).status_code == 429
+      assert PetstoreClient.Errors.InternalServerErrorException.exception(%{}).status_code == 500
+
       assert PetstoreClient.Errors.NotFoundException.exception(%{status_code: 500}).status_code ==
                404
 

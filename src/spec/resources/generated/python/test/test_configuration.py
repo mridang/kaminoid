@@ -277,11 +277,17 @@ class TestConfigurationRepr:
         ],
     )
     def test_inspect_masks_sensitive_default_headers(self, name: str) -> None:
-        config = Configuration.builder().default_header(name, "hunter2").build()
+        config = (
+            Configuration.builder()
+            .default_header(name, "hunter2")
+            .default_header("X-Trace", "trace-1")
+            .build()
+        )
 
         assert "hunter2" not in repr(config)
         assert "hunter2" not in str(config)
         assert f"{name!r}: '***'" in repr(config)
+        assert "'X-Trace': 'trace-1'" in repr(config)
 
     def test_the_text_form_of_a_configuration_masks_a_default_query_parameter_whose_name_is_sensitive(
         self,

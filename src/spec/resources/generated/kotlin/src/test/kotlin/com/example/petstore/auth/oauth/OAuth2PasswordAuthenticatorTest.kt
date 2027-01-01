@@ -125,16 +125,16 @@ class OAuth2PasswordAuthenticatorTest {
         // authorization-code authenticator and the other SDKs), so the required
         // arguments can be passed positionally without it.
         val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","refresh_token":"r1","expires_in":0}""")
+        client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
         val auth =
             OAuth2PasswordAuthenticator(
                 "https://api.example.com",
-                "id",
-                "secret",
+                "my-client-id",
+                "my-client-secret",
                 "https://auth.example.com/token",
-                "user",
-                "pw",
+                "testuser",
+                "testpass",
                 listOf("read"),
                 "https://auth.example.com/refresh",
             )
@@ -142,8 +142,10 @@ class OAuth2PasswordAuthenticatorTest {
 
         runBlocking { auth.getAuthHeaders() }
         assertEquals("https://auth.example.com/token", client.lastUrl)
+        assertTrue(client.lastBody!!.startsWith("grant_type=password&"), client.lastBody)
         runBlocking { auth.getAuthHeaders() }
         assertEquals("https://auth.example.com/refresh", client.lastUrl)
+        assertTrue(client.lastBody!!.startsWith("grant_type=refresh_token&"), client.lastBody)
     }
 
     @Test

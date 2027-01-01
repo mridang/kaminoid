@@ -142,6 +142,9 @@ func TestValueSerializer_AnUnsetOrEmptyArrayQueryParameterProducesNoQueryEntry(t
 	if got := buildQueryStringOrdered(query, []string{"unset", "tags", "q"}); got != "q=" {
 		t.Errorf("expected only the explicit empty string as q=, got %q", got)
 	}
+	if got := buildQueryStringOrdered(map[string]any{"unset": nil, "tags": []string{}}, []string{"unset", "tags"}); got != "" {
+		t.Errorf("expected no query entry at all for an unset and an empty array parameter, got %q", got)
+	}
 	var colors *[]string
 	if _, ok := toStringSlice(colors); ok {
 		t.Error("expected nil *[]string to report not-an-array")
@@ -269,6 +272,9 @@ func TestValueSerializer_ReservedCharactersLeftLiteralOtherCharactersStillEncode
 		{"a|b", "a%7Cb"},
 		{"a}b", "a%7Db"},
 		{"a%b", "a%25b"},
+		{"a b:c", "a%20b:c"},
+		{"a%2Fb", "a%252Fb"},
+		{"v1.0/beta:rc1", "v1.0/beta:rc1"},
 	}
 	for _, tc := range cases {
 		if got := encodeQueryAllowingReserved(tc.in); got != tc.want {
@@ -471,6 +477,9 @@ func TestValueSerializer_MatrixScalarReturnsSemicolonPrefixedNameValue(t *testin
 	if result != ";id=5" {
 		t.Errorf("expected ';id=5', got %v", result)
 	}
+	if got := serializeStyled("color", "blue", "path", "string", "", "matrix", true); got != ";color=blue" {
+		t.Errorf("expected ';color=blue', got %v", got)
+	}
 }
 
 func TestValueSerializer_MatrixArrayWithExplodeTrueRepeatsName(t *testing.T) {
@@ -497,21 +506,24 @@ func TestValueSerializer_LabelScalarReturnsDotPrefixedValue(t *testing.T) {
 	if result != ".5" {
 		t.Errorf("expected '.5', got %v", result)
 	}
+	if got := serializeStyled("color", "blue", "path", "string", "", "label", true); got != ".blue" {
+		t.Errorf("expected '.blue', got %v", got)
+	}
 }
 
 func TestValueSerializer_LabelArrayWithExplodeTrueJoinsWithDotSeparator(t *testing.T) {
 	t.Parallel()
-	result := serializeStyled("color", []string{"red", "green"}, "path", "array", "", "label", false)
-	if result != ".red,green" {
-		t.Errorf("expected '.red,green', got %v", result)
+	result := serializeStyled("color", []string{"blue", "black"}, "path", "array", "", "label", true)
+	if result != ".blue.black" {
+		t.Errorf("expected '.blue.black', got %v", result)
 	}
 }
 
 func TestValueSerializer_LabelArrayWithExplodeFalseJoinsWithComma(t *testing.T) {
 	t.Parallel()
-	result := serializeStyled("color", []string{"red", "green"}, "path", "array", "", "label", true)
-	if result != ".red.green" {
-		t.Errorf("expected '.red.green', got %v", result)
+	result := serializeStyled("color", []string{"blue", "black"}, "path", "array", "", "label", false)
+	if result != ".blue,black" {
+		t.Errorf("expected '.blue,black', got %v", result)
 	}
 }
 
@@ -535,9 +547,9 @@ func TestValueSerializer_SimpleScalarReturnsStringifiedValue(t *testing.T) {
 
 func TestValueSerializer_SimpleArrayJoinsWithComma(t *testing.T) {
 	t.Parallel()
-	result := serializeStyled("color", []string{"red", "green"}, "path", "array", "", "simple", false)
-	if result != "red,green" {
-		t.Errorf("expected 'red,green', got %v", result)
+	result := serializeStyled("id", []string{"3", "4", "5"}, "path", "array", "", "simple", false)
+	if result != "3,4,5" {
+		t.Errorf("expected '3,4,5', got %v", result)
 	}
 }
 
@@ -563,6 +575,15 @@ func TestValueSerializer_ANullStylePathParameterBehavesLikeTheSimpleStyle(t *tes
 	if result != "5" {
 		t.Errorf("expected a path with no style to serialize like simple, got %v", result)
 	}
+	if got := serializeStyled("id", "5", "path", "string", "", "simple", false); got != result {
+		t.Errorf("expected the null style to match the simple style, got %v and %v", result, got)
+	}
+	if got := stringify(decimal.RequireFromString("12.345678901234567890123")); got != "12.345678901234567890123" {
+		t.Errorf("expected every digit of the decimal, got %q", got)
+	}
+	if got := stringify(decimal.RequireFromString("1E+3")); got != "1000" {
+		t.Errorf("expected 1E+3 to be written as 1000, got %q", got)
+	}
 }
 
 // ── SerializeStyled: form ──
@@ -583,9 +604,9 @@ func TestValueSerializer_AnIpv4OrIpv6ParameterIsWrittenInTheSameCanonicalTextAsA
 
 func TestValueSerializer_FormArrayWithExplodeFalseJoinsWithComma(t *testing.T) {
 	t.Parallel()
-	result := serializeStyled("color", []string{"red", "green"}, "query", "array", "", "form", false)
-	if result != "red,green" {
-		t.Errorf("expected 'red,green', got %v", result)
+	result := serializeStyled("color", []string{"blue", "black"}, "query", "array", "", "form", false)
+	if result != "blue,black" {
+		t.Errorf("expected 'blue,black', got %v", result)
 	}
 }
 
@@ -836,6 +857,9 @@ func TestValueSerializer_ADateValueIsWrittenAsYYYYMMDD(t *testing.T) {
 	if got := stringifyDate(when); got != "2025-01-01" {
 		t.Errorf("expected '2025-01-01', got %q", got)
 	}
+	if got := serializeValue(civil.Date{Year: 2024, Month: time.January, Day: 15}, "query", "string", ""); got != "2024-01-15" {
+		t.Errorf("expected '2024-01-15', got %v", got)
+	}
 }
 
 // A date parameter is a civil.Date in Go, so a time becomes its calendar date when it is given to one.
@@ -943,13 +967,18 @@ func TestValueSerializer_ADeepObjectParameterWritesEachPropertyAsNameKey(t *test
 
 func TestValueSerializer_ADeepObjectParameterBuiltFromAModelKeepsItsDeclarationOrder(t *testing.T) {
 	t.Parallel()
-	zeta := int32(7)
-	alpha := "x"
-	result, err := serializeDeepObject("order", &wireOrderedCriteria{Zeta: &zeta, Alpha: &alpha})
+	id := int64(1)
+	status := "placed"
+	complete := true
+	result, err := serializeDeepObject("order", &struct {
+		Id       *int64  `json:"id,omitempty"`
+		Status   *string `json:"status,omitempty"`
+		Complete *bool   `json:"complete,omitempty"`
+	}{Id: &id, Status: &status, Complete: &complete})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if want := (queryPairs{{"order[zeta_value]", "7"}, {"order[alpha]", "x"}}); !reflect.DeepEqual(result, want) {
+	if want := (queryPairs{{"order[id]", "1"}, {"order[status]", "placed"}, {"order[complete]", "true"}}); !reflect.DeepEqual(result, want) {
 		t.Errorf("expected %v, got %v", want, result)
 	}
 }
@@ -1145,6 +1174,10 @@ func TestValueSerializer_TheTimeOfADateTimeParameterThatIsNotADateFormatIsKept(t
 	if !errors.Is(err, ErrMissingRequiredParameter) {
 		t.Errorf("expected ErrMissingRequiredParameter for an unset date, got %v", err)
 	}
+	at := models.DateTime(time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC))
+	if got := serializeValue(at, "query", "string", ""); got != "2024-01-02T03:04:05.000+00:00" {
+		t.Errorf("expected the date-time kept with its time, got %v", got)
+	}
 }
 
 func TestValueSerializer_DateInPathReturnsYYYYMMDD(t *testing.T) {
@@ -1310,6 +1343,20 @@ func TestValueSerializer_BasicMapReturnsBracketedKeys(t *testing.T) {
 	}
 	if want := (queryPairs{{"criteriaDeep[breed]", "lab"}, {"criteriaDeep[min_age]", "3"}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("expected criteriaDeep[breed]=lab and criteriaDeep[min_age]=3, got %v", got)
+	}
+	colors, err := serializeDeepObject("filter", map[string]any{"color": "blue", "size": "large"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := (queryPairs{{"filter[color]", "blue"}, {"filter[size]", "large"}}); !reflect.DeepEqual(colors, want) {
+		t.Errorf("expected filter[color]=blue and filter[size]=large, got %v", colors)
+	}
+	list, err := serializeDeepObject("expand", []string{"a", "b"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := (queryPairs{{"expand[0]", "a"}, {"expand[1]", "b"}}); !reflect.DeepEqual(list, want) {
+		t.Errorf("expected a list under its indexes, got %v", list)
 	}
 }
 
@@ -1542,11 +1589,11 @@ func TestValueSerializer_ANullPropertyOfAModelIsLeftOutOfAQueryParameter(t *test
 	}
 }
 
-// A whole number query value is written as a plain number.
+// A number query value is written as a plain number.
 func TestValueSerializer_ANumberQueryParameterIsSerializedAsAPlainNumberInTheRequest(t *testing.T) {
 	t.Parallel()
-	if got := fmt.Sprint(toQueryValue(12, "")); got != "12" {
-		t.Errorf("expected query value 12, got %q", got)
+	if got := fmt.Sprint(toQueryValue(2.5, "")); got != "2.5" {
+		t.Errorf("expected query value 2.5, got %q", got)
 	}
 }
 
@@ -1772,8 +1819,8 @@ func TestValueSerializer_AnItemHoldingACommaStaysOneItemOfARepeatedQueryValue(t 
 
 func TestValueSerializer_ADateTimeHasOneCanonicalWireFormInHeadersPathsQueriesAndBodies(t *testing.T) {
 	t.Parallel()
-	d := models.DateTime(time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC))
-	want := "2024-01-02T03:04:05.000+00:00"
+	d := models.DateTime(time.Date(2024, 1, 1, 12, 30, 45, 0, time.FixedZone("", -5*60*60)))
+	want := "2024-01-01T12:30:45.000-05:00"
 	if got := toHeaderValue(d); got != want {
 		t.Errorf("header: expected %s, got %s", want, got)
 	}
@@ -1922,6 +1969,23 @@ func TestValueSerializer_ADateTimeValueKeepsItsInstantWhenConvertedToAndFromTheD
 	}
 	if got := wrapped.Time().Unix(); got != utc.Unix() {
 		t.Errorf("expected the Unix instant %d, got %d", utc.Unix(), got)
+	}
+	type stamped struct {
+		Moment *models.DateTime `json:"moment,omitempty"`
+	}
+	data, err := serialize(stamped{Moment: &wrapped})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var order stamped
+	if err := deserialize(data, &order); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if order.Moment == nil || !time.Time(*order.Moment).Equal(utc) {
+		t.Errorf("expected the instant %v after a wire round trip, got %v", utc, order.Moment)
+	}
+	if got := stringify(models.DateTime(time.Unix(0, 0).UTC())); got != "1970-01-01T00:00:00.000+00:00" {
+		t.Errorf("expected the epoch in the canonical wire format, got %s", got)
 	}
 }
 

@@ -272,9 +272,7 @@ class StoreApiTest {
   @Test
   @DisplayName("deleting an order sends the delete request")
   void deletingAnOrderSendsTheDeleteRequest() throws Exception {
-    api.deleteOrder(1L);
-
-    assertThat(true).isTrue();
+    org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> api.deleteOrder(1L));
   }
 
   private StoreApi newStoreApiForMock(int status, String contentType, String body)

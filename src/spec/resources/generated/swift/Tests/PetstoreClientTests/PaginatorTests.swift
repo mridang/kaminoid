@@ -189,8 +189,15 @@ import Testing
         calls += 1
         return calls
       }
-      return ["Authorization": "Bearer n\(number)"]
+      return ["Authorization": "Bearer token-\(number)"]
     }
+  }
+
+  /// An authenticator that sends its credential in the query string and no header.
+  private final class KeyedAuth: BaseAuthenticator, @unchecked Sendable {
+    override func host() -> String { return "" }
+    override func authHeaders() async -> [String: String] { return [:] }
+    override func queryParams() -> [String: String] { return ["api_key": "k1"] }
   }
 
   private func apiSource(_ file: String) throws -> String {
@@ -594,7 +601,15 @@ import Testing
       try pagedPetApi(server.origin, authenticator: CountingAuth()).listPetCatalogPages().items())
     #expect(
       server.requests.map { PagedRequest($0).headers["authorization"] }
-        == ["Bearer n1", "Bearer n2", "Bearer n3"])
+        == ["Bearer token-1", "Bearer token-2", "Bearer token-3"])
+    let feed = try feedServer(2)
+    defer { feed.stop() }
+    _ = try await names(
+      try pagedPetApi(feed.origin, authenticator: KeyedAuth()).listPetFeedPages().items())
+    #expect(
+      PagedRequest(feed.requests[1]).param("api_key") == "k1",
+      "a credential in the query joins the next URL")
+    #expect(PagedRequest(feed.requests[1]).param("page") == "1")
   }
 
   /* An error from a Link-driven page request carries the path without the query. */
@@ -899,7 +914,7 @@ import Testing
         options: ListPetNextUrlOptions(requestUrl: elsewhere.origin + "/saved/feed")
       ).items())
     #expect(elsewhere.requests.map { $0.header("Authorization") } == [nil])
-    #expect(links.requests.last?.header("Authorization")?.hasPrefix("Bearer n") == true)
+    #expect(links.requests.last?.header("Authorization")?.hasPrefix("Bearer token-") == true)
   }
 
   @Test("the relations of a link are split on any white space")

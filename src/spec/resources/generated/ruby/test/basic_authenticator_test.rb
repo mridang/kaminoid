@@ -300,8 +300,12 @@ describe Petstore::Client::Auth::DigestAuthenticator do
   end
 
   it 'malformed basic credentials are rejected when the authenticator is built' do
-    error = _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'user:name', 'secret') }.must_raise ArgumentError
+    error = _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'ali:ce', 's3cret') }.must_raise ArgumentError
     _(error.message).must_include "must not contain ':'"
-    _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'user', "pass\r\nword") }.must_raise ArgumentError
+    _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'alice', "line\nbreak") }.must_raise ArgumentError
+    _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', "alice\0", 's3cret') }.must_raise ArgumentError
+    _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'bad:user', 'pw') }.must_raise ArgumentError
+    _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'user', "pass\0word") }.must_raise ArgumentError
+    _ { Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'user', "pass\r\nX: y") }.must_raise ArgumentError
   end
 end

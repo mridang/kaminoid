@@ -627,12 +627,9 @@ mod tests {
         let failure = failure
             .downcast::<SerializationException>()
             .expect("a serialization error");
-        assert!(
-            failure
-                .to_string()
-                .contains("Line 2 of the JSON Lines response does not decode: the item is null"),
-            "{}",
-            failure
+        assert_eq!(
+            "Line 2 of the JSON Lines response does not decode: the item is null",
+            failure.message()
         );
         assert!(
             lines.next().await.is_none(),
@@ -652,12 +649,9 @@ mod tests {
         let failure = failure
             .downcast::<SerializationException>()
             .expect("a serialization error");
-        assert!(
-            failure.to_string().contains(
-                "Record 2 of the JSON sequence response does not decode: the item is null"
-            ),
-            "{}",
-            failure
+        assert_eq!(
+            "Record 2 of the JSON sequence response does not decode: the item is null",
+            failure.message()
         );
         assert!(
             sequence.next().await.is_none(),

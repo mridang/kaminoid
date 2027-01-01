@@ -462,8 +462,8 @@ async fn a_client_credentials_authenticator_refuses_a_missing_token_url() {
 
     let mut auth = build(
         "https://api.example.com",
-        "my-client-id",
-        "my-client-secret",
+        "my_client_id",
+        "my_client_secret",
         "",
         Vec::new(),
     )

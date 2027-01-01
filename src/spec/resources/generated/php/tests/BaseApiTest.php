@@ -797,13 +797,17 @@ test('a 401 on several schemes renews the cached token and replays the request',
     /** @var \ArrayObject<int, string|null> $refused */
     $refused = new \ArrayObject();
     $auth = renewedElsewhereAuthenticator($refused);
-    $schemes = ['bearer' => $auth, 'key' => new TestAuthenticator(headers: ['X-Key' => 'k'])];
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $schemes = ['petStoreBearer' => $auth, 'apiKeyHeader' => new TestAuthenticator(headers: ['X-Key' => 'api-key-cred'])];
     $api = new TestableApi(tokenRotatingApiClient($requests), new Configuration('http://localhost'), null, $schemes);
 
-    $api->callWithRequirements(['application/json'], [['key', 'bearer']]);
+    $api->callWithRequirements(['application/json'], [['petStoreBearer', 'apiKeyHeader']]);
 
     expect($refused->getArrayCopy())->toBe(['t1']);
     expect($requests)->toHaveCount(2);
+    expect($requests[0]['headers']['Authorization'])->toBe('Bearer t1');
+    expect($requests[1]['headers']['Authorization'])->toBe('Bearer t2');
+    expect($requests[1]['headers']['X-Key'])->toBe('api-key-cred');
 });
 
 test('a per call HTTP aware authenticator is given the APIs client', function (): void {
@@ -942,14 +946,14 @@ test('a scheme name equal to a built in member name such as toString resolves to
 
 test('an alternative whose requirement names two schemes sends the credentials of both', function (): void {
     [$api, $client] = newSchemeApi([
-        'bearer' => new TestAuthenticator(headers: ['Authorization' => 'Bearer b']),
-        'key' => new TestAuthenticator(headers: ['X-Key' => 'k']),
+        'petStoreBearer' => new TestAuthenticator(headers: ['X-Bearer' => 'bearer-cred']),
+        'apiKeyHeader' => new TestAuthenticator(headers: ['X-Key' => 'api-key-cred']),
     ]);
 
-    $api->callWithRequirements(['application/json'], [['key', 'bearer']]);
+    $api->callWithRequirements(['application/json'], [['petStoreBearer', 'apiKeyHeader']]);
 
-    expect($client->capturedHeaders['X-Key'] ?? null)->toBe('k');
-    expect($client->capturedHeaders['Authorization'] ?? null)->toBe('Bearer b');
+    expect($client->capturedHeaders['X-Bearer'] ?? null)->toBe('bearer-cred');
+    expect($client->capturedHeaders['X-Key'] ?? null)->toBe('api-key-cred');
 });
 
 test('each operation sends the credential of its own scheme', function (): void {
@@ -4838,9 +4842,9 @@ test('concurrent operations each send the traceparent of their own callers span'
 });
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a non 2xx streaming call raises the typed error with the status and body never a stream', function (int $status, string $expected): void {
+test('a non 2xx streaming call raises the typed error with the status and body never a stream', function (int $status, string $expected, string $body): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client = new ScriptedApiClient([new ApiHttpResponse($status, '{"error":"went wrong"}', new ResponseHeaders(['Content-Type' => 'application/json']))]);
+    $client = new ScriptedApiClient([new ApiHttpResponse($status, $body, new ResponseHeaders(['Content-Type' => 'application/json']))]);
     $api = new TestableApi($client, new Configuration('http://localhost'));
 
     try {
@@ -4849,13 +4853,15 @@ test('a non 2xx streaming call raises the typed error with the status and body n
     } catch (ApiException $e) {
         expect($e::class)->toBe($expected);
         expect($e->getStatusCode())->toBe($status);
-        expect($e->getResponseBody())->toBe('{"error":"went wrong"}');
+        /* The error body is read up to 64 KiB and no further. */
+        expect($e->getResponseBody())->toBe(substr($body, 0, 64 * 1024));
         expect($e->getRequestPath())->toBe('/items/blob');
     }
 })->with([
-    'not found' => [404, NotFoundException::class],
-    'teapot' => [418, ClientException::class],
-    'internal error' => [500, InternalServerErrorException::class],
+    'not found' => [404, NotFoundException::class, '{"message":"gone"}'],
+    'teapot' => [418, ClientException::class, '{"message":"gone"}'],
+    'internal error' => [500, InternalServerErrorException::class, '{"message":"gone"}'],
+    'bad gateway, bounded' => [502, BadGatewayException::class, str_repeat("\0", 200000)],
 ]);
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -4876,7 +4882,10 @@ test('a stream call sends the same user agent, request id, trace context and aut
         TransportOptions::builder()->userAgent('MyApp/1.0')->injectRequestId(true)->defaultHeader('X-Tenant', 'acme')->build()
     );
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $api = new TestableApi($transport, new Configuration('http://localhost'), new TestAuthenticator(headers: ['X-Client-Auth' => 'token-1']));
+    $hook = new RecordingCallHook(edit: static fn (array $headers): array => $headers + ['traceparent' => '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01']);
+    $config = new Configuration('http://localhost', [], $hook);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $api = new TestableApi($transport, $config, new ApiKeyAuthenticator('http://localhost', 'X-Api-Key', 'k-123', ApiKeyLocation::HEADER));
 
     $api->call('GET', '/items/blob', [], [], null, ['application/octet-stream'], null);
     $result = $api->stream('GET', '/items/blob');
@@ -4885,14 +4894,18 @@ test('a stream call sends the same user agent, request id, trace context and aut
     expect($stream->readAll())->toBe('ok');
 
     [$buffered, $streamed] = $seen;
+    expect($streamed['user-agent'])->toBe(['User-Agent: MyApp/1.0']);
+    expect($streamed['x-api-key'])->toBe(['X-Api-Key: k-123']);
+    expect($streamed['traceparent'])->toBe(['traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01']);
+    expect($streamed)->toHaveKey('x-request-id');
+    expect($buffered)->toHaveKey('x-request-id');
+    expect($streamed['x-request-id'])->not->toBe($buffered['x-request-id']);
     foreach (['accept-encoding', 'x-request-id'] as $differs) {
         expect($streamed)->toHaveKey($differs);
         expect($buffered)->toHaveKey($differs);
         unset($buffered[$differs], $streamed[$differs]);
     }
     expect($streamed)->toEqual($buffered);
-    expect($streamed['user-agent'])->toBe(['User-Agent: MyApp/1.0']);
-    expect($streamed['x-client-auth'])->toBe(['X-Client-Auth: token-1']);
 });
 
 test('a streaming 401 refreshes the OAuth2 token and replays once before the stream returns', function (): void {
@@ -5869,6 +5882,7 @@ test('a callback that returns no authenticator is refused by name', function ():
     expect(fn () => getChallengedItem($api))
         ->toThrow(new \InvalidArgumentException('The challenge callback must return an authenticator or null'));
     expect($server->hits())->toBe(1);
+    expect(credentialsSentTo($server, '/items/7'))->toBe(['Bearer old']);
 });
 
 test('a callback that gives nothing leaves the error and sends nothing more', function (): void {
@@ -6797,8 +6811,8 @@ test('a header of refused credentials that the new credentials lack is not sent 
         public function getAuthHeaders(?CancellationToken $cancellationToken = null): array
         {
             return $this->generation === 1
-                ? ['Authorization' => 'Bearer t1', 'X-Session' => 's1']
-                : ['Authorization' => 'Bearer t2'];
+                ? ['X-Api-Key' => 'old']
+                : ['Authorization' => 'Bearer new'];
         }
 
         public function invalidateAccessToken(): void
@@ -6816,9 +6830,10 @@ test('a header of refused credentials that the new credentials lack is not sent 
     $api->call('GET', '/items', [], [], null, ['application/json'], null, 'object');
 
     expect($client->requests)->toHaveCount(2);
-    expect($client->requests[0]['headers']['X-Session'])->toBe('s1');
-    expect($client->requests[1]['headers']['Authorization'])->toBe('Bearer t2');
-    expect(array_key_exists('X-Session', $client->requests[1]['headers']))->toBeFalse();
+    expect($client->requests[0]['headers']['X-Api-Key'])->toBe('old');
+    expect(array_key_exists('Authorization', $client->requests[0]['headers']))->toBeFalse();
+    expect(array_key_exists('X-Api-Key', $client->requests[1]['headers']))->toBeFalse();
+    expect($client->requests[1]['headers']['Authorization'])->toBe('Bearer new');
 });
 
 test('a query key from a provider function is obtained once per call', function (): void {
@@ -6870,17 +6885,39 @@ test('a scheme slot sends whatever authenticator the client holds for it', funct
 });
 
 test('a scoped view of an authenticator shares the challenge callback', function (): void {
+    $server = challengingServer('restored', 401, ['Bearer error="invalid_token"'], <<<'PHP'
+        if ($path === '/token') {
+            replyJson($socket, 200, '{"access_token":"issued"}');
+            return;
+        }
+        PHP);
+    $host = $server->url('');
     $auth = new \PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator(
-        'https://api.example.com',
+        $host,
         'id',
         'secret',
-        'https://auth.example.com/token',
+        $server->url('/token'),
         ['read'],
     );
-    $view = $auth->withScopes(['write']);
+    /** @var \ArrayObject<int, string> $asked */
+    $asked = new \ArrayObject();
+    $auth->setChallengeCallback(
+        static function (AuthenticationChallenge $challenge) use ($host, $asked): \PetstoreClient\Auth\Authenticator {
+            $asked->append((string) $challenge->error);
+
+            return new BearerAuthenticator($host, 'restored');
+        }
+    );
+    $transport = new DefaultApiClient();
+    $auth->setApiClient($transport);
+    $view = $auth->withScopes(['items:write']);
 
     expect($view)->not->toBe($auth);
     expect($view->challengeResponder())->toBe($auth->challengeResponder());
+    expect(getChallengedItem(new TestableApi($transport, new Configuration($host), $view))->statusCode)->toBe(200);
+    expect($asked->getArrayCopy())->toBe(['invalid_token']);
+    expect(credentialsSentTo($server, '/items/7'))->toBe(['Bearer issued', 'Bearer restored']);
+    expect(formsPostedTo($server, '/token'))->toHaveCount(1);
 });
 
 test('a custom authenticator receives the scopes of an operation', function (): void {

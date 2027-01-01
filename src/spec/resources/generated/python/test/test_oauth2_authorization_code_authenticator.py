@@ -128,7 +128,15 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         assert first != second
 
     def test_builds_authorization_url_with_required_params(self) -> None:
-        auth = _create_authenticator()
+        auth = OAuth2AuthorizationCodeAuthenticator(
+            host="https://api.example.com",
+            client_id="my-client-id",
+            client_secret="my-client-secret",
+            authorization_url="https://auth.example.com/authorize",
+            token_url="https://auth.example.com/token",
+            redirect_uri="https://app.example.com/callback",
+            scopes=["read", "write"],
+        )
 
         url = auth.build_authorization_url()
         parsed = urlparse(url)
@@ -137,10 +145,13 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         assert parsed.scheme == "https"
         assert parsed.netloc == "auth.example.com"
         assert parsed.path == "/authorize"
-        assert params["client_id"] == ["my_client_id"]
+        assert params["client_id"] == ["my-client-id"]
         assert params["redirect_uri"] == ["https://app.example.com/callback"]
-        assert params["scope"] == ["read write"]
         assert params["response_type"] == ["code"]
+        # parse_qs decodes '+' and '%20' alike, so the raw query is checked for the space encoding too.
+        assert "scope=read%20write" in parsed.query
+        assert "+" not in parsed.query
+        assert params["scope"] == ["read write"]
 
     def test_an_oauth_authenticator_with_no_token_refuses_to_produce_headers(
         self,
@@ -197,14 +208,22 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         assert params["state"] == ["csrf-state-123"]
 
     def test_exchanges_code_with_correct_grant_type(self) -> None:
-        auth = _create_authenticator()
+        auth = OAuth2AuthorizationCodeAuthenticator(
+            host="https://api.example.com",
+            client_id="my-client-id",
+            client_secret="my-client-secret",
+            authorization_url="https://auth.example.com/authorize",
+            token_url="https://auth.example.com/token",
+            redirect_uri="https://app.example.com/callback",
+            scopes=["read", "write"],
+        )
         api_client = _ScriptedApiClient(
             ApiHttpResponse(
                 status_code=200,
                 body=json.dumps(
                     {
-                        "access_token": "access_abc",
-                        "refresh_token": "refresh_xyz",
+                        "access_token": "at",
+                        "refresh_token": "rt",
                         "expires_in": 3600,
                     }
                 ),
@@ -213,7 +232,7 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         )
         auth.set_api_client(api_client)
 
-        auth.exchange_code("auth_code_123")
+        auth.exchange_code("auth-code-123")
 
         assert len(api_client.requests) == 1
         call_args = api_client.requests[-1]
@@ -221,9 +240,9 @@ class TestOAuth2AuthorizationCodeAuthenticator:
         assert call_args.url == "https://auth.example.com/token"
         body = call_args.body
         assert "grant_type=authorization_code" in body
-        assert "code=auth_code_123" in body
-        assert "client_id=my_client_id" in body
-        assert "client_secret=my_secret" in body
+        assert "code=auth-code-123" in body
+        assert "client_id=my-client-id" in body
+        assert "client_secret=my-client-secret" in body
 
     def test_includes_refresh_token_on_refresh(self) -> None:
         auth = _create_authenticator()
@@ -234,8 +253,8 @@ class TestOAuth2AuthorizationCodeAuthenticator:
                 status_code=200,
                 body=json.dumps(
                     {
-                        "access_token": "access_1",
-                        "refresh_token": "refresh_token_value",
+                        "access_token": "tok1",
+                        "refresh_token": "ref1",
                         "expires_in": 0,
                     }
                 ),
@@ -243,7 +262,7 @@ class TestOAuth2AuthorizationCodeAuthenticator:
             )
         ]
         auth.set_api_client(api_client)
-        auth.exchange_code("code")
+        auth.exchange_code("auth-code-xyz")
 
         # Second call: get_auth_headers triggers refresh
         api_client.replies = [
@@ -251,7 +270,7 @@ class TestOAuth2AuthorizationCodeAuthenticator:
                 status_code=200,
                 body=json.dumps(
                     {
-                        "access_token": "access_2",
+                        "access_token": "tok2",
                         "expires_in": 3600,
                     }
                 ),
@@ -262,9 +281,9 @@ class TestOAuth2AuthorizationCodeAuthenticator:
 
         second_call = api_client.requests[-1]
         body = second_call.body
-        assert "refresh_token=refresh_token_value" in body
+        assert "refresh_token=ref1" in body
         assert "grant_type=refresh_token" in body
-        assert headers["Authorization"] == "Bearer access_2"
+        assert headers["Authorization"] == "Bearer tok2"
 
     def test_a_call_with_an_authorization_code_that_was_never_exchanged_fails_before_it_is_sent(
         self,
@@ -773,19 +792,21 @@ class TestInvalidateAccessToken:
     ) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
-            _code_reply(access_token="t1", refresh_token="r1", expires_in=3600),
-            _code_reply(access_token="t2", expires_in=3600),
+            _code_reply(access_token="at1", refresh_token="rt", expires_in=3600),
+            _code_reply(access_token="at2", refresh_token="rt", expires_in=3600),
         )
         auth.set_api_client(api_client)
         auth.exchange_code("a")
-        assert auth.get_auth_headers() == {"Authorization": "Bearer t1"}
+        assert auth.get_auth_headers() == {"Authorization": "Bearer at1"}
+        assert len(api_client.requests) == 1, "the cached token is served"
 
         auth.invalidate_access_token()
 
-        assert auth.get_auth_headers() == {"Authorization": "Bearer t2"}
+        assert auth.get_auth_headers() == {"Authorization": "Bearer at2"}
+        assert len(api_client.requests) == 2
         refresh = _form_of(api_client.requests[1])
         assert refresh["grant_type"] == ["refresh_token"]
-        assert refresh["refresh_token"] == ["r1"]
+        assert refresh["refresh_token"] == ["rt"]
 
 
 class TestPkceAppendixB:

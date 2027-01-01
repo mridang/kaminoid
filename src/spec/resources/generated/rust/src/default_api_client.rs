@@ -2399,17 +2399,18 @@ mod tests {
      * left alone when a redirect crosses origins. */
     #[test]
     fn a_header_name_that_no_spec_declares_is_not_treated_as_credential_bearing() {
+        assert!(!is_credential_header("X-Trace-Id"));
         for name in [
-            "X-Trace-Id",
-            "Accept-Language",
-            "X-Page-Size",
-            "Content-Language",
+            "x-functions-key",
+            "x-amz-security-token",
+            "ocp-apim-subscription-key",
+            "cf-access-client-secret",
+            "fastly-key",
+            "content-type",
+            "accept",
+            "user-agent",
         ] {
-            assert!(
-                !is_credential_header(name),
-                "{name} is not declared as a credential"
-            );
-            assert!(!SENSITIVE_HEADER_NAMES.contains(&name.to_ascii_lowercase().as_str()));
+            assert!(!SENSITIVE_HEADER_NAMES.contains(&name), "{name}");
         }
     }
 
@@ -2974,8 +2975,26 @@ mod tests {
 
     #[test]
     fn primitive_multipart_parts_are_sent_as_plain_text_and_only_model_parts_are_sent_as_json() {
+        use crate::object_serializer::stringify;
+        let at: crate::date_time::DateTime = "2024-01-15T10:30:00Z".parse().expect("a date-time");
+        let day = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a date");
         let fields = [
-            ("count".to_string(), MultipartValue::Text("3".to_string())),
+            (
+                "flag".to_string(),
+                MultipartValue::Text(stringify(&true).expect("a finite value")),
+            ),
+            (
+                "count".to_string(),
+                MultipartValue::Text(stringify(&3i64).expect("a finite value")),
+            ),
+            (
+                "at".to_string(),
+                MultipartValue::Text(stringify(&at).expect("a finite value")),
+            ),
+            (
+                "day".to_string(),
+                MultipartValue::Text(stringify(&day).expect("a finite value")),
+            ),
             (
                 "meta".to_string(),
                 MultipartValue::Json("{\"a\":1}".to_string()),
@@ -2983,9 +3002,28 @@ mod tests {
         ];
         let body = serialize_multipart_body(&fields, "BOUNDARY").unwrap();
         let body_str = String::from_utf8_lossy(&body).into_owned();
+        for part in [
+            "Content-Disposition: form-data; name=\"flag\"\r\n\r\ntrue\r\n",
+            "Content-Disposition: form-data; name=\"count\"\r\n\r\n3\r\n",
+            "Content-Disposition: form-data; name=\"at\"\r\n\r\n2024-01-15T10:30:00.000+00:00\r\n",
+            "Content-Disposition: form-data; name=\"day\"\r\n\r\n2024-01-15\r\n",
+        ] {
+            assert!(
+                body_str.contains(part),
+                "missing {:?} in {:?}",
+                part,
+                body_str
+            );
+        }
+        assert_eq!(
+            body_str.matches("Content-Type").count(),
+            1,
+            "a text part carries no Content-Type, got: {}",
+            body_str
+        );
         assert!(
-            body_str.contains("Content-Disposition: form-data; name=\"count\"\r\n\r\n3\r\n"),
-            "a primitive part must be plain text with no Content-Type, got: {}",
+            body_str.contains("Content-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n{\"a\":1}\r\n"),
+            "an object part must be the JSON part, got: {}",
             body_str
         );
         assert!(
@@ -3151,9 +3189,27 @@ mod tests {
 
     #[test]
     fn a_multipart_field_or_file_name_with_a_nul_or_line_break_is_refused() {
-        assert!(validate_multipart_field_name("bad\0name").is_err());
-        assert!(validate_multipart_field_name("bad\r\nname").is_err());
-        assert!(validate_multipart_filename("file\nname.txt").is_err());
+        use crate::errors::configuration_exception::ConfigurationException;
+
+        for bad in ["a\rb", "a\nb", "a\0b", "bad\r\nname", "bad\0name"] {
+            match validate_multipart_field_name(bad) {
+                Err(ConfigurationException::InvalidArgument(reason)) => assert_eq!(
+                    "multipart field name must not contain CR, LF, or NUL characters", reason,
+                    "{bad:?}"
+                ),
+                other => panic!("expected InvalidArgument for field {bad:?}, got {other:?}"),
+            }
+        }
+        assert!(validate_multipart_field_name("plain").is_ok());
+        for bad in ["file\nname.txt", "file\rname.txt", "a\0b"] {
+            match validate_multipart_filename(bad) {
+                Err(ConfigurationException::InvalidArgument(reason)) => assert_eq!(
+                    "multipart filename must not contain CR, LF, or NUL characters", reason,
+                    "{bad:?}"
+                ),
+                other => panic!("expected InvalidArgument for file name {bad:?}, got {other:?}"),
+            }
+        }
         let fields = [(
             "upload\0.bin".to_string(),
             MultipartValue::File(BodySource::from_bytes(vec![1])),
@@ -3386,27 +3442,60 @@ mod tests {
         }
     }
 
-    #[test]
-    fn the_charset_parameter_name_is_read_regardless_of_its_letter_case() {
+    #[tokio::test]
+    async fn the_charset_parameter_name_is_read_regardless_of_its_letter_case() {
+        use crate::api_client::ApiClient as _;
         assert_eq!(
             decode_text_body(&[0xE9], "text/plain; CHARSET=iso-8859-1"),
             "é"
+        );
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+        let url = format!("http://{}/", listener.local_addr().expect("local address"));
+        std::thread::spawn(move || {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            let mut buf = [0u8; 4096];
+            let _ = std::io::Read::read(&mut stream, &mut buf);
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; CHARSET=iso-8859-1\r\nContent-Length: 1\r\nConnection: close\r\n\r\n";
+            let _ = std::io::Write::write_all(&mut stream, head.as_bytes());
+            let _ = std::io::Write::write_all(&mut stream, &[0xE9]);
+        });
+        let client = crate::default_api_client::DefaultApiClient::new(None);
+
+        let response = client
+            .send_request("GET", &url, &std::collections::HashMap::new(), None)
+            .await
+            .expect("the request succeeds");
+
+        assert_eq!(200, response.status_code());
+        assert_eq!(
+            "é",
+            response.body(),
+            "charset= parsing must be case-insensitive"
         );
     }
 
     /* ── Response charset decoding ── */
 
-    #[test]
-    fn a_response_body_with_a_declared_iso_8859_1_charset_is_decoded_to_utf_8_text() {
-        /* 0xE9 is "é" in ISO-8859-1. */
-        let decoded = decode_text_body(&[0xE9], "text/plain; charset=ISO-8859-1");
-        assert_eq!(decoded, "é");
-    }
+    /// Crate-private inline unit test of a private function; an integration test cannot reach it.
+    #[cfg(test)]
+    mod language_specifics {
+        use super::*;
 
-    #[test]
-    fn a_response_body_with_no_declared_charset_is_decoded_with_the_utf_8_encoding() {
-        let decoded = decode_text_body("héllo".as_bytes(), "text/plain");
-        assert_eq!(decoded, "héllo");
+        #[test]
+        fn decoding_a_body_bytes_slice_with_a_declared_iso_8859_1_charset_gives_utf_8_text() {
+            /* 0xE9 is "é" in ISO-8859-1. */
+            let decoded = decode_text_body(b"caf\xE9", "text/plain; Charset=ISO-8859-1");
+            assert_eq!(decoded, "café");
+        }
+
+        #[test]
+        fn decoding_a_body_bytes_slice_with_no_declared_charset_uses_the_utf_8_encoding() {
+            let decoded = decode_text_body("héllo".as_bytes(), "text/plain");
+            assert_eq!(decoded, "héllo");
+        }
     }
 
     #[test]

@@ -1809,7 +1809,8 @@ async fn token_without_expires_in_is_cached_indefinitely() {
     client.enqueue(r#"{"access_token":"forever"}"#, 200);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
-    let params = authorization_code_params();
+    let mut params = HashMap::new();
+    params.insert("grant_type".to_string(), "client_credentials".to_string());
 
     let first = manager
         .get_access_token("https://auth.example.com/token", &params)
@@ -2110,25 +2111,32 @@ async fn a_request_that_needs_a_new_token_uses_the_refresh_grant_first_when_a_re
 /* D1120: a token server error shows the words of the server as its message. */
 #[tokio::test(flavor = "multi_thread")]
 async fn a_token_server_error_shows_the_words_of_the_server_as_its_message() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(
-        r#"{"error":"invalid_client","error_description":"unknown client"}"#,
-        401,
-    );
-    let manager = OAuth2TokenManager::new();
-    manager.set_api_client(client);
-    let mut params = HashMap::new();
-    params.insert("grant_type".to_string(), "client_credentials".to_string());
+    for (body, expected) in [
+        (
+            r#"{"error":"invalid_grant","error_description":"refresh token expired"}"#,
+            "refresh token expired",
+        ),
+        (r#"{"error":"invalid_grant"}"#, "invalid_grant"),
+        ("upstream exploded", "upstream exploded"),
+    ] {
+        let client = Arc::new(FakeApiClient::new());
+        client.enqueue(body, 400);
+        let manager = OAuth2TokenManager::new();
+        manager.set_api_client(client);
+        let mut params = HashMap::new();
+        params.insert("grant_type".to_string(), "client_credentials".to_string());
 
-    let err = manager
-        .get_access_token("https://auth.example.com/token", &params)
-        .await
-        .expect_err("a 401 token response must fail");
+        let err = manager
+            .get_access_token("https://auth.example.com/token", &params)
+            .await
+            .expect_err("a 400 token response must fail");
 
-    let server_err = err
-        .downcast_ref::<OAuth2ServerException>()
-        .unwrap_or_else(|| panic!("expected OAuth2ServerException, got: {}", err));
-    assert_eq!("unknown client", server_err.to_string());
+        let server_err = err
+            .downcast_ref::<OAuth2ServerException>()
+            .unwrap_or_else(|| panic!("expected OAuth2ServerException, got: {}", err));
+        assert_eq!(400, server_err.status_code(), "{}", body);
+        assert_eq!(expected, server_err.to_string(), "{}", body);
+    }
 }
 
 /// The token request body is written in the shared key order on every run.
@@ -3056,9 +3064,11 @@ mod joined_call {
             })
         });
 
-        assert!(
-            first.is_err(),
-            "the call that fetched the token fails with its listener's error"
+        assert_eq!(
+            "the disk is full",
+            first
+                .expect_err("the call that fetched the token fails with its listener's error")
+                .to_string()
         );
         assert_eq!(
             "old-session",
@@ -3639,6 +3649,29 @@ async fn concurrent_reads_of_a_token_provider_each_receive_the_same_token() {
     }
 
     assert_eq!(1, client.calls());
+
+    let provider: petstore::auth::TokenProvider =
+        std::sync::Arc::new(|| Box::pin(async { Ok("shared-token".to_string()) }));
+    let bearer = Arc::new(petstore::auth::BearerAuthenticator::with_token_provider(
+        "https://api.example.com",
+        provider,
+    ));
+    let mut bearer_handles = Vec::new();
+    for _ in 0..64 {
+        let bearer = bearer.clone();
+        bearer_handles.push(tokio::spawn(async move {
+            bearer.auth_headers().await.get("Authorization").cloned()
+        }));
+    }
+    let mut distinct = std::collections::HashSet::new();
+    for handle in bearer_handles {
+        distinct.insert(handle.await.expect("task should not panic"));
+    }
+    assert_eq!(1, distinct.len());
+    assert_eq!(
+        Some("Bearer shared-token".to_string()),
+        distinct.into_iter().next().flatten()
+    );
 }
 
 /// Counts the requests in flight at the same time and keeps the most of them, answering

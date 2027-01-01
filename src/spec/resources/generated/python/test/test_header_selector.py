@@ -199,6 +199,11 @@ class TestSelectHeaders:
         )
         assert headers["Accept"] == "text/csv, image/png, text/plain"
 
+        headers = header_selector.select_headers(
+            ["text/html", "text/plain"], "application/json", False
+        )
+        assert headers["Accept"] == "text/html, text/plain"
+
     def test_defaults_content_type_to_application_json_when_empty(
         self, header_selector: Any
     ) -> None:

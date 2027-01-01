@@ -176,6 +176,33 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
           :ok
       end
     end
+
+    discovery = "https://auth.example.com/.well-known/openid-configuration"
+
+    auth =
+      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.new(
+        @host,
+        discovery,
+        "my-client-id",
+        "my-client-secret",
+        "https://app.example.com/callback",
+        []
+      )
+
+    authenticator =
+      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+        auth,
+        %DiscoveryRecorder{}
+      )
+
+    url =
+      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(authenticator)
+
+    assert_received {:discovered, ^discovery}
+    assert url =~ "response_type=code"
+    assert url =~ "client_id=my-client-id"
+    assert url =~ "redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"
+    assert url =~ "scope=openid"
   end
 
   defp field_text(auth, name) do
@@ -604,14 +631,19 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
       refute @basic_schemes == []
 
       for {module, user_env, pass_env} <- @basic_schemes do
-        System.put_env(user_env, "from-env-user")
-        System.put_env(pass_env, "from-env-pass")
+        System.put_env(user_env, "alice")
+        System.put_env(pass_env, "s3cret")
 
         wrapper = apply(module, :new, [@host])
-        base = PetstoreClient.Auth.BasicAuthenticator.new(@host, "from-env-user", "from-env-pass")
+        base = PetstoreClient.Auth.BasicAuthenticator.new(@host, "alice", "s3cret")
+
+        assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(wrapper) ==
+                 %{"Authorization" => "Basic YWxpY2U6czNjcmV0"}
 
         assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(wrapper) ==
                  PetstoreClient.Auth.BasicAuthenticator.auth_headers(base)
+
+        assert PetstoreClient.Auth.BasicAuthenticator.host(wrapper) == "https://api.example.com"
       end
     end
 
@@ -619,16 +651,15 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
       refute @basic_schemes == []
 
       for {module, user_env, pass_env} <- @basic_schemes do
-        System.put_env(user_env, "from-env-user")
-        System.put_env(pass_env, "from-env-pass")
+        System.put_env(user_env, "alice")
+        System.put_env(pass_env, "s3cret")
 
         auth = apply(module, :new, [@host])
-        expected = "Basic " <> Base.encode64("from-env-user:from-env-pass")
 
         assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(auth)["Authorization"] ==
-                 expected
+                 "Basic YWxpY2U6czNjcmV0"
 
-        refute inspect(auth) =~ "from-env-pass"
+        refute inspect(auth) =~ "s3cret"
       end
     end
   end

@@ -17,6 +17,7 @@ import com.example.petstore.ResponseHeaders
 import com.example.petstore.TransportOptions
 import com.example.petstore.auth.CredentialEnvironment
 import com.example.petstore.auth.oauth.AdoptionClientAuthClientCredentialsAuthenticator
+import com.example.petstore.errors.OAuth2TokenException
 import com.example.petstore.respond
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
@@ -442,13 +443,22 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @DisplayName("a token response with an empty or non string access token or a non object body is refused")
     fun aTokenResponseWithAnEmptyOrNonStringAccessTokenOrANonObjectBodyIsRefused() {
-        for (body in listOf("""{"access_token":"","expires_in":3600}""", """{"access_token":5,"expires_in":3600}""")) {
+        val cases =
+            listOf(
+                """{"access_token":12345}""" to "access_token",
+                """{"access_token":true}""" to "access_token",
+                """{"access_token":["tok"]}""" to "access_token",
+                """{"access_token":{"value":"tok"}}""" to "access_token",
+                """{"access_token":""}""" to "access_token",
+                """["x"]""" to "JSON object",
+            )
+        for ((body, expected) in cases) {
             val client = FakeApiClient()
             client.enqueue(body)
             val auth = createAuthenticator()
             auth.setApiClient(client)
-            val ex = assertThrows(Exception::class.java) { runBlocking { auth.getAuthHeaders() } }
-            assertTrue(ex.message.orEmpty().contains("access_token"), ex.message)
+            val ex = assertThrowsExactly(OAuth2TokenException::class.java) { runBlocking { auth.getAuthHeaders() } }
+            assertTrue(ex.message.orEmpty().contains(expected), "$body: ${ex.message}")
         }
     }
 

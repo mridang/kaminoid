@@ -342,28 +342,16 @@ public class BasicAuthenticatorTest
     [Theory(
         DisplayName = "malformed basic credentials are rejected when the authenticator is built"
     )]
-    [InlineData("ali\rce", "")]
-    [InlineData("ali\nce", "")]
-    [InlineData("ali\0ce", "")]
-    [InlineData("alice", "\r")]
-    [InlineData("alice", "\n")]
-    [InlineData("alice", "\0")]
-    public void ALineBreakOrNulInACredentialFailsAtConstruction(
-        string username,
-        string passwordSuffix
-    )
+    [InlineData("ali:ce", "s3cret")]
+    [InlineData("alice", "line\nbreak")]
+    [InlineData("alice\0", "s3cret")]
+    [InlineData("bad:user", "pw")]
+    [InlineData("user", "pass\0word")]
+    [InlineData("user", "pass\r\nX: y")]
+    public void ALineBreakOrNulInACredentialFailsAtConstruction(string username, string password)
     {
-        var ex = Assert.Throws<ArgumentException>(() =>
-            new DigestAuthenticator(
-                "https://api.example.com",
-                username,
-                string.Concat("s3", passwordSuffix, "cret")
-            )
-        );
-        Assert.StartsWith(
-            "Digest credentials must not contain a line break or NUL",
-            ex.Message,
-            StringComparison.Ordinal
+        Assert.Throws<ArgumentException>(() =>
+            new BasicAuthenticator("https://api.example.com", username, password)
         );
     }
 
@@ -392,5 +380,30 @@ public class BasicAuthenticatorTest
             "DigestAuthenticator(Host=https://api.example.com, Username=alice, Password=***)",
             new DigestAuthenticator("https://api.example.com", "alice", secret).ToString()
         );
+        foreach (
+            var (user, suffix) in new[]
+            {
+                ("ali\rce", ""),
+                ("ali\nce", ""),
+                ("ali\0ce", ""),
+                ("alice", "\r"),
+                ("alice", "\n"),
+                ("alice", "\0"),
+            }
+        )
+        {
+            var ctl = Assert.Throws<ArgumentException>(() =>
+                new DigestAuthenticator(
+                    "https://api.example.com",
+                    user,
+                    string.Concat("s3", suffix, "cret")
+                )
+            );
+            Assert.StartsWith(
+                "Digest credentials must not contain a line break or NUL",
+                ctl.Message,
+                StringComparison.Ordinal
+            );
+        }
     }
 }

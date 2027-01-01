@@ -145,10 +145,34 @@ func TestIso8601_ATimeOfDayStringWithAFractionParsesToTheTime(t *testing.T) {
 // A time of day keeps non-zero milliseconds and drops any finer precision.
 func TestIso8601_AQueryTimeOfDayKeepsNonZeroMillisecondsAndDropsFinerPrecision(t *testing.T) {
 	t.Parallel()
-	for in, want := range map[int]string{999999000: "03:04:05.999", 678000000: "03:04:05.678", 0: "03:04:05", 400000: "03:04:05"} {
-		at := time.Date(2024, 1, 2, 3, 4, 5, in, time.UTC)
-		if got := petstore.FormatTimeOfDay(at); got != want {
-			t.Errorf("expected %s, got %q", want, got)
+	cases := []struct {
+		hour, minute, second, nanos int
+		want                        string
+	}{
+		{3, 4, 5, 999999000, "03:04:05.999"},
+		{3, 4, 5, 678000000, "03:04:05.678"},
+		{3, 4, 5, 0, "03:04:05"},
+		{3, 4, 5, 400000, "03:04:05"},
+		{10, 20, 30, 999999000, "10:20:30.999"},
+		{10, 30, 0, 0, "10:30:00"},
+		{6, 0, 0, 0, "06:00:00"},
+		{6, 0, 0, 500000000, "06:00:00.500"},
+		{10, 30, 0, 123456789, "10:30:00.123"},
+		{10, 30, 0, 999000, "10:30:00"},
+	}
+	for _, c := range cases {
+		at := time.Date(2024, 1, 2, c.hour, c.minute, c.second, c.nanos, time.UTC)
+		if got := petstore.FormatTimeOfDay(at); got != c.want {
+			t.Errorf("expected %s, got %q", c.want, got)
+		}
+	}
+	for in, want := range map[string]string{"06:00:00": "06:00:00", "10:30:00.000999": "10:30:00", "10:30:00.123456789": "10:30:00.123"} {
+		parsed, err := petstore.ParseTimeOfDay(in)
+		if err != nil {
+			t.Fatalf("ParseTimeOfDay(%q) failed: %v", in, err)
+		}
+		if got := petstore.FormatTimeOfDay(parsed); got != want {
+			t.Errorf("ParseTimeOfDay(%q) formatted as %q, want %q", in, got, want)
 		}
 	}
 }

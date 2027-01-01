@@ -2,6 +2,7 @@ import asyncio
 import gzip
 import io
 import json
+import re
 import socket
 import threading
 import time
@@ -392,19 +393,23 @@ class TestDefaultApiClientUnit:
     ) -> None:
         options = (
             TransportOptions.builder()
-            .default_header("X-Attempt", "pinned")
-            .attempt_header("X-Attempt")
+            .default_header("X-ATTEMPT-NUMBER", "mine")
+            .attempt_header("X-Attempt-Number")
             .build()
         )
         client = DefaultApiClient(options)
-        # The number is written by BaseApi for each call; the client names the header
-        # and keeps the omitted default out of the request, so the number is not held back.
-        assert client._attempt_header(["X-Attempt"]) == "X-Attempt"
+        # A default header the call keeps holds the number back; one it leaves out does not.
+        assert client._attempt_header([]) is None
+        assert client._attempt_header(["X-ATTEMPT-NUMBER"]) == "X-Attempt-Number"
         response = client.send_request(
-            "GET", f"{self.base_url}/echo", {}, None, omit_default_headers=["X-Attempt"]
+            "GET",
+            f"{self.base_url}/echo",
+            {},
+            None,
+            omit_default_headers=["X-ATTEMPT-NUMBER"],
         )
         sent = json.loads(response.body)["headers"]
-        assert "x-attempt" not in sent
+        assert "x-attempt-number" not in sent
 
     def test_a_registered_decoder_is_advertised_in_accept_encoding_after_the_built_in_codecs_and_decodes_it(
         self,
@@ -542,6 +547,7 @@ class TestDefaultApiClientUnit:
             (None, "multipart/form-data"),
             ("multipart/mixed", "multipart/mixed"),
             ("multipart/related", "multipart/related"),
+            ("multipart/bad subtype", "multipart/form-data"),
             ("multipart/bad\r\nX: y", "multipart/form-data"),
         ],
     )
@@ -551,10 +557,16 @@ class TestDefaultApiClientUnit:
         request_headers = {} if declared is None else {"Content-Type": declared}
         client = DefaultApiClient()
         response = client.send_request(
-            "POST", f"{self.base_url}/echo", request_headers, {"field": "value"}
+            "POST", f"{self.base_url}/echo-headers", request_headers, {"field": "value"}
         )
-        sent = json.loads(response.body)["headers"]["content-type"]
-        assert sent.startswith(f"{expected}; boundary=")
+        assert response.status_code == 200
+        body = json.loads(response.body)
+        assert body["method"] == "POST"
+        assert body["body"].count('name="field"') == 1
+        assert "value" in body["body"]
+        sent = body["headers"]["content-type"]
+        boundary = r'; boundary="?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"?'
+        assert re.fullmatch(re.escape(expected) + boundary, sent), sent
 
     def test_proxy_url_with_embedded_basic_auth_credentials_routes_through_proxy(
         self,
@@ -584,6 +596,7 @@ class TestDefaultApiClientUnit:
         transport = TransportOptions.builder().inject_request_id(True).build()
         client = DefaultApiClient(transport)
         response = client.send_request("GET", f"{self.base_url}/echo", {}, None)
+        assert response.status_code == 200
         request_id = json.loads(response.body)["headers"]["x-request-id"]
         assert str(uuid.UUID(request_id)) == request_id
         assert uuid.UUID(request_id).version == 4
@@ -610,7 +623,7 @@ class TestDefaultApiClientUnit:
     def test_the_request_id_header_is_a_uuid_v4_when_enabled_and_omitted_when_disabled(
         self,
     ) -> None:
-        import uuid
+        import re
 
         enabled = DefaultApiClient(
             TransportOptions.builder().inject_request_id(True).build()
@@ -618,7 +631,10 @@ class TestDefaultApiClientUnit:
         body = json.loads(
             enabled.send_request("GET", f"{self.base_url}/echo", {}, None).body
         )
-        assert uuid.UUID(body["headers"]["x-request-id"]).version == 4
+        assert re.fullmatch(
+            r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+            body["headers"]["x-request-id"],
+        )
 
         disabled = DefaultApiClient(
             TransportOptions.builder().inject_request_id(False).build()
@@ -656,20 +672,33 @@ class TestDefaultApiClientUnit:
         seen: list[dict[str, Any]] = []
 
         class _Pool:
-            headers = HTTPHeaderDict({"X-Pool": "p"})
+            headers = HTTPHeaderDict()
 
             def request(self, method: str, url: str, **kwargs: Any) -> Any:
                 seen.append(kwargs)
-                return _FakeResp(200, {})
+                return _FakeResp(200, {"content-type": "application/json"})
 
         client = DefaultApiClient(
-            TransportOptions.builder().default_header("X-Default", "d").build(),
+            TransportOptions.builder()
+            .default_header("X-Config", "c")
+            .default_header("X-Kept", "k")
+            .build(),
             pool_manager=_Pool(),
         )
-        response = client.send_request("GET", "https://example.com/x", {}, None)
+        response = client.send_request(
+            "POST",
+            "https://example.com/x",
+            {},
+            {"name": "rex"},
+            omit_default_headers=["x-config"],
+        )
 
         assert response.status_code == 200
         assert len(seen) == 1
+        sent = {name.lower(): value for name, value in seen[0]["headers"].items()}
+        assert "x-config" not in sent
+        assert sent.get("x-kept") == "k"
+        assert "content-encoding" not in sent
 
     def test_a_timeout_still_raises_the_network_timeout_error_when_an_unused_cancellation_token_is_supplied(
         self,
@@ -808,16 +837,32 @@ class TestCharsetDecoding:
         assert _charset_from_content_type("text/plain; foo.charset=ISO-8859-1") is None
 
     def test_a_response_body_with_a_declared_iso_8859_1_charset_is_decoded_to_utf_8_text(
-        self,
+        self, raw_server: Any
     ) -> None:
-        decoded = _decode_with_charset(b"\xe9", "text/plain; charset=ISO-8859-1")
-        assert decoded == "é"
+        def script(connection: Any) -> None:
+            connection.head(200, "Content-Type: text/plain; Charset=ISO-8859-1")
+            connection.send(b"caf\xe9")
+
+        response = DefaultApiClient().send_request(
+            "GET", raw_server(script).url("/charset"), {}, None
+        )
+
+        assert response.body == "café"
+        assert _decode_with_charset(b"\xe9", "text/plain; charset=ISO-8859-1") == "é"
 
     def test_a_response_body_with_no_declared_charset_is_decoded_with_the_utf_8_encoding(
-        self,
+        self, raw_server: Any
     ) -> None:
-        decoded = _decode_with_charset("é".encode("utf-8"), "text/plain")
-        assert decoded == "é"
+        def script(connection: Any) -> None:
+            connection.head(200, "Content-Type: text/plain")
+            connection.send("héllo".encode("utf-8"))
+
+        response = DefaultApiClient().send_request(
+            "GET", raw_server(script).url("/no-charset"), {}, None
+        )
+
+        assert response.body == "héllo"
+        assert _decode_with_charset("héllo".encode("utf-8"), "text/plain") == "héllo"
 
     def test_a_utf_16_body_with_a_big_endian_bom_is_decoded_as_big_endian(self) -> None:
         big_endian_bom = b"\xfe\xff\x00L\x00o\x00g"
@@ -852,8 +897,10 @@ class TestMultipartFilenameSanitization:
     def test_a_multipart_filename_with_a_cr_or_lf_is_refused_before_sending(
         self,
     ) -> None:
-        with pytest.raises(ValueError):
-            _sanitize_multipart_filename("a\r\nX-Injected: yes")
+        for bad in ["a\rb.pdf", "a\nb.pdf", "a\r\nX-Injected: yes"]:
+            with pytest.raises(ValueError):
+                _sanitize_multipart_filename(bad)
+        assert _sanitize_multipart_filename("file.png") == ("file.png", None)
 
     def test_a_non_ascii_multipart_filename_is_sent_with_a_percent_encoded_extended_form(
         self,
@@ -1472,7 +1519,6 @@ class TestMultipartBinaryPreservation:
         assert b'name="files"; ' + own in listed
 
         # The type of the source replaces the one the Encoding Object declares, and its own headers stay.
-        declared = ValueSerializer.part_encoding("image/png", [("X-Part", "1")])
         encoded = _multipart_bytes(
             DefaultApiClient._build_multipart_body(
                 {
@@ -1494,25 +1540,41 @@ class TestMultipartBinaryPreservation:
         )
         assert b'name="b"; ' + own + b"X-Part: 1\r\n" in encoded
 
-        nested = ValueSerializer.part_encoding(
-            "multipart/mixed", [], ValueSerializer.nested_encoding({}, [declared], None)
+        import re
+
+        declared_csv = ValueSerializer.encoded_part(
+            source.with_filename("a.pdf"), "text/csv", {}
+        )
+        chosen = ValueSerializer.encoded_part(
+            source.with_content_type("image/x-scan"), "text/csv", {}
+        )
+        nested = ValueSerializer.encoded_part(
+            [source.with_filename("nested.pdf")],
+            "multipart/mixed",
+            {},
+            ValueSerializer.nested_encoding(
+                {}, [], ValueSerializer.part_encoding(None, [])
+            ),
         )
         ordered = ValueSerializer.ordered_parts(
-            [source, invoice, scan, [scan, invoice]], [], None
-        )
-        ordered.parts[3] = ValueSerializer.encoded_part(
-            ordered.parts[3], nested.content_type, nested.headers, nested.nested
+            [source, source.with_filename("b.pdf"), declared_csv, chosen, nested],
+            [],
+            None,
         )
         body = _multipart_bytes(
             DefaultApiClient._build_ordered_multipart_body(ordered.parts, "b")
         )
-        assert (
-            b"Content-Disposition: form-data\r\nContent-Type: application/octet-stream\r\n"
-            in body
+        heads = re.findall(
+            rb"Content-Disposition: ([^\r]*)\r\nContent-Type: ([^;\r]*)", body
         )
-        assert body.count(b"Content-Disposition: form-data; " + pdf) == 2
-        assert body.count(b"Content-Disposition: form-data; " + own) == 2
-        assert b"Content-Disposition: form-data; " + own + b"X-Part: 1\r\n" in body
+        assert heads == [
+            (b"form-data", b"application/octet-stream"),
+            (b'form-data; filename="b.pdf"', b"application/pdf"),
+            (b'form-data; filename="a.pdf"', b"text/csv"),
+            (b"form-data", b"image/x-scan"),
+            (b"form-data", b"multipart/mixed"),
+            (b'form-data; filename="nested.pdf"', b"application/pdf"),
+        ]
 
     def test_a_copy_of_a_single_use_body_shares_its_one_send(self) -> None:
         source = BodySource.once(io.BytesIO(b"data"))
@@ -2171,9 +2233,11 @@ class TestHeaderMergeIsCaseInsensitive:
 
     @pytest.mark.parametrize("make", [bytearray, memoryview])
     def test_a_binary_request_body_is_sent_as_is(self, make: Any) -> None:
-        sent = self._send({"Content-Type": "image/png"}, make(b"\x89PNG"), "PUT")
-        assert self.body == b"\x89PNG"
-        assert sent["Content-Type"] == "image/png"
+        sent = self._send(
+            {"Content-Type": "application/octet-stream"}, make(b"\x01\x02\x03"), "POST"
+        )
+        assert self.body == b"\x01\x02\x03"
+        assert sent["Content-Type"] == "application/octet-stream"
 
 
 class TestAuthRequestsOmitTheCallersDefaultHeaders:
@@ -3197,16 +3261,17 @@ class TestZstdDecompression:
 class _RedirectPool:
     headers = HTTPHeaderDict()
 
-    """Pool double: the first call answers 302 to ``location``, the next 200."""
+    """Pool double: the first call answers ``status`` (302 by default) to ``location``, the next 200."""
 
-    def __init__(self, location: str) -> None:
+    def __init__(self, location: str, status: int = 302) -> None:
         self.location = location
+        self.status = status
         self.calls: list[Any] = []
 
     def request(self, method: str, url: str, **kwargs: Any) -> Any:
         self.calls.append((method, url, dict(kwargs.get("headers") or {})))
         if len(self.calls) == 1:
-            return _FakeResp(302, {"location": self.location})
+            return _FakeResp(self.status, {"location": self.location})
         return _FakeResp(200, {})
 
 
@@ -3215,8 +3280,9 @@ def _headers_on_second_hop(
     location: str,
     headers: dict[str, str],
     defaults: Optional[dict[str, str]] = None,
+    status: int = 302,
 ) -> dict[str, str]:
-    pool = _RedirectPool(location)
+    pool = _RedirectPool(location, status)
     client = DefaultApiClient(
         TransportOptions.builder()
         .follow_redirects(True)
@@ -3261,7 +3327,7 @@ class TestRedirectCredentialForwarding:
         ("name", "value"),
         [
             ("Authorization", "Bearer secret"),
-            ("Cookie", "session=abc123"),
+            ("Cookie", "session=secret"),
             ("Proxy-Authorization", "Basic c2VjcmV0"),
         ],
     )
@@ -3269,10 +3335,25 @@ class TestRedirectCredentialForwarding:
         self, name: str, value: str
     ) -> None:
         followed = _headers_on_second_hop(
-            "https://example.com/start", "https://example.com/dest", {name: value}
+            "https://example.com/start",
+            "https://example.com/dest",
+            {name: value},
+            status=307,
         )
 
         assert followed[name.lower()] == value
+
+        both = _headers_on_second_hop(
+            "https://example.com/start",
+            "https://example.com/dest",
+            {"Authorization": "Bearer secret", "Cookie": "session=secret"},
+            status=307,
+        )
+
+        assert {key: both[key] for key in ("authorization", "cookie")} == {
+            "authorization": "Bearer secret",
+            "cookie": "session=secret",
+        }
 
     @pytest.mark.parametrize(
         ("start", "location"),
@@ -3844,10 +3925,35 @@ class TestRetryPolicy:
     """Which responses are retried and how long the wait before a retry is."""
 
     @pytest.mark.parametrize("status", [408, 409, 429, 500, 502, 503, 504, 599])
-    def test_retries_exactly_the_retryable_statuses(self, status: int) -> None:
+    def test_retries_exactly_the_retryable_statuses(
+        self, status: int, raw_server: Any
+    ) -> None:
         assert _is_retryable_status(status) is True
         for other in (200, 301, 400, 401, 403, 404, 422, 501, 600):
             assert _is_retryable_status(other) is False
+
+        def retried(connection: Any) -> None:
+            if connection.hit == 1:
+                connection.head(status, "Retry-After: 0", "Content-Length: 0")
+            else:
+                connection.head(200, "Content-Length: 0")
+
+        server = raw_server(retried)
+        response = DefaultApiClient().send_request("GET", server.url("/x"), {}, None)
+        assert response.status_code == 200
+        assert server.hits == 2
+
+        for other in (200, 201, 301, 400, 401, 403, 404, 422, 501):
+            server = raw_server(
+                lambda connection, other=other: connection.head(
+                    other, "Content-Length: 0"
+                )
+            )
+            response = DefaultApiClient().send_request(
+                "GET", server.url("/x"), {}, None
+            )
+            assert response.status_code == other
+            assert server.hits == 1
 
     @pytest.mark.parametrize(
         ("attempt", "expected"),
@@ -4156,6 +4262,31 @@ class TestRelativeRedirectTargets:
     def test_a_relative_location_is_resolved_against_the_url_of_the_redirected_request(
         self,
     ) -> None:
+        # RFC 3986 section 5.2: "../d/e?y=2" resolved against "/a/b/c" is "/a/d/e".
+        cases = [
+            (
+                "https://secure.example.com/a/b/c?x=1",
+                "../d/e?y=2",
+                "https://secure.example.com/a/d/e?y=2",
+            ),
+            (
+                "http://origin.example.com/start",
+                "/landed",
+                "http://origin.example.com/landed",
+            ),
+        ]
+        for start, location, expected in cases:
+            pool = _RedirectPool(location)
+            client = DefaultApiClient(
+                TransportOptions.builder().follow_redirects(True).build(),
+                pool_manager=pool,
+            )
+
+            response = client.send_request("GET", start, {}, None)
+
+            assert response.status_code == 200
+            assert [call[1] for call in pool.calls] == [start, expected]
+
         resolved = DefaultApiClient._resolve_url(
             "https://api.example.test/v1/items/1", "../owners?id=2"
         )
@@ -4553,8 +4684,24 @@ class TestDirectSend:
 
         assert (buffered.status_code, buffered.body) == (500, "0123")
         assert buffered.headers is response.headers
+        assert buffered.headers.get("content-type") == "text/plain"
         with pytest.raises(ValueError):
             response.body.read(1)
+
+        def refused(connection: Any) -> None:
+            connection.head(
+                503, "Content-Type: text/plain", "Transfer-Encoding: chunked"
+            )
+            connection.chunk("abcdef")
+            connection.hold()
+
+        refused_response = DefaultApiClient().send_streaming(
+            "GET", raw_server(refused).url("/document"), {}
+        )
+        bounded = refused_response.read_bounded(4)
+
+        assert (bounded.status_code, bounded.body) == (503, "abcd")
+        assert bounded.headers.get("content-type") == "text/plain"
 
 
 class TestByteStreamTransport:

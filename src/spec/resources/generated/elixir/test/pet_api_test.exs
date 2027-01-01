@@ -310,6 +310,15 @@ defmodule PetstoreClient.Api.PetApiTest do
         do: text
   end
 
+  defp store_function_docs(name) do
+    {:docs_v1, _anno, _lang, _format, _moduledoc, _metadata, docs} =
+      Code.fetch_docs(PetstoreClient.Api.StoreApi)
+
+    for {key, _anno, _signature, %{"en" => text}, _meta} <- docs,
+        match?({:function, ^name, _arity}, key),
+        do: text
+  end
+
   test "no operation options object offers a per call authenticator" do
     options_plain =
       "* `options` - The query, header, form and cookie parameters, and the per-call timeout, retry count," <>
@@ -353,7 +362,11 @@ defmodule PetstoreClient.Api.PetApiTest do
 
   test "operations without a request body do not mention a request content type selector in their docs" do
     [by_name] = function_docs(:get_pet_by_name)
-    refute by_name =~ "content_type"
+    [inventory] = store_function_docs(:get_inventory)
+
+    for doc <- [by_name, inventory], word <- ["content_type", "content type", "Content-Type"] do
+      refute doc =~ word, "an operation without a request body mentions #{word}: #{doc}"
+    end
   end
 
   test "operation prose from the spec reaches the generated doc comment verbatim." do
@@ -410,8 +423,11 @@ defmodule PetstoreClient.Api.PetApiTest do
     {:docs_v1, _anno, _lang, _format, _moduledoc, _metadata, docs} =
       Code.fetch_docs(PetstoreClient.Api.PetApi)
 
+    assert docs != [], "the pet api carries doc comments to check"
+
     for {_key, _anno, _signature, %{"en" => text}, _meta} <- docs do
-      refute text =~ ~r/&[a-zA-Z#0-9]+;/, "a doc comment carries an html entity: #{text}"
+      refute text =~ ~r/&(?:[a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#[xX][0-9a-fA-F]+);/,
+             "a doc comment carries an html entity: #{text}"
     end
   end
 
@@ -718,10 +734,10 @@ defmodule PetstoreClient.Api.PetApiTest do
   # (the caller pre-encodes) and fails closed with ArgumentError before any
   # request reaches the wire.
   @illegal_cookie_values [
-    "a\r\nX-Injected: yes",
+    "abc\r\nInjected: yes",
     "a\rb",
     "a\nb",
-    "a" <> <<0>> <> "b",
+    "abc" <> <<0>> <> "def",
     "a;b",
     "a b",
     "a,b",
@@ -1565,7 +1581,33 @@ defmodule PetstoreClient.Api.PetApiTest do
     assert headers["Authorization"] == "machine"
   end
 
+  defp add_pet_headers(default, schemes) do
+    {:ok, name} = HeaderCapturingApiClient.start()
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+    api = PetstoreClient.Api.PetApi.new(HeaderCapturingApiClient, config, default, schemes)
+    pet = %PetstoreClient.Models.Pet{name: "x", photo_urls: []}
+    {:ok, _result} = PetstoreClient.Api.PetApi.add_pet_with_http_info(api, pet)
+    headers = HeaderCapturingApiClient.captured_headers(name)
+    Agent.stop(name)
+    headers
+  end
+
   test "test add pet uses the first declared scheme the client holds a credential for" do
+    # The spec lists apiKeyHeader before petStoreBearer, so holding both sends the key.
+    both_held =
+      add_pet_headers(nil, %{
+        "petStoreBearer" => credential("Bearer scheme-token"),
+        "apiKeyHeader" => %{auth_headers: %{"X-API-Key" => "key-1"}}
+      })
+
+    assert both_held["X-API-Key"] == "key-1"
+    refute Map.has_key?(both_held, "Authorization")
+
+    # A scheme credential given to the client itself reaches the operation too.
+    routed = add_pet_headers(credential("Bearer scheme-token"), %{})
+    assert routed["Authorization"] == "Bearer scheme-token"
+
+    # deletePet precedence: the first scheme in its own security order wins.
     both =
       delete_with(nil, %{
         "machineAuth" => credential("machine"),
@@ -1586,6 +1628,11 @@ defmodule PetstoreClient.Api.PetApiTest do
       })
 
     refute Map.has_key?(headers, "Authorization")
+
+    # adminBasic is not a scheme addPet lists, so its credential never goes out.
+    added = add_pet_headers(nil, %{"adminBasic" => credential("admin")})
+    refute Map.has_key?(added, "Authorization")
+    refute Map.has_key?(added, "X-API-Key")
   end
 
   test "an operation no scheme credential matches uses the client level authenticator" do
@@ -1621,7 +1668,14 @@ defmodule PetstoreClient.Api.PetApiTest do
   end
 
   test "a request with no credential is sent with no Authorization header and is not refused" do
-    headers = delete_with(nil, %{})
+    {:ok, name} = HeaderCapturingApiClient.start()
+    config = PetstoreClient.Configuration.new(base_url: "http://localhost")
+    api = PetstoreClient.Api.PetApi.new(HeaderCapturingApiClient, config, nil, %{})
+
+    assert {:ok, _result} = PetstoreClient.Api.PetApi.delete_pet_with_http_info(api, 1)
+
+    headers = HeaderCapturingApiClient.captured_headers(name)
+    Agent.stop(name)
 
     refute Map.has_key?(headers, "Authorization")
   end
@@ -2062,13 +2116,14 @@ defmodule PetstoreClient.Api.PetApiTest do
 
     options = %PetstoreClient.Api.Options.SetPetPreferencesOptions{
       nickname: "rex",
-      renewal_date: ~D[2025-12-31]
+      renewal_date: ~D[2024-01-01]
     }
 
-    assert {:ok, _result} = PetstoreClient.Api.PetApi.set_pet_preferences(api, 5, options)
+    assert {:ok, _result} = PetstoreClient.Api.PetApi.set_pet_preferences(api, 1, options)
 
     captured = StubResponseApiClient.captured(name)
-    assert captured.body =~ "renewalDate=2025-12-31"
+    assert captured.body == "nickname=rex&renewalDate=2024-01-01"
+    refute captured.body =~ "renewalDate=2024-01-01T"
 
     Agent.stop(name)
   end

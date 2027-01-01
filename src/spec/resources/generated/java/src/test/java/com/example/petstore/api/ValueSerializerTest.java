@@ -256,6 +256,12 @@ class ValueSerializerTest {
     @Test
     @DisplayName("query location is not path encoded")
     void queryLocationIsNotPathEncoded() {
+      assertEquals(
+          "a b",
+          ValueSerializer.serializeStyled("color", "a b", "query", "string", null, "form", false));
+      assertEquals(
+          "a b/c",
+          ValueSerializer.serializeStyled("q", "a b/c", "query", "string", null, "form", false));
       assertEquals("a/b c", ValueSerializer.serialize("a/b c", "query", "string", null));
     }
 
@@ -915,6 +921,9 @@ class ValueSerializerTest {
     @DisplayName("a scalar in the simple style is percent-encoded")
     void scalarInTheSimpleStyleIsPercentEncoded() {
       assertEquals(
+          "a%20b",
+          ValueSerializer.serializeStyled("color", "a b", "path", "string", null, "simple", false));
+      assertEquals(
           "x%20y%2Fz",
           ValueSerializer.serializeStyled(
               "name", "x y/z", "path", "string", null, "simple", false));
@@ -1079,8 +1088,11 @@ class ValueSerializerTest {
     @Test
     @DisplayName("a deep object parameter built from a model keeps its declaration order")
     void deepObjectParameterBuiltFromAModelKeepsItsDeclarationOrder() {
-      var result = ValueSerializer.serializeDeepObject("shelf", new Shelf());
-      assertEquals(List.of("shelf[size]", "shelf[color]"), List.copyOf(result.keySet()));
+      var result = ValueSerializer.serializeDeepObject("entry", new Entry());
+      assertEquals(
+          List.of("entry[id]", "entry[status]", "entry[complete]"), List.copyOf(result.keySet()));
+      var shelf = ValueSerializer.serializeDeepObject("shelf", new Shelf());
+      assertEquals(List.of("shelf[size]", "shelf[color]"), List.copyOf(shelf.keySet()));
     }
 
     @Test
@@ -1206,6 +1218,13 @@ class ValueSerializerTest {
     @Test
     @DisplayName("an unknown parameter style falls back to plain value serialization")
     void anUnknownParameterStyleFallsBackToPlainValueSerialization() {
+      assertEquals(
+          "a b",
+          ValueSerializer.serializeStyled(
+              "color", "a b", "query", "string", null, "unknownStyle", false));
+      assertEquals(
+          "5",
+          ValueSerializer.serializeStyled("id", "5", "query", "string", "", "unknownStyle", false));
       assertEquals(
           "a,b",
           ValueSerializer.serializeStyled(
@@ -1453,6 +1472,13 @@ class ValueSerializerTest {
   static class Shelf {
     public int size = 3;
     public String color = "red";
+  }
+
+  /** A model with an id, a status and a flag, declared in that order. */
+  static class Entry {
+    public long id = 1L;
+    public String status = "placed";
+    public boolean complete = true;
   }
 
   /** A model whose fields are not declared in alphabetical order, one of them unset. */

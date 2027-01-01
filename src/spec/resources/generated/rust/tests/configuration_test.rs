@@ -115,38 +115,49 @@ fn the_base_url_that_is_set_is_read_back() {
 #[test]
 fn builder_sets_single_default_header() {
     let config = ConfigurationBuilder::new()
-        .default_header("X-Custom", "value")
+        .default_header("Authorization", "Bearer token123")
         .build();
 
-    let headers = config.default_headers();
-    assert_eq!(headers.get("X-Custom").unwrap(), "value");
+    assert_eq!(
+        HashMap::from([("Authorization".to_string(), "Bearer token123".to_string())]),
+        config.default_headers()
+    );
 }
 
 #[test]
 fn builder_sets_multiple_default_headers() {
     let mut headers = HashMap::new();
-    headers.insert("X-First".to_string(), "one".to_string());
-    headers.insert("X-Second".to_string(), "two".to_string());
+    headers.insert("Authorization".to_string(), "Bearer token123".to_string());
+    headers.insert("X-Custom".to_string(), "value".to_string());
 
     let config = ConfigurationBuilder::new().default_headers(headers).build();
 
     let result = config.default_headers();
-    assert_eq!(result.get("X-First").unwrap(), "one");
-    assert_eq!(result.get("X-Second").unwrap(), "two");
+    assert_eq!(result.get("Authorization").unwrap(), "Bearer token123");
+    assert_eq!(result.get("X-Custom").unwrap(), "value");
 }
 
 #[test]
 fn every_builder_setter_returns_the_same_builder_so_calls_chain() {
+    let mut others = HashMap::new();
+    others.insert("X-Other".to_string(), "val".to_string());
+    let server = ServerConfiguration::new(
+        "https://example.com".to_string(),
+        String::new(),
+        HashMap::new(),
+    );
+
     let config = ConfigurationBuilder::new()
-        .base_url("https://api.example.com")
-        .default_header("Authorization", "Bearer token")
+        .base_url("https://example.com")
+        .default_header("X-Key", "value")
+        .default_headers(others)
+        .server(&server, &HashMap::new())
+        .expect("the server defaults resolve")
         .build();
 
-    assert_eq!(config.base_url(), "https://api.example.com");
-    assert_eq!(
-        config.default_headers().get("Authorization").unwrap(),
-        "Bearer token"
-    );
+    assert_eq!(config.base_url(), "https://example.com");
+    assert_eq!(config.default_headers().get("X-Key").unwrap(), "value");
+    assert_eq!(config.default_headers().get("X-Other").unwrap(), "val");
 }
 
 #[test]
@@ -216,15 +227,20 @@ fn the_last_base_url_set_on_the_builder_wins() {
 
 #[test]
 fn builder_accumulates_headers() {
+    let mut bulk = HashMap::new();
+    bulk.insert("X-Third".to_string(), "three".to_string());
+
     let config = ConfigurationBuilder::new()
         .default_header("X-First", "one")
         .default_header("X-Second", "two")
+        .default_headers(bulk)
         .build();
 
     let headers = config.default_headers();
-    assert_eq!(headers.len(), 2);
+    assert_eq!(headers.len(), 3);
     assert_eq!(headers.get("X-First").unwrap(), "one");
     assert_eq!(headers.get("X-Second").unwrap(), "two");
+    assert_eq!(headers.get("X-Third").unwrap(), "three");
 }
 
 #[test]
@@ -254,13 +270,24 @@ fn builder_server_with_variable_overrides() {
             vec!["api".to_string(), "staging".to_string()],
         ),
     );
+    variables.insert(
+        "version".to_string(),
+        ServerVariable::new(
+            "v3".to_string(),
+            String::new(),
+            vec!["v2".to_string(), "v3".to_string()],
+        ),
+    );
     let server = ServerConfiguration::new(
-        "https://{env}.example.com".to_string(),
+        "https://{env}.example.com/api/{version}".to_string(),
         "Test server".to_string(),
         variables,
     );
 
-    assert_eq!(server.url_template(), "https://{env}.example.com");
+    assert_eq!(
+        server.url_template(),
+        "https://{env}.example.com/api/{version}"
+    );
     assert_eq!(server.description(), "Test server");
     let var = server.variables().get("env").expect("env variable present");
     assert_eq!(var.default_value(), "api");
@@ -269,6 +296,16 @@ fn builder_server_with_variable_overrides() {
         var.enum_values(),
         &["api".to_string(), "staging".to_string()]
     );
+
+    let mut overrides = HashMap::new();
+    overrides.insert("env".to_string(), "staging".to_string());
+    overrides.insert("version".to_string(), "v2".to_string());
+    let config = ConfigurationBuilder::new()
+        .server(&server, &overrides)
+        .expect("the overrides resolve")
+        .build();
+
+    assert_eq!(config.base_url(), "https://staging.example.com/api/v2");
 }
 
 #[test]

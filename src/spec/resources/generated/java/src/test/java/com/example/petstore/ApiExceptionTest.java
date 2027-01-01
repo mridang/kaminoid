@@ -22,11 +22,15 @@ import com.example.petstore.errors.ApiException;
 import com.example.petstore.errors.BadRequestException;
 import com.example.petstore.errors.ClientException;
 import com.example.petstore.errors.ConflictException;
+import com.example.petstore.errors.ForbiddenException;
 import com.example.petstore.errors.InternalServerErrorException;
 import com.example.petstore.errors.NotFoundException;
 import com.example.petstore.errors.OpenAPIException;
 import com.example.petstore.errors.SerializationException;
 import com.example.petstore.errors.ServerException;
+import com.example.petstore.errors.TooManyRequestsException;
+import com.example.petstore.errors.UnauthorizedException;
+import com.example.petstore.errors.UnprocessableEntityException;
 import java.util.Map;
 import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
@@ -1364,7 +1368,13 @@ class ApiExceptionTest {
   @DisplayName("each named error pins its own HTTP status code")
   void eachNamedErrorPinsItsOwnHTTPStatusCode() {
     assertEquals(400, new BadRequestException().getStatusCode());
+    assertEquals(401, new UnauthorizedException().getStatusCode());
+    assertEquals(403, new ForbiddenException().getStatusCode());
+    assertEquals(404, new NotFoundException().getStatusCode());
     assertEquals(409, new ConflictException().getStatusCode());
+    assertEquals(422, new UnprocessableEntityException().getStatusCode());
+    assertEquals(429, new TooManyRequestsException().getStatusCode());
+    assertEquals(500, new InternalServerErrorException().getStatusCode());
   }
 
   @Test

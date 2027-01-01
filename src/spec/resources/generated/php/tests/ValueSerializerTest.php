@@ -742,21 +742,20 @@ namespace {
     });
 
     test('an object parameter in every style is written as its explode setting defines', function (): void {
-        $criteria = new SerializerProbe(breed: 'lab', minAge: 3);
+        $criteria = ['color' => 'red', 'min_count' => 3];
         foreach (
             [
-            ['simple', false, 'breed,lab,min_age,3'],
-            ['simple', true, 'breed=lab,min_age=3'],
-            ['matrix', false, ';criteria=breed,lab,min_age,3'],
-            ['matrix', true, ';breed=lab;min_age=3'],
-            ['label', false, '.breed,lab,min_age,3'],
-            ['label', true, '.breed=lab.min_age=3'],
-            ['pipeDelimited', false, 'breed|lab|min_age|3'],
-            ['spaceDelimited', false, 'breed lab min_age 3'],
+            ['simple', false, 'color,red,min_count,3'],
+            ['simple', true, 'color=red,min_count=3'],
+            ['matrix', false, ';criteria=color,red,min_count,3'],
+            ['matrix', true, ';color=red;min_count=3'],
+            ['label', false, '.color,red,min_count,3'],
+            ['label', true, '.color=red.min_count=3'],
+            ['pipeDelimited', false, 'color|red|min_count|3'],
+            ['spaceDelimited', false, 'color red min_count 3'],
             ] as [$style, $explode, $expected]
         ) {
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            expect(ValueSerializer::serializeStyled('criteria', $criteria, 'header', 'SerializerProbe', null, $style, $explode))
+            expect(ValueSerializer::serializeStyled('criteria', $criteria, 'header', 'object', null, $style, $explode))
             ->toBe($expected);
         }
     });
@@ -949,10 +948,14 @@ namespace {
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     test('a deep object parameter built from a model writes each property under its own name in brackets', function (): void {
-        $result = ValueSerializer::serializeDeepObject('filter', new SerializerProbe('Beagle', 3));
+        $model = new class {
+            public int $id = 3;
+            public string $name = 'Dogs';
+        };
+        $result = ValueSerializer::serializeDeepObject('filter', $model);
 
-        expect($result['filter[breed]'])->toBe('Beagle');
-        expect($result['filter[min_age]'])->toBe('3');
+        expect($result['filter[id]'])->toBe('3');
+        expect($result['filter[name]'])->toBe('Dogs');
     });
 
     test('a list parameter that holds an object or a list is refused', function (): void {

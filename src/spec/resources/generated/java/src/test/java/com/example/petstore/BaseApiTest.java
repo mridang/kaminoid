@@ -896,12 +896,16 @@ public class BaseApiTest {
     @Test
     @DisplayName("a status outside the retryable set is sent once and not replayed")
     void aStatusOutsideTheRetryableSetIsSentOnceAndNotReplayed() {
-      var client = new ScriptedApiClient(403, 200);
-      var auth = new RotatingTokenAuthenticator(true);
-      assertThrowsExactly(
-          ForbiddenException.class, () -> callWith(client, auth, "{}", "application/json"));
-      assertEquals(1, client.sentHeaders.size());
-      assertEquals(0, auth.invalidations);
+      for (int status : new int[] {400, 403, 404, 422, 501}) {
+        var client = new ScriptedApiClient(status, 200);
+        var auth = new RotatingTokenAuthenticator(true);
+        ApiException ex =
+            assertThrows(
+                ApiException.class, () -> callWith(client, auth, "{}", "application/json"));
+        assertEquals(status, ex.getStatusCode());
+        assertEquals(1, client.sentHeaders.size(), "status " + status);
+        assertEquals(0, auth.invalidations, "status " + status);
+      }
     }
 
     @Test
@@ -2345,29 +2349,72 @@ public class BaseApiTest {
           Arguments.of(502, BadGatewayException.class));
     }
 
-    @ParameterizedTest
-    @MethodSource("statusToException")
+    @Test
     @DisplayName("a response status raises the exception class declared for that status")
-    void responseStatusRaisesTheExceptionClassDeclaredForThatStatus(
-        int status, Class<? extends ApiException> expected) {
-      var ex =
-          assertThrowsExactly(
-              expected,
-              () ->
-                  api()
-                      .call(
-                          "GET",
-                          "/test/status/" + status,
-                          new HashMap<>(),
-                          new HashMap<>(),
-                          null,
-                          new String[] {"application/json"},
-                          "application/json",
-                          null,
-                          null));
-      assertEquals(status, ex.getStatusCode());
-      assertNotNull(ex.getResponseBody());
-      assertFalse(ex.getResponseBody().isEmpty());
+    void responseStatusRaisesTheExceptionClassDeclaredForThatStatus() {
+      statusToException()
+          .forEach(
+              args -> {
+                int httpStatus = (Integer) args.get()[0];
+                @SuppressWarnings("unchecked")
+                Class<? extends ApiException> httpExpected =
+                    (Class<? extends ApiException>) args.get()[1];
+                var ex =
+                    assertThrowsExactly(
+                        httpExpected,
+                        () ->
+                            api()
+                                .call(
+                                    "GET",
+                                    "/test/status/" + httpStatus,
+                                    new HashMap<>(),
+                                    new HashMap<>(),
+                                    null,
+                                    new String[] {"application/json"},
+                                    "application/json",
+                                    null,
+                                    null));
+                assertEquals(httpStatus, ex.getStatusCode());
+                assertNotNull(ex.getResponseBody());
+                assertFalse(ex.getResponseBody().isEmpty());
+              });
+      Object[][] cases = {
+        {400, BadRequestException.class},
+        {401, UnauthorizedException.class},
+        {403, ForbiddenException.class},
+        {404, NotFoundException.class},
+        {409, ConflictException.class},
+        {422, UnprocessableEntityException.class},
+        {429, TooManyRequestsException.class},
+        {402, com.example.petstore.errors.PaymentRequiredException.class},
+        {405, com.example.petstore.errors.MethodNotAllowedException.class},
+        {408, com.example.petstore.errors.RequestTimeoutException.class},
+        {410, com.example.petstore.errors.GoneException.class},
+        {413, com.example.petstore.errors.PayloadTooLargeException.class},
+        {415, com.example.petstore.errors.UnsupportedMediaTypeException.class},
+        {423, com.example.petstore.errors.LockedException.class},
+        {501, com.example.petstore.errors.NotImplementedException.class},
+        {502, BadGatewayException.class},
+        {503, com.example.petstore.errors.ServiceUnavailableException.class},
+        {504, com.example.petstore.errors.GatewayTimeoutException.class},
+        {418, ClientException.class},
+        {500, InternalServerErrorException.class},
+        {599, ServerException.class},
+        {302, ApiException.class},
+      };
+      for (Object[] row : cases) {
+        int status = (Integer) row[0];
+        Class<?> expected = (Class<?>) row[1];
+        ApiHttpResponse.ResponseHeaders headers =
+            ApiHttpResponse.ResponseHeaders.of(Map.of("x-request-id", List.of("abc")));
+        ApiException built = ApiException.fromResponse(status, headers, "{\"code\":7}");
+        assertEquals(expected, built.getClass(), "status " + status);
+        assertInstanceOf(OpenAPIException.class, built);
+        assertEquals(status, built.getStatusCode());
+        assertEquals("abc", built.getResponseHeaders().firstValue("x-request-id").orElse(null));
+        assertEquals("{\"code\":7}", built.getResponseBody());
+        assertEquals(7, ((Number) ((Map<?, ?>) built.getErrorBody()).get("code")).intValue());
+      }
     }
   }
 
@@ -2466,6 +2513,7 @@ public class BaseApiTest {
                   null);
       assertNotNull(result);
       assertFalse(result.isEmpty());
+      assertTrue(result.contains("hello world"), result);
     }
 
     @Test
@@ -3647,6 +3695,8 @@ public class BaseApiTest {
     @Test
     @DisplayName("the client authenticator is suppressed on an operation with empty security")
     void theClientAuthenticatorIsSuppressedOnAnOperationWithEmptySecurity() {
+      // An operation declared security: [] is explicitly unauthenticated: even with an
+      // authenticator on the client, none of its header, query or cookie surfaces may be sent.
       var captured = new HashMap<String, String>();
       var capturingClient =
           new CapturingApiClient() {
@@ -3654,6 +3704,7 @@ public class BaseApiTest {
             public ApiHttpResponse sendRequest(
                 String method, String url, Map<String, String> headers, @Nullable Object body) {
               captured.putAll(headers);
+              this.capturedUrl = url;
               return new ApiHttpResponse(
                   200,
                   "{}",
@@ -3662,16 +3713,55 @@ public class BaseApiTest {
             }
           };
       var clientAuth =
-          new TestAuthenticator(Map.of("X-Client-Auth", "client-level-token"), Map.of(), Map.of());
+          new TestAuthenticator(
+              Map.of("Authorization", "Bearer client-secret", "api-key", "header-key"),
+              Map.of("api_key", "query-key"),
+              Map.of("session", "cookie-value"));
       var config = new Configuration("http://localhost", Map.of());
       var storeApi = new StoreApi(capturingClient, config, clientAuth);
       try {
         storeApi.getInventory();
       } catch (Exception ignored) {
+        // Response shape is irrelevant; only the outbound request is asserted.
+      }
+      assertTrue(
+          capturingClient.capturedUrl.startsWith("http://localhost/"), capturingClient.capturedUrl);
+      assertFalse(
+          captured.containsKey("Authorization"),
+          "unauthenticated operation must NOT carry the client Authorization header");
+      assertFalse(
+          captured.containsKey("api-key"),
+          "unauthenticated operation must NOT carry the client api-key header");
+      assertFalse(
+          capturingClient.capturedUrl.contains("api_key="),
+          "unauthenticated operation must NOT carry the client api-key query param");
+      assertFalse(
+          captured.containsKey("Cookie"),
+          "unauthenticated operation must NOT carry the client auth cookie");
+
+      var plain = new HashMap<String, String>();
+      var plainClient =
+          new CapturingApiClient() {
+            @Override
+            public ApiHttpResponse sendRequest(
+                String method, String url, Map<String, String> headers, @Nullable Object body) {
+              plain.putAll(headers);
+              return new ApiHttpResponse(
+                  200,
+                  "{}",
+                  ApiHttpResponse.ResponseHeaders.of(
+                      Map.of("Content-Type", java.util.List.of("application/json"))));
+            }
+          };
+      var plainAuth =
+          new TestAuthenticator(Map.of("X-Client-Auth", "client-level-token"), Map.of(), Map.of());
+      try {
+        new StoreApi(plainClient, config, plainAuth).getInventory();
+      } catch (Exception ignored) {
         // Response shape is irrelevant; only the outbound headers are asserted.
       }
       assertFalse(
-          captured.containsKey("X-Client-Auth"),
+          plain.containsKey("X-Client-Auth"),
           "the client authenticator must not reach a security:[] operation");
     }
 
@@ -4470,6 +4560,11 @@ public class BaseApiTest {
               null);
       assertEquals("<a/>", xml);
       assertEquals("var a = 1;", js);
+      assertTrue(AbstractApiClient.isTextContentType("text/xml"));
+      assertTrue(AbstractApiClient.isTextContentType("application/xml"));
+      assertTrue(AbstractApiClient.isTextContentType("application/javascript"));
+      assertFalse(AbstractApiClient.isTextContentType("application/pdf"));
+      assertFalse(AbstractApiClient.isTextContentType("image/png"));
     }
 
     @Test

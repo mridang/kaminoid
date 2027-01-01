@@ -149,6 +149,10 @@ describe Petstore::Client::Configuration do
   it 'no process wide default configuration exists so each lookup returns a fresh configuration' do
     _(Petstore::Client::Configuration).wont_respond_to(:default)
     _(Petstore::Client::Configuration).wont_respond_to(:default=)
+    _(Petstore::Client::Configuration.singleton_methods.map(&:to_s).grep(/\Aset/)).must_be_empty
+
+    Petstore::Client::Configuration.builder.base_url('https://elsewhere.example.com').build
+    _(Petstore::Client::Configuration.default_configuration.base_url).must_equal('/api/v3')
   end
 
   it 'the default configuration and builder both use the base URL declared in the specification' do
@@ -268,14 +272,19 @@ describe Petstore::Client::Configuration do
 
   it 'the configurations debug text shows the base URL and the non sensitive default headers' do
     config = Petstore::Client::Configuration.builder
-      .base_url('http://api.example.com')
+      .base_url('https://api.example.com')
+      .default_header('Accept', 'text/plain')
       .default_header('X-Public', 'shown')
       .default_header('Authorization', 'Bearer secret-token')
       .build
     text = config.inspect
-    _(text).must_include 'http://api.example.com'
+    _(text).must_include 'https://api.example.com'
+    _(text).must_include 'Accept'
+    _(text).must_include 'text/plain'
     _(text).must_include 'X-Public'
+    _(text).must_include 'shown'
     _(text).wont_include 'secret-token'
+    _(text).wont_include 'secret'
   end
 
   it 'the last base url set on the builder wins' do

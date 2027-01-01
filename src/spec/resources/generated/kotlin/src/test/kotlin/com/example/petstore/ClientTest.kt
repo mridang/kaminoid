@@ -383,19 +383,16 @@ class ClientTest {
     @Test
     @DisplayName("a client built with a token provider asks it for the token")
     fun aClientBuiltWithATokenProviderAsksItForTheToken() {
-        var calls = 0
+        val tokens = listOf("one", "two").iterator()
         val seen = mutableListOf<String?>()
         val engine =
             FakeEngine { request ->
                 seen.add(request.headers[HttpHeaders.Authorization])
-                respond("", HttpStatusCode.BadRequest)
+                respond("", HttpStatusCode.OK)
             }
         val auth =
             withEnvironment(emptyMap()) {
-                BearerAuthenticator("https://api.example.com", tokenProvider = {
-                    calls += 1
-                    "tok-$calls"
-                })
+                BearerAuthenticator("https://api.example.com", tokenProvider = { tokens.next() })
             }
         val client =
             Client.withAuthenticator(
@@ -403,12 +400,9 @@ class ClientTest {
                 TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build(),
             )
 
-        repeat(2) {
-            assertThrows(ApiException::class.java) {
-                runBlocking { client.pet.getPetById(1L) }
-            }
-        }
-        assertEquals(listOf("Bearer tok-1", "Bearer tok-2"), seen)
+        runBlocking { client.store.deleteOrder(1L) }
+        runBlocking { client.store.deleteOrder(1L) }
+        assertEquals(listOf("Bearer one", "Bearer two"), seen)
     }
 
     @Test
@@ -503,27 +497,28 @@ class ClientTest {
     @Test
     @DisplayName("each security scheme credential is optional and is passed only by its name")
     fun eachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName() {
-        Client("https://api.example.com").close()
-        Client("https://api.example.com", petStoreBasic = null).close()
-        Client("https://api.example.com", adminBasic = null).close()
-        Client("https://api.example.com", archiveDigest = null).close()
-        Client("https://api.example.com", petStoreBearer = null).close()
-        Client("https://api.example.com", serviceToken = null).close()
-        Client("https://api.example.com", apiKeyHeader = null).close()
-        Client("https://api.example.com", internalApiKey = null).close()
-        Client("https://api.example.com", apiKeyQuery = null).close()
-        Client("https://api.example.com", sessionCookie = null).close()
-        Client("https://api.example.com", apiKey = null).close()
-        Client("https://api.example.com", machineAuth = null).close()
-        Client("https://api.example.com", legacyAuth = null).close()
-        Client("https://api.example.com", userAuth = null).close()
-        Client("https://api.example.com", browserAuth = null).close()
-        Client("https://api.example.com", deviceAuth = null).close()
-        Client("https://api.example.com", adoptionAuth = null).close()
-        Client("https://api.example.com", pkceAuth = null).close()
-        Client("https://api.example.com", adoptionClientAuth = null).close()
-        Client("https://api.example.com", ssoAuth = null).close()
-        Client("https://api.example.com", partnerAuth = null).close()
+        // Every credential has a default of null, so a client needs only the base URL.
+        Client("https://api.example.com").use { assertNotNull(it) }
+        Client("https://api.example.com", petStoreBasic = null).use { assertNotNull(it) }
+        Client("https://api.example.com", adminBasic = null).use { assertNotNull(it) }
+        Client("https://api.example.com", archiveDigest = null).use { assertNotNull(it) }
+        Client("https://api.example.com", petStoreBearer = null).use { assertNotNull(it) }
+        Client("https://api.example.com", serviceToken = null).use { assertNotNull(it) }
+        Client("https://api.example.com", apiKeyHeader = null).use { assertNotNull(it) }
+        Client("https://api.example.com", internalApiKey = null).use { assertNotNull(it) }
+        Client("https://api.example.com", apiKeyQuery = null).use { assertNotNull(it) }
+        Client("https://api.example.com", sessionCookie = null).use { assertNotNull(it) }
+        Client("https://api.example.com", apiKey = null).use { assertNotNull(it) }
+        Client("https://api.example.com", machineAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", legacyAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", userAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", browserAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", deviceAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", adoptionAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", pkceAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", adoptionClientAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", ssoAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", partnerAuth = null).use { assertNotNull(it) }
     }
 
     @Test

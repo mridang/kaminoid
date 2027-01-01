@@ -238,21 +238,29 @@ final Matcher _cancelled = isA<CancelledException>()
     .having((e) => e.message, 'message', 'The call was cancelled')
     .having((e) => e.toString(), 'toString', 'The call was cancelled');
 
-/* Answers every send with a redirect of the given status to an insecure URL,
- * whose body is the given stream. */
+/* Answers every send with a redirect of the given status to [location], whose
+ * body is the given stream, and records every request it was sent. */
 class _MovedBodyClient extends http.BaseClient {
-  _MovedBodyClient(this._status, this._body);
+  _MovedBodyClient(
+    this._status,
+    this._body, {
+    this.location = 'http://example.com/insecure',
+  });
 
   final int _status;
   final Stream<List<int>> _body;
+  final String location;
+  final List<http.BaseRequest> requests = <http.BaseRequest>[];
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
-      http.StreamedResponse(
-        _body,
-        _status,
-        headers: {'location': 'http://example.com/insecure'},
-      );
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    requests.add(request);
+    return http.StreamedResponse(
+      _body,
+      _status,
+      headers: {'location': location},
+    );
+  }
 }
 
 /// A loopback server that records the `X-Name` header of every request it gets.
@@ -5386,6 +5394,20 @@ void main() {
     test(
       'a configured proxy is used for both http and https requests',
       () async {
+        const proxyPorts = {
+          'http://proxy.example.com:3128': 3128,
+          'https://proxy.example.com': 443,
+          'http://proxy.example.com': 80,
+        };
+        for (final MapEntry(key: url, value: port) in proxyPorts.entries) {
+          final configured = TransportOptionsBuilder()
+              .proxy(url)
+              .build()
+              .proxy!;
+          expect(configured.host, equals('proxy.example.com'), reason: url);
+          expect(configured.port, equals(port), reason: url);
+        }
+
         final proxy = await RawServer.serve((self, socket, hit, head) async {
           if (head.startsWith('CONNECT ')) {
             await rawHead(socket, 502);
@@ -7262,12 +7284,14 @@ Future<void> main(List<String> args) async {
         final clock = FakeClock();
         final body = StreamController<List<int>>();
         addTearDown(body.close);
+        var requests = 0;
         final client = DefaultApiClient(
           transportOptions: TransportOptionsBuilder()
               .httpClient(
-                MockClient.streaming(
-                  (request, _) async => http.StreamedResponse(body.stream, 200),
-                ),
+                MockClient.streaming((request, _) async {
+                  requests++;
+                  return http.StreamedResponse(body.stream, 200);
+                }),
               )
               .maxRetries(0)
               .idleTimeout(300)
@@ -7280,18 +7304,30 @@ Future<void> main(List<String> args) async {
           {},
           null,
         );
+        final received = <int>[];
         final errors = <Object>[];
-        final subscription = response.body.listen(null, onError: errors.add);
+        final subscription = response.body.listen(
+          received.addAll,
+          onError: errors.add,
+        );
         addTearDown(subscription.cancel);
 
-        body.add([1]);
+        body.add(utf8.encode('ab'));
         await Future<void>.delayed(Duration.zero);
-        clock.advance(const Duration(milliseconds: 200));
-        expect(errors, isEmpty, reason: 'the chunk restarted the idle wait');
+        expect(utf8.decode(received), equals('ab'));
 
-        clock.advance(const Duration(milliseconds: 100));
+        clock.advance(const Duration(milliseconds: 299));
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          errors,
+          isEmpty,
+          reason: '299 ms of silence is inside the 300 ms idle timeout',
+        );
+
+        clock.advance(const Duration(milliseconds: 1));
         await Future<void>.delayed(Duration.zero);
         expect(errors.single, isA<NetworkTimeoutException>());
+        expect(requests, equals(1), reason: 'a stalled body is not retried');
       },
     );
 
@@ -9161,15 +9197,29 @@ Future<void> main(List<String> args) async {
     test(
       'a put with a body is not replayed across a 301 from https to http',
       () async {
-        final client = _OwnedTransportClient(
-          _MovedBodyClient(301, Stream<List<int>>.value(<int>[])),
+        final moved = _MovedBodyClient(
+          301,
+          Stream<List<int>>.value(<int>[]),
+          location: 'http://localhost/landing',
         );
+        final client = _OwnedTransportClient(moved);
 
         await expectLater(
-          client.sendRequest('PUT', 'https://example.com/secret', {
-            'Content-Type': 'application/json',
-          }, '{"secret":"value"}'),
-          throwsA(isA<ApiException>()),
+          client.sendRequest('PUT', 'https://localhost/r', {}, 'k=v'),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.message,
+              'message',
+              startsWith(
+                'Refusing to replay request body across HTTPS->HTTP redirect',
+              ),
+            ),
+          ),
+        );
+        expect(
+          moved.requests,
+          hasLength(1),
+          reason: 'the insecure target must never be contacted',
         );
       },
     );

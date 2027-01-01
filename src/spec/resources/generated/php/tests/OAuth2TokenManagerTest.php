@@ -1132,34 +1132,32 @@ test('a network failure during a token request reaches the caller unchanged', fu
     expect($caught)->toBe($failure);
 });
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('expires in is honoured only as a decimal otherwise the token is stale', function (mixed $expiresIn, bool $cached): void {
+test('expires in is honoured only as a decimal otherwise the token is stale', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'first-token',
-        'expires_in' => $expiresIn,
+        'access_token' => 'sfx1',
+        'expires_in' => '3600d',
     ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'second-token',
-        'expires_in' => $expiresIn,
+        'access_token' => 'sfx2',
+        'expires_in' => '3600d',
     ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
 
     $manager = new OAuth2TokenManager();
     $manager->setApiClient($client);
 
     $params = ['grant_type' => 'client_credentials'];
-    $manager->getAccessToken('https://auth.example.com/token', $params);
-    $second = $manager->getAccessToken('https://auth.example.com/token', $params);
+    expect($manager->getAccessToken('https://auth.example.com/token', $params))->toBe('sfx1');
+    expect($manager->getAccessToken('https://auth.example.com/token', $params))->toBe('sfx2');
+    expect($client->capturedRequests)->toHaveCount(2);
 
-    expect($second)->toBe($cached ? 'first-token' : 'second-token');
-})->with([
-    'integer' => [60, true],
-    'decimal string' => ['60', true],
-    'padded decimal string' => [' 60 ', true],
-    'not a number' => ['abc', false],
-    'exponent form' => ['1e3', false],
-    'trailing text' => ['60x', false],
-]);
+    foreach (['3600.', '.5', '1e3', '-1', '0x10', 'NaN', ''] as $text) {
+        expect(OAuth2TokenManager::parseExpiresIn($text))->toBe(0);
+    }
+    expect(OAuth2TokenManager::parseExpiresIn('3600'))->toBe(3600);
+    expect(OAuth2TokenManager::parseExpiresIn('3600.5'))->toBe(3600);
+    expect(OAuth2TokenManager::parseExpiresIn(' 12 '))->toBe(12);
+});
 
 test('a request that needs a new token uses the refresh grant first when a refresh token is held', function (): void {
     $client = new MockTokenApiClient();
@@ -2006,6 +2004,35 @@ test('an oversized lifetime is clamped rather than overflowing', function (): vo
     expect(OAuth2TokenManager::parseExpiresIn(PHP_INT_MAX))->toBe($ceiling);
     expect(OAuth2TokenManager::parseExpiresIn(1e300))->toBe($ceiling);
     expect(OAuth2TokenManager::parseExpiresIn(str_repeat('9', 400)))->toBe($ceiling);
+
+    $clock = new FakeClock(1_700_000_000.0);
+    $bodies = [];
+    $responses = [
+        '{"access_token":"long-lived","token_type":"bearer","expires_in":"99999999999999999999"}',
+        '{"access_token":"renewed","expires_in":3600}',
+    ];
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $http = new MockHttpClient(function (string $method, string $url, array $options) use (&$bodies, $responses): MockResponse {
+        $bodies[] = ['url' => $url, 'body' => $options['body']];
+
+        return new MockResponse($responses[count($bodies) - 1]);
+    });
+    $manager = new OAuth2TokenManager();
+    $manager->setApiClient(new StubbedDefaultApiClient($http, TransportOptions::builder()->clock($clock)->build()));
+    $grant = ['grant_type' => 'client_credentials'];
+
+    expect($manager->getAccessToken('https://auth.example.com/token', $grant))->toBe('long-lived');
+    expect($bodies)->toHaveCount(1);
+    expect($bodies[0]['url'])->toBe('https://auth.example.com/token');
+    expect($bodies[0]['body'])->toContain('grant_type=client_credentials');
+
+    $clock->advance(3600);
+    expect($manager->getAccessToken('https://auth.example.com/token', $grant))->toBe('long-lived');
+    expect($bodies)->toHaveCount(1);
+
+    $clock->advance(400 * 86400);
+    expect($manager->getAccessToken('https://auth.example.com/token', $grant))->toBe('renewed');
+    expect($bodies)->toHaveCount(2);
 });
 
 test('a token request body encodes non ascii form values in the utf-8 character set', function (): void {

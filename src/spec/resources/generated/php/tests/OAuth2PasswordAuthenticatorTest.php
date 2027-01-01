@@ -766,24 +766,27 @@ test('the password authenticator sends its token parameters, hands its token to 
 test('a password scheme authenticator keeps its credentials and the urls the spec declares', function (): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode(['access_token' => 'pw-token', 'expires_in' => 3600]), new ResponseHeaders(['Content-Type' => 'application/json'])));
+    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode(['access_token' => 'tok1', 'expires_in' => 3600]), new ResponseHeaders(['Content-Type' => 'application/json'])));
     $authenticator = new OAuth2PasswordAuthenticator(
         'https://api.example.com',
         'my-client-id',
         'my-client-secret',
         'https://auth.example.com/token',
-        'alice',
-        'wonderland',
+        'testuser',
+        'testpass',
         ['read'],
         'https://auth.example.com/refresh',
     );
     $authenticator->setApiClient($client);
 
     expect($authenticator->getHost())->toBe('https://api.example.com');
-    expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer pw-token']);
+    expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer tok1']);
     expect($client->capturedRequests)->toHaveCount(1);
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/token');
-    expect($client->capturedRequests[0]['body'] ?? '')->toContain('grant_type=password');
-    expect($client->capturedRequests[0]['body'] ?? '')->toContain('username=alice');
-    expect($client->capturedRequests[0]['body'] ?? '')->toContain('client_id=my-client-id');
+    $fields = explode('&', $client->capturedRequests[0]['body'] ?? '');
+    expect($fields)->toContain('grant_type=password');
+    expect($fields)->toContain('client_id=my-client-id');
+    expect($fields)->toContain('client_secret=my-client-secret');
+    expect($fields)->toContain('username=testuser');
+    expect($fields)->toContain('password=testpass');
 });

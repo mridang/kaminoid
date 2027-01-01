@@ -316,7 +316,21 @@ class TestOAuth2ClientCredentialsAuthenticator:
 class TestOAuth2ClientCredentialsScopeSets:
     def test_one_token_is_requested_and_cached_per_scope_set(self) -> None:
         api_client = _ScriptedApiClient(
-            ApiHttpResponse(200, '{"access_token": "t"}', ResponseHeaders({}))
+            ApiHttpResponse(
+                200,
+                '{"access_token": "tok-read", "expires_in": 3600}',
+                ResponseHeaders({}),
+            ),
+            ApiHttpResponse(
+                200,
+                '{"access_token": "tok-write-read", "expires_in": 3600}',
+                ResponseHeaders({}),
+            ),
+            ApiHttpResponse(
+                200,
+                '{"access_token": "tok-base", "expires_in": 3600}',
+                ResponseHeaders({}),
+            ),
         )
         auth = OAuth2ClientCredentialsAuthenticator(
             host="https://api.example.com",
@@ -327,6 +341,7 @@ class TestOAuth2ClientCredentialsScopeSets:
         )
         auth.set_api_client(cast(Any, api_client))
         base = _BaseApiUnderTest(auth)
+        headers_per_call = []
         for scopes in (
             ["read"],
             ["write", "read"],
@@ -337,9 +352,17 @@ class TestOAuth2ClientCredentialsScopeSets:
         ):
             declared = {"first": scopes} if scopes else None
             found = base.resolve(declared) or auth
-            found.get_auth_headers()
+            headers_per_call.append(found.get_auth_headers()["Authorization"])
         sent = [parse_qs(str(request.body))["scope"] for request in api_client.requests]
         assert sent == [["read"], ["write read"], ["base"]]
+        assert headers_per_call == [
+            "Bearer tok-read",
+            "Bearer tok-write-read",
+            "Bearer tok-read",
+            "Bearer tok-write-read",
+            "Bearer tok-base",
+            "Bearer tok-base",
+        ]
 
 
 class _BaseApiUnderTest(BaseApi):

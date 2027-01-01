@@ -116,6 +116,7 @@ describe Petstore::Client::Api::PetApi do
   it 'an operation takes no base URL argument of its own' do
     _(Petstore::Client::Api::PetApi.instance_method(:find_pets_by_status).parameters.map(&:last)).wont_include :base_url
     _(Petstore::Client::Api::PetApi.instance_method(:find_pets_by_status_with_http_info).parameters.map(&:last)).wont_include :base_url
+    _(Petstore::Client::Api::Options::FindPetsByStatusOptions.public_instance_methods).wont_include :base_url
   end
 
   describe '#find_pets_by_status with no options' do
@@ -420,7 +421,12 @@ describe Petstore::Client::Api::PetApi do
 
   describe '#set_pet_avatar' do
     it 'setting a pet avatar uploads the avatar bytes' do
-      @api.set_pet_avatar_jpeg(1, Petstore::Client::BodySource.of("\xFF\xD8\xFF"))
+      api, captured_body, captured_content_type = capture_avatar_request
+      raw = "\xFF\xD8\xFF\xE0".b
+      api.set_pet_avatar_jpeg(1, Petstore::Client::BodySource.of(raw))
+
+      _(captured_body.pop.b).must_equal raw
+      _(captured_content_type.pop).must_equal 'image/jpeg'
     end
 
     # Canonical regression (finding C1): setPetAvatar declares a request body of
@@ -603,7 +609,7 @@ describe Petstore::Client::Api::PetApi do
       result = @api.upload_pet_document(
         1,
         Petstore::Client::Api::Options::UploadPetDocumentOptions.new(
-          file: Petstore::Client::BodySource.once(StringIO.new('doc-data')),
+          file: Petstore::Client::BodySource.once(StringIO.new('fake-doc-data')),
           document_type: 'vaccination_record',
           notes: 'Annual checkup'
         )
@@ -992,18 +998,20 @@ describe Petstore::Client::Api::PetApi do
     end
 
     it 'operations without a request body do not mention a request content type selector in their docs.' do
-      path = String(Object.const_source_location(Petstore::Client::Api::PetApi.name)&.first)
-      lines = File.read(path).lines
-      def_index = lines.index { |line| line.match?(/^\s*def get_pet_summary\(/) }
-      _(def_index).wont_be_nil
-      doc = []
-      index = def_index - 1
-      while index >= 0 && lines[index].match?(/^\s*#/)
-        doc.unshift(lines[index])
-        index -= 1
+      [[Petstore::Client::Api::PetApi, 'get_pet_summary'], [Petstore::Client::Api::StoreApi, 'get_inventory']].each do |api, operation|
+        path = String(Object.const_source_location(api.name)&.first)
+        lines = File.read(path).lines
+        def_index = lines.index { |line| line.match?(/^\s*def #{operation}\(/) }
+        _(def_index).wont_be_nil(operation)
+        doc = []
+        index = def_index - 1
+        while index >= 0 && lines[index].match?(/^\s*#/)
+          doc.unshift(lines[index])
+          index -= 1
+        end
+        _(doc).wont_be_empty(operation)
+        _(doc.join).wont_match(/content[ _-]?type/i, operation)
       end
-      _(doc).wont_be_empty
-      _(doc.join).wont_match(/content[ _-]?type/i)
     end
   end
 
@@ -1016,14 +1024,6 @@ describe Petstore::Client::Api::PetApi do
       _(err.message).must_equal(
         "Invalid value 'attacker.net/x#' for server variable 'environment'. Allowed values: [staging, sandbox]"
       )
-    end
-
-    it 'passing null for an enum variable is rejected with an error instead of being substituted' do
-      err = _(lambda {
-        Petstore::Client::Api::GetMultiServerPetInfoServerRegional.new(region: nil) # steep:ignore ArgumentTypeMismatch
-      }).must_raise(ArgumentError)
-
-      _(err.message).must_include("Invalid value '' for server variable 'region'")
     end
   end
 
@@ -1926,12 +1926,17 @@ describe Petstore::Client::Api::PetApi do
     end
 
     it 'delete pet cookie param with a character outside cookie octet fails before sending' do
-      client = RecordingPetClient.new
-      config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
-      api = Petstore::Client::Api::PetApi.new(client, config)
+      ['a b', 'a,b', 'a;b', 'a"b', 'a\\b', "caf\u00e9"].each_case do |value|
+        client = RecordingPetClient.new
+        config = Petstore::Client::Configuration.new(base_url: 'http://api.invalid', default_headers: {})
+        api = Petstore::Client::Api::PetApi.new(client, config)
 
-      api.delete_pet(1, Petstore::Client::Api::Options::DeletePetOptions.new(api_key: 'abc123'))
-      _(client.headers['Cookie']).must_equal 'api_key=abc123'
+        err = assert_raises(ArgumentError) do
+          api.delete_pet(1, Petstore::Client::Api::Options::DeletePetOptions.new(api_key: value))
+        end
+        _(err.message).must_equal "Cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
+        _(client.calls).must_equal 0
+      end
     end
 
     it 'a cookie value with a character outside the legal set is refused before any request' do

@@ -29,12 +29,14 @@ func TestServerVariable_ANullDescriptionIsAllowed(t *testing.T) {
 // changes the slice it read does not change the variable's enum values.
 func TestServerVariable_AServerVariableFreezesItsEnumValuesSoTheyCannotBeMutated(t *testing.T) {
 	t.Parallel()
-	v := petstore.NewServerVariable("v3", "", []string{"v2", "v3"})
+	v := petstore.NewServerVariable("prod", "", []string{"prod", "staging"})
 
 	v.EnumValues()[0] = "mutated"
+	grown := append(v.EnumValues(), "dev")
+	grown[1] = "changed"
 
-	if enum := v.EnumValues(); enum[0] != "v2" || enum[1] != "v3" {
-		t.Errorf("EnumValues = %v, want [v2 v3] after a caller changed the slice it read", enum)
+	if enum := v.EnumValues(); len(enum) != 2 || enum[0] != "prod" || enum[1] != "staging" {
+		t.Errorf("EnumValues = %v, want [prod staging] after a caller changed the slice it read", enum)
 	}
 }
 

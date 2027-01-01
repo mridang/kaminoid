@@ -1618,6 +1618,7 @@ void main() {
 
     test('a string is written as itself', () {
       expect(stringify('hello'), equals('hello'));
+      expect(stringify('say "hi" \\ now'), equals('say "hi" \\ now'));
     });
 
     test('a NaN or an infinity is refused as a parameter value', () {
@@ -1936,17 +1937,25 @@ void main() {
     });
 
     test('an inline enum round trips its non identifier wire values', () {
-      for (final member in EdgeCasesPhaseEnum.values) {
+      final members = <EdgeCasesPhaseEnum>{};
+      for (final wire in ['In-Stock', 'on-hold', 'OUT_OF_STOCK']) {
         final decoded = deserialize<EdgeCases>(
-          jsonEncode({'phase': member.value}),
+          jsonEncode({'phase': wire}),
           EdgeCases.fromJson,
         )!;
-        expect(decoded.phase, equals(member));
+        members.add(decoded.phase!);
+        expect(decoded.phase!.value, equals(wire));
         expect(
           jsonDecode(serialize(decoded)),
-          equals(<String, Object?>{'phase': member.value}),
+          equals(<String, Object?>{'phase': wire}),
         );
       }
+      expect(members.length, equals(3));
+      expect(
+        () =>
+            deserialize<EdgeCases>('{"phase":"in-stock"}', EdgeCases.fromJson),
+        throwsA(isA<SerializationException>()),
+      );
     });
 
     test(
@@ -4265,11 +4274,28 @@ void main() {
     test(
       'a date-time or time value keeps its time of day, and its offset where it has one, when it is decoded',
       () {
+        // DateTime stores the instant, not the offset, so the offset is read and
+        // written in UTC: 10:30:00.123 at +05:30 is 05:00:00.123 UTC.
+        final order = deserialize<Order>(
+          '{"shipDate":"2024-01-15T10:30:00.123+05:30"}',
+          Order.fromJson,
+        )!;
+        expect(order.shipDate, equals(DateTime.utc(2024, 1, 15, 5, 0, 0, 123)));
+        expect(order.shipDate!.isUtc, isTrue);
+        expect(
+          jsonDecode(serialize(order)),
+          containsPair('shipDate', '2024-01-15T05:00:00.123+00:00'),
+        );
+
         final decoded = deserialize<EdgeCases>(
           '{"cutoff":"23:59:59.999"}',
           EdgeCases.fromJson,
         )!;
         expect(decoded.cutoff, equals('23:59:59.999'));
+        expect(
+          jsonDecode(serialize(decoded)),
+          equals(<String, Object?>{'cutoff': '23:59:59.999'}),
+        );
       },
     );
 
@@ -4297,15 +4323,16 @@ void main() {
     });
 
     test('joins array with comma', () {
+      expect(toHeaderValue(['a', 'b', 'c']), equals('a,b,c'));
       expect(toHeaderValue([1, 2, 3]), equals('1,2,3'));
     });
 
     test('joins array with comma for csv', () {
-      expect(toQueryValue(['a', 'b'], 'csv'), equals('a,b'));
+      expect(toQueryValue(['a', 'b', 'c'], 'csv'), equals('a,b,c'));
     });
 
     test('joins array with space for ssv', () {
-      expect(toQueryValue(['a', 'b'], 'ssv'), equals('a b'));
+      expect(toQueryValue(['a', 'b', 'c'], 'ssv'), equals('a b c'));
     });
 
     test('malformed UUID string raises SerializationException on decode', () {
@@ -6380,7 +6407,7 @@ void main() {
       'a wire key named additional properties is kept as an extra rather than clashing with them',
       () {
         final metadata = deserialize<Metadata>(
-          '{"additional_properties":"bar","region":"eu"}',
+          '{"createdAt":"2024-01-01T00:00:00Z","additional_properties":"bar","region":"eu"}',
           Metadata.fromJson,
         )!;
 

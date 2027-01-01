@@ -2901,8 +2901,8 @@ fn is_valid_cookie_value(value: &str) -> bool {
  * drive the public API surface live with the integration tests. */
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn falls_back_to_the_backoff_when_retry_after_is_not_understood() {
+    #[tokio::test]
+    async fn falls_back_to_the_backoff_when_retry_after_is_not_understood() {
         /* The first retry waits 0.5 s less up to 25% jitter when Retry-After is not understood. */
         for header in ["", "soon", "-5", "nan", "inf"] {
             let parsed = parse_retry_after(header, UNIX_EPOCH);
@@ -2921,6 +2921,34 @@ mod tests {
                 delay
             );
         }
+
+        let (origin, origin_url) = bind_local_server();
+        let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+        serve_scripted(
+            origin,
+            vec![service_unavailable_response("soon"), empty_ok_response()],
+            log.clone(),
+        );
+        let clock = Arc::new(RecordingClock::default());
+        let transport = crate::transport_options::TransportOptionsBuilder::new()
+            .clock(clock.clone())
+            .build()
+            .expect("valid transport options");
+        let api = api_with_transport(&origin_url, transport);
+
+        let response = api
+            .invoke_api(get_params())
+            .await
+            .expect("unexpected error");
+
+        assert_eq!(200, response.status_code());
+        assert_eq!(2, log.lock().unwrap().len());
+        let slept = clock.slept.lock().unwrap().clone();
+        assert_eq!(1, slept.len(), "one wait before the retry: {slept:?}");
+        assert!(
+            slept[0] >= Duration::from_millis(375) && slept[0] <= Duration::from_millis(500),
+            "{slept:?}"
+        );
     }
 
     #[test]
@@ -3164,8 +3192,29 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_retry_whose_wait_fits_within_the_remaining_timeout_budget_is_sent() {
+    #[tokio::test]
+    async fn a_retry_whose_wait_fits_within_the_remaining_timeout_budget_is_sent() {
+        let (origin, origin_url) = bind_local_server();
+        let log = Arc::new(std::sync::Mutex::new(Vec::new()));
+        serve_scripted(
+            origin,
+            vec![service_unavailable_response("0"), empty_ok_response()],
+            log.clone(),
+        );
+        let transport = crate::transport_options::TransportOptionsBuilder::new()
+            .timeout(Some(5000))
+            .build()
+            .expect("valid transport options");
+        let api = api_with_transport(&origin_url, transport);
+
+        let response = api
+            .invoke_api(get_params())
+            .await
+            .expect("unexpected error");
+
+        assert_eq!(200, response.status_code());
+        assert_eq!(2, log.lock().unwrap().len());
+
         let clock = FixedClock {
             wall: UNIX_EPOCH,
             at: Instant::now(),
@@ -4089,9 +4138,10 @@ mod tests {
         }
     }
 
-    /// Answers 503 with `Retry-After: 0` twice, then 200, and records the body of every request.
+    /// Answers 503 with `Retry-After: 0` for its first `failures` requests, then 200, and records the body of every request.
     struct BodyRecordingClient {
         bodies: std::sync::Mutex<Vec<Option<Vec<u8>>>>,
+        failures: usize,
     }
 
     impl BodyRecordingClient {
@@ -4105,7 +4155,7 @@ mod tests {
                 _ => None,
             });
             let mut headers = HashMap::new();
-            let status = if bodies.len() < 3 {
+            let status = if bodies.len() <= self.failures {
                 headers.insert("retry-after".to_string(), "0".to_string());
                 503
             } else {
@@ -4162,6 +4212,7 @@ mod tests {
     async fn a_string_body_is_sent_again_unchanged_on_every_retry() {
         let client = Arc::new(BodyRecordingClient {
             bodies: std::sync::Mutex::new(Vec::new()),
+            failures: 1,
         });
         let config = ConfigurationBuilder::new()
             .base_url("http://localhost")
@@ -4169,23 +4220,26 @@ mod tests {
         let api = BaseApi::new(client.clone(), config, None);
         let params = InvokeApiParams {
             operation: "TestApi.test",
-            body: Some(b"plain text body".to_vec()),
-            content_type: "text/plain",
+            method: "POST",
+            body: Some(b"{\"a\":1}".to_vec()),
+            content_type: "application/json",
             ..call_params(CallOptions {
                 max_retries: Some(2),
                 ..CallOptions::default()
             })
         };
 
-        api.invoke_api(params)
+        let response = api
+            .invoke_api(params)
             .await
-            .expect("the third attempt succeeds");
+            .expect("the second attempt succeeds");
 
+        assert_eq!(200, response.status_code());
         let bodies = client.bodies.lock().unwrap();
-        assert_eq!(3, bodies.len());
-        for sent in bodies.iter() {
-            assert_eq!(Some(b"plain text body".to_vec()), *sent);
-        }
+        assert_eq!(
+            vec![Some(b"{\"a\":1}".to_vec()), Some(b"{\"a\":1}".to_vec())],
+            *bodies
+        );
     }
 
     #[tokio::test]
@@ -4316,8 +4370,8 @@ mod tests {
     #[tokio::test]
     async fn a_text_plain_response_returns_a_string() {
         assert_eq!(
-            string_result("hello world", "text/plain").await.as_deref(),
-            Some("hello world")
+            string_result("hello", "text/plain").await.as_deref(),
+            Some("hello")
         );
     }
 
@@ -4493,6 +4547,11 @@ mod tests {
     #[test]
     fn a_form_value_with_a_non_ascii_character_is_encoded_as_utf_8_percent_sequences() {
         assert_eq!(crate::utils::form_url_encode("café"), "caf%C3%A9");
+        let json_bytes = encode_form_pairs(&[("name", serde_json::json!("café"))]);
+        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded")
+            .unwrap()
+            .unwrap();
+        assert_eq!(String::from_utf8(result).unwrap(), "name=caf%C3%A9");
     }
 
     /* An array form field MUST serialize as repeated keys (`tags=a&tags=b`),
@@ -4575,6 +4634,14 @@ mod tests {
         assert!(result.is_some());
         let body_str = String::from_utf8(result.unwrap()).unwrap();
         assert_eq!(body_str, "hello world");
+        /* A body that is not a string is written as the SDKs write a scalar: true, not True. */
+        let flag = crate::object_serializer::serialize_request_body(&true, "text/plain")
+            .expect("a flag")
+            .into_bytes();
+        assert_eq!(
+            Some(b"true".to_vec()),
+            serialize_body(Some(flag), "text/plain").expect("the body serializes")
+        );
     }
 
     #[test]
@@ -4760,6 +4827,7 @@ mod tests {
         ] {
             let client = Arc::new(BodyRecordingClient {
                 bodies: std::sync::Mutex::new(Vec::new()),
+                failures: 2,
             });
             let config = ConfigurationBuilder::new()
                 .base_url("http://localhost")
@@ -4831,7 +4899,7 @@ mod tests {
         }
     }
 
-    static PER_CALL: NamedAuthenticator = NamedAuthenticator("per-call");
+    static PER_CALL: NamedAuthenticator = NamedAuthenticator("per-call-token");
 
     /* Its token can be dropped, but the new one it asks for is never given. */
     struct RenewalFailsAuthenticator {
@@ -4920,7 +4988,7 @@ mod tests {
             .base_url("http://localhost")
             .build();
         let client_level: Arc<dyn crate::auth::Authenticator> =
-            Arc::new(NamedAuthenticator("client"));
+            Arc::new(NamedAuthenticator("client-level-token"));
         let api = BaseApi::new(client.clone(), config, Some(client_level));
         let per_call: &dyn crate::auth::Authenticator = &PER_CALL;
         let mut params = call_params(CallOptions::default());
@@ -4931,7 +4999,7 @@ mod tests {
             .expect("a 200 response must succeed");
 
         assert_eq!(
-            Some("per-call".to_string()),
+            Some("per-call-token".to_string()),
             client
                 .last_headers
                 .lock()
@@ -5465,21 +5533,26 @@ mod tests {
 
     #[tokio::test]
     async fn call_info_reads_the_host_without_port_userinfo_or_brackets() {
-        let (hook, seen) = LogHook::new();
-        let api = hooked_api(
-            ScriptedClient::new(200),
-            "https://user:secret@Api.Example.org:8443",
-            hook,
-        );
+        for (base, address) in [
+            (
+                "https://user:secret@Api.Example.org:8443",
+                "api.example.org",
+            ),
+            ("https://user:secret@[::1]:8443", "::1"),
+        ] {
+            let (hook, seen) = LogHook::new();
+            let api = hooked_api(ScriptedClient::new(200), base, hook);
 
-        api.invoke_api(call_params(CallOptions::default()))
-            .await
-            .expect("a 200 response must succeed");
+            api.invoke_api(call_params(CallOptions::default()))
+                .await
+                .expect("a 200 response must succeed");
 
-        assert_eq!(
-            "api.example.org",
-            seen.lock().unwrap().infos[0].server_address
-        );
+            assert_eq!(
+                address,
+                seen.lock().unwrap().infos[0].server_address,
+                "{base}"
+            );
+        }
     }
 
     #[tokio::test]
@@ -5603,11 +5676,22 @@ mod tests {
 
     #[test]
     fn form_keys_and_values_percent_encode_reserved_characters_and_plus_signs() {
-        let json_bytes = encode_form_pairs(&[("q", serde_json::json!("a+b&c"))]);
-        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded")
-            .unwrap()
-            .unwrap();
-        assert_eq!(String::from_utf8(result).unwrap(), "q=a%2Bb%26c");
+        let cases: [(&str, &str, &str); 3] = [
+            ("q", "a+b&c", "q=a%2Bb%26c"),
+            ("note", "a&b=c+d #e/f?", "note=a%26b%3Dc%2Bd+%23e%2Ff%3F"),
+            ("k=v", "C++", "k%3Dv=C%2B%2B"),
+        ];
+        for (key, value, expected) in cases {
+            let json_bytes = encode_form_pairs(&[(key, serde_json::json!(value))]);
+            let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded")
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                String::from_utf8(result).unwrap(),
+                expected,
+                "{key}={value}"
+            );
+        }
     }
 
     /* The retries run inside `invoke_api`, so the retry tests drive a `BaseApi` over a

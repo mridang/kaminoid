@@ -41,12 +41,12 @@ describe Petstore::Client::Api::StoreApi do
   # line, headers (lower-cased names) and body, then answers +status+ with the
   # given JSON +response_body+. The returned Queue receives one
   # { request_line:, headers:, body: } Hash.
-  def capture_wire_request(response_body, status: 200)
+  def capture_wire_request(response_body, status: 200, content_type: 'application/json')
     captured = Queue.new
     url = mount do |socket, head|
       captured << { request_line: head.lines.first.to_s.strip, headers: RawHttp.fields(head).to_h,
                     body: RawHttp.read_body(socket, head) }
-      RawHttp.reply(socket, status, 'application/json', response_body)
+      RawHttp.reply(socket, status, content_type, response_body)
     end
     [Petstore::Client::Api::StoreApi.new(nil, Petstore::Client::Configuration.new(base_url: url, default_headers: {})), captured]
   end
@@ -141,9 +141,15 @@ describe Petstore::Client::Api::StoreApi do
       options = Petstore::Client::Api::Options::GetOrderByTrackingIdOptions.new(
         session_id: '1B9D6BCD-BBFD-4B2D-9B5D-AB8DFBBD4BED', since: Time.utc(2026, 1, 1)
       )
-      api.get_order_by_tracking_id('E621E1F8-C36C-495A-93FC-0C247A3E6E5F', options)
+      order = api.get_order_by_tracking_id('E621E1F8-C36C-495A-93FC-0C247A3E6E5F', options)
       request_line = captured.pop[:request_line]
       _(request_line).must_match(%r{\AGET /store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f\?})
+      _(request_line.split[1].split('?', 2).first).must_equal('/store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f')
+      _(order.id).must_equal 1
+      tracked = Petstore::Client::ObjectSerializer.deserialize(
+        '{"trackingId":"6F1E0C2A-4B5D-4E8F-9A1B-2C3D4E5F6A7B"}', 'Petstore::Client::Models::Order'
+      )
+      _(Petstore::Client::ObjectSerializer.serialize(tracked)).must_include('"trackingId":"6f1e0c2a-4b5d-4e8f-9a1b-2c3d4e5f6a7b"')
     end
 
     it 'getOrderByTrackingId rejects a malformed uuid before sending a request' do
@@ -378,7 +384,10 @@ describe Petstore::Client::Api::StoreApi do
 
   describe '#delete_order' do
     it 'deleting an order sends the delete request' do
-      @api.delete_order(1)
+      api, captured = capture_wire_request('')
+      api.delete_order(1)
+
+      _(captured.pop[:request_line]).must_equal 'DELETE /store/order/1 HTTP/1.1'
     end
   end
 
@@ -417,8 +426,29 @@ describe Petstore::Client::Api::StoreApi do
     end
 
     it 'getOrderById picks the status specific error class for each typed status route' do
-      api = new_store_api_for_mock(400, 'application/json', '{"message":"Bad request"}')
-      _(-> { api.get_order_by_id(1) }).must_raise Petstore::Client::Errors::BadRequestException
+      [
+        [400, Petstore::Client::Errors::BadRequestException],
+        [401, Petstore::Client::Errors::UnauthorizedException],
+        [403, Petstore::Client::Errors::ForbiddenException],
+        [409, Petstore::Client::Errors::ConflictException],
+        [418, Petstore::Client::Errors::ClientException],
+        [422, Petstore::Client::Errors::UnprocessableEntityException],
+        [500, Petstore::Client::Errors::InternalServerErrorException],
+        [502, Petstore::Client::Errors::BadGatewayException]
+      ].each do |status, error_class|
+        url = mount do |socket, head|
+          RawHttp.read_body(socket, head)
+          RawHttp.reply(socket, status, 'application/json', '{"message":"refused"}')
+        end
+        transport = Petstore::Client::TransportOptions.builder.max_retries(0).build
+        api = Petstore::Client::Api::StoreApi.new(
+          Petstore::Client::DefaultApiClient.new(transport),
+          Petstore::Client::Configuration.new(base_url: url, default_headers: {})
+        )
+
+        err = assert_raises(StandardError) { api.get_order_by_id(1) }
+        _(err.class).must_equal error_class
+      end
     end
 
     it 'placing an order that fails with a server error raises the server error' do
@@ -665,6 +695,14 @@ describe Petstore::Client::Api::StoreApi do
       _(names).wont_include "#{operation}_with_http_info"
     end
     _(Petstore::Client::Api::StoreApi.instance_method(:export_orders_stream).parameters.map(&:last)).must_include :stream_options
+    api, = capture_wire_request('{"id":1}')
+    exported = api.export_orders_stream
+    _(exported).must_be_kind_of Petstore::Client::JsonLinesStream
+    exported.close
+    api, = capture_wire_request("data: {\"id\":1}\n\n", content_type: 'text/event-stream')
+    noticed = api.watch_notices_stream
+    _(noticed).must_be_kind_of Petstore::Client::SseStream
+    noticed.close
   end
 
   it 'a json lines stream asks the server for the json lines media type' do

@@ -31,7 +31,9 @@ beforeAll(async () => {
         "Content-Type": "application/json",
         "X-Test-Header": "test-value",
       });
-      res.end(JSON.stringify({ method: req.method, body }));
+      res.end(
+        JSON.stringify({ method: req.method, body, headers: req.headers }),
+      );
     });
   });
   await new Promise<void>((resolve) => {
@@ -68,7 +70,10 @@ describe("Web (portable) transport", () => {
   });
 
   it("a caller header in any case suppresses the injected user agent and request id", async () => {
-    const transport = TransportOptions.builder().userAgent("Edge/1.0").build();
+    const transport = TransportOptions.builder()
+      .injectRequestId(true)
+      .defaultHeaders({ "user-agent": "MyApp", "x-request-id": "abc" })
+      .build();
     const client = new WebApiClient(transport);
     const response = await client.sendRequest(
       "GET",
@@ -78,6 +83,12 @@ describe("Web (portable) transport", () => {
     );
     expect(response.statusCode).toBe(200);
     expect(response.headers.get("x-test-header")).toBe("test-value");
+    const echoed = JSON.parse(response.body) as {
+      headers: Record<string, string>;
+    };
+    expect(echoed.headers["user-agent"]).toBe("MyApp");
+    expect(echoed.headers["x-request-id"]).toBe("abc");
+    expect(response.body).not.toContain("(node)");
   });
 
   it("a proxy setting the client cannot apply fails construction rather than being dropped", () => {

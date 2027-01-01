@@ -355,7 +355,7 @@ describe("ObjectSerializer", () => {
     });
 
     test("round trip datetime yields equivalent instant", () => {
-      const original = new Date("2024-06-15T10:30:00.000Z");
+      const original = new Date("2024-01-01T12:30:45+05:30");
       const serialized = ObjectSerializer.stringify(original);
       const parsed = new Date(serialized);
       expect(parsed.getTime()).toBe(original.getTime());
@@ -680,10 +680,10 @@ describe("ObjectSerializer", () => {
       expect(
         JSON.parse(
           ObjectSerializer.serialize({
-            openAt: Temporal.PlainTime.from("08:00:00"),
+            at: Temporal.PlainTime.from("10:20:30"),
           }),
         ),
-      ).toEqual({ openAt: "08:00:00" });
+      ).toEqual({ at: "10:20:30" });
     });
 
     test("a number in a list of booleans is refused with a serialization error", () => {
@@ -868,18 +868,21 @@ describe("ObjectSerializer", () => {
       // string, or a server validating `type: number` rejects it. The digits
       // are preserved (no lossy Number() round-trip).
       const pet = new Pet({
-        name: "Fido",
-        photoUrls: new Set(["u"]),
-        weightKg: new Decimal("12.345"),
+        name: "fido",
+        photoUrls: new Set(["http://example.com/fido.png"]),
+        weightKg: new Decimal("1.5"),
       });
       const result = ObjectSerializer.serialize(pet);
       // Unquoted in the raw JSON text...
-      expect(result).toContain('"weightKg":12.345');
-      expect(result).not.toContain('"weightKg":"12.345"');
+      expect(result).toContain('"weightKg":1.5');
+      expect(result).not.toContain('"weightKg":"1.5"');
       // ...and parses back to a real JSON number.
       const parsed = JSON.parse(result);
-      expect(parsed.weightKg).toBe(12.345);
+      expect(parsed.weightKg).toBe(1.5);
       expect(typeof parsed.weightKg).toBe("number");
+      // It survives a serialize -> deserialize round trip with the same numeric value.
+      const decoded = ObjectSerializer.deserialize(parsed, Pet);
+      expect(decoded!.weightKg!.equals(new Decimal("1.5"))).toBe(true);
     });
 
     test("a free form value keeps its JSON type so a string stays a string and a null stays null", () => {

@@ -497,6 +497,16 @@ import Testing
     #expect(
       opts.defaultHeaders["X-Mutated"] == nil,
       "Modifying returned headers should not affect the transport options")
+
+    var source: [String: String] = ["X-Original": "original"]
+    let built = try TransportOptionsBuilder()
+      .defaultHeaders(source)
+      .build()
+    source["X-Added"] = "added"
+
+    #expect(built.defaultHeaders.count == 1)
+    #expect(built.defaultHeaders["X-Original"] == "original")
+    #expect(built.defaultHeaders["X-Added"] == nil)
   }
 
   @Test("two objects built from one builder are separate instances")

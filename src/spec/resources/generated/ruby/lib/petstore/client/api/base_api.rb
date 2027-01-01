@@ -686,7 +686,7 @@ module Petstore::Client
       # the caller set a +Content-Encoding+.
       def encode_body(call, request_headers, body, content_type, raw_body)
         serialized_body = call.merged_body || serialize_body(body, content_type, raw_body: raw_body)
-        request_headers.delete('Content-Type') if serialized_body.nil?
+        request_headers.delete_if { |name, _| name.casecmp?('Content-Type') } if serialized_body.nil?
         client = @api_client
         return [serialized_body, nil] unless serialized_body.is_a?(String) && !serialized_body.empty? &&
                                              client.is_a?(::Petstore::Client::DefaultApiClient) &&

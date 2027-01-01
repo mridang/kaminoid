@@ -1548,7 +1548,8 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
         overriding: [
           "Content-Type": "\(BaseApi.multipartMediaType(declared)); boundary=\(boundary)"
         ])
-      uploaded = try DefaultApiClient.buildMultipartSource(ordered: formParts, boundary: boundary)
+      /* The shared builder also writes a part with a nested encoding, so a name is checked at every depth. */
+      uploaded = try BaseApi.buildMultipartSource(ordered: formParts, boundary: boundary)
     } else if let source = body as? BodySource {
       uploaded = source
     }

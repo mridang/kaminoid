@@ -1059,9 +1059,14 @@ test('a date time form field is serialised in its canonical form', function (): 
 test('a date only form field serializes as YYYY MM DD', function (): void {
     [$api, $captured] = newBodyCapturingPetApi();
 
-    $api->setPetPreferences(1, new SetPetPreferencesOptions(nickname: 'Rex'));
+    $api->setPetPreferences(1, new SetPetPreferencesOptions(
+        nickname: 'rex',
+        renewalDate: new \DateTime('2024-01-01T00:00:00+00:00'),
+    ));
 
-    expect($captured->body)->not->toContain('renewalDate');
+    expect($captured->body)->toBe('nickname=rex&renewalDate=2024-01-01');
+    expect($captured->body)->not->toContain('renewalDate=2024-01-01T');
+    expect($captured->body)->not->toContain('renewalDate=2024-01-01%');
 });
 
 // -- Canonical: a type:string format:binary body streams raw, not JSON --
@@ -2672,7 +2677,10 @@ test('a default header that the call leaves out does not hold back the attempt n
 
 test('a hand written transport still serves a call that omits a header', function (): void {
     $written = new class implements \PetstoreClient\ApiClient {
-        public int $calls = 0;
+        /** @var list<array<string, string>> */
+        public array $sent = [];
+
+        public mixed $body = null;
 
         public function close(): void
         {
@@ -2681,15 +2689,23 @@ test('a hand written transport still serves a call that omits a header', functio
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
         {
-            $this->calls++;
+            $this->sent[] = $headers;
+            $this->body = $body;
 
-            return new \PetstoreClient\ApiHttpResponse(200, '', new ResponseHeaders([]));
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            return new \PetstoreClient\ApiHttpResponse(200, '{"name":"rex","photoUrls":[]}', new ResponseHeaders(['Content-Type' => 'application/json']));
         }
     };
-    $api = new PetApi($written, new Configuration('http://localhost', ['X-Config' => 'c']));
-    $api->deletePet(7, new DeletePetOptions(omitHeaders: ['x-config']));
+    $api = new PetApi($written, new Configuration('http://localhost', ['X-Config' => 'c', 'X-Kept' => 'k']));
+    $pet = $api->addPet(new Pet(name: 'tom', photoUrls: new \Ds\Set([])), new AddPetOptions(omitHeaders: ['x-config']));
 
-    expect($written->calls)->toBe(1);
+    expect($pet->name)->toBe('rex');
+    expect($written->sent)->toHaveCount(1);
+    $headers = array_change_key_case($written->sent[0], CASE_LOWER);
+    expect($headers)->not->toHaveKey('x-config');
+    expect($headers['x-kept'])->toBe('k');
+    expect($headers)->not->toHaveKey('content-encoding');
+    expect($written->body)->toBeString();
 });
 
 test('a default header named in omit headers is left out of that call and its retries', function (): void {
@@ -2811,25 +2827,34 @@ test('a request url that is not an absolute http or https url is refused with th
 
 test('an unnamed file part takes its filename and media type from its body source', function (): void {
     $source = BodySource::of('data');
-    $rows = [
-        'neither' => [$source, 'file', 'application/octet-stream'],
-        'a filename' => [$source->withFilename('invoice.pdf'), 'invoice.pdf', 'application/pdf'],
-        'both' => [$source->withFilename('scan.bin')->withContentType('image/x-scan'), 'scan.bin', 'image/x-scan'],
+    $parts = [
+        [$source, "form-data\r\nContent-Type: application/octet-stream\r\n"],
+        [$source->withFilename('a.pdf'), "form-data; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n"],
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        'both, the other way round' => [$source->withContentType('image/x-scan')->withFilename('scan.pdf'), 'scan.pdf', 'image/x-scan'],
-        'a media type' => [$source->withContentType('image/x-scan'), 'file', 'image/x-scan'],
-        'empty values' => [$source->withFilename('')->withContentType(''), 'file', 'application/octet-stream'],
+        [$source->withFilename('a.pdf')->withContentType('image/x-scan'), "form-data; filename=\"a.pdf\"\r\nContent-Type: image/x-scan\r\n"],
+        [$source->withContentType('image/x-scan'), "form-data\r\nContent-Type: image/x-scan\r\n"],
     ];
-    foreach ($rows as $name => [$file, $filename, $mediaType]) {
-        $partServer = recordPets();
-        controlledPetApi($partServer)->attachPetFilesWithHttpInfo(1, new AttachPetFilesOptions(file: $file));
-        $head = '; filename="' . $filename . '"' . "\r\nContent-Type: " . $mediaType . "\r\n";
-        expect(str_contains($partServer->body(), $head))->toBeTrue($name);
+    $server = recordPets();
+    $api = new TestableApi(new DefaultApiClient(), new Configuration($server->url('')));
+    $sent = 0;
+    foreach ($parts as [$part, $head]) {
+        /* On its own, and as an item of a nested positional body. */
+        $nested = new \PetstoreClient\EncodedPart(
+            [$part],
+            'multipart/mixed',
+            [],
+            ['named' => [], 'prefix' => [], 'item' => ['contentType' => null, 'headers' => []]]
+        );
+        foreach ([$part, $nested] as $item) {
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            $api->call('POST', '/things', [], [], new \PetstoreClient\OrderedParts([$item]), ['application/json'], 'multipart/mixed');
+            $sent++;
+            expect($server->body($sent))->toContain('Content-Disposition: ' . $head);
+        }
     }
+    expect($server->hits())->toBe($sent);
     expect($source->filename())->toBeNull();
     expect($source->contentType())->toBeNull();
-    expect($rows['both'][0]->filename())->toBe('scan.bin');
-    expect($rows['both'][0]->contentType())->toBe('image/x-scan');
 });
 
 test('a file part takes its filename and media type from its body source', function (): void {

@@ -1183,11 +1183,15 @@ describe Petstore::Client::Api::BaseApi do
     end
 
     it 'a request with no credential is sent with no Authorization header and is not refused' do
-      api, client = api_with({ 'adminBasic' => credential('admin') })
+      api, client = api_with({})
 
-      add_pet(api)
+      begin
+        api.add_pet(Petstore::Client::Models::Pet.new(name: 'Rex', photo_urls: Set['u']))
+      rescue Petstore::Client::Errors::SerializationException
+        # The capturing client answers '{}', which is not a Pet; the request was sent and not refused.
+      end
 
-      refute client.captured_headers.key?('X-Credential')
+      refute client.captured_headers.key?('Authorization')
     end
 
     it 'each operation sends the credential of its own scheme' do
@@ -1374,13 +1378,21 @@ describe Petstore::Client::Api::BaseApi do
   it 'an operation with empty security suppresses a configured API key authenticator' do
     client = CapturingApiClient.new
     config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
-    client_auth = TestAuthenticator.new(headers: { 'Authorization' => 'Bearer client-token' })
+    client_auth = TestAuthenticator.new(
+      headers: { 'X-Client-Auth' => 'client-level-token' },
+      query_params: { 'api_key' => 'client-key' },
+      cookies: { 'session' => 'client-cookie' }
+    )
     test_api = TestableApi.new(client, config, client_auth)
     test_api.call('GET', '/test/echo', {}, {}, nil,
                   ['application/json'], 'application/json', nil,
                   Petstore::Client::Api::BaseApi::NO_AUTH)
-    refute client.captured_headers.key?('Authorization'),
-           'NO_AUTH sentinel must suppress the client authenticator credential'
+    refute client.captured_headers.key?('X-Client-Auth'),
+           'client auth header must be suppressed for a security:[] operation'
+    refute client.captured_headers.key?('Cookie'),
+           'client auth cookie must be suppressed for a security:[] operation'
+    refute client.captured_url.include?('api_key='),
+           'client auth query param must be suppressed for a security:[] operation'
   end
 
   # ── Body serialization ──
@@ -1406,11 +1418,14 @@ describe Petstore::Client::Api::BaseApi do
 
   it 'a request with no body sends no Content-Type header whatever the default headers case' do
     client = CapturingApiClient.new
-    config = Petstore::Client::Configuration.builder.base_url('http://localhost').build
+    config = Petstore::Client::Configuration.builder
+      .base_url('http://localhost')
+      .default_header('content-type', 'application/json')
+      .build
     test_api = TestableApi.new(client, config)
     test_api.call('POST', '/test/echo', {}, {}, nil,
                   ['application/json'], 'application/json', nil)
-    refute client.captured_headers.key?('Content-Type'), 'Content-Type must NOT be sent for a request with no body'
+    refute client.captured_headers.keys.any? { |name| name.casecmp?('content-type') }, 'Content-Type must NOT be sent for a request with no body'
   end
 
   # ── Server variable overrides via Configuration ──
@@ -2445,9 +2460,9 @@ describe Petstore::Client::Api::BaseApi do
     client = ReplayApiClient.new([401, 200])
     api = replay_api(client, client_credentials_auth)
 
-    replay_call(api, body: { 'a' => 1 })
+    replay_call(api, body: 'payload')
     _(client.api_requests.map { |r| r[:headers]['Authorization'] }).must_equal ['Bearer tok1', 'Bearer tok2']
-    _(client.api_requests.map { |r| r[:body] }.uniq.length).must_equal 1
+    _(client.api_requests.map { |r| r[:body] }).must_equal ['"payload"', '"payload"']
   end
 
   it 'a request that needs a new token uses the refresh grant first when a refresh token is held' do
@@ -2672,11 +2687,14 @@ describe Petstore::Client::Api::BaseApi do
   end
 
   it 'a status outside the retryable set is sent once and not replayed' do
-    client = ReplayApiClient.new([403, 200])
-    api = replay_api(client, client_credentials_auth)
+    [400, 403, 404, 422, 501].each do |status|
+      client = ReplayApiClient.new([status, 200])
+      api = replay_api(client, client_credentials_auth)
 
-    assert_raises(Petstore::Client::Errors::ForbiddenException) { replay_call(api) }
-    _(client.api_requests.length).must_equal 1
+      err = assert_raises(Petstore::Client::Errors::ApiException) { replay_call(api) }
+      _(err.status_code).must_equal status
+      _(client.api_requests.length).must_equal 1
+    end
   end
 
   # ── D192: a Digest challenge is answered and the request replayed once ──
@@ -2730,13 +2748,13 @@ describe Petstore::Client::Api::BaseApi do
     client = DigestChallengeApiClient.new(401, 200)
     given = digest_auth
     _(given.accept_challenge('Digest realm="api", nonce="abc", qop="auth"')).must_equal true
-    authenticator = digest_auth
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', 'old')
     authenticator.challenge_callback = ->(_challenge, _call, _auth_server) { given }
     api = replay_api(client, authenticator)
-    api.call('GET', '/items', {}, {}, nil, ['application/json'], 'application/json', nil)
+    api.call('GET', '/items/7', {}, {}, nil, ['application/json'], 'application/json', nil)
 
     _(client.sent_headers.map { |headers| headers['Authorization'] })
-      .must_equal [nil, digest_header('GET', '/items', '00000001')]
+      .must_equal ['Bearer old', digest_header('GET', '/items/7', '00000001')]
   end
 
   # ── Request context on errors ──
@@ -2775,16 +2793,18 @@ describe Petstore::Client::Api::BaseApi do
   end
 
   it 'the rendered error message includes the method and path with path parameters substituted' do
-    config = Petstore::Client::Configuration.builder.base_url('https://example.test').build
-    test_api = TestableApi.new(RaisingApiClient.new, config)
+    failing = FixedResponseApiClient.new(
+      Petstore::Client::ApiHttpResponse.new(status_code: 500, body: '', headers: {})
+    )
+    pet_api = Petstore::Client::Api::PetApi.new(
+      failing, Petstore::Client::Configuration.new(base_url: 'http://localhost', default_headers: {})
+    )
 
-    err = assert_raises(Petstore::Client::Errors::NetworkException) do
-      test_api.call(:post, '/items', {}, {}, nil, ['application/json'], 'application/json', nil)
-    end
+    err = assert_raises(Petstore::Client::Errors::InternalServerErrorException) { pet_api.get_pet_by_id(7) }
 
-    _(err.request_method).must_equal 'POST'
-    _(err.request_path).must_equal '/items'
-    _(err.status_code).must_equal 0
+    _(err).must_be_kind_of Petstore::Client::Errors::ApiException
+    _(err.request_method).must_equal 'GET'
+    _(err.request_path).must_equal '/pet/7'
   end
 
   it 'every request error including network and timeout failures carries method and path' do

@@ -426,7 +426,13 @@ async fn a_discovery_request_answered_with_a_503_is_retried_and_the_authorizatio
             .unwrap_or_default();
         let body = r#"{"issuer":"http://HOST","authorization_endpoint":"http://HOST/authorize","token_endpoint":"http://HOST/token"}"#
             .replace("HOST", host);
-        let _ = conn.head(200, &[&format!("Content-Length: {}", body.len())]);
+        let _ = conn.head(
+            200,
+            &[
+                "Content-Type: application/json",
+                &format!("Content-Length: {}", body.len()),
+            ],
+        );
         let _ = conn.write(body.as_bytes());
     });
     let transport = TransportOptionsBuilder::new()
@@ -449,7 +455,8 @@ async fn a_discovery_request_answered_with_a_503_is_retried_and_the_authorizatio
         .await
         .expect("the second discovery succeeds");
 
-    assert!(url.starts_with(&server.url("/authorize")), "got: {}", url);
+    let prefix = format!("{}?", server.url("/authorize"));
+    assert!(url.starts_with(&prefix), "got: {}", url);
     assert_eq!(2, sent.load(std::sync::atomic::Ordering::SeqCst));
 }
 
@@ -1571,7 +1578,7 @@ async fn a_discovered_endpoint_that_is_not_https_is_rejected() {
     );
 }
 
-/// A failed discovery request names its method and URL in the error.
+/// A failed discovery request names its method and path in the error.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_discovery_request_reports_its_method_and_path_in_the_error() {
     let client = Arc::new(FakeApiClient::new());
@@ -1586,9 +1593,12 @@ async fn a_failed_discovery_request_reports_its_method_and_path_in_the_error() {
     let internal = err
         .downcast_ref::<InternalServerErrorException>()
         .unwrap_or_else(|| panic!("expected InternalServerErrorException, got: {}", err));
+    let api_error = internal.server_error().api_error();
+    assert_eq!("API returned status code 500", api_error.message());
+    assert_eq!(Some("GET"), api_error.request_method());
     assert_eq!(
-        "API returned status code 500",
-        internal.server_error().api_error().message()
+        Some("/.well-known/openid-configuration"),
+        api_error.request_path()
     );
 }
 
@@ -1737,12 +1747,13 @@ async fn oidc_discovery_runs_again_when_the_cached_document_expires_or_its_max_a
     );
 }
 
-/// A failed discovery request names its method and URL in the error.
+/// A failed OIDC discovery request reports its path without the query string.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_oidc_discovery_request_reports_its_request_path_without_the_query_string() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue("<html><body>Internal Server Error</body></html>", 500);
-    let mut auth = create_authenticator();
+    let mut auth =
+        authenticator_at("https://auth.example.com/.well-known/openid-configuration?tenant=a");
     auth.set_api_client(client.clone());
 
     let err = auth
@@ -1752,10 +1763,13 @@ async fn a_failed_oidc_discovery_request_reports_its_request_path_without_the_qu
     let internal = err
         .downcast_ref::<InternalServerErrorException>()
         .unwrap_or_else(|| panic!("expected InternalServerErrorException, got: {}", err));
+    let api_error = internal.server_error().api_error();
+    assert_eq!("API returned status code 500", api_error.message());
     assert_eq!(
-        "API returned status code 500",
-        internal.server_error().api_error().message()
+        Some("/.well-known/openid-configuration"),
+        api_error.request_path()
     );
+    assert!(!api_error.request_path().unwrap_or_default().contains('?'));
 }
 
 const ISSUER_DISCOVERY: &str = r#"{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"#;

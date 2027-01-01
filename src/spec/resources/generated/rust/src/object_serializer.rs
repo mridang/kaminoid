@@ -2487,20 +2487,22 @@ mod tests {
     #[test]
     fn a_deep_object_parameter_built_from_a_model_keeps_its_declaration_order() {
         #[derive(serde::Serialize)]
-        struct Shelf {
-            size: i32,
-            color: String,
+        struct Record {
+            id: i32,
+            status: String,
+            complete: bool,
         }
-        let shelf = Shelf {
-            size: 3,
-            color: "red".to_string(),
+        let order = Record {
+            id: 1,
+            status: "placed".to_string(),
+            complete: true,
         };
-        let names: Vec<String> = object_serializer::deep_object_pairs("shelf", &shelf)
+        let names: Vec<String> = object_serializer::deep_object_pairs("order", &order)
             .expect("a model serializes")
             .into_iter()
             .map(|(name, _)| name)
             .collect();
-        assert_eq!(names, vec!["shelf[size]", "shelf[color]"]);
+        assert_eq!(names, vec!["order[id]", "order[status]", "order[complete]"]);
     }
 
     #[test]
@@ -2665,6 +2667,24 @@ mod tests {
             .collect::<Result<_, _>>()
             .expect("a finite value");
         assert_eq!(texts, ["a", "", "c"]);
+
+        let with_gap = vec![Some("1".to_string()), None, Some("3".to_string())];
+        let expect_single = |format: &str, expected: &str| match object_serializer::to_query_value(
+            &with_gap, format,
+        )
+        .expect("a finite value")
+        {
+            QueryValue::Single(s) => assert_eq!(s, expected, "format {}", format),
+            _ => panic!("expected QueryValue::Single for {}", format),
+        };
+        expect_single("csv", "1,,3");
+        expect_single("ssv", "1  3");
+        expect_single("tsv", "1\t\t3");
+        expect_single("pipes", "1||3");
+        match object_serializer::to_query_value(&with_gap, "multi").expect("a finite value") {
+            QueryValue::Multi(v) => assert_eq!(v, vec!["1", "", "3"]),
+            _ => panic!("expected QueryValue::Multi"),
+        }
     }
 
     #[test]
@@ -2724,6 +2744,18 @@ mod tests {
         assert_eq!(
             "-1",
             object_serializer::stringify(&-1_i64).expect("a finite value")
+        );
+        assert_eq!(
+            "9223372036854775807",
+            object_serializer::stringify(&i64::MAX).expect("a finite value")
+        );
+        assert_eq!(
+            "-9223372036854775808",
+            object_serializer::stringify(&i64::MIN).expect("a finite value")
+        );
+        assert_eq!(
+            "9999999999",
+            object_serializer::stringify(&9999999999_i64).expect("a finite value")
         );
     }
 
@@ -2846,15 +2878,23 @@ mod tests {
         );
     }
 
-    /* The Order.status property declares `default: placed`: a payload that omits
-     * the key deserializes to the declared default, not to `None`. */
+    /* A property that declares `default: placed` is deserialized to that default when
+     * a payload omits the key, not to `None`. */
     #[test]
     fn deserialize_applies_schema_default_for_absent_field() {
-        let payload = br#"{"id":10,"petId":198772}"#;
-        let order: Option<crate::models::Order> = object_serializer::deserialize(payload)
-            .expect("deserializing an Order without a status must succeed");
-        let order = order.expect("expected Some(Order)");
-        assert_eq!(order.status, Some(crate::models::OrderStatusEnum::Placed));
+        fn placed() -> String {
+            "placed".to_string()
+        }
+        #[derive(serde::Deserialize)]
+        struct Record {
+            #[serde(default = "placed")]
+            status: String,
+        }
+        let payload = br#"{"id":10,"ref":198772}"#;
+        let record: Option<Record> = object_serializer::deserialize(payload)
+            .expect("deserializing a record without a status must succeed");
+        let record = record.expect("expected Some(Record)");
+        assert_eq!(record.status, "placed");
     }
 
     /// Every wire-shape failure is a `SerializationException` and part of the
@@ -3056,6 +3096,22 @@ mod tests {
         match object_serializer::to_query_value(&set, "csv").expect("a finite value") {
             QueryValue::Single(v) => assert_eq!(v, "a,b"),
             _ => panic!("expected QueryValue::Single"),
+        }
+        let items: Vec<String> = set.iter().cloned().collect();
+        match crate::value_serializer::serialize_styled(
+            "c",
+            None,
+            Some(items.as_slice()),
+            "query",
+            "array",
+            "",
+            "form",
+            true,
+        ) {
+            Some(crate::value_serializer::SerializedValue::Multi(v)) => {
+                assert_eq!(v, vec!["a", "b"])
+            }
+            _ => panic!("expected an exploded list"),
         }
     }
 
@@ -3808,6 +3864,14 @@ mod tests {
 
     #[test]
     fn a_one_of_value_with_no_matching_variant_raises_a_serialization_error() {
+        let refused: Result<
+            Option<crate::models::SetPetAvatarThumbnailRequest>,
+            crate::errors::SerializationException,
+        > = object_serializer::deserialize(br#"{"unexpected":true}"#);
+        assert!(
+            refused.is_err(),
+            "an object matches neither variant of the oneOf"
+        );
         assert!(
             object_serializer::deserialize::<crate::models::SetPetAvatarThumbnailRequest>(b"42")
                 .is_err(),

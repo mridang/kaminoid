@@ -76,16 +76,14 @@ defmodule PetstoreClient.ConfigurationTest do
     config =
       PetstoreClient.Configuration.new(
         default_headers: %{
-          "X-First" => "one",
-          "X-Second" => "two",
-          "X-Third" => "three"
+          "Authorization" => "Bearer token123",
+          "X-Custom" => "value"
         }
       )
 
-    assert map_size(config.default_headers) == 3
-    assert config.default_headers["X-First"] == "one"
-    assert config.default_headers["X-Second"] == "two"
-    assert config.default_headers["X-Third"] == "three"
+    assert map_size(config.default_headers) == 2
+    assert config.default_headers["Authorization"] == "Bearer token123"
+    assert config.default_headers["X-Custom"] == "value"
   end
 
   test "two objects built from one builder are separate instances" do
@@ -189,6 +187,13 @@ defmodule PetstoreClient.ConfigurationTest do
     for name <- [:set_default, :put_default, :set_default_base_url, :set_default_headers] do
       refute function_exported?(PetstoreClient.Configuration, name, 1)
     end
+
+    refute Enum.any?(PetstoreClient.Configuration.__info__(:functions), fn {name, _arity} ->
+             String.starts_with?(Atom.to_string(name), "set")
+           end)
+
+    PetstoreClient.Configuration.new(base_url: "https://elsewhere.example.com")
+    assert PetstoreClient.Configuration.default().base_url == "/api/v3"
   end
 
   test "builder server resolves url" do

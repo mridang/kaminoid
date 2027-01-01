@@ -473,6 +473,8 @@ describe TelemetryCallHook do
     values = attribute_sets.flat_map(&:values).map(&:to_s)
     keys = attribute_sets.flat_map(&:keys)
     _(values.join(' ')).wont_match(/secret|\?|token/)
+    _(keys.uniq.sort).must_equal %w[http.request.method http.response.status_code server.address url.template]
     _(keys).wont_include 'url.full'
+    _(client.sent.first.keys.any? { |name| name.casecmp?('traceparent') }).must_equal true
   end
 end

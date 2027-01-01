@@ -1870,16 +1870,31 @@ class OAuth2TokenManagerTest {
     @Test
     @DisplayName("a token server error shows the words of the server as its message")
     fun tokenServerErrorShowsTheWordsOfTheServerAsItsMessage() {
-        val withDescription =
-            oauth2ErrorFor(
-                """{"error":"invalid_grant","error_description":"refresh token expired"}""",
+        val cases =
+            listOf(
+                """{"error":"invalid_grant","error_description":"refresh token expired"}""" to "refresh token expired",
+                """{"error":"invalid_grant"}""" to "invalid_grant",
+                "upstream exploded" to "upstream exploded",
             )
-        assertEquals(
-            "refresh token expired",
-            withDescription.message,
-        )
-        val withoutDescription = oauth2ErrorFor("""{"error":"invalid_grant"}""")
-        assertEquals("invalid_grant", withoutDescription.message)
+        for ((body, expected) in cases) {
+            val client = FakeApiClient()
+            client.enqueue(body, statusCode = 400)
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            val ex =
+                assertThrowsExactly(OAuth2ServerException::class.java) {
+                    runBlocking {
+                        manager.getAccessToken(
+                            "https://auth.example.com/token",
+                            mapOf("grant_type" to "client_credentials"),
+                        )
+                    }
+                }
+            assertEquals(400, ex.statusCode, body)
+            assertEquals("https://auth.example.com/token", client.lastUrl, body)
+            assertTrue(client.lastBody.orEmpty().contains("grant_type=client_credentials"), body)
+            assertEquals(expected, ex.message, body)
+        }
     }
 
     @Test
@@ -2079,7 +2094,9 @@ class OAuth2TokenManagerTest {
             val starter = async { runCatching { manager.getAccessToken(tokenUrl, clientCredentialsGrant) } }
             val joiner = async { manager.getAccessToken(tokenUrl, clientCredentialsGrant) }
 
-            assertTrue(starter.await().isFailure)
+            val starterResult = starter.await()
+            assertTrue(starterResult.isFailure)
+            assertEquals("the disk is full", starterResult.exceptionOrNull()?.message)
             assertEquals("tok1", joiner.await())
             assertEquals(1, networkCalls.get())
         }
@@ -2607,7 +2624,27 @@ class OAuth2TokenManagerTest {
 
     @Test
     @DisplayName("an oversized lifetime is clamped rather than overflowing")
-    fun anOversizedLifetimeIsClampedRatherThanOverflowing() {
-        assertEquals(31_536_000L, OAuth2TokenManager().parseLifetime(kotlinx.serialization.json.JsonPrimitive(1e30)))
-    }
+    fun anOversizedLifetimeIsClampedRatherThanOverflowing() =
+        runBlocking {
+            assertEquals(31_536_000L, OAuth2TokenManager().parseLifetime(kotlinx.serialization.json.JsonPrimitive(1e30)))
+
+            val client = FakeApiClient()
+            val clock = FakeClock()
+            client.testClock = clock
+            client.enqueue("""{"access_token":"long-lived","token_type":"bearer","expires_in":"99999999999999999999"}""")
+            client.enqueue("""{"access_token":"renewed","expires_in":3600}""")
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            val params = mapOf("grant_type" to "client_credentials")
+            val tokenUrl = "https://auth.example.com/token"
+
+            assertEquals("long-lived", manager.getAccessToken(tokenUrl, params))
+            clock.advance(1.hours)
+            assertEquals("long-lived", manager.getAccessToken(tokenUrl, params))
+            assertEquals(1, client.urls.size)
+
+            clock.advance((400 * 24).hours)
+            assertEquals("renewed", manager.getAccessToken(tokenUrl, params))
+            assertEquals(2, client.urls.size)
+        }
 }

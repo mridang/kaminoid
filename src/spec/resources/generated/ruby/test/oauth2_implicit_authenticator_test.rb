@@ -57,20 +57,14 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
   end
 
   it 'the authorization url carries the state value' do
-    url = auth.build_authorization_url('csrf_state_456')
-    _(url).must_include 'state=csrf_state_456'
+    url = auth.build_authorization_url('my-state')
+    _(url).must_include 'state=my-state'
   end
 
   it 'omits an empty state from the authorization url' do
     url = auth.build_authorization_url('')
     _(url).wont_include 'state'
     _(url).must_equal auth.build_authorization_url
-  end
-
-  it 'a token response with an empty or non string access token or a non object body is refused' do
-    auth.access_token = ''
-    err = assert_raises(RuntimeError) { auth.auth_headers }
-    _(err.message).must_equal 'Must set the access token before making API requests'
   end
 
   it 'get auth headers returns bearer after set access token' do
@@ -85,6 +79,9 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
     end
     _(err).must_be_instance_of RuntimeError
     _(err.message).must_include 'Must set the access token before making API requests'
+    auth.access_token = ''
+    err = assert_raises(RuntimeError) { auth.auth_headers }
+    _(err.message).must_equal 'Must set the access token before making API requests'
   end
 
   it 'the authenticator reports the host it was configured with' do

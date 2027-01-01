@@ -599,12 +599,13 @@ class TestBasicSchemeAuthenticator:
     ) -> None:
         _set_all(environment, variables)
 
-        authenticator = _scheme_class(module, name)(
-            HOST, "explicit-user", "explicit-pass"
-        )
+        authenticator = _scheme_class(module, name)(HOST, "alice", "from-env")
 
-        assert authenticator.username == "explicit-user"
-        assert authenticator.password.expose() == "explicit-pass"
+        assert authenticator.username == "alice"
+        assert authenticator.password.expose() == "from-env"
+        assert authenticator.get_auth_headers() == {
+            "Authorization": "Basic YWxpY2U6ZnJvbS1lbnY="
+        }
 
     def test_generated_basic_scheme_wrappers_emit_the_same_basic_header_as_the_base_authenticator(
         self, environment: Any, module: str, name: str, variables: List[Tuple[str, str]]

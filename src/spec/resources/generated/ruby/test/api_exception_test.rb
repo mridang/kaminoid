@@ -142,12 +142,21 @@ describe Petstore::Client::Errors::ApiException do
   end
 
   it 'rendered form masks credential headers' do
-    headers = { 'set-cookie' => 'sid=abc', 'x-api-key' => 'k', 'x-id' => '1' }
+    headers = {
+      'set-cookie' => 'sid=abc', 'x-api-key' => 'k', 'retry-after' => '5', 'authorization' => 'Bearer t',
+      'www-authenticate' => 'Bearer realm=x', 'proxy-authenticate' => 'Basic', 'x-client-secret' => 'c',
+      'x-session-token' => 's'
+    }
     err = Petstore::Client::Errors::ApiException.new(
-      status_code: 500, message: 'boom', response_headers: headers, response_body: nil
+      status_code: 401, message: 'no', response_headers: headers, response_body: nil
     )
 
-    _(err.message).must_equal("boom\nHTTP status code: 500\nResponse headers: {\"set-cookie\":\"***\",\"x-api-key\":\"***\",\"x-id\":\"1\"}")
+    _(err.message).must_equal(
+      "no\nHTTP status code: 401\nResponse headers: " \
+      '{"authorization":"***","proxy-authenticate":"***","retry-after":"5",' \
+      '"set-cookie":"***","www-authenticate":"***","x-api-key":"***",' \
+      '"x-client-secret":"***","x-session-token":"***"}'
+    )
     _(err.response_headers.get('set-cookie')).must_equal 'sid=abc'
   end
 
@@ -270,6 +279,18 @@ describe Petstore::Client::Errors::ApiException do
     err = Petstore::Client::Errors::ApiException.from_response(404, { 'x-request-id' => 'req-7' }, 'no such thing')
 
     _(err.response_headers.get('x-request-id')).must_equal('req-7')
+
+    retried = Petstore::Client::Errors::ApiException.from_response(503, { 'retry-after' => '5' }, '{}')
+    _(retried.response_headers.get('retry-after')).must_equal('5')
+
+    traced = Petstore::Client::Errors::ApiException.from_response(500, { 'X-Trace' => 'abc' }, '{}')
+    _(traced.response_headers.get('X-Trace')).must_equal('abc')
+
+    typed = Petstore::Client::Errors::ApiException.from_response(
+      400, { 'content-type' => 'application/json' }, '{"error":"bad"}'
+    )
+    _(typed).must_be_instance_of Petstore::Client::Errors::BadRequestException
+    _(typed.response_headers.get('content-type')).must_equal('application/json')
   end
 
   it 'a transport failure keeps the underlying transport error reachable as its cause' do
@@ -405,6 +426,15 @@ describe Petstore::Client::Errors::ApiException do
       klass = Petstore::Client::Errors.const_get(name, false)
       _(klass).must_be_kind_of(Class)
       _(klass <= StandardError).must_equal(true)
+    end
+
+    [400, 401, 403, 404, 409, 418, 422, 429, 500, 503, 302].each do |status|
+      err = Petstore::Client::Errors::ApiException.from_response(
+        status, {}, nil, request_method: 'DELETE', request_path: '/items/3'
+      )
+
+      _(err.request_method).must_equal 'DELETE'
+      _(err.request_path).must_equal '/items/3'
     end
   end
 
@@ -870,11 +900,16 @@ describe Petstore::Client::Errors::ApiException do
   end
 
   it 'error fields cannot be changed after the error is built' do
-    error = Petstore::Client::Errors::ApiException.status_error(404, {}, '{"code":1}')
+    error = Petstore::Client::Errors::ApiException.new(
+      status_code: 500, message: 'boom', response_headers: nil, response_body: 'body'
+    )
 
     %i[status_code response_headers response_body error_body request_method request_path].each do |field|
       _(error).wont_respond_to :"#{field}="
     end
+    _(error.public_methods.grep(/\A\w+=\z/)).must_be_empty
+    _(error.status_code).must_equal 500
+    _(error.response_body).must_equal 'body'
   end
 
   it 'a declared error schema exception holds no typed body until a body is decoded' do

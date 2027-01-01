@@ -916,6 +916,17 @@ fn an_all_of_pet_with_owner_round_trip_preserves_all_fields() {
 
 #[test]
 fn an_unknown_discriminator_value_raises_a_serialization_error() {
+    // An unknown discriminator matches no listed subtype and must be
+    // rejected, not read as a default variant.
+    let json = r#"{"foodType":"raw","calories":300}"#;
+    let err = serde_json::from_str::<PetFood>(json)
+        .expect_err("an unknown discriminator must be refused");
+    assert!(
+        err.to_string()
+            .contains("Unknown discriminator value 'raw' for PetFood"),
+        "got: {err}"
+    );
+
     // `Pet.status` is a `PetStatusEnum` whose only values are
     // available/pending/sold. A `status` of "teleported" is not in the schema.
     let payload = r#"{
@@ -956,18 +967,21 @@ fn a_hyphenated_enum_wire_value_is_serialized_exactly_as_declared() {
 
 #[test]
 fn hostile_enum_member_wire_strings_are_kept_exactly_through_serialize_and_decode() {
-    assert_eq!(
-        r#""a\\b""#,
-        serde_json::to_string(&Availability::AB).expect("serializes")
-    );
-    for value in Availability::all_values() {
-        let wire = serde_json::to_string(&value).expect("serializes");
-        let back: Availability = serde_json::from_str(&wire).expect("decodes its own wire value");
+    for (member, wire) in [
+        (Availability::Oclock, "\"o'clock\""),
+        (Availability::AB, "\"a\\\\b\""),
+        (Availability::Eq, "\"$eq\""),
+        (Availability::X, "\"#{x}\""),
+    ] {
+        let quoted = serde_json::to_string(&member).expect("serializes");
+        assert_eq!(wire, quoted, "wire value of {:?}", member);
+        let back: Availability = serde_json::from_str(&quoted).expect("decodes its own wire value");
         assert_eq!(
-            value, back,
+            member, back,
             "wire value {} must decode to the same member",
-            wire
+            quoted
         );
+        assert_eq!(quoted, serde_json::to_string(&back).expect("serializes"));
     }
 }
 
@@ -1784,14 +1798,55 @@ fn an_unknown_inline_enum_value_is_rejected() {
 
 #[test]
 fn applies_defaults_only_for_absent_fields_preserving_explicit_null() {
+    use petstore::models::{DefaultsModeEnum, FormatDefaults};
+
     let absent: Defaults = serde_json::from_str("{}").expect("failed to deserialize Defaults");
     assert_eq!(Some(3), absent.retries);
+    assert_eq!(Some(DefaultsModeEnum::Medium), absent.mode);
+    assert_eq!(Some("untitled"), absent.label.as_deref());
+    assert_eq!(
+        Some("it's \"quoted\" \\ back\tslash\nnext $USD #{x} a*/b"),
+        absent.greeting.as_deref()
+    );
+    assert_eq!(Some(1.5), absent.ratio);
+    assert_eq!(Some(0.25), absent.scale);
+    assert_eq!(Some(2.0), absent.weight);
+    assert_eq!(Some(9000000000), absent.ceiling);
+
+    let formats: FormatDefaults =
+        serde_json::from_str("{}").expect("failed to deserialize FormatDefaults");
+    let written = serde_json::to_string(&formats).expect("failed to serialize FormatDefaults");
+    for expected in [
+        r#""identifier":"3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f""#,
+        r#""alarm":"08:30:15""#,
+        r#""interval":"5400s""#,
+        r#""token":"aGVsbG8=""#,
+        r#""gateway":"192.0.2.1""#,
+        r#""relay":"2001:db8::1""#,
+        r#""fee":12.5"#,
+        r#""total":"7.25""#,
+        r#""createdOn":"2024-01-02""#,
+    ] {
+        assert!(
+            written.contains(expected),
+            "missing {expected} in {written}"
+        );
+    }
+
     let explicit_null: Defaults =
         serde_json::from_str(r#"{"label":null}"#).expect("failed to deserialize Defaults");
     assert!(
         explicit_null.label.is_none(),
         "an explicit null must not take the default"
     );
+
+    let overridden: Defaults = serde_json::from_str(r#"{"label":null,"retries":7}"#)
+        .expect("failed to deserialize Defaults");
+    assert!(
+        overridden.label.is_none(),
+        "an explicit null must not take the default"
+    );
+    assert_eq!(Some(7), overridden.retries);
 }
 
 #[test]
@@ -2088,6 +2143,34 @@ fn a_union_wrapper_serializes_to_its_bare_variant_payload_and_reads_back_the_val
 
     let back: SetPetAvatarThumbnailRequest = serde_json::from_str(&data).expect("failed to decode");
     assert_eq!(back, value);
+
+    let treatment = PetTreatment {
+        medication: Some(Medication {
+            drug_name: "Amoxicillin".to_string(),
+            dosage: Some("500mg".to_string()),
+            ..std::default::Default::default()
+        }),
+        ..std::default::Default::default()
+    };
+    let data = serde_json::to_string(&treatment).expect("failed to serialize PetTreatment");
+    assert_eq!(
+        data, r#"{"drugName":"Amoxicillin","dosage":"500mg"}"#,
+        "no actualInstance envelope"
+    );
+    let back: PetTreatment = serde_json::from_str(&data).expect("failed to decode PetTreatment");
+    assert_eq!(
+        back.medication.as_ref().map(|m| m.drug_name.as_str()),
+        Some("Amoxicillin")
+    );
+
+    let food = PetFood::DryFood(DryFood::new(2.5));
+    let data = serde_json::to_string(&food).expect("failed to serialize PetFood");
+    assert_eq!(
+        data, r#"{"foodType":"dry","weightKg":2.5}"#,
+        "no actualInstance envelope"
+    );
+    let back: PetFood = serde_json::from_str(&data).expect("failed to decode PetFood");
+    assert_eq!(back, food);
 }
 
 #[test]

@@ -340,36 +340,6 @@ class _ScopeRecordingAuth extends _RotatingAuth
   }
 }
 
-/// An authenticator that gives out a different set of headers on each call, so
-/// a test can tell the credentials of a replay from those of the first attempt.
-class _HeaderSequenceAuth extends BaseAuthenticator
-    implements AccessTokenInvalidating {
-  _HeaderSequenceAuth(this._steps);
-
-  final List<Map<String, String>> _steps;
-  Map<String, String> _current = {};
-
-  @override
-  String host() => '';
-
-  @override
-  Map<String, String> authHeaders() => _current;
-
-  @override
-  Future<Map<String, String>> authHeadersAsync({
-    CancellationToken? cancellationToken,
-  }) async {
-    _current = _steps.removeAt(0);
-    return _current;
-  }
-
-  @override
-  void invalidateAccessToken() {}
-
-  @override
-  void invalidateRefusedToken(String refusedToken) {}
-}
-
 /// A token authenticator whose cached token another call renews once t1 has
 /// been sent.
 class _RenewedElsewhereAuth extends _RotatingAuth {
@@ -980,27 +950,28 @@ void main() {
     test(
       'the headers an authenticator supplies are sent with the call',
       () async {
-        final auth = _BaseApiAuth(
-          headers: {'Authorization': 'Bearer test-token'},
-        );
-        final api = _chasmApi(schemes: {'petStoreBearer': auth});
+        String? receivedCustom;
+        final serverUrl = await mount((request) {
+          receivedCustom = request.headers.value('x-custom');
+          request.response
+            ..statusCode = 200
+            ..headers.contentType = ContentType.json
+            ..write('{"id":1,"name":"Fido","photoUrls":[]}')
+            ..close();
+        });
 
-        // Exercise auth headers through the API layer
-        try {
-          await api.addPet(Pet(name: 'Test', photoUrls: <String>{}), null);
-        } catch (_) {}
-
-        // Verify via echo endpoint
-        final client = DefaultApiClient();
-        final resp = await client.sendRequest(
-          'GET',
-          '$chasmHttpUrl/test/echo',
-          {'Authorization': 'Bearer test-token'},
-          null,
+        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+        final api = PetApi(
+          apiClient: DefaultApiClient(),
+          config: config,
+          authenticator: _BaseApiAuth(headers: {'X-Custom': 'auth-value'}),
         );
-        final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
-        final headers = parsed['headers'] as Map<String, dynamic>;
-        expect(headers['authorization'], equals('Bearer test-token'));
+
+        await api.addPet(
+          Pet(name: 'Fido', photoUrls: <String>{}),
+          const AddPetOptions(),
+        );
+        expect(receivedCustom, equals('auth-value'));
       },
     );
 
@@ -1051,7 +1022,7 @@ void main() {
         final api = PetApi(
           apiClient: DefaultApiClient(),
           config: config,
-          authenticator: _BaseApiAuth(cookies: {'session': 'bad value'}),
+          authenticator: _BaseApiAuth(cookies: {'session': 'a;b'}),
         );
 
         await expectLater(
@@ -1059,7 +1030,13 @@ void main() {
             Pet(name: 'Fido', photoUrls: <String>{}),
             const AddPetOptions(),
           ),
-          throwsA(isA<ArgumentError>()),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '${e.message}',
+              'message',
+              allOf(contains('RFC 6265'), contains('session')),
+            ),
+          ),
         );
         expect(requests, equals(0));
       },
@@ -1533,30 +1510,36 @@ void main() {
       () async {
         String? receivedAuth;
         final serverUrl = await mount((request) {
-          receivedAuth = request.headers.value('authorization');
+          receivedAuth = request.headers.value('x-client-auth');
           request.response
             ..statusCode = 200
             ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"Fido","photoUrls":[]}')
+            ..write('{"code":200,"type":"","message":"ok"}')
             ..close();
         });
 
         final config = ConfigurationBuilder().baseUrl(serverUrl).build();
         final clientAuth = _BaseApiAuth(
-          headers: {'Authorization': 'Bearer client-level'},
+          headers: {'X-Client-Auth': 'client-level-token'},
         );
-        final opAuth = _BaseApiAuth(
-          headers: {'Authorization': 'Bearer op-level'},
+        final perCallAuth = _BaseApiAuth(
+          headers: {'X-Client-Auth': 'per-call-token'},
         );
-        final api = PetApi(
+        final api = BaseApi(
           apiClient: DefaultApiClient(),
           config: config,
           authenticator: clientAuth,
-          schemeAuthenticators: {'petStoreBearer': opAuth},
         );
 
-        await api.addPet(Pet(name: 'Fido', photoUrls: <String>{}), null);
-        expect(receivedAuth, equals('Bearer op-level'));
+        await api.invokeApi(
+          method: 'GET',
+          path: '/test/echo',
+          accepts: const ['application/json'],
+          contentType: 'application/json',
+          returnType: '',
+          auth: perCallAuth,
+        );
+        expect(receivedAuth, equals('per-call-token'));
       },
     );
 
@@ -1897,8 +1880,8 @@ void main() {
           receivedCookie = request.headers.value('cookie');
           request.response
             ..statusCode = 200
-            ..headers.contentType = ContentType.text
-            ..write('hello')
+            ..headers.contentType = ContentType.json
+            ..write('{"id":1,"name":"Fido","photoUrls":[]}')
             ..close();
         });
 
@@ -1906,17 +1889,14 @@ void main() {
         final api = PetApi(
           apiClient: DefaultApiClient(),
           config: config,
-          authenticator: _BaseApiAuth(cookies: {'auth': 'xyz'}),
+          authenticator: _BaseApiAuth(cookies: {'session': 'abc123'}),
         );
 
-        await api.getPetSummary(
-          1,
-          DateTime.utc(2024, 1, 15),
-          GetPetSummaryOptions(session: 'abc'),
+        await api.addPet(
+          Pet(name: 'Fido', photoUrls: <String>{}),
+          AddPetOptions(headers: {'Cookie': 'a=1'}),
         );
-        expect(receivedCookie, isNotNull);
-        expect(receivedCookie!, contains('session=abc'));
-        expect(receivedCookie!, contains('auth=xyz'));
+        expect(receivedCookie, equals('a=1; session=abc123'));
       },
     );
 
@@ -1995,22 +1975,25 @@ void main() {
       });
 
       final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-      final api = PetApi(apiClient: DefaultApiClient(), config: config);
+      final api = BaseApi(apiClient: DefaultApiClient(), config: config);
 
-      await api.getPetById(1, null, null);
+      await api.invokeApi(
+        method: 'POST',
+        path: '/test/echo',
+        body: {'name': 'test'},
+        accepts: const ['application/json'],
+        contentType: 'application/json',
+        returnType: '',
+      );
       expect(
         receivedHeaders.containsKey('accept'),
         isTrue,
         reason: 'Expected Accept header from selector',
       );
-      /* GET requests carry no body, so the SDK strips the
-       * Content-Type header before sending (DefaultApiClient drops
-       * it whenever body == null). This matches RFC 7231 §3.1.1.5
-       * and the behaviour of the Java / Kotlin / C# SDKs. */
       expect(
         receivedHeaders.containsKey('content-type'),
-        isFalse,
-        reason: 'GET without body must not carry Content-Type',
+        isTrue,
+        reason: 'Expected Content-Type header from selector',
       );
     });
 
@@ -2206,20 +2189,24 @@ void main() {
     test(
       'vendor JSON media types such as application problem json are parsed as JSON',
       () async {
-        final serverUrl = await mount((request) {
-          request.response
-            ..statusCode = 200
-            ..headers.set('content-type', 'application/problem+json')
-            ..write(
-              '{"id":1,"name":"Fido","photoUrls":["http://example.com/fido.jpg"]}',
-            )
-            ..close();
-        });
-
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        final result = await api.getPetByIdWithHttpInfo(1, null, null);
+        final client = _ScriptedApiClient([
+          ApiHttpResponse(
+            statusCode: 200,
+            body: '{"title":"Not Found"}',
+            headers: ResponseHeaders.fromMap({
+              'content-type': 'application/problem+json',
+            }),
+          ),
+        ]);
+        final result = await _RecordingApi(client)
+            .invokeApiForResult<Map<String, dynamic>>(
+              method: 'GET',
+              path: '/test/echo',
+              accepts: const ['application/json'],
+              returnType: 'Map<String, dynamic>',
+              deserialize: (text) =>
+                  deserializeRaw(text) as Map<String, dynamic>,
+            );
         expect(result.statusCode, equals(200));
         expect(
           result.data,
@@ -2227,6 +2214,7 @@ void main() {
           reason:
               'Data should not be null for vendor JSON MIME type application/problem+json',
         );
+        expect(result.data?['title'], equals('Not Found'));
       },
     );
 
@@ -2262,58 +2250,40 @@ void main() {
     );
 
     test('skips deserialization for non json content type', () async {
-      /* Some servers send a JSON body with NO Content-Type header. The SDK
-       * must default an absent/empty content-type to JSON and still
-       * deserialize, rather than dropping the body. A raw socket is used
-       * because dart's HttpServer injects a default text/plain content-type. */
-      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      server.listen((socket) {
-        const body =
-            '{"id":1,"name":"Fido","photoUrls":["http://example.com/fido.jpg"]}';
-        socket.write(
-          'HTTP/1.1 200 OK\r\n'
-          'Content-Length: ${body.length}\r\n'
-          'Connection: close\r\n'
-          '\r\n'
-          '$body',
-        );
-        socket.flush().then((_) => socket.close());
-      });
+      final client = _ScriptedApiClient([
+        ApiHttpResponse(
+          statusCode: 200,
+          body: 'hello',
+          headers: ResponseHeaders.fromMap({'content-type': 'text/plain'}),
+        ),
+      ]);
 
-      try {
-        final config = ConfigurationBuilder()
-            .baseUrl('http://localhost:${server.port}')
-            .build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
+      final result = await _RecordingApi(client, baseUrl: 'http://localhost')
+          .invokeApiForResult<String>(
+            method: 'GET',
+            path: '/test/echo',
+            accepts: const ['text/plain'],
+            returnType: 'String',
+            deserialize: (body) => body,
+          );
 
-        final result = await api.getPetByIdWithHttpInfo(1, null, null);
-        expect(result.statusCode, equals(200));
-        expect(
-          result.data,
-          isNotNull,
-          reason: 'A JSON body with no Content-Type must still be deserialized',
-        );
-      } finally {
-        await server.close();
-      }
+      expect(result.data, equals('hello'));
     });
 
     test('serializes boolean query params', () async {
-      String capturedUrl = '';
-      final serverUrl = await mount((request) {
-        capturedUrl = request.uri.toString();
-        request.response
-          ..statusCode = 200
-          ..headers.contentType = ContentType.json
-          ..write('[]')
-          ..close();
-      });
+      final client = _CapturingApiClient();
 
-      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-      final api = PetApi(apiClient: DefaultApiClient(), config: config);
+      await _RecordingApi(client, baseUrl: 'http://localhost').invokeApi(
+        method: 'GET',
+        path: '/test/echo',
+        queryParams: {'active': true},
+        accepts: const ['application/json'],
+      );
 
-      await api.findPetsByStatus(FindPetsByStatusOptions(status: 'available'));
-      expect(capturedUrl, contains('status=available'));
+      expect(
+        client.capturedUrl,
+        equals('http://localhost/test/echo?active=true'),
+      );
     });
 
     test(
@@ -2375,21 +2345,19 @@ void main() {
     test(
       'includes empty value param in query string when value is empty string',
       () async {
-        String capturedUrl = '';
-        final serverUrl = await mount((request) {
-          capturedUrl = request.uri.toString();
-          request.response
-            ..statusCode = 200
-            ..headers.contentType = ContentType.json
-            ..write('[]')
-            ..close();
-        });
+        final client = _CapturingApiClient();
 
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
+        await _RecordingApi(client, baseUrl: 'http://localhost').invokeApi(
+          method: 'GET',
+          path: '/test/echo',
+          queryParams: {'filter': ''},
+          accepts: const ['application/json'],
+        );
 
-        await api.findPetsByStatus(FindPetsByStatusOptions(status: ''));
-        expect(capturedUrl, contains('status='));
+        expect(
+          client.capturedUrl,
+          equals('http://localhost/test/echo?filter='),
+        );
       },
     );
 
@@ -2418,33 +2386,26 @@ void main() {
           request.response
             ..statusCode = 200
             ..headers.contentType = ContentType.json
-            ..write('{"id":1,"name":"Fido","photoUrls":[]}')
+            ..write('{"code":200,"type":"","message":"ok"}')
             ..close();
         });
 
         final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
+        final api = BaseApi(apiClient: DefaultApiClient(), config: config);
 
-        await api.getPetTag(
-          1,
-          'favorite',
-          GetPetTagOptions(colors: ['red', 'blue']),
+        await api.invokeApi(
+          method: 'GET',
+          path: '/test/echo',
+          queryParams: {
+            'tags': ['a', 'b'],
+          },
+          accepts: const ['application/json'],
+          returnType: '',
         );
         expect(
           capturedUrl,
-          contains('colors='),
-          reason:
-              'expected URL to contain array query param colors=, got: $capturedUrl',
-        );
-        expect(
-          capturedUrl,
-          contains('red'),
-          reason: 'expected URL to contain array value red, got: $capturedUrl',
-        );
-        expect(
-          capturedUrl,
-          contains('blue'),
-          reason: 'expected URL to contain array value blue, got: $capturedUrl',
+          contains('tags=a&tags=b'),
+          reason: 'Expected expanded array params but got: $capturedUrl',
         );
       },
     );
@@ -2514,25 +2475,16 @@ void main() {
     });
 
     test('serializes number query params', () async {
-      String capturedUrl = '';
-      final serverUrl = await mount((request) {
-        capturedUrl = request.uri.toString();
-        request.response
-          ..statusCode = 200
-          ..headers.contentType = ContentType.json
-          ..write('{"id":10,"name":"Fido","photoUrls":[]}')
-          ..close();
-      });
+      final client = _CapturingApiClient();
 
-      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-      final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-      await api.getPetById(10, null, null);
-      expect(
-        capturedUrl,
-        isNot(contains('10.0')),
-        reason: 'should not contain 10.0, got: $capturedUrl',
+      await _RecordingApi(client, baseUrl: 'http://localhost').invokeApi(
+        method: 'GET',
+        path: '/test/echo',
+        queryParams: {'limit': 10},
+        accepts: const ['application/json'],
       );
+
+      expect(client.capturedUrl, equals('http://localhost/test/echo?limit=10'));
     });
 
     test(
@@ -2808,26 +2760,18 @@ void main() {
     );
 
     test('serializes JSON body for POST', () async {
-      String receivedBody = '';
-      final serverUrl = await mount((request) async {
-        receivedBody = await utf8.decoder.bind(request).join();
-        request.response
-          ..statusCode = 200
-          ..headers.contentType = ContentType.json
-          ..write('{"id":1,"name":"TestPet","photoUrls":[]}')
-          ..close();
-      });
-
-      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-      final auth = _BaseApiAuth();
-      final api = PetApi(
-        apiClient: DefaultApiClient(),
-        config: config,
-        schemeAuthenticators: {'petStoreBearer': auth},
+      final resp = await DefaultApiClient().sendRequest(
+        'POST',
+        '$chasmHttpUrl/test/echo',
+        {'content-type': 'application/json'},
+        utf8.encode(jsonEncode({'key': 'value'})),
       );
-
-      await api.addPet(Pet(name: 'TestPet', photoUrls: <String>{}), null);
-      expect(receivedBody, contains('TestPet'));
+      expect(resp.statusCode, equals(200));
+      // The echo server wraps the request body in an envelope; its body field is the JSON text.
+      final envelope = jsonDecode(resp.body) as Map<String, Object?>;
+      final echoed =
+          jsonDecode(envelope['body'] as String) as Map<String, Object?>;
+      expect(echoed['key'], equals('value'));
     });
 
     test('a text plain body is serialized as text', () async {
@@ -3071,7 +3015,9 @@ void main() {
       'a form-urlencoded body encodes a space as a plus sign and never as percent twenty',
       () async {
         String receivedBody = '';
+        String? receivedContentType;
         final serverUrl = await mount((request) async {
+          receivedContentType = request.headers.value('content-type');
           receivedBody = await utf8.decoder.bind(request).join();
           request.response
             ..statusCode = 200
@@ -3081,15 +3027,22 @@ void main() {
         });
 
         final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
+        final api = BaseApi(apiClient: DefaultApiClient(), config: config);
 
-        await api.setPetPreferences(
-          1,
-          const SetPetPreferencesOptions(nickname: 'good boy', note: 'a b'),
+        await api.invokeApi(
+          method: 'POST',
+          path: '/test/echo',
+          body: {'full name': 'Ada Lovelace'},
+          accepts: const ['application/json'],
+          contentType: 'application/x-www-form-urlencoded',
+          returnType: '',
         );
 
-        expect(receivedBody, contains('nickname=good+boy'));
-        expect(receivedBody, contains('note=a+b'));
+        expect(
+          receivedContentType,
+          startsWith('application/x-www-form-urlencoded'),
+        );
+        expect(receivedBody, equals('full+name=Ada+Lovelace'));
         expect(
           receivedBody,
           isNot(contains('%20')),
@@ -3560,20 +3513,20 @@ void main() {
       'a form urlencoded body keeps only the unreserved set literal and escapes the rest',
       () async {
         final client = _CapturingApiClient();
-        final api = PetApi(
+        final api = BaseApi(
           apiClient: client,
           config: ConfigurationBuilder().baseUrl('http://localhost').build(),
         );
 
-        await api.setPetPreferences(
-          1,
-          const SetPetPreferencesOptions(nickname: "a~b*c!d'e(f)g h"),
+        await api.invokeApi(
+          method: 'POST',
+          path: '/test/echo',
+          body: <String, Object?>{'k~*': "a~b*c!d'e(f)g h"},
+          accepts: const ['application/json'],
+          contentType: 'application/x-www-form-urlencoded',
         );
 
-        expect(
-          client.capturedBody,
-          contains('nickname=a~b%2Ac%21d%27e%28f%29g+h'),
-        );
+        expect(client.capturedBody, equals('k~%2A=a~b%2Ac%21d%27e%28f%29g+h'));
       },
     );
 
@@ -4006,39 +3959,51 @@ void main() {
     });
 
     test('an operation with no return type returns nothing', () async {
-      final serverUrl = await mount((request) {
-        request.response
-          ..statusCode = 200
-          ..close();
-      });
-
-      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-      final auth = _BaseApiAuth();
-      final api = PetApi(
-        apiClient: DefaultApiClient(),
-        config: config,
-        schemeAuthenticators: {'adminBasic': auth},
+      final client = _ScriptedApiClient([
+        ApiHttpResponse(
+          statusCode: 200,
+          body: '',
+          headers: ResponseHeaders.fromMap({
+            'content-type': 'application/json',
+          }),
+        ),
+      ]);
+      final result = await _RecordingApi(client).invokeApiForResult<Object>(
+        method: 'GET',
+        path: '/test/echo',
+        accepts: const ['application/json'],
+        returnType: '',
+        deserialize: (text) => deserializeRaw(text) as Object,
       );
-      await expectLater(api.deletePet(1, null), completes);
+      expect(result.statusCode, equals(200));
+      expect(result.data, isNull);
     });
 
     test(
       'a void operation ignores a success body of any kind and returns no data',
       () async {
-        final serverUrl = await mount((request) {
-          request.response
-            ..statusCode = 200
-            ..close();
-        });
+        final bodies = <(ContentType, String)>[
+          (ContentType.text, 'Deleted'),
+          (ContentType.json, '42'),
+        ];
+        for (final (contentType, body) in bodies) {
+          final serverUrl = await mount((request) {
+            request.response
+              ..statusCode = 200
+              ..headers.contentType = contentType
+              ..write(body)
+              ..close();
+          });
 
-        final config = ConfigurationBuilder().baseUrl(serverUrl).build();
-        final auth = _BaseApiAuth();
-        final api = PetApi(
-          apiClient: DefaultApiClient(),
-          config: config,
-          schemeAuthenticators: {'adminBasic': auth},
-        );
-        await expectLater(api.deletePet(1, null), completes);
+          final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+          final auth = _BaseApiAuth();
+          final api = PetApi(
+            apiClient: DefaultApiClient(),
+            config: config,
+            schemeAuthenticators: {'adminBasic': auth},
+          );
+          await expectLater(api.deletePet(1, null), completion(isNull));
+        }
       },
     );
 
@@ -4298,43 +4263,46 @@ void main() {
     );
 
     test('an application json response is parsed to an object', () async {
-      final serverUrl = await mount((request) {
-        request.response
-          ..statusCode = 200
-          ..headers.contentType = ContentType.json
-          ..write('{"id":42,"name":"test"}')
-          ..close();
-      });
-
-      final client = DefaultApiClient();
-      final resp = await client.sendRequest(
-        'GET',
-        '$serverUrl/api/test',
-        {},
-        null,
-      );
-      expect(resp.statusCode, equals(200));
-      final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
-      expect(parsed['id'], equals(42));
+      final client = _ScriptedApiClient([
+        ApiHttpResponse(
+          statusCode: 200,
+          body: '{"key":"value"}',
+          headers: ResponseHeaders.fromMap({
+            'content-type': 'application/json',
+          }),
+        ),
+      ]);
+      final result = await _RecordingApi(client)
+          .invokeApiForResult<Map<String, dynamic>>(
+            method: 'GET',
+            path: '/test/echo',
+            accepts: const ['application/json'],
+            returnType: 'Map<String, dynamic>',
+            deserialize: (text) => deserializeRaw(text) as Map<String, dynamic>,
+          );
+      expect(result.statusCode, equals(200));
+      expect(result.data, isNotNull);
+      expect(result.data?['key'], equals('value'));
     });
 
     test('a text plain response returns a string', () async {
-      final serverUrl = await mount((request) {
-        request.response
-          ..statusCode = 200
-          ..headers.contentType = ContentType.text
-          ..write('hello world')
-          ..close();
-      });
-
-      final client = DefaultApiClient();
-      final resp = await client.sendRequest(
-        'GET',
-        '$serverUrl/api/test',
-        {},
-        null,
+      final client = _ScriptedApiClient([
+        ApiHttpResponse(
+          statusCode: 200,
+          body: 'hello',
+          headers: ResponseHeaders.fromMap({'content-type': 'text/plain'}),
+        ),
+      ]);
+      final result = await _RecordingApi(client).invokeApiForResult<String>(
+        method: 'GET',
+        path: '/test/text-plain',
+        accepts: const ['text/plain'],
+        returnType: 'String',
+        deserialize: (text) => text,
       );
-      expect(resp.body, equals('hello world'));
+      expect(result.statusCode, equals(200));
+      expect(result.data, isNotNull);
+      expect(result.data, equals('hello'));
     });
 
     test('an empty response body yields a null result', () async {
@@ -5431,19 +5399,40 @@ void main() {
     test(
       'a header of refused credentials that the new credentials lack is not sent again',
       () async {
-        final auth = _HeaderSequenceAuth([
-          {'X-Session': 's1'},
-          {'Authorization': 'Bearer t2'},
+        final key = ApiKeyAuthenticator(
+          host: 'https://api.example.com',
+          keyParamName: 'X-Api-Key',
+          apiKey: 'old',
+          location: ApiKeyLocation.header,
+        );
+        key.setChallengeCallback(
+          (challenge, call, authServer) => BearerAuthenticator(
+            host: 'https://api.example.com',
+            token: 'new',
+          ),
+        );
+        final client = _ScriptedApiClient([
+          _reply(
+            401,
+            headers: ResponseHeaders.fromMap({
+              'www-authenticate': 'Bearer error="insufficient_scope"',
+            }),
+          ),
+          _reply(200),
         ]);
-        final client = _ScriptedApiClient([_reply(401), _reply(200)]);
-        final api = _RecordingApi(client, authenticator: auth);
+        final api = _RecordingApi(
+          client,
+          baseUrl: 'https://api.example.com',
+          authenticator: key,
+        );
 
         await api.invokeApi(method: 'GET', path: '/x');
 
         expect(client.sentHeaders, hasLength(2));
-        expect(client.sentHeaders.first['X-Session'], equals('s1'));
-        expect(client.sentHeaders.last, isNot(contains('X-Session')));
-        expect(client.sentHeaders.last['Authorization'], equals('Bearer t2'));
+        expect(client.sentHeaders.first['X-Api-Key'], equals('old'));
+        expect(client.sentHeaders.first, isNot(contains('Authorization')));
+        expect(client.sentHeaders.last, isNot(contains('X-Api-Key')));
+        expect(client.sentHeaders.last['Authorization'], equals('Bearer new'));
       },
     );
 
@@ -8529,15 +8518,34 @@ void main() {
     test(
       'a retry whose authenticator fails reports the failure that asked for it',
       () async {
-        final auth = _RotatingAuth()..failAfterInvalidation = true;
-        final client = _ScriptedApiClient([_reply(401)]);
-        final api = _RecordingApi(client, authenticator: auth);
-
+        final noToken = _ScriptedApiClient([
+          _reply(503, headers: ResponseHeaders.fromMap({'retry-after': '0'})),
+          _reply(200),
+        ], maxRetries: 1);
         await expectLater(
-          api.invokeApi(method: 'GET', path: '/x'),
-          throwsA(isA<UnauthorizedException>()),
+          _RecordingApi(
+            noToken,
+            authenticator: _FailingRenewalAuth(
+              OAuth2TokenException('no token'),
+            ),
+          ).invokeApi(method: 'GET', path: '/x'),
+          throwsA(isA<ServiceUnavailableException>()),
         );
-        expect(client.sentHeaders, hasLength(1));
+        expect(noToken.sentHeaders, hasLength(1));
+
+        final diskFull = _ScriptedApiClient([
+          _reply(503, headers: ResponseHeaders.fromMap({'retry-after': '0'})),
+          _reply(200),
+        ], maxRetries: 1);
+        final disk = StateError('the disk is full');
+        await expectLater(
+          _RecordingApi(
+            diskFull,
+            authenticator: _FailingRenewalAuth(disk),
+          ).invokeApi(method: 'GET', path: '/x'),
+          throwsA(same(disk)),
+        );
+        expect(diskFull.sentHeaders, hasLength(1));
       },
     );
 

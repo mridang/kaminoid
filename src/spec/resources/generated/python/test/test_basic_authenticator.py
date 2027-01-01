@@ -283,10 +283,29 @@ class TestBasicBehaviours:
     def test_a_refused_basic_credential_names_the_username_or_password_in_its_error(
         self,
     ) -> None:
-        with pytest.raises(ValueError, match="username"):
-            BasicAuthenticator(
-                host="https://api.example.com", username="alice\r\n", password="s3cret"
-            )
+        cases = [
+            (
+                "alice\r\n",
+                "s3cret",
+                "Basic auth username must not contain CR, LF, or NUL characters",
+            ),
+            (
+                "ali:ce",
+                "s3cret",
+                "Basic auth username must not contain ':' (RFC 7617 §2)",
+            ),
+            (
+                "alice",
+                "s3c\nret",
+                "Basic auth password must not contain CR, LF, or NUL characters",
+            ),
+        ]
+        for username, password, message in cases:
+            with pytest.raises(ValueError) as refused:
+                BasicAuthenticator(
+                    host="https://api.example.com", username=username, password=password
+                )
+            assert str(refused.value) == message
 
 
 _DIGEST_HOST = "https://api.example.com"

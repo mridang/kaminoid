@@ -170,6 +170,20 @@ public static class HeaderSelectorTest
                 false
             );
             Assert.Equal("image/jpeg, image/png", headers["Accept"]);
+
+            var html = HeaderSelector.SelectHeaders(
+                ["text/html", "text/plain"],
+                "application/json",
+                false
+            );
+            Assert.Equal("text/html, text/plain", html["Accept"]);
+
+            var vendor = HeaderSelector.SelectHeaders(
+                ["text/html", "application/vnd.api+json", "application/json"],
+                "application/json",
+                false
+            );
+            Assert.Equal("text/html, application/vnd.api+json, application/json", vendor["Accept"]);
         }
 
         [Fact(DisplayName = "returns single accept as is")]

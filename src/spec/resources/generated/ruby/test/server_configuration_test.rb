@@ -212,7 +212,22 @@ describe Petstore::Client::ServerConfiguration, 'variables are not shared with t
     config = Petstore::Client::ServerConfiguration.new(url_template: 'https://{region}.example.com', variables: variables)
 
     variables['zone'] = Petstore::Client::ServerVariable.new(default_value: 'us')
+    variables['region'] = Petstore::Client::ServerVariable.new(default_value: 'changed')
     _(config.variables.keys).must_equal(['region'])
+    _(config.url).must_equal 'https://eu.example.com'
+  end
+
+  it 'passing null for an enum variable is rejected with an error instead of being substituted' do
+    config = Petstore::Client::ServerConfiguration.new(
+      url_template: 'https://{env}.example.com',
+      variables: { 'env' => Petstore::Client::ServerVariable.new(default_value: 'prod', enum_values: %w[prod staging]) }
+    )
+    _ { config.url({ 'env' => nil }) }.must_raise ArgumentError
+
+    err = _(lambda {
+      Petstore::Client::Api::GetMultiServerPetInfoServerRegional.new(region: nil) # steep:ignore ArgumentTypeMismatch
+    }).must_raise(ArgumentError)
+    _(err.message).must_include("Invalid value '' for server variable 'region'")
   end
 
   it 'the list of all generated servers keeps the order in which they are declared' do

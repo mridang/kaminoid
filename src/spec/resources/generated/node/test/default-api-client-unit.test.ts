@@ -808,15 +808,16 @@ describe("DefaultApiClient CA certificate fail-fast", () => {
             TransportOptions.builder().caCertPath(file).build(),
           );
         expect(construct).toThrow(TypeError);
-        expect(construct).toThrow(prefix);
-        const reason = (() => {
+        const message = (() => {
           try {
             construct();
           } catch (e) {
-            return (e as Error).message.slice(prefix.length);
+            return (e as Error).message;
           }
           return "";
         })();
+        expect(message.startsWith(prefix)).toBe(true);
+        const reason = message.slice(prefix.length);
         expect(reason).not.toBe("");
         if (index === rows.length - 1) {
           expect(reason).toBe("no PEM blocks found");
@@ -2021,9 +2022,19 @@ describe("DefaultApiClient.buildContentDisposition multipart filename safety", (
   });
 
   it("a multipart filename with a CR or LF is refused before sending", () => {
+    for (const bad of [
+      "a\rb.pdf",
+      "a\nb.pdf",
+      "a\r\nb.pdf",
+      "a\r\nX-Injected: yes",
+    ]) {
+      expect(() =>
+        DefaultApiClient.buildContentDisposition("file", bad),
+      ).toThrow(TypeError);
+    }
     expect(() =>
-      DefaultApiClient.buildContentDisposition("file", "a\r\nX-Injected: yes"),
-    ).toThrow(TypeError);
+      DefaultApiClient.buildContentDisposition("file", "file.png"),
+    ).not.toThrow();
   });
 
   it("a filename character outside the basic multilingual plane becomes one underscore in the fallback", () => {
@@ -3775,8 +3786,26 @@ describe("redirect method rewriting (RFC 9110 section 15.4)", () => {
   });
 
   it("a redirect rewrites the method only as RFC 9110 section 15 4 allows", async () => {
-    expect(await followedMethod(307, "PUT")).toBe("PUT");
-    expect(await followedMethod(303, "PUT")).toBe("GET");
+    const cases: Array<[number, string, string]> = [
+      [301, "POST", "GET"],
+      [301, "PUT", "PUT"],
+      [301, "PATCH", "PATCH"],
+      [302, "POST", "GET"],
+      [302, "PATCH", "PATCH"],
+      [302, "DELETE", "DELETE"],
+      [303, "POST", "GET"],
+      [303, "PUT", "GET"],
+      [303, "DELETE", "GET"],
+      [303, "HEAD", "HEAD"],
+      [307, "POST", "POST"],
+      [307, "PUT", "PUT"],
+      [308, "PUT", "PUT"],
+      [308, "PATCH", "PATCH"],
+      [308, "DELETE", "DELETE"],
+    ];
+    for (const [status, method, expected] of cases) {
+      expect(await followedMethod(status, method)).toBe(expected);
+    }
   });
 
   it("a 301 or 302 turns only post into get and drops its body", async () => {
@@ -6955,7 +6984,7 @@ describe("DefaultApiClient transport and multipart behaviours", () => {
   });
 
   it("a multipart name with a carriage return line feed or NUL is refused and a quote is escaped", () => {
-    for (const unsafe of ["a\r\nb", "a\x00b"]) {
+    for (const unsafe of ["a\r\nb", "a\rb", "a\nb", "a\x00b"]) {
       expect(() =>
         DefaultApiClient.buildContentDisposition(unsafe, "file.txt"),
       ).toThrow(TypeError);
@@ -8123,71 +8152,68 @@ describe("DefaultApiClient streaming", () => {
     ).rejects.toBeInstanceOf(NetworkException);
   });
 
-  (zstdAvailable ? test : test.skip)(
-    "a zstd body of several frames and skippable frames is decoded to the content of all",
-    async () => {
-      const skippable = (magic: number): Buffer =>
-        Buffer.from([magic, 0x2a, 0x4d, 0x18, 3, 0, 0, 0, 1, 2, 3]);
-      const first = zlib.zstdCompressSync(Buffer.from("first "));
-      const second = zlib.zstdCompressSync(Buffer.from("second"));
-      const checked = { params: { [zlib.constants.ZSTD_c_checksumFlag]: 1 } };
-      const bodies = [
-        Buffer.concat([first, second]),
-        Buffer.concat([
-          zlib.zstdCompressSync(Buffer.from("first "), checked),
-          zlib.zstdCompressSync(Buffer.from("second"), checked),
-        ]),
-        Buffer.concat([first, skippable(0x50), second, skippable(0x5f)]),
-        Buffer.concat([skippable(0x5a), first, second]),
-      ];
-      for (const encoded of bodies) {
-        const server = await serve((_self, socket) => {
-          rawHead(
-            socket,
-            200,
-            "Content-Type: text/plain",
-            "Content-Encoding: zstd",
-            "Transfer-Encoding: chunked",
-          );
-          for (const piece of [encoded.subarray(0, 10), encoded.subarray(10)]) {
-            rawChunkBytes(socket, piece);
-          }
-          rawEnd(socket);
-        });
-        expect(
-          (
-            await clientOf().sendRequest(
-              "GET",
-              server.url("/items/blob"),
-              {},
-              null,
-            )
-          ).body,
-        ).toBe("first second");
-        const stream = asByteStream(await streamOf(server, "/items/blob"));
-        expect(new TextDecoder().decode(await stream.readAll())).toBe(
-          "first second",
-        );
-        // A caller-supplied fetch may leave the body encoded, and the SDK then decodes every frame itself.
-        expect(
-          new TextDecoder().decode(
-            await DefaultApiClient.ensureDecoded(encoded, "zstd"),
-          ),
-        ).toBe("first second");
-      }
-      // What follows a whole frame and is no frame makes the body corrupt.
-      await expect(
-        DefaultApiClient.ensureDecoded(
-          Buffer.concat([first, Buffer.from("garbage")]),
-          "zstd",
+  test("a zstd body of several frames and skippable frames is decoded to the content of all", async () => {
+    const skippable = (magic: number): Buffer =>
+      Buffer.from([magic, 0x2a, 0x4d, 0x18, 3, 0, 0, 0, 1, 2, 3]);
+    const first = zlib.zstdCompressSync(Buffer.from("first "));
+    const second = zlib.zstdCompressSync(Buffer.from("second"));
+    const checked = { params: { [zlib.constants.ZSTD_c_checksumFlag]: 1 } };
+    const bodies = [
+      Buffer.concat([first, second]),
+      Buffer.concat([
+        zlib.zstdCompressSync(Buffer.from("first "), checked),
+        zlib.zstdCompressSync(Buffer.from("second"), checked),
+      ]),
+      Buffer.concat([first, skippable(0x50), second, skippable(0x5f)]),
+      Buffer.concat([skippable(0x5a), first, second]),
+    ];
+    for (const encoded of bodies) {
+      const server = await serve((_self, socket) => {
+        rawHead(
+          socket,
           200,
-        ),
-      ).rejects.toMatchObject({
-        constructor: ApiException,
-        statusCode: 200,
+          "Content-Type: text/plain",
+          "Content-Encoding: zstd",
+          "Transfer-Encoding: chunked",
+        );
+        for (const piece of [encoded.subarray(0, 10), encoded.subarray(10)]) {
+          rawChunkBytes(socket, piece);
+        }
+        rawEnd(socket);
       });
-    },
-  );
+      expect(
+        (
+          await clientOf().sendRequest(
+            "GET",
+            server.url("/items/blob"),
+            {},
+            null,
+          )
+        ).body,
+      ).toBe("first second");
+      const stream = asByteStream(await streamOf(server, "/items/blob"));
+      expect(new TextDecoder().decode(await stream.readAll())).toBe(
+        "first second",
+      );
+      // A caller-supplied fetch may leave the body encoded, and the SDK then decodes every frame itself.
+      expect(
+        new TextDecoder().decode(
+          await DefaultApiClient.ensureDecoded(encoded, "zstd"),
+        ),
+      ).toBe("first second");
+    }
+    // What follows a whole frame and is no frame makes the body corrupt.
+    await expect(
+      DefaultApiClient.ensureDecoded(
+        Buffer.concat([first, Buffer.from("garbage")]),
+        "zstd",
+        200,
+      ),
+    ).rejects.toMatchObject({
+      constructor: ApiException,
+      statusCode: 200,
+    });
+  });
 
   it("a body shorter than its Content-Length raises a network error never a silent short success", async () => {
     const server = await serve((_self, socket) => {

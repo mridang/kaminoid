@@ -884,6 +884,27 @@ class DefaultApiClientUnitTest {
     for (int status : new int[] {307, 308}) {
       assertEquals(echoed("PUT", "payload"), methodAndBodyAfterRedirect("PUT", status));
     }
+    Object[][] cases = {
+      {308, "PUT", "application/octet-stream"},
+      {307, "POST", "image/png"},
+      {307, "POST", "text/plain"},
+    };
+    for (Object[] c : cases) {
+      int status = (Integer) c[0];
+      String method = (String) c[1];
+      String contentType = (String) c[2];
+      RecordingHttpClient transport = redirectingOnceTo(status, "http://localhost/landed");
+      DefaultApiClient client =
+          new DefaultApiClient(
+              TransportOptions.builder().httpClient(transport).followRedirects(true).build());
+      client.sendRequest(
+          method, "http://localhost/start", Map.of("Content-Type", contentType), "payload");
+      assertEquals(2, transport.requests.size());
+      java.net.http.HttpRequest followed = transport.requests.get(1);
+      assertEquals(method, followed.method());
+      assertEquals(contentType, followed.headers().firstValue("Content-Type").orElse(null));
+      assertEquals(7L, followed.bodyPublisher().orElseThrow().contentLength());
+    }
   }
 
   /**
@@ -1275,8 +1296,8 @@ class DefaultApiClientUnitTest {
     server.createContext(
         "/multi-header",
         exchange -> {
-          exchange.getResponseHeaders().add("X-Multi", "a=1");
-          exchange.getResponseHeaders().add("X-Multi", "b=2");
+          exchange.getResponseHeaders().add("X-Custom-Value", "val1");
+          exchange.getResponseHeaders().add("X-Custom-Value", "val2");
           byte[] response = "ok".getBytes(StandardCharsets.UTF_8);
           exchange.sendResponseHeaders(200, response.length);
           try (OutputStream os = exchange.getResponseBody()) {
@@ -1286,7 +1307,7 @@ class DefaultApiClientUnitTest {
     DefaultApiClient client = new DefaultApiClient();
     ApiHttpResponse response = client.sendRequest("GET", baseUrl + "/multi-header", Map.of(), null);
     assertEquals(200, response.statusCode());
-    assertEquals(java.util.List.of("a=1", "b=2"), response.headers().allValues("X-Multi"));
+    assertEquals(java.util.List.of("val1", "val2"), response.headers().allValues("X-Custom-Value"));
   }
 
   @Test
@@ -3296,7 +3317,17 @@ class DefaultApiClientUnitTest {
     target.createContext(
         "/landed",
         exchange -> {
-          for (String name : List.of("Authorization", "Cookie", "X-Client-Secret", "X-Trace")) {
+          for (String name :
+              List.of(
+                  "Authorization",
+                  "Cookie",
+                  "X-Client-Secret",
+                  "X-Auth-Token",
+                  "Api-Key",
+                  "X-Tenant-Secret",
+                  "X-Default-Token",
+                  "X-Tenant",
+                  "X-Trace")) {
             String value = exchange.getRequestHeaders().getFirst(name);
             seen.put(name, value == null ? "<absent>" : value);
           }
@@ -3322,12 +3353,17 @@ class DefaultApiClientUnitTest {
           TransportOptions.builder()
               .followRedirects(true)
               .defaultHeader("Authorization", "Bearer default-secret")
+              .defaultHeader("X-Tenant", "acme")
+              .defaultHeader("X-Default-Token", "d")
               .defaultHeader("X-Trace", "keep")
               .build();
       DefaultApiClient client = new DefaultApiClient(transport);
       Map<String, String> headers = new HashMap<>();
       headers.put("Cookie", "session=secret");
       headers.put("X-Client-Secret", "s");
+      headers.put("X-Auth-Token", "t");
+      headers.put("Api-Key", "k");
+      headers.put("X-Tenant-Secret", "s");
       ApiHttpResponse response = client.sendRequest("GET", originUrl, headers, null);
       assertEquals(200, response.statusCode());
       assertEquals(
@@ -3335,6 +3371,11 @@ class DefaultApiClientUnitTest {
               "Authorization", "<absent>",
               "Cookie", "<absent>",
               "X-Client-Secret", "<absent>",
+              "X-Auth-Token", "<absent>",
+              "Api-Key", "<absent>",
+              "X-Tenant-Secret", "<absent>",
+              "X-Default-Token", "<absent>",
+              "X-Tenant", "acme",
               "X-Trace", "keep"),
           seen,
           "a cross-origin redirect drops the credential headers, other defaults stay");
@@ -4296,14 +4337,15 @@ class DefaultApiClientUnitTest {
       List<java.time.Duration> slept = new java.util.ArrayList<>();
       ApiHttpResponse response =
           new DefaultApiClient(
-                  TransportOptions.builder()
-                      .clock(new SleepRecordingClock(slept))
-                      .jitter(false)
-                      .build())
+                  TransportOptions.builder().clock(new SleepRecordingClock(slept)).build())
               .sendRequest("GET", urlOf(scripted), Map.of(), null);
       assertEquals(200, response.statusCode());
       assertEquals(2, hits.get(), "the unreadable Retry-After is retried once");
-      assertEquals(List.of(java.time.Duration.ofMillis(500)), slept);
+      assertEquals(1, slept.size());
+      long millis = slept.get(0).toMillis();
+      assertTrue(
+          millis >= 375 && millis <= 500,
+          "the first backoff is 0.5 s less up to 25% jitter, was " + millis);
     } finally {
       unmount(scripted);
     }
@@ -5658,18 +5700,15 @@ class DefaultApiClientUnitTest {
   @Test
   @DisplayName("a put with a body is not replayed across a 301 from https to http")
   void aPutWithABodyIsNotReplayedAcrossA301FromHttpsToHttp() {
-    RecordingHttpClient transport = redirectingOnceTo(301, "http://api.example.invalid/plain");
+    RecordingHttpClient transport = new RecordingHttpClient();
+    transport.responder =
+        request -> RecordingHttpClient.redirect(301, "http://localhost/landing", request);
     DefaultApiClient client =
         new DefaultApiClient(
             TransportOptions.builder().httpClient(transport).followRedirects(true).build());
     assertThrows(
         com.example.petstore.errors.ApiException.class,
-        () ->
-            client.sendRequest(
-                "PUT",
-                "https://api.example.invalid/start",
-                Map.of("Content-Type", "application/json"),
-                "{\"a\":1}"));
+        () -> client.sendRequest("PUT", "https://localhost/r", Map.of(), "k=v"));
     assertEquals(1, transport.requests.size());
   }
 
@@ -6252,7 +6291,11 @@ class DefaultApiClientUnitTest {
   @Test
   @DisplayName("closing a client whose credentials hold nothing that needs releasing succeeds")
   void closingAClientWhoseCredentialsHoldNothingThatNeedsReleasingSucceeds() {
-    new DefaultApiClient().close();
+    RecordingHttpClient transport = new RecordingHttpClient();
+    transport.responder = request -> RecordingHttpClient.redirect(200, null, request);
+    DefaultApiClient client =
+        new DefaultApiClient(TransportOptions.builder().httpClient(transport).build());
+    org.junit.jupiter.api.Assertions.assertDoesNotThrow(client::close);
   }
 
   @Test

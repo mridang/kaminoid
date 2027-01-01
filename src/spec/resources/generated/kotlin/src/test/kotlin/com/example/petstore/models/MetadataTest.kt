@@ -307,8 +307,7 @@ class MetadataTest {
 
         val encoded = serializer.serialize(metadata)
 
-        assertEquals(1, Regex("\"createdAt\"").findAll(encoded).count(), encoded)
-        assertFalse(encoded.contains("\"x\""), encoded)
+        assertEquals("{\"createdAt\":\"2024-01-01T00:00:00.000+00:00\"}", encoded)
     }
 
     @Test
@@ -1513,10 +1512,9 @@ class MetadataTest {
     @Test
     @DisplayName("a model deserializes from its json form")
     fun aModelDeserializesFromItsJsonForm() {
-        val pet = json.decodeFromString<Pet>("{\"name\":\"rex\",\"photoUrls\":[\"https://example.com/rex.png\"],\"nickname\":\"rex\"}")
-        assertEquals("rex", pet.name)
-        assertEquals(setOf("https://example.com/rex.png"), pet.photoUrls)
-        assertEquals("rex", pet.nickname)
+        val metadata = ObjectSerializer().deserialize<Metadata>("{\"createdAt\":\"2024-01-15T10:30:00+00:00\",\"customField\":\"hello\"}")!!
+        assertNotNull(metadata.createdAt)
+        assertEquals(mapOf("customField" to "hello"), metadata.additionalProperties)
     }
 
     @Test

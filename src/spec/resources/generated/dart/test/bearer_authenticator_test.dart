@@ -89,7 +89,7 @@ void main() {
         host: 'https://explicit.example.com',
         token: 'explicit',
         environment: {
-          BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
+          BearerAuthenticator.defaultEnvironmentVariable: 'env-token',
         },
       );
 
@@ -2599,16 +2599,20 @@ void main() {
     'concurrent reads of a token provider each receive the same token',
     () async {
       final auth = BearerAuthenticator(
-        host: '/api/v3',
-        tokenProvider: () async => 'tok',
+        host: 'https://api.example.com',
+        tokenProvider: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+          return 'shared-token';
+        },
       );
 
       final headers = await Future.wait(
         List.generate(50, (_) => auth.authHeadersAsync()),
       );
-      for (final header in headers) {
-        expect(header['Authorization'], equals('Bearer tok'));
-      }
+      expect(
+        headers.map((header) => header['Authorization']).toList(),
+        equals(List.filled(50, 'Bearer shared-token')),
+      );
     },
   );
 
@@ -2704,13 +2708,16 @@ void main() {
   group('token providers', () {
     test('a token provider may return its value asynchronously', () async {
       final auth = BearerAuthenticator(
-        host: '/api/v3',
-        tokenProvider: () async => 'tok',
+        host: 'https://api.example.com',
+        tokenProvider: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+          return 'async-token';
+        },
       );
 
       expect(
         await auth.authHeadersAsync(),
-        equals({'Authorization': 'Bearer tok'}),
+        equals({'Authorization': 'Bearer async-token'}),
       );
     });
   });

@@ -1170,7 +1170,7 @@ describe("OAuth2TokenManager", () => {
     const manager = new OAuth2TokenManager();
     manager.setApiClient(client);
 
-    await manager.getAccessToken(
+    const first = await manager.exchange(
       "https://auth.example.com/token",
       originalParams,
     );
@@ -1179,7 +1179,10 @@ describe("OAuth2TokenManager", () => {
       originalParams,
     );
 
+    expect(first).toBe("first");
     expect(token).toBe("second");
+    expect(bodies).toHaveLength(2);
+    expect(Object.fromEntries(bodies[0]!)).toEqual(originalParams);
     expect(Object.fromEntries(bodies[1]!)).toEqual(originalParams);
     expect(manager.getRefreshToken()).toBeNull();
     expect(manager.isExchanged()).toBe(true);
@@ -2170,6 +2173,9 @@ describe("OAuth2TokenManager saved tokens and revocation", () => {
       manager.getAccessToken(tokenUrl, grant),
     ]);
     expect(both[0].status).toBe("rejected");
+    expect(((both[0] as PromiseRejectedResult).reason as Error).message).toBe(
+      "the disk is full",
+    );
     expect(both[1]).toEqual({ status: "fulfilled", value: "tok1" });
     expect(client.callCount).toBe(1);
   });

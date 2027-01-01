@@ -97,13 +97,13 @@ void main() {
 
     test('builder sets multiple default headers', () {
       final config = ConfigurationBuilder().defaultHeaders({
-        'X-First': 'one',
-        'X-Second': 'two',
+        'Authorization': 'Bearer token123',
+        'X-Custom': 'value',
       }).build();
 
       final headers = config.defaultHeaders;
-      expect(headers['X-First'], equals('one'));
-      expect(headers['X-Second'], equals('two'));
+      expect(headers['Authorization'], equals('Bearer token123'));
+      expect(headers['X-Custom'], equals('value'));
     });
 
     test(
@@ -232,13 +232,16 @@ void main() {
       'the builder carries every field that is set onto the built object',
       () {
         final config = ConfigurationBuilder()
-            .baseUrl('https://all.example.com')
-            .defaultHeader('X-One', 'one')
-            .defaultHeaders({'X-Two': 'two'})
+            .baseUrl('https://api.example.com')
+            .defaultHeader('Authorization', 'Bearer token')
+            .defaultHeaders({'X-Custom': 'value'})
             .build();
 
-        expect(config.baseUrl, equals('https://all.example.com'));
-        expect(config.defaultHeaders, equals({'X-One': 'one', 'X-Two': 'two'}));
+        expect(config.baseUrl, equals('https://api.example.com'));
+        expect(
+          config.defaultHeaders,
+          equals({'Authorization': 'Bearer token', 'X-Custom': 'value'}),
+        );
       },
     );
 

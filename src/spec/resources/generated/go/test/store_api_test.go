@@ -147,11 +147,23 @@ func TestStoreApi_TestGetOrderByTrackingIdPutsTheLowercaseUuidInThePath(t *testi
 		SessionId: uuid.MustParse("1B9D6BCD-BBFD-4B2D-9B5D-AB8DFBBD4BED"),
 		Since:     models.DateTime(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)),
 	}
-	if _, err := api.GetOrderByTrackingId(context.Background(), id, trackingOptions); err != nil {
+	order, err := api.GetOrderByTrackingId(context.Background(), id, trackingOptions)
+	if err != nil {
 		t.Fatalf("GetOrderByTrackingId failed: %v", err)
 	}
-	if !strings.HasSuffix(gotPath, "/e621e1f8-c36c-495a-93fc-0c247a3e6e5f") {
-		t.Errorf("expected the lowercase uuid in the path, got %q", gotPath)
+	if order == nil || order.Id == nil || *order.Id != 1 {
+		t.Errorf("expected the decoded order with id 1, got %v", order)
+	}
+	if want := "/store/order/by-tracking/e621e1f8-c36c-495a-93fc-0c247a3e6e5f"; gotPath != want {
+		t.Errorf("expected path %q, got %q", want, gotPath)
+	}
+
+	upper := uuid.MustParse("ABCDEF01-2345-6789-ABCD-EF0123456789")
+	if _, err := api.GetOrderByTrackingId(context.Background(), upper, trackingOptions); err != nil {
+		t.Fatalf("GetOrderByTrackingId failed: %v", err)
+	}
+	if want := "/store/order/by-tracking/abcdef01-2345-6789-abcd-ef0123456789"; gotPath != want {
+		t.Errorf("expected path %q, got %q", want, gotPath)
 	}
 }
 

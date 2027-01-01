@@ -26,6 +26,7 @@ import (
 	"net"
 	petstore "petstore/pkg"
 	"petstore/pkg/auth"
+	"petstore/pkg/auth/oauth"
 	apierrors "petstore/pkg/errors"
 	"petstore/pkg/models"
 	"strings"
@@ -632,14 +633,14 @@ func TestClient_EveryClientFactoryPassesTheCallHookOnToTheClientItBuilds(t *test
 
 // A token provider takes precedence over the same token read from the environment.
 func TestClient_APassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken(t *testing.T) {
-	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
+	t.Setenv("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "from-env")
 	var seen string
 	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = r.Header.Get("Authorization")
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"id":1,"name":"Test","photoUrls":[]}`))
 	}))
-	provider := func(context.Context) (string, error) { return "provider-token", nil }
+	provider := func(context.Context) (string, error) { return "from-provider", nil }
 	client, err := petstore.NewClientWithTokenProvider(server.URL, provider, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -647,7 +648,7 @@ func TestClient_APassedTokenProviderIsUsedEvenWhenTheEnvironmentHoldsAToken(t *t
 	defer func() { _ = client.Close() }()
 
 	_, _ = client.Pet.GetPetById(context.Background(), int64(1), nil)
-	if seen != "Bearer provider-token" {
+	if seen != "Bearer from-provider" {
 		t.Errorf("expected the provider token, got %q", seen)
 	}
 }
@@ -1173,14 +1174,35 @@ func TestClient_AnEnvironmentCredentialThatIsSetButEmptyCountsAsUnsetAndAnEmptyV
 // Every generated authenticator wrapper class exists for a security scheme the spec declares.
 func TestClient_TheClientProvidesAGeneratedWrapperClassForEverySecuritySchemeTheSpecDeclares(t *testing.T) {
 	t.Parallel()
-	var _ *auth.PetStoreBasicAuthenticator
-	var _ *auth.AdminBasicAuthenticator
-	var _ *auth.PetStoreBearerAuthenticator
-	var _ *auth.ServiceTokenAuthenticator
-	var _ *auth.ApiKeyHeaderAuthenticator
-	var _ *auth.InternalApiKeyAuthenticator
-	var _ *auth.ApiKeyQueryAuthenticator
-	var _ *auth.SessionCookieAuthenticator
+	wrappers := []reflect.Type{
+		reflect.TypeOf((*auth.PetStoreBasicAuthenticator)(nil)),
+		reflect.TypeOf((*auth.AdminBasicAuthenticator)(nil)),
+		reflect.TypeOf((*auth.ArchiveDigestAuthenticator)(nil)),
+		reflect.TypeOf((*auth.PetStoreBearerAuthenticator)(nil)),
+		reflect.TypeOf((*auth.ServiceTokenAuthenticator)(nil)),
+		reflect.TypeOf((*auth.ApiKeyHeaderAuthenticator)(nil)),
+		reflect.TypeOf((*auth.InternalApiKeyAuthenticator)(nil)),
+		reflect.TypeOf((*auth.ApiKeyQueryAuthenticator)(nil)),
+		reflect.TypeOf((*auth.SessionCookieAuthenticator)(nil)),
+		reflect.TypeOf((*auth.ApiKeySchemeAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.MachineAuthClientCredentialsAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.LegacyAuthPasswordAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.UserAuthAuthorizationCodeAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.BrowserAuthImplicitAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.DeviceAuthDeviceAuthorizationAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.AdoptionAuthAuthorizationCodeAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.PkceAuthAuthorizationCodeAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.AdoptionClientAuthClientCredentialsAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.SsoAuthAuthenticator)(nil)),
+		reflect.TypeOf((*oauth.PartnerAuthClientCredentialsAuthenticator)(nil)),
+		reflect.TypeOf((*auth.Authenticator)(nil)).Elem(),
+	}
+	authenticator := reflect.TypeOf((*auth.Authenticator)(nil)).Elem()
+	for _, wrapper := range wrappers {
+		if !wrapper.Implements(authenticator) {
+			t.Errorf("%v does not implement Authenticator", wrapper)
+		}
+	}
 }
 
 func TestClient_ACallWhoseCancelSignalIsAlreadyAbortedRejectsAtOnceAndSendsNothing(t *testing.T) {

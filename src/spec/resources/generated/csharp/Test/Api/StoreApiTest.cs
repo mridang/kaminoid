@@ -277,10 +277,64 @@ public class StoreApiTest
     )]
     public async global::System.Threading.Tasks.Task GetOrderByIdPicksTheStatusSpecificErrorClassForEachTypedStatusRoute()
     {
-        var mockApi = NewStoreApiForMock(400, "application/json", "{\"message\":\"Bad request\"}");
-
+        var badRequest = NewStoreApiForMock(
+            400,
+            "application/json",
+            "{\"message\":\"Bad request\"}"
+        );
         await Assert.ThrowsAsync<PetstoreClient.Errors.BadRequestException>(async () =>
-            await mockApi.GetOrderByIdAsync(1L)
+            await badRequest.GetOrderByIdAsync(1L)
+        );
+
+        var unauthorized = NewStoreApiForMock(
+            401,
+            "application/json",
+            "{\"message\":\"Unauthorized\"}"
+        );
+        await Assert.ThrowsAsync<PetstoreClient.Errors.UnauthorizedException>(async () =>
+            await unauthorized.GetOrderByIdAsync(1L)
+        );
+
+        var forbidden = NewStoreApiForMock(403, "application/json", "{\"message\":\"Forbidden\"}");
+        await Assert.ThrowsAsync<PetstoreClient.Errors.ForbiddenException>(async () =>
+            await forbidden.GetOrderByIdAsync(1L)
+        );
+
+        var conflict = NewStoreApiForMock(409, "application/json", "{\"message\":\"Conflict\"}");
+        await Assert.ThrowsAsync<PetstoreClient.Errors.ConflictException>(async () =>
+            await conflict.GetOrderByIdAsync(1L)
+        );
+
+        var client = NewStoreApiForMock(418, "application/json", "{\"message\":\"Teapot\"}");
+        await Assert.ThrowsAsync<PetstoreClient.Errors.ClientException>(async () =>
+            await client.GetOrderByIdAsync(1L)
+        );
+
+        var unprocessable = NewStoreApiForMock(
+            422,
+            "application/json",
+            "{\"message\":\"Unprocessable\"}"
+        );
+        await Assert.ThrowsAsync<PetstoreClient.Errors.UnprocessableEntityException>(async () =>
+            await unprocessable.GetOrderByIdAsync(1L)
+        );
+
+        var serverError = NewStoreApiForMock(
+            500,
+            "application/json",
+            "{\"message\":\"Internal server error\"}"
+        );
+        await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(async () =>
+            await serverError.GetOrderByIdAsync(1L)
+        );
+
+        var badGateway = NewStoreApiForMock(
+            502,
+            "application/json",
+            "{\"message\":\"Bad gateway\"}"
+        );
+        await Assert.ThrowsAsync<PetstoreClient.Errors.BadGatewayException>(async () =>
+            await badGateway.GetOrderByIdAsync(1L)
         );
     }
 

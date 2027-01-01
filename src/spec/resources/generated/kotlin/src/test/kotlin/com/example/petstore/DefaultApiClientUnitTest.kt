@@ -1416,7 +1416,7 @@ class DefaultApiClientUnitTest {
                     if (hopCount == 1) {
                         respond(
                             content = "",
-                            status = HttpStatusCode.Found,
+                            status = HttpStatusCode.TemporaryRedirect,
                             headers = headersOf("Location", "http://other.example.com/dest"),
                         )
                     } else {
@@ -1426,14 +1426,17 @@ class DefaultApiClientUnitTest {
                 }
             val transport = TransportOptions.builder().followRedirects(true).build()
             val apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport)
-            runBlocking {
-                apiClient.sendRequest(
-                    "GET",
-                    "http://first.example.com/start",
-                    mapOf(apiKeyHeader to "secret"),
-                    null,
-                )
-            }
+            val response =
+                runBlocking {
+                    apiClient.sendRequest(
+                        "GET",
+                        "http://first.example.com/start",
+                        mapOf(apiKeyHeader to "secret-api-key-value"),
+                        null,
+                    )
+                }
+            assertEquals(200, response.statusCode)
+            assertEquals(2, hopCount, "the redirect must be followed to a second hop")
             assertNull(
                 hopHeaders?.get(apiKeyHeader),
                 "API-key header must be stripped on cross-origin redirect",
@@ -4339,6 +4342,9 @@ class DefaultApiClientUnitTest {
     inner class AutomaticRetries {
         private val fakeClock = FakeClock()
         private val sleeps: MutableList<Long> get() = fakeClock.sleeps
+        private val httpDate: java.time.format.DateTimeFormatter =
+            java.time.format.DateTimeFormatter
+                .ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", java.util.Locale.ROOT)
         private val seenHeaders = mutableListOf<Headers>()
         private val seenBodies = mutableListOf<String>()
         private var requestCount = 0
@@ -4602,8 +4608,10 @@ class DefaultApiClientUnitTest {
         fun fallsBackToTheBackoffWhenRetryAfterIsNotUnderstood() {
             val apiClient = retrying(listOf(503, 200), retryAfter = "soon")
 
-            get(apiClient)
+            val response = get(apiClient)
 
+            assertEquals(200, response.statusCode)
+            assertEquals(2, requestCount, "the unreadable Retry-After is retried once")
             assertEquals(listOf(500L), sleeps)
         }
 
@@ -4891,7 +4899,7 @@ class DefaultApiClientUnitTest {
         @DisplayName("a Retry-After header given as an HTTP date is honoured as the time left until that date")
         fun aRetryAfterHeaderGivenAsAnHTTPDateIsHonouredAsTheTimeLeftUntilThatDate() {
             val date =
-                java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
+                httpDate.format(
                     java.time.ZonedDateTime
                         .now(java.time.ZoneOffset.UTC)
                         .plusSeconds(60),
@@ -4910,7 +4918,7 @@ class DefaultApiClientUnitTest {
             fakeClock.advance(3600.seconds)
             val now = java.time.Instant.ofEpochMilli(fakeClock.now().toEpochMilliseconds())
             val date =
-                java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
+                httpDate.format(
                     java.time.ZonedDateTime
                         .ofInstant(now, java.time.ZoneOffset.UTC)
                         .plusSeconds(60),
@@ -4948,7 +4956,7 @@ class DefaultApiClientUnitTest {
             fakeClock.advance(3600.seconds)
             val now = java.time.Instant.ofEpochMilli(fakeClock.now().toEpochMilliseconds())
             val date =
-                java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
+                httpDate.format(
                     java.time.ZonedDateTime
                         .ofInstant(now, java.time.ZoneOffset.UTC)
                         .minusSeconds(60),
@@ -5706,21 +5714,24 @@ class DefaultApiClientUnitTest {
         @Test
         @DisplayName("a header set for a single call is treated as a credential header when a redirect is followed")
         fun aHeaderSetForASingleCallIsTreatedAsACredentialHeaderWhenARedirectIsFollowed() {
-            val sessionTokens = mutableListOf<String?>()
+            val callTokens = mutableListOf<String?>()
             val engine =
                 FakeEngine { request ->
-                    sessionTokens.add(request.headers["X-Session-Token"])
-                    if (request.url.encodedPath == "/start") {
-                        respond("", HttpStatusCode.Found, headersOf("Location", "http://127.0.0.1/next"))
+                    callTokens.add(request.headers["X-Call-Token"])
+                    if (callTokens.size == 1) {
+                        respond("", HttpStatusCode.Found, headersOf("Location", "https://other.example.invalid/end"))
                     } else {
-                        respond("ok", HttpStatusCode.OK)
+                        respond("{\"ok\":true}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
                     }
                 }
+            val transport = TransportOptions.builder().followRedirects(true).build()
             runBlocking {
-                DefaultApiClient(HttpClient(engine) { followRedirects = false })
-                    .sendRequest("GET", "http://localhost/start", mapOf("X-Session-Token" to "s3cret"), null)
+                DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport)
+                    .sendRequest("GET", "https://api.example.invalid/start", mapOf("X-Call-Token" to "abc"), null)
             }
-            assertNull(sessionTokens.last())
+            assertEquals(2, callTokens.size, "the redirect must be followed to a second hop")
+            assertEquals("abc", callTokens[0])
+            assertNull(callTokens[1])
         }
 
         @Test

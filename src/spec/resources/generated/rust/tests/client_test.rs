@@ -503,14 +503,25 @@ fn a_client_built_with_no_credential_at_all_is_refused() {
     });
 }
 
-#[test]
-fn an_explicit_host_and_token_win_over_the_environment() {
-    with_environment(
-        Some("https://env.example.com"),
-        Some("env\r\ntoken"),
-        || {
-            assert!(Client::with_token(Some("/api/v3"), Some("test-token"), None).is_ok());
-        },
+#[tokio::test]
+async fn an_explicit_host_and_token_win_over_the_environment() {
+    let server = RawServer::serve(|conn| {
+        let _ = conn.head(204, &[]);
+    });
+    let host = server.url("");
+    let client = with_environment(Some("https://env.example.com"), Some("env-token"), || {
+        Client::with_token(Some(&host), Some("explicit"), None).expect("a client")
+    });
+
+    client.store.delete_order(1, None).await.expect("the call");
+
+    assert_eq!(1, server.hits());
+    let heads = server.heads();
+    assert_eq!(
+        Some("Bearer explicit".to_string()),
+        header_of(&heads[0], "authorization"),
+        "{}",
+        heads[0]
     );
 }
 
@@ -637,46 +648,32 @@ async fn closing_a_client_never_closes_a_transport_the_caller_supplied() {
 #[test]
 fn the_client_provides_a_generated_wrapper_class_for_every_security_scheme_the_spec_declares() {
     let host = "/api/v3";
-    let _ = petstore::Credentials::new()
-        .with_pet_store_basic(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_admin_basic(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_archive_digest(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_pet_store_bearer(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_service_token(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_api_key_header(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_internal_api_key(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_api_key_query(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_session_cookie(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_api_key(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_machine_auth(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_legacy_auth(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_user_auth(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_browser_auth(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_device_auth(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_adoption_auth(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_pkce_auth(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_adoption_client_auth(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
-        .with_sso_auth(BearerAuthenticator::new(host, "test-token").unwrap());
-    let _ = petstore::Credentials::new()
+    let credentials = petstore::Credentials::new()
+        .with_pet_store_basic(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_admin_basic(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_archive_digest(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_pet_store_bearer(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_service_token(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_api_key_header(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_internal_api_key(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_api_key_query(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_session_cookie(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_api_key(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_machine_auth(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_legacy_auth(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_user_auth(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_browser_auth(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_device_auth(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_adoption_auth(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_pkce_auth(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_adoption_client_auth(BearerAuthenticator::new(host, "test-token").unwrap())
+        .with_sso_auth(BearerAuthenticator::new(host, "test-token").unwrap())
         .with_partner_auth(BearerAuthenticator::new(host, "test-token").unwrap());
+    let client = Client::with_credentials(host, credentials, None);
+    assert!(
+        !client.is_closed(),
+        "a client built from every scheme's wrapper is open"
+    );
 }
 #[test]
 fn a_client_with_no_host_or_an_empty_token_is_refused_at_construction() {

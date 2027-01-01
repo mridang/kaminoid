@@ -230,9 +230,11 @@ describe("PetApi", () => {
   });
 
   test("setting a pet avatar uploads the avatar bytes", async () => {
-    const body = Buffer.from([0xff, 0xd8, 0xff]);
+    const body = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 
-    await api.setPetAvatarJpeg(1n, BodySource.of(body));
+    await expect(
+      api.setPetAvatarJpeg(1n, BodySource.of(body)),
+    ).resolves.toBeUndefined();
   });
 
   test("a stream exposes the status and the lower cased response headers", async () => {
@@ -3156,16 +3158,19 @@ describe("PetApi request controls", () => {
 
   test("a hand written transport still serves a call that omits a header", async () => {
     const seen: Array<Record<string, string>> = [];
+    const bodies: unknown[] = [];
     const handWritten = {
       sendRequest: async (
         _method: string,
         _url: string,
         headers: Record<string, string>,
+        body: unknown,
       ): Promise<ApiHttpResponse> => {
         seen.push({ ...headers });
+        bodies.push(body);
         return {
           statusCode: 200,
-          body: '{"id":7,"name":"rex","photoUrls":[]}',
+          body: '{"name":"rex","photoUrls":[]}',
           headers: new ResponseHeaders({ "content-type": "application/json" }),
         };
       },
@@ -3173,18 +3178,22 @@ describe("PetApi request controls", () => {
     const petApi = new PetApi(
       handWritten,
       new Configuration({
-        baseUrl: "https://api.example.test/v1",
-        defaultHeaders: { "X-Config": "c" },
+        baseUrl: "http://localhost",
+        defaultHeaders: { "X-Config": "c", "X-Kept": "k" },
       }),
     );
 
-    const pet = await petApi.getPetById(7n, undefined, {
-      omitHeaders: ["X-Config"],
-    });
+    const pet = await petApi.addPet(
+      { name: "tom", photoUrls: new Set<string>() },
+      { omitHeaders: ["X-Config"] },
+    );
 
     expect(pet.name).toBe("rex");
     expect(seen).toHaveLength(1);
     expect(seen[0]!["X-Config"]).toBeUndefined();
+    expect(seen[0]!["X-Kept"]).toBe("k");
+    expect(seen[0]!["Content-Encoding"]).toBeUndefined();
+    expect(typeof bodies[0]).toBe("string");
   });
 
   test("omitHeaders keeps a header of the call itself and the credential", async () => {

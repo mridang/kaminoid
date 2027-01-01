@@ -122,11 +122,11 @@ test('generated scheme wrapper emits a basic header and masks the password', fun
         $wrappers++;
         $reflection = new \ReflectionClass($class);
 
-        $auth = $reflection->newInstance('https://api.example.com', 'wrapper-user', 'wrapper-pass');
+        $auth = $reflection->newInstance('https://api.example.com', 'alice', 's3cret');
         expect($auth->getAuthHeaders())
-            ->toBe(['Authorization' => 'Basic ' . base64_encode('wrapper-user:wrapper-pass')]);
-        expect(print_r($auth, true))->not->toContain('wrapper-pass');
-        expect(fn () => $reflection->newInstance('https://api.example.com', 'bad:user', 'wrapper-pass'))
+            ->toBe(['Authorization' => 'Basic YWxpY2U6czNjcmV0']);
+        expect(print_r($auth, true))->not->toContain('s3cret');
+        expect(fn () => $reflection->newInstance('https://api.example.com', 'bad:user', 's3cret'))
             ->toThrow(\InvalidArgumentException::class);
     }
     expect($wrappers)->toBeGreaterThan(0);
@@ -474,10 +474,16 @@ test('a credential given as a secret is sent plain and never printed', function 
 });
 
 test('malformed basic credentials are rejected when the authenticator is built', function (): void {
-    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'user:name', 'secret'))
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'ali:ce', 's3cret'))
         ->toThrow(\InvalidArgumentException::class);
-    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', "user\nname", 'secret'))
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'alice', "line\nbreak"))
         ->toThrow(\InvalidArgumentException::class);
-    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'user', "sec\x00ret"))
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', "alice\0", 's3cret'))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'bad:user', 'pw'))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'user', "pass\0word"))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'user', "pass\r\nX: y"))
         ->toThrow(\InvalidArgumentException::class);
 });

@@ -218,6 +218,8 @@ pub(crate) fn expand_placeholders(template: &str, values: &[(&str, &str)]) -> St
 #[cfg(test)]
 mod tests {
     use super::expand_placeholders;
+    use super::{ServerConfiguration, ServerVariable};
+    use std::collections::HashMap;
 
     /* F1118: a value that carries a placeholder is written as is; the other
      * variable's placeholder in the template is still substituted, in either
@@ -234,6 +236,50 @@ mod tests {
                 expand_placeholders(template, &values)
             );
         }
+
+        let declared = HashMap::from([
+            (
+                "env".to_string(),
+                ServerVariable::new("prod".to_string(), String::new(), Vec::new()),
+            ),
+            (
+                "version".to_string(),
+                ServerVariable::new("v1".to_string(), String::new(), Vec::new()),
+            ),
+        ]);
+        let server = ServerConfiguration::new(
+            "https://{env}.api.example.com/{version}".to_string(),
+            String::new(),
+            declared,
+        );
+        let overrides = HashMap::from([
+            ("env".to_string(), "{version}".to_string()),
+            ("version".to_string(), "v2".to_string()),
+        ]);
+        assert_eq!(
+            "https://{version}.api.example.com/v2",
+            server.url(&overrides).unwrap()
+        );
+
+        let declared = HashMap::from([
+            (
+                "env".to_string(),
+                ServerVariable::new("{version}".to_string(), String::new(), Vec::new()),
+            ),
+            (
+                "version".to_string(),
+                ServerVariable::new("v2".to_string(), String::new(), Vec::new()),
+            ),
+        ]);
+        let server = ServerConfiguration::new(
+            "https://{env}.api.example.com/{version}".to_string(),
+            String::new(),
+            declared,
+        );
+        assert_eq!(
+            "https://{version}.api.example.com/v2",
+            server.url(&HashMap::new()).unwrap()
+        );
     }
 
     #[test]

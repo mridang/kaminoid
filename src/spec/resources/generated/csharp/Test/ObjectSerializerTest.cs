@@ -658,6 +658,10 @@ public static class ObjectSerializerTest
         {
             var serializer = new ObjectSerializer();
             var instant = new DateTimeOffset(2020, 1, 2, 3, 4, 5, 123, TimeSpan.Zero);
+            string text = ObjectSerializer.Stringify(instant);
+            Assert.Equal("2020-01-02T03:04:05.123+00:00", text);
+            Assert.Equal(instant, DateTimeOffset.Parse(text, CultureInfo.InvariantCulture));
+
             var metadata = new PhotoMetadata { TakenAt = instant };
 
             string json = serializer.Serialize(metadata);
@@ -3113,23 +3117,18 @@ public static class ObjectSerializerTest
         )]
         public void UndeclaredKeysAreKeptAsAdditionalPropertiesOnEveryNestedModelAndEveryListOrMapElement()
         {
-            var meta = _serializer.Deserialize<Metadata>(
-                "{\"createdAt\":\"2024-01-01T00:00:00Z\",\"region\":\"emea\"}"
-            );
+            var meta = _serializer.Deserialize<Metadata>("{\"tier\":\"gold\"}");
             Assert.NotNull(meta);
             Assert.NotNull(meta!.AdditionalProperties);
-            Assert.Equal("emea", meta.AdditionalProperties!["region"]);
+            Assert.Equal("gold", meta.AdditionalProperties!["tier"]);
 
-            var items = _serializer.Deserialize<List<Metadata>>(
-                "[{\"region\":\"emea\"},{\"region\":\"apac\"}]"
-            );
-            Assert.Equal("emea", items![0].AdditionalProperties["region"]);
-            Assert.Equal("apac", items[1].AdditionalProperties["region"]);
+            var items = _serializer.Deserialize<List<Metadata>>("[{\"tier\":\"gold\"}]");
+            Assert.Equal("gold", items![0].AdditionalProperties["tier"]);
 
             var byName = _serializer.Deserialize<Dictionary<string, Metadata>>(
-                "{\"a\":{\"region\":\"emea\"}}"
+                "{\"k\":{\"zone\":\"z1\"}}"
             );
-            Assert.Equal("emea", byName!["a"].AdditionalProperties["region"]);
+            Assert.Equal("z1", byName!["k"].AdditionalProperties["zone"]);
         }
 
         [Fact(DisplayName = "a vector of maps of models decodes its innermost values to the model")]
@@ -3209,8 +3208,12 @@ public static class ObjectSerializerTest
         )]
         public void AWireKeyNamedAdditionalPropertiesIsKeptAsAnExtraRatherThanClashingWithThem()
         {
-            var meta = _serializer.Deserialize<Metadata>("{\"additional_properties\":\"x\"}");
-            Assert.Equal("x", meta!.AdditionalProperties!["additional_properties"].ToString());
+            var meta = _serializer.Deserialize<Metadata>(
+                "{\"createdAt\":\"2024-01-01T00:00:00Z\",\"additional_properties\":\"bar\",\"region\":\"eu\"}"
+            );
+            Assert.NotNull(meta);
+            Assert.Equal("bar", meta!.AdditionalProperties!["additional_properties"].ToString());
+            Assert.Equal("eu", meta.AdditionalProperties["region"].ToString());
         }
 
         [Fact(
@@ -3566,6 +3569,14 @@ public static class ObjectSerializerTest
         {
             Assert.Equal(new byte[] { 0x68, 0x69 }, StrictBase64Converter.Decode("aGk="));
             Assert.Equal("aGk=", ObjectSerializer.Stringify(new byte[] { 0x68, 0x69 }));
+            Assert.Equal(
+                System.Text.Encoding.UTF8.GetBytes("hello"),
+                StrictBase64Converter.Decode("aGVsbG8=")
+            );
+            Assert.Equal(
+                "aGVsbG8=",
+                ObjectSerializer.Stringify(System.Text.Encoding.UTF8.GetBytes("hello"))
+            );
         }
 
         [Fact(
@@ -4859,13 +4870,29 @@ public static class ObjectSerializerTest
         )]
         public void ConstraintKeywordsAreNotEnforcedSoTheConstrainedFieldsDecodeAsGiven()
         {
-            var edge = _serializer.Deserialize<EdgeCases>("{\"slug\":\"not-matching\"}");
-            var pet = _serializer.Deserialize<Pet>(
-                "{\"name\":\"a\",\"photoUrls\":[],\"nickname\":\"x\"}"
+            var edge = _serializer.Deserialize<EdgeCases>("{\"slug\":\"12/ab\"}");
+            Assert.NotNull(edge);
+            Assert.Equal("12/ab", edge!.Slug);
+            Assert.Contains(
+                "\"slug\":\"12/ab\"",
+                _serializer.Serialize(edge),
+                StringComparison.Ordinal
             );
 
-            Assert.Equal("not-matching", edge!.Slug);
-            Assert.Equal("x", pet!.Nickname);
+            var pet = _serializer.Deserialize<Pet>(
+                "{\"name\":\"Rex\",\"photoUrls\":[\"u\"],\"nickname\":\"ZZZZZZZZZZ\"}"
+            );
+            Assert.NotNull(pet);
+            Assert.Equal("ZZZZZZZZZZ", pet!.Nickname);
+            Assert.Contains(
+                "\"nickname\":\"ZZZZZZZZZZ\"",
+                _serializer.Serialize(pet),
+                StringComparison.Ordinal
+            );
+
+            var order = _serializer.Deserialize<Order>("{\"quantity\":500}");
+            Assert.NotNull(order);
+            Assert.Equal(500, order!.Quantity);
         }
 
         [Fact(DisplayName = "the declared keys of a strict model decode into their fields")]
@@ -5292,6 +5319,28 @@ public static class ObjectSerializerTest
             List<int?>? values = _serializer.Deserialize<List<int?>>("[1,null,3]");
 
             Assert.Equal(new int?[] { 1, null, 3 }, values);
+
+            List<DateTimeOffset?>? dates = _serializer.Deserialize<List<DateTimeOffset?>>(
+                "[\"2020-01-02T03:04:05.123Z\",null,\"2021-06-15T00:00:00.000Z\"]"
+            );
+            Assert.NotNull(dates);
+            Assert.Equal(3, dates!.Count);
+            Assert.Equal(new DateTimeOffset(2020, 1, 2, 3, 4, 5, 123, TimeSpan.Zero), dates[0]);
+            Assert.Null(dates[1]);
+            Assert.Equal(new DateTimeOffset(2021, 6, 15, 0, 0, 0, TimeSpan.Zero), dates[2]);
+
+            Dictionary<string, DateTimeOffset?>? dateMap = _serializer.Deserialize<
+                Dictionary<string, DateTimeOffset?>
+            >("{\"a\":\"2024-01-02T03:04:05.123Z\",\"b\":null}");
+            Assert.NotNull(dateMap);
+            Assert.Equal(
+                new DateTimeOffset(2024, 1, 2, 3, 4, 5, 123, TimeSpan.Zero),
+                dateMap!["a"]
+            );
+            // Guard against the regression: a null must not become the epoch DateTimeOffset.
+            Assert.Null(dateMap["b"]);
+            Assert.Equal(new[] { "a", "b" }, dateMap.Keys);
+
             Assert.Equal(
                 new[] { "a", null, "b" },
                 _serializer.Deserialize<List<string?>>("[\"a\",null,\"b\"]")

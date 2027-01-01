@@ -3879,32 +3879,38 @@ public sealed class SchemeAuthenticatorTest
     public void GeneratedSchemeWrapperEmitsABasicHeaderAndMasksThePassword()
     {
         {
-            string password = "pw-" + "marker";
             var auth = new PetstoreClient.Auth.PetStoreBasicAuthenticator(
                 Host,
-                username: ExplicitValue("username"),
-                password: password
+                username: "alice",
+                password: "s3cret"
             );
 
-            Assert.Equal(
-                BasicHeader(ExplicitValue("username"), password),
-                auth.GetAuthHeaders()["Authorization"]
+            Assert.Equal("Basic YWxpY2U6czNjcmV0", auth.GetAuthHeaders()["Authorization"]);
+            Assert.DoesNotContain("s3cret", auth.ToString(), StringComparison.Ordinal);
+            Assert.Throws<ArgumentException>(() =>
+                new PetstoreClient.Auth.PetStoreBasicAuthenticator(
+                    Host,
+                    username: "ali:ce",
+                    password: "s3cret"
+                )
             );
-            Assert.DoesNotContain(password, auth.ToString(), StringComparison.Ordinal);
         }
         {
-            string password = "pw-" + "marker";
             var auth = new PetstoreClient.Auth.AdminBasicAuthenticator(
                 Host,
-                username: ExplicitValue("username"),
-                password: password
+                username: "alice",
+                password: "s3cret"
             );
 
-            Assert.Equal(
-                BasicHeader(ExplicitValue("username"), password),
-                auth.GetAuthHeaders()["Authorization"]
+            Assert.Equal("Basic YWxpY2U6czNjcmV0", auth.GetAuthHeaders()["Authorization"]);
+            Assert.DoesNotContain("s3cret", auth.ToString(), StringComparison.Ordinal);
+            Assert.Throws<ArgumentException>(() =>
+                new PetstoreClient.Auth.AdminBasicAuthenticator(
+                    Host,
+                    username: "ali:ce",
+                    password: "s3cret"
+                )
             );
-            Assert.DoesNotContain(password, auth.ToString(), StringComparison.Ordinal);
         }
     }
 
@@ -4078,6 +4084,14 @@ public sealed class SchemeAuthenticatorTest
                 string.Join(" ", scopes),
                 System.Web.HttpUtility.ParseQueryString(client.LastBody!)["scope"] ?? ""
             );
+            // The wire form pins the separator: spaces are sent as "+", not as "%20".
+            Assert.Contains(
+                "scope="
+                    + Uri.EscapeDataString(string.Join(" ", scopes))
+                        .Replace("%20", "+", StringComparison.Ordinal),
+                client.LastBody!,
+                StringComparison.Ordinal
+            );
         }
         {
             var client = new CapturingTokenClient();
@@ -4105,6 +4119,14 @@ public sealed class SchemeAuthenticatorTest
                 string.Join(" ", scopes),
                 System.Web.HttpUtility.ParseQueryString(client.LastBody!)["scope"] ?? ""
             );
+            // The wire form pins the separator: spaces are sent as "+", not as "%20".
+            Assert.Contains(
+                "scope="
+                    + Uri.EscapeDataString(string.Join(" ", scopes))
+                        .Replace("%20", "+", StringComparison.Ordinal),
+                client.LastBody!,
+                StringComparison.Ordinal
+            );
         }
         {
             var client = new CapturingTokenClient();
@@ -4130,6 +4152,14 @@ public sealed class SchemeAuthenticatorTest
             Assert.Equal(
                 string.Join(" ", scopes),
                 System.Web.HttpUtility.ParseQueryString(client.LastBody!)["scope"] ?? ""
+            );
+            // The wire form pins the separator: spaces are sent as "+", not as "%20".
+            Assert.Contains(
+                "scope="
+                    + Uri.EscapeDataString(string.Join(" ", scopes))
+                        .Replace("%20", "+", StringComparison.Ordinal),
+                client.LastBody!,
+                StringComparison.Ordinal
             );
         }
     }

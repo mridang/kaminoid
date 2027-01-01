@@ -760,14 +760,17 @@ public class OpenIdConnectAuthenticatorTest
     public async global::System.Threading.Tasks.Task AFailedOIDCDiscoveryRequestReportsItsRequestPathWithoutTheQueryString()
     {
         var client = new FakeApiClient();
-        client.Enqueue("down", statusCode: 503);
+        client.Enqueue("down", statusCode: 500);
 
-        var auth = CreateAuthenticator();
+        var auth = CreateAuthenticator(
+            "https://auth.example.com/.well-known/openid-configuration?tenant=a"
+        );
         auth.SetApiClient(client);
 
-        var ex = await Assert.ThrowsAnyAsync<PetstoreClient.Errors.ServerException>(() =>
+        var ex = await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(() =>
             auth.BuildAuthorizationUrlAsync()
         );
+        Assert.Equal("/.well-known/openid-configuration", ex.RequestPath);
         Assert.DoesNotContain("?", ex.RequestPath ?? string.Empty, StringComparison.Ordinal);
     }
 
@@ -1025,10 +1028,11 @@ public class OpenIdConnectAuthenticatorTest
         // rediscovers. A failed rediscovery must leave the exchanged session
         // in place, so the call after it still carries the token.
         var auth = CreateAuthenticator();
-        auth.SetApiClient(new FailingRediscoveryApiClient());
+        var client = new FailingRediscoveryApiClient();
+        auth.SetApiClient(client);
 
         await auth.ExchangeCodeAsync("the-code");
-        await Assert.ThrowsAnyAsync<PetstoreClient.Errors.ServerException>(() =>
+        await Assert.ThrowsAsync<PetstoreClient.Errors.InternalServerErrorException>(() =>
             auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken)
         );
         Dictionary<string, string> headers = await auth.GetAuthHeadersAsync(
@@ -1036,6 +1040,8 @@ public class OpenIdConnectAuthenticatorTest
         );
 
         Assert.Equal("Bearer at-1", headers["Authorization"]);
+        Assert.Equal(3, client.GetCount);
+        Assert.Equal(1, client.PostCount);
     }
 
     [Theory(DisplayName = "caches the discovery document for the Cache-Control max age")]
@@ -1103,6 +1109,7 @@ public class OpenIdConnectAuthenticatorTest
             "S256",
             System.Web.HttpUtility.ParseQueryString(url.Query)["code_challenge_method"]
         );
+        Assert.Matches("[?&]nonce=[A-Za-z0-9_-]{43}(&|$)", url.ToString());
         Assert.Equal(43, verifier!.Length);
         Assert.Equal(
             Convert
@@ -1263,6 +1270,10 @@ public class OpenIdConnectAuthenticatorTest
     {
         private int _discoveries;
 
+        public int GetCount { get; private set; }
+
+        public int PostCount { get; private set; }
+
         public global::System.Threading.Tasks.Task<ApiHttpResponse> SendRequestAsync(
             string method,
             Uri url,
@@ -1272,6 +1283,7 @@ public class OpenIdConnectAuthenticatorTest
         {
             if (method != "GET")
             {
+                PostCount++;
                 return global::System.Threading.Tasks.Task.FromResult(
                     new ApiHttpResponse(
                         200,
@@ -1286,6 +1298,7 @@ public class OpenIdConnectAuthenticatorTest
                 );
             }
 
+            GetCount++;
             _discoveries++;
             if (_discoveries == 2)
             {

@@ -1185,7 +1185,7 @@ public class BaseApi: @unchecked Sendable {
         })?.value,
         !existing.isEmpty
       {
-        overriding[cookieName] = existing + "; " + callCookie
+        overriding[cookieName] = callCookie + "; " + existing
       }
       headers = Self.mergeHeaders(headers, overriding: overriding)
     }

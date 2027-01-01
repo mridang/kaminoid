@@ -240,7 +240,7 @@ class _CountingAuth extends BaseAuthenticator {
   String host() => '';
 
   @override
-  Map<String, String> authHeaders() => {'Authorization': 'Bearer n$calls'};
+  Map<String, String> authHeaders() => {'Authorization': 'Bearer token-$calls'};
 
   @override
   Future<Map<String, String>> authHeadersAsync({
@@ -818,7 +818,7 @@ void main() {
         );
         expect(
           server.seen.map((request) => request.headers['authorization']),
-          equals(['Bearer n1', 'Bearer n2', 'Bearer n3']),
+          equals(['Bearer token-1', 'Bearer token-2', 'Bearer token-3']),
         );
       } finally {
         await server.close();

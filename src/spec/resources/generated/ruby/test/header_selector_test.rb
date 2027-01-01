@@ -153,11 +153,11 @@ describe Petstore::Client::HeaderSelector do
 
     it 'should join non JSON types in declaration order' do
       headers = @header_selector.select_headers(
-        %w[image/jpeg image/png application/json],
+        %w[text/html text/plain],
         'application/json',
         false
       )
-      _(headers['Accept']).must_equal('image/jpeg, image/png, application/json')
+      _(headers['Accept']).must_equal('text/html, text/plain')
     end
 
     it 'does not reorder or prioritize JSON types' do

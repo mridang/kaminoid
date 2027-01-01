@@ -732,6 +732,7 @@ func TestObjectSerializer_ADateTimeWithoutAnOffsetIsRejected(t *testing.T) {
 	t.Parallel()
 	for _, wire := range []string{
 		`"2024-01-01T10:00:00"`,
+		`"2024-01-01T12:30:45"`,
 		`"2024-01-01"`,
 		`"2024-01-01 10:00:00+00:00"`,
 		`"2024-01-01T10:00:00.123"`,
@@ -2151,17 +2152,21 @@ func TestObjectSerializer_AnArrayBodyWhereADiscriminatedUnionIsExpectedRaisesASe
 func TestObjectSerializer_TheFourSeparatorWireValuesDecodeToDistinctConstantsAndReEncode(t *testing.T) {
 	t.Parallel()
 	seen := map[models.Separator]bool{}
-	for _, value := range models.AllSeparatorValues() {
-		data, err := serialize(value)
+	for _, wire := range []string{" ", "@@", "a-b", "a_b"} {
+		quoted := `"` + wire + `"`
+		var decoded models.Separator
+		if err := deserialize([]byte(quoted), &decoded); err != nil {
+			t.Fatalf("unexpected error for %s: %v", quoted, err)
+		}
+		if string(decoded) != wire {
+			t.Errorf("expected the value %q, got %q", wire, string(decoded))
+		}
+		data, err := serialize(decoded)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		var decoded models.Separator
-		if err := deserialize(data, &decoded); err != nil {
-			t.Fatalf("unexpected error for %s: %v", data, err)
-		}
-		if decoded != value {
-			t.Errorf("expected %q to decode unchanged, got %q", value, decoded)
+		if string(data) != quoted {
+			t.Errorf("expected %s to re-encode unchanged, got %s", quoted, data)
 		}
 		seen[decoded] = true
 	}
@@ -2185,7 +2190,7 @@ func TestObjectSerializer_UriReferenceFieldStillAcceptsARelativeReference(t *tes
 // A uuid stringifies to its canonical lowercase 8-4-4-4-12 text.
 func TestObjectSerializer_UUIDReturnsStringRepresentation(t *testing.T) {
 	t.Parallel()
-	const canonical = "e621e1f8-c36c-495a-93fc-0c247a3e6e5f"
+	const canonical = "550e8400-e29b-41d4-a716-446655440000"
 	if got := stringify(uuid.MustParse(canonical)); got != canonical {
 		t.Errorf("expected %s, got %s", canonical, got)
 	}
@@ -2443,6 +2448,10 @@ func TestObjectSerializer_AFloatReturnsItsStringRepresentation(t *testing.T) {
 
 func TestObjectSerializer_StringifyDateTimeReturnsIso8601String(t *testing.T) {
 	t.Parallel()
+	dt := time.Date(2024, 1, 15, 10, 30, 0, 0, time.UTC)
+	if got := stringify(models.DateTime(dt)); got != "2024-01-15T10:30:00.000+00:00" {
+		t.Errorf("expected '2024-01-15T10:30:00.000+00:00', got %q", got)
+	}
 	when := civil.Date{Year: 2024, Month: time.January, Day: 15}
 	if got := stringifyDate(when); got != "2024-01-15" {
 		t.Errorf("expected '2024-01-15', got %q", got)
@@ -2838,19 +2847,17 @@ func TestObjectSerializer_EveryAvailabilityMemberHostileOnesIncludedRoundTripsIt
 // OUT_OF_STOCK) through a model body and rejects anything else.
 func TestObjectSerializer_AnInlineEnumRoundTripsItsNonIdentifierWireValues(t *testing.T) {
 	t.Parallel()
-	for _, phase := range []models.EdgeCasesPhaseEnum{
-		models.EdgeCasesPhaseEnumInStock,
-		models.EdgeCasesPhaseEnumOnHold,
-		models.EdgeCasesPhaseEnumOUTOFSTOCK,
-	} {
-		wire := `{"phase":"` + string(phase) + `"}`
+	members := map[models.EdgeCasesPhaseEnum]bool{}
+	for _, wireValue := range []string{"In-Stock", "on-hold", "OUT_OF_STOCK"} {
+		wire := `{"phase":"` + wireValue + `"}`
 		var decoded models.EdgeCases
 		if err := deserialize([]byte(wire), &decoded); err != nil {
 			t.Fatalf("unexpected error decoding %s: %v", wire, err)
 		}
-		if decoded.Phase == nil || *decoded.Phase != phase {
-			t.Fatalf("expected phase %q, got %v", phase, decoded.Phase)
+		if decoded.Phase == nil || string(*decoded.Phase) != wireValue {
+			t.Fatalf("expected phase %q, got %v", wireValue, decoded.Phase)
 		}
+		members[*decoded.Phase] = true
 		data, err := serialize(decoded)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -2858,6 +2865,9 @@ func TestObjectSerializer_AnInlineEnumRoundTripsItsNonIdentifierWireValues(t *te
 		if string(data) != wire {
 			t.Errorf("expected %s on the wire, got %s", wire, data)
 		}
+	}
+	if len(members) != 3 {
+		t.Errorf("expected 3 distinct enum members, got %d", len(members))
 	}
 	var rejected models.EdgeCases
 	if err := deserialize([]byte(`{"phase":"in-stock"}`), &rejected); err == nil {
@@ -3826,9 +3836,17 @@ func TestObjectSerializer_SerializingNullWritesTheJSONLiteralNull(t *testing.T) 
 
 func TestObjectSerializer_DateTimeSerializationPreservesSubSecondPrecision(t *testing.T) {
 	t.Parallel()
-	ts := time.Date(2024, 1, 1, 12, 30, 45, 123000000, time.UTC)
-	if got := stringify(models.DateTime(ts)); got != "2024-01-01T12:30:45.123+00:00" {
-		t.Errorf("expected '2024-01-01T12:30:45.123+00:00', got %q", got)
+	ts := time.Date(2020, 1, 2, 3, 4, 5, 123000000, time.UTC)
+	got := stringify(models.DateTime(ts))
+	if want := "2020-01-02T03:04:05.123+00:00"; got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, got)
+	if err != nil {
+		t.Fatalf("unexpected parse error: %v", err)
+	}
+	if !parsed.Equal(ts) {
+		t.Errorf("instant should match after round-trip: %s", got)
 	}
 }
 
@@ -4030,25 +4048,39 @@ func TestObjectSerializer_AnUnknownInlineEnumValueIsRejected(t *testing.T) {
 func TestObjectSerializer_ConstraintKeywordsAreNotEnforcedSoTheConstrainedFieldsDecodeAsGiven(t *testing.T) {
 	t.Parallel()
 	var edge models.EdgeCases
-	if err := deserialize([]byte(`{"slug":"ab/12"}`), &edge); err != nil {
+	if err := deserialize([]byte(`{"slug":"12/ab"}`), &edge); err != nil {
 		t.Fatalf("unexpected error for the slug: %v", err)
 	}
-	if edge.Slug == nil || *edge.Slug != "ab/12" {
-		t.Errorf("expected slug ab/12, got %v", edge.Slug)
+	if edge.Slug == nil || *edge.Slug != "12/ab" {
+		t.Errorf("expected slug 12/ab, got %v", edge.Slug)
+	}
+	slugData, err := serialize(edge)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(slugData), `"slug":"12/ab"`) {
+		t.Errorf("expected the slug 12/ab on the wire, got %s", slugData)
 	}
 	var pet models.Pet
-	if err := deserialize([]byte(`{"name":"x","photoUrls":[],"nickname":"ZZZZZZZZZZ"}`), &pet); err != nil {
+	if err := deserialize([]byte(`{"name":"n","photoUrls":["u"],"nickname":"ZZZZZZZZZZ"}`), &pet); err != nil {
 		t.Fatalf("unexpected error for the nickname: %v", err)
 	}
 	if pet.Nickname == nil || *pet.Nickname != "ZZZZZZZZZZ" {
 		t.Errorf("expected nickname ZZZZZZZZZZ, got %v", pet.Nickname)
 	}
+	nickData, err := serialize(pet)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(nickData), `"nickname":"ZZZZZZZZZZ"`) {
+		t.Errorf("expected the nickname ZZZZZZZZZZ on the wire, got %s", nickData)
+	}
 	var order models.Order
-	if err := deserialize([]byte(`{"quantity":150}`), &order); err != nil {
+	if err := deserialize([]byte(`{"quantity":500}`), &order); err != nil {
 		t.Fatalf("unexpected error for the quantity: %v", err)
 	}
-	if order.Quantity == nil || *order.Quantity != 150 {
-		t.Errorf("expected quantity 150, got %v", order.Quantity)
+	if order.Quantity == nil || *order.Quantity != 500 {
+		t.Errorf("expected quantity 500, got %v", order.Quantity)
 	}
 }
 
@@ -4101,13 +4133,20 @@ func TestObjectSerializer_DeserializeRejectsAnUndeclaredKeyOnAModelThatForbidsUn
 // A uuid given as a string decodes into the uuid property.
 func TestObjectSerializer_AUUIDStringDecodesToAUUID(t *testing.T) {
 	t.Parallel()
-	const wire = "e621e1f8-c36c-495a-93fc-0c247a3e6e5f"
+	const wire = "550e8400-e29b-41d4-a716-446655440000"
 	var order models.Order
 	if err := deserialize([]byte(`{"trackingId":"`+wire+`"}`), &order); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if order.TrackingId == nil || order.TrackingId.String() != wire {
-		t.Errorf("expected the uuid %s, got %v", wire, order.TrackingId)
+		t.Fatalf("expected the uuid %s, got %v", wire, order.TrackingId)
+	}
+	data, err := serialize(order)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(string(data), `"trackingId":"`+wire+`"`) {
+		t.Errorf("expected the uuid to serialize as its canonical string, got: %s", data)
 	}
 }
 
@@ -4184,6 +4223,13 @@ func TestObjectSerializer_AnEmptyObjectSerializesWithoutItsNullFields(t *testing
 	}
 	if string(data) != "{}" {
 		t.Errorf("expected an empty JSON object, got %s", data)
+	}
+	category, err := serialize(models.Category{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if strings.Contains(string(category), `"id"`) || strings.Contains(string(category), `"name"`) {
+		t.Errorf("serialized JSON should NOT contain null id or name, got %s", category)
 	}
 }
 
@@ -4318,25 +4364,24 @@ func TestObjectSerializer_ANonStandardBase64ValueIsRejectedOnDecode(t *testing.T
 // Hostile enum wire strings are written exactly and decode back to their member.
 func TestObjectSerializer_HostileEnumMemberWireStringsAreKeptExactlyThroughSerializeAndDecode(t *testing.T) {
 	t.Parallel()
-	members := []models.Availability{models.AvailabilityOclock, models.AvailabilityAB, models.AvailabilityEq, models.AvailabilityX}
-	for _, member := range members {
-		want, err := json.Marshal(string(member))
+	for _, wire := range []string{"o'clock", `a\b`, "$eq", "#{x}"} {
+		quoted, err := json.Marshal(wire)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
+		}
+		var member models.Availability
+		if err := deserialize(quoted, &member); err != nil {
+			t.Fatalf("unexpected error for %s: %v", quoted, err)
+		}
+		if string(member) != wire {
+			t.Errorf("expected the member value %q, got %q", wire, string(member))
 		}
 		got, err := serialize(member)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if string(got) != string(want) {
-			t.Errorf("expected the wire string %s, got %s", want, got)
-		}
-		var back models.Availability
-		if err := deserialize(got, &back); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if back != member {
-			t.Errorf("expected %q to decode back, got %q", member, back)
+		if string(got) != string(quoted) {
+			t.Errorf("expected the wire string %s, got %s", quoted, got)
 		}
 	}
 }
@@ -4892,10 +4937,10 @@ func TestObjectSerializer_ADurationStringWithFractionalSecondsParsesToTheExactDu
 func TestObjectSerializer_ADateTimeFieldInAModelDecodesFromItsISO8601String(t *testing.T) {
 	t.Parallel()
 	var edge models.EdgeCases
-	if err := deserialize([]byte(`{"expiresAt":"2026-01-02T03:04:05Z"}`), &edge); err != nil {
+	if err := deserialize([]byte(`{"expiresAt":"2024-01-01T10:00:00Z"}`), &edge); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	want := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	want := time.Date(2024, 1, 1, 10, 0, 0, 0, time.UTC)
 	if edge.ExpiresAt == nil || !time.Time(*edge.ExpiresAt).Equal(want) {
 		t.Errorf("expected %v, got %v", want, edge.ExpiresAt)
 	}
@@ -5462,14 +5507,20 @@ func TestObjectSerializer_ANumberTheNativeDecimalCannotHoldFailsWithTheSerializa
 
 func TestObjectSerializer_ADecimalFieldIsTheLanguagesExactDecimalTypeAndNeverABinaryFloat(t *testing.T) {
 	t.Parallel()
-	values, err := decodeNativeValues(t, `{"amount":0.1,"ledger":"0.1"}`)
+	values, err := decodeNativeValues(t, `{"amount":0.1,"ledger":"0.2"}`)
 	if err != nil {
 		t.Fatalf("deserialize failed: %v", err)
 	}
 	// Assigning to a decimal.Decimal compiles only when both fields are that type, never a float64.
 	var amount, ledger decimal.Decimal = *values.Amount, *values.Ledger
-	if want := decimal.New(1, -1); !amount.Equal(want) || !ledger.Equal(want) {
-		t.Errorf("expected exactly 0.1, got %s and %s", amount, ledger)
+	if want := decimal.New(1, -1); !amount.Equal(want) {
+		t.Errorf("expected amount exactly 0.1, got %s", amount)
+	}
+	if want := decimal.New(2, -1); !ledger.Equal(want) {
+		t.Errorf("expected ledger exactly 0.2, got %s", ledger)
+	}
+	if sum, want := amount.Add(ledger), decimal.New(3, -1); !sum.Equal(want) {
+		t.Errorf("expected 0.1 + 0.2 to equal 0.3 exactly, got %s", sum)
 	}
 }
 
@@ -10484,12 +10535,19 @@ func TestObjectSerializer_AnOptionalMapOfByteArraysIsWrittenWithItsKeysInAscendi
 
 func TestObjectSerializer_AModelWithALookAroundPatternLoadsAndItsFieldDecodesAsGiven(t *testing.T) {
 	t.Parallel()
-	var pet models.Pet
-	if err := deserialize([]byte(`{"name":"Fido","photoUrls":[],"nickname":"admin"}`), &pet); err != nil {
+	var edge models.EdgeCases
+	if err := deserialize([]byte(`{"slug":"12/ab"}`), &edge); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if pet.Nickname == nil || *pet.Nickname != "admin" {
-		t.Errorf("expected the nickname admin as given, got %v", pet.Nickname)
+	if edge.Slug == nil || *edge.Slug != "12/ab" {
+		t.Errorf("expected the slug 12/ab as given, got %v", edge.Slug)
+	}
+	var pet models.Pet
+	if err := deserialize([]byte(`{"name":"Fido","photoUrls":[],"nickname":"admin1"}`), &pet); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if pet.Nickname == nil || *pet.Nickname != "admin1" {
+		t.Errorf("expected the nickname admin1 as given, got %v", pet.Nickname)
 	}
 }
 
@@ -10515,6 +10573,13 @@ func TestObjectSerializer_ATimeOfDayInAPlainObjectIsWrittenAsAClockTimeString(t 
 	}
 	if _, ok := out["at"].(string); !ok {
 		t.Errorf("expected a JSON string for the time of day, got %T", out["at"])
+	}
+	clock, err := serialize(map[string]any{"at": FormatTimeOfDay(time.Date(2024, 1, 2, 10, 20, 30, 0, time.UTC))})
+	if err != nil {
+		t.Fatalf("unexpected serialize error: %v", err)
+	}
+	if want := `{"at":"10:20:30"}`; string(clock) != want {
+		t.Errorf("expected %s, got %s", want, clock)
 	}
 }
 

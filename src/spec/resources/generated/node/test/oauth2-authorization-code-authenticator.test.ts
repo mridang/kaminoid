@@ -285,37 +285,37 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
 
   test("exchanges code with correct grant type", async () => {
     mockClient.responseBody = JSON.stringify({
-      access_token: "access-token-123",
-      refresh_token: "refresh-token-456",
+      access_token: "tok1",
+      refresh_token: "ref1",
       expires_in: 3600,
     });
 
-    await authenticator.exchangeCode("my-auth-code");
+    await authenticator.exchangeCode("auth-code-xyz");
 
     expect(mockClient.lastMethod).toBe("POST");
     expect(mockClient.lastUrl).toBe("https://auth.example.com/token");
     const body = mockClient.lastBody as string;
     const params = new URLSearchParams(body);
     expect(params.get("grant_type")).toBe("authorization_code");
-    expect(params.get("code")).toBe("my-auth-code");
+    expect(params.get("code")).toBe("auth-code-xyz");
     expect(params.get("client_id")).toBe("my-client-id");
     expect(params.get("client_secret")).toBe("my-client-secret");
   });
 
   test("includes refresh token on refresh", async () => {
     mockClient.responseBody = JSON.stringify({
-      access_token: "access-token-123",
-      refresh_token: "refresh-token-456",
+      access_token: "tok1",
+      refresh_token: "ref1",
       expires_in: 0,
     });
 
-    await authenticator.exchangeCode("my-auth-code");
+    await authenticator.exchangeCode("auth-code-xyz");
 
     // Force token expiry
     testClock.advance(120_000);
 
     mockClient.responseBody = JSON.stringify({
-      access_token: "access-token-789",
+      access_token: "tok2",
       expires_in: 3600,
     });
 
@@ -324,8 +324,8 @@ describe("OAuth2AuthorizationCodeAuthenticator", () => {
     const body = mockClient.lastBody as string;
     const params = new URLSearchParams(body);
     expect(params.get("grant_type")).toBe("refresh_token");
-    expect(params.get("refresh_token")).toBe("refresh-token-456");
-    expect(headers["Authorization"]).toBe("Bearer access-token-789");
+    expect(params.get("refresh_token")).toBe("ref1");
+    expect(headers["Authorization"]).toBe("Bearer tok2");
   });
 
   test("a call with an authorization code that was never exchanged fails before it is sent", async () => {

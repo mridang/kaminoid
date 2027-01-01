@@ -1026,6 +1026,8 @@ public class MetadataTest
         var section = end < 0 ? skills.Substring(start) : skills.Substring(start, end - start);
 
         Assert.Contains("### Retries", section, StringComparison.Ordinal);
+        Assert.Contains("MaxRetries(n)", section, StringComparison.Ordinal);
+        Assert.Contains("`Retry-After`", section, StringComparison.Ordinal);
         Assert.All(PagingNames, name => Assert.Contains(name, skills, StringComparison.Ordinal));
     }
 

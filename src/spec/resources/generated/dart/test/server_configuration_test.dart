@@ -427,6 +427,21 @@ void main() {
         );
 
         expect(config.url(), equals('https://prod.example.com/v2'));
+
+        final server = ServerConfiguration(
+          urlTemplate: 'https://{env}.example.com/api/{version}',
+          variables: {
+            'env': ServerVariable(
+              defaultValue: 'api',
+              enumValues: ['api', 'staging'],
+            ),
+            'version': ServerVariable(
+              defaultValue: 'v3',
+              enumValues: ['v2', 'v3'],
+            ),
+          },
+        );
+        expect(server.url(), equals('https://api.example.com/api/v3'));
       },
     );
     test(

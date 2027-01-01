@@ -286,12 +286,12 @@ void main() {
           schemeAuthenticators: {
             'petStoreBearer': BearerAuthenticator(
               host: 'localhost',
-              token: 'bearer-token',
+              token: 'bearer-cred',
             ),
             'apiKeyHeader': ApiKeyAuthenticator(
               host: 'localhost',
-              keyParamName: 'X-API-Key',
-              apiKey: 'key-token',
+              keyParamName: 'X-Key',
+              apiKey: 'api-key-cred',
               location: ApiKeyLocation.header,
             ),
           },
@@ -299,8 +299,8 @@ void main() {
 
         await api.getAuditTrail(null);
 
-        expect(received['authorization'], equals('Bearer bearer-token'));
-        expect(received['x-api-key'], equals('key-token'));
+        expect(received['authorization'], equals('Bearer bearer-cred'));
+        expect(received['x-key'], equals('api-key-cred'));
       },
     );
 
@@ -954,8 +954,23 @@ void main() {
     );
 
     test('deleting an order sends the delete request', () async {
-      final api = _newStoreApiForIntegration();
+      String? capturedMethod;
+      String? capturedPath;
+      final serverUrl = await mount((request) {
+        capturedMethod = request.method;
+        capturedPath = request.uri.path;
+        request.response
+          ..statusCode = 204
+          ..close();
+      });
+
+      final config = ConfigurationBuilder().baseUrl(serverUrl).build();
+      final api = StoreApi(apiClient: DefaultApiClient(), config: config);
+
       await api.deleteOrder(1, null);
+
+      expect(capturedMethod, equals('DELETE'));
+      expect(capturedPath, equals('/store/order/1'));
     });
 
     test(
@@ -978,21 +993,36 @@ void main() {
     test(
       'getOrderById picks the status specific error class for each typed status route',
       () async {
-        final config = ConfigurationBuilder()
-            .baseUrl('$chasmHttpUrl/test/status/500')
-            .build();
-        final api = StoreApi(
-          apiClient: DefaultApiClient(
-            transportOptions: TransportOptions.builder().maxRetries(0).build(),
-          ),
-          config: config,
-        );
+        final cases = <int, Type>{
+          400: BadRequestException,
+          401: UnauthorizedException,
+          403: ForbiddenException,
+          409: ConflictException,
+          418: ClientException,
+          422: UnprocessableEntityException,
+          500: InternalServerErrorException,
+          502: BadGatewayException,
+        };
+        for (final entry in cases.entries) {
+          final config = ConfigurationBuilder()
+              .baseUrl('$chasmHttpUrl/test/status/${entry.key}')
+              .build();
+          final api = StoreApi(
+            apiClient: DefaultApiClient(
+              transportOptions: TransportOptions.builder()
+                  .maxRetries(0)
+                  .build(),
+            ),
+            config: config,
+          );
 
-        try {
-          await api.getOrderById(1, null);
-          fail('Expected error for server error response');
-        } on InternalServerErrorException {
-          // Expected
+          await expectLater(
+            api.getOrderById(1, null),
+            throwsA(
+              predicate((e) => e.runtimeType == entry.value, '${entry.value}'),
+            ),
+            reason: 'status ${entry.key}',
+          );
         }
       },
     );

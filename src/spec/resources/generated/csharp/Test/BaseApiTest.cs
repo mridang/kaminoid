@@ -5242,6 +5242,13 @@ public class BaseApiTest
             .CallAsync<object>("/items/7");
 
         Assert.Equal("example.com", Assert.Single(hook.Infos).ServerAddress);
+
+        var bracketed = new RecordingHook();
+
+        _ = await Hooked(new ScriptedApiClient(200), bracketed, "https://user:secret@[::1]:8443")
+            .CallAsync<object>("/items/7");
+
+        Assert.Equal("::1", Assert.Single(bracketed.Infos).ServerAddress);
     }
 
     [Fact(DisplayName = "start sees the final header set and can replace one of its headers")]

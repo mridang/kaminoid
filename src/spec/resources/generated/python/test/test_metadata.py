@@ -493,6 +493,8 @@ class TestReadmeAndSkillsText:
         readme = self._read("README.md")
         position = -1
         for heading in (
+            "## API information",
+            "## Requirements",
             "## Installation",
             "## Usage",
             "### Raw responses",
@@ -503,8 +505,10 @@ class TestReadmeAndSkillsText:
             "### Cancellation",
             "### Custom HTTP client",
             "### Testing your code",
+            "## Development",
             "### Build",
             "### Test",
+            "## Platform notes",
             "## Caveats",
             "### Schema constraints",
             "## Not supported",
@@ -2295,7 +2299,13 @@ class TestSharedDocumentationAndManifest:
         assert loaded <= defined, loaded - defined
 
     def test_the_error_handling_example_parses_as_written(self) -> None:
-        ast.parse(self._error_example())
+        example = self._error_example()
+        ast.parse(example)
+        assert "{" * 2 not in example, (
+            "the example must have no unrendered template token"
+        )
+        assert example.count("(") == example.count(")")
+        assert example.count("{") == example.count("}")
 
     @staticmethod
     def _error_example() -> str:
@@ -2303,7 +2313,7 @@ class TestSharedDocumentationAndManifest:
             os.path.join(os.getcwd(), "SKILLS.md"), "r", encoding="utf-8"
         ) as handle:
             text = handle.read()
-        section = text.split("## Error Handling", 1)[1]
+        section = text.split("## Error Handling", 1)[1].split("## Configuration", 1)[0]
         return section.split("```python file", 1)[1].split("```", 1)[0]
 
     def test_the_generated_readme_documents_schema_constraints_and_cancellation(

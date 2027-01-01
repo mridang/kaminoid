@@ -14,16 +14,18 @@ require 'json'
 require 'petstore_client'
 
 class FakePasswordClient
-  attr_reader :last_url, :last_body, :last_headers, :call_count, :urls
+  attr_reader :last_url, :last_body, :last_headers, :call_count, :urls, :bodies
 
   def initialize(responses)
     @responses = responses
     @call_count = 0
     @urls = []
+    @bodies = []
   end
 
   def send_request(_method, url, headers, body, **_kwargs)
     @urls << url
+    @bodies << body
     @last_url = url
     @last_headers = headers
     @last_body = body
@@ -228,24 +230,26 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
 
   it 'the first grant goes to token url and the refresh grant to refresh url' do
     client = FakePasswordClient.new([
-                                      { status: 200, body: { 'access_token' => 'pw_tok', 'refresh_token' => 'ref_tok', 'expires_in' => -1 } },
-                                      { status: 200, body: { 'access_token' => 'pw_tok_refreshed', 'expires_in' => 3600 } }
+                                      { status: 200, body: { 'access_token' => 'tok1', 'refresh_token' => 'ref1', 'expires_in' => 0 } },
+                                      { status: 200, body: { 'access_token' => 'tok2', 'expires_in' => 3600 } }
                                     ])
     auth = Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator.new(
       'https://api.example.com',
-      'my_client_id',
-      'my_client_secret',
+      'my-client-id',
+      'my-client-secret',
       'https://auth.example.com/token',
-      'user@example.com',
-      'secret_password',
+      'testuser',
+      'testpass',
       %w[read],
-      refresh_url: 'https://auth.example.com/refresh'
+      refresh_url: 'https://auth.example.com/oauth/refresh'
     )
     auth.api_client = client
 
     auth.auth_headers
     auth.auth_headers
-    _(client.urls).must_equal ['https://auth.example.com/token', 'https://auth.example.com/refresh']
+    _(client.urls).must_equal ['https://auth.example.com/token', 'https://auth.example.com/oauth/refresh']
+    _(client.bodies[0]).must_match(/\Agrant_type=password&/)
+    _(client.bodies[1]).must_match(/\Agrant_type=refresh_token&/)
   end
 
   it 'refresh in body mode carries the client credentials' do
@@ -269,21 +273,21 @@ describe Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator do
 
   it 'refresh in basic mode carries the basic header and no client id' do
     client = FakePasswordClient.new([
-                                      { status: 200, body: { 'access_token' => 'pw_tok', 'refresh_token' => 'ref_tok', 'expires_in' => 0 } },
-                                      { status: 200, body: { 'access_token' => 'pw_tok_refreshed', 'expires_in' => 3600 } }
+                                      { status: 200, body: { 'access_token' => 'tok1', 'refresh_token' => 'ref1', 'expires_in' => 0 } },
+                                      { status: 200, body: { 'access_token' => 'tok2', 'expires_in' => 3600 } }
                                     ])
     auth = Petstore::Client::Auth::OAuth::OAuth2PasswordAuthenticator.new(
-      'https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/token',
-      'user@example.com', 'secret_password', %w[read],
+      'https://api.example.com', 'my-client-id', 'my-client-secret', 'https://auth.example.com/token',
+      'testuser', 'testpass', %w[read],
       client_auth_method: Petstore::Client::Auth::OAuth::ClientAuthMethod::BASIC
     )
     auth.api_client = client
 
     auth.auth_headers
     auth.auth_headers
-    _(client.last_body).must_include 'grant_type=refresh_token'
+    _(client.last_body).must_equal 'grant_type=refresh_token&refresh_token=ref1'
     _(client.last_body).wont_include 'client_id'
-    _(client.last_headers['Authorization']).must_match(/\ABasic /)
+    _(client.last_headers['Authorization']).must_equal "Basic #{['my-client-id:my-client-secret'].pack('m0')}"
   end
 
   it 'rejected refresh re runs the password grant' do

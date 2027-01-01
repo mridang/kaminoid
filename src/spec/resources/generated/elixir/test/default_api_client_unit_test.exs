@@ -1544,14 +1544,28 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   end
 
   test "a request body is resent unchanged when a 307 redirect keeps the same scheme" do
-    https = "https://api.example.com/x"
+    client =
+      routed_client(%{
+        "https://api.example.invalid/start" =>
+          {307, [{"location", "https://api.example.invalid/landed"}], ""},
+        "https://api.example.invalid/landed" =>
+          {200, [{"content-type", "application/json"}], ~s({"ok":true})}
+      })
 
-    refute PetstoreClient.DefaultApiClient.refuse_body_replay?(
-             307,
-             https,
-             "https://api.example.com/y",
-             ~s({"a":1})
-           )
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :post,
+        "https://api.example.invalid/start",
+        %{},
+        "payload"
+      )
+
+    assert response.status_code == 200
+    assert [first, second] = collect_hops()
+    assert first.method == :post
+    assert second.method == :post
+    assert IO.iodata_to_binary(second.body) == "payload"
   end
 
   test "a request with a body fails with status 307 when a redirect downgrades https to http" do
@@ -1807,14 +1821,26 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   end
 
   test "a body is replayed across an https to https redirect because no security is downgraded" do
-    https = "https://api.example.com/x"
+    client =
+      routed_client(%{
+        "https://secure.example.com/start" =>
+          {307, [{"location", "https://secure.example.com/landed"}], ""},
+        "https://secure.example.com/landed" => {200, [{"content-type", "text/plain"}], "ok"}
+      })
 
-    refute PetstoreClient.DefaultApiClient.refuse_body_replay?(
-             307,
-             https,
-             "https://api.example.com/y",
-             ~s({"a":1})
-           )
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :post,
+        "https://secure.example.com/start",
+        %{},
+        "payload"
+      )
+
+    assert response.status_code == 200
+    assert [_first, second] = collect_hops()
+    assert second.method == :post
+    assert IO.iodata_to_binary(second.body) == "payload"
   end
 
   test "a UTF-16 body with a little-endian BOM is decoded as little endian" do
@@ -4035,12 +4061,27 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   end
 
   test "a 307 redirect that keeps the scheme or upgrades to https is not refused" do
-    refute PetstoreClient.DefaultApiClient.refuse_body_replay?(
-             307,
-             "http://api.example.com/x",
-             "https://api.example.com/y",
-             ~s({"a":1})
-           )
+    client =
+      routed_client(%{
+        "http://api.example.invalid/start" =>
+          {307, [{"location", "https://api.example.invalid/upgraded"}], ""},
+        "https://api.example.invalid/upgraded" =>
+          {200, [{"content-type", "application/json"}], ~s({"ok":true})}
+      })
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :post,
+        "http://api.example.invalid/start",
+        %{"Content-Type" => "application/json"},
+        ~s({"a":1})
+      )
+
+    assert response.status_code == 200
+    assert [_first, second] = collect_hops()
+    assert second.method == :post
+    assert IO.iodata_to_binary(second.body) == ~s({"a":1})
   end
 
   test "a head request redirected with a 303 stays head rather than becoming get" do
@@ -4152,12 +4193,29 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   end
 
   test "a request body is replayed across a redirect that keeps the same plain text scheme" do
-    refute PetstoreClient.DefaultApiClient.refuse_body_replay?(
-             307,
-             "http://api.example.com/x",
-             "http://api.example.com/y",
-             ~s({"a":1})
-           )
+    client =
+      routed_client(%{
+        "http://api.example.invalid/start" =>
+          {307, [{"location", "http://api.example.invalid/landed"}], ""},
+        "http://api.example.invalid/landed" =>
+          {200, [{"content-type", "application/json"}], ~s({"ok":true})}
+      })
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :post,
+        "http://api.example.invalid/start",
+        %{"Content-Type" => "application/json"},
+        ~s({"a":1})
+      )
+
+    assert response.status_code == 200
+    assert [first, second] = collect_hops()
+    assert first.method == :post
+    assert second.method == :post
+    assert IO.iodata_to_binary(first.body) == ~s({"a":1})
+    assert IO.iodata_to_binary(second.body) == ~s({"a":1})
   end
 
   test "a request whose deadline has already passed raises a timeout error and sends nothing" do
@@ -5594,8 +5652,8 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
   test "a corrupt compressed stream raises an API error with its status and no retry" do
     server =
       __MODULE__.RawServer.start(fn _server, socket, _hit, _head ->
-        __MODULE__.RawServer.head(socket, 200, ["Content-Encoding: gzip", "Content-Length: 19"])
-        __MODULE__.RawServer.body(socket, "this is not gzip!!")
+        __MODULE__.RawServer.head(socket, 200, ["Content-Encoding: gzip", "Content-Length: 8"])
+        __MODULE__.RawServer.body(socket, "notgzip!")
       end)
 
     lines =
@@ -5606,6 +5664,7 @@ defmodule PetstoreClient.DefaultApiClientUnitTest do
 
     error = assert_raise PetstoreClient.Errors.ApiException, fn -> Enum.to_list(lines) end
 
+    refute match?(%PetstoreClient.Errors.NetworkException{}, error)
     assert error.status_code == 200
     assert error.cause != nil
     Process.sleep(200)

@@ -347,14 +347,15 @@ public class DefaultApiClientUnitTest
         var transport = TransportOptions.Builder().InjectRequestId(true).Build();
         var client = new DefaultApiClient(new HttpClient(handler), transport);
 
-        await client.SendRequestAsync(
+        var response = await client.SendRequestAsync(
             "GET",
             new Uri("http://example.com/test"),
             new Dictionary<string, string>(),
             null
         );
 
-        Assert.True(Guid.TryParse(requestId, out _));
+        Assert.Equal(200, response.StatusCode);
+        Assert.Matches("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", requestId);
     }
 
     [Fact(DisplayName = "does not override caller request id")]
@@ -1661,21 +1662,26 @@ public class DefaultApiClientUnitTest
             firstStatus: HttpStatusCode.RedirectKeepVerb,
             location: new Uri("http://origin.example.com/landed")
         );
-        var client = new DefaultApiClient(new HttpClient(handler));
+        var transport = TransportOptions.Builder().FollowRedirects(true).MaxRedirects(5).Build();
+        var client = new DefaultApiClient(new HttpClient(handler), transport);
 
-        await client.SendRequestAsync(
+        var response = await client.SendRequestAsync(
             "POST",
             new Uri("http://origin.example.com/upload"),
             new Dictionary<string, string>(),
-            new Dictionary<string, object> { { "note", "hello-upload" } }
+            new Dictionary<string, object>
+            {
+                { "description", "hello" },
+                { "file", Encoding.UTF8.GetBytes("file-content-bytes") },
+            }
         );
 
+        Assert.Equal(200, response.StatusCode);
         Assert.Equal(2, handler.Requests.Count);
-        Assert.Contains(
-            "hello-upload",
-            Encoding.UTF8.GetString(handler.Bodies[1]),
-            StringComparison.Ordinal
-        );
+        Assert.Equal(HttpMethod.Post, handler.Requests[1].Method);
+        string landed = Encoding.UTF8.GetString(handler.Bodies[1]);
+        Assert.Contains("hello", landed, StringComparison.Ordinal);
+        Assert.Contains("file-content-bytes", landed, StringComparison.Ordinal);
         Assert.Equal(handler.Bodies[0], handler.Bodies[1]);
         Assert.StartsWith(
             "multipart/form-data; boundary=",
@@ -2042,6 +2048,18 @@ public class DefaultApiClientUnitTest
     [Fact(DisplayName = "a configured proxy is used for both http and https requests")]
     public async global::System.Threading.Tasks.Task AConfiguredProxyIsUsedForBothHttpAndHttpsRequests()
     {
+        /* The configured proxy host and port, for each proxy URL form, with the default port of the scheme when none is given. */
+        Dictionary<string, string> proxies = new()
+        {
+            ["http://proxy.example.com:3128"] = "proxy.example.com:3128",
+            ["https://proxy.example.com"] = "proxy.example.com:443",
+            ["http://proxy.example.com"] = "proxy.example.com:80",
+        };
+        foreach (KeyValuePair<string, string> entry in proxies)
+        {
+            Assert.Equal(entry.Value, DefaultApiClient.ProxyAddress(new Uri(entry.Key)));
+        }
+
         /* The proxy answers a plain request itself and refuses to open a tunnel. */
         using RawServer proxy = RawServer.Serve(
             (_, socket, _, head) =>
@@ -2812,20 +2830,22 @@ public class DefaultApiClientUnitTest
     public async global::System.Threading.Tasks.Task AHeaderSetForASingleCallIsTreatedAsACredentialHeaderWhenARedirectIsFollowed()
     {
         var handler = new RedirectingHandler(
-            firstStatus: HttpStatusCode.RedirectKeepVerb,
-            location: new Uri("http://other.example.com/landed")
+            firstStatus: HttpStatusCode.Found,
+            location: new Uri("https://other.example.invalid/end")
         );
         var client = new DefaultApiClient(new HttpClient(handler));
 
         await client.SendRequestAsync(
             "GET",
-            new Uri("http://origin.example.com/start"),
-            new Dictionary<string, string> { { "X-Tenant-Token", "tenant-secret" } },
+            new Uri("https://api.example.invalid/start"),
+            new Dictionary<string, string> { { "X-Call-Token", "abc" } },
             null
         );
 
         Assert.Equal(2, handler.Requests.Count);
-        Assert.False(handler.Requests[1].Headers.Contains("X-Tenant-Token"));
+        Assert.True(handler.Requests[0].Headers.Contains("X-Call-Token"));
+        Assert.Equal(new[] { "abc" }, handler.Requests[0].Headers.GetValues("X-Call-Token"));
+        Assert.False(handler.Requests[1].Headers.Contains("X-Call-Token"));
     }
 
     [Theory(
@@ -5565,14 +5585,33 @@ public class DefaultApiClientUnitTest
     public async global::System.Threading.Tasks.Task ACallReturningTheFullResponseKeepsTheStatusCodeAndDecodesTheBodysUnionType()
     {
         var client = new DefaultApiClient(
-            CreateMockHttpClient(HttpStatusCode.OK, "{\"label\":\"ok\"}"),
+            CreateMockHttpClient(
+                HttpStatusCode.Created,
+                "{\"label\":\"alpha\",\"count\":2}",
+                new Dictionary<string, string> { { "Content-Type", "application/json" } }
+            ),
             TransportOptions.Builder().Build()
         );
 
-        var response = await SendGet(client);
+        var response = await client.SendRequestAsync(
+            "POST",
+            new Uri("http://example.com/x"),
+            new Dictionary<string, string>
+            {
+                { "Accept", "application/json" },
+                { "Content-Type", "application/json" },
+            },
+            null
+        );
 
-        Assert.Equal(200, response.StatusCode);
-        Assert.Equal("{\"label\":\"ok\"}", response.Body);
+        Assert.Equal(201, response.StatusCode);
+        Assert.Equal(
+            "alpha",
+            System
+                .Text.Json.JsonDocument.Parse(response.Body)
+                .RootElement.GetProperty("label")
+                .GetString()
+        );
     }
 
     [Fact(
@@ -6016,6 +6055,16 @@ public class DefaultApiClientUnitTest
         var response = await SendGet(client);
 
         Assert.Equal("aGk=", response.Body);
+
+        var textual = new DefaultApiClient(
+            CreateMockHttpClient(
+                HttpStatusCode.OK,
+                "aGVsbG8=",
+                new Dictionary<string, string> { ["Content-Type"] = "text/plain" }
+            )
+        );
+        var summary = (await SendGet(textual)).Body;
+        Assert.Equal("aGVsbG8=", summary);
     }
 
     private sealed class SlowRedirectHandler : HttpMessageHandler
@@ -8450,7 +8499,23 @@ public class DefaultApiClientUnitTest
             wireText = await req.Content!.ReadAsStringAsync();
         });
         var client = new DefaultApiClient(new HttpClient(handler));
-        var formData = new Dictionary<string, object> { { "count", 3 } };
+        var formData = new Dictionary<string, object>
+        {
+            { "flag", true },
+            { "count", 3L },
+            {
+                "at",
+                DateTimeOffset.Parse(
+                    "2024-01-15T10:30:00Z",
+                    System.Globalization.CultureInfo.InvariantCulture
+                )
+            },
+            { "day", new DateOnly(2024, 1, 15) },
+            {
+                "meta",
+                new Dictionary<string, string> { { "k", "v" } }
+            },
+        };
         await client.SendRequestAsync(
             "POST",
             new Uri("http://example.com/upload"),
@@ -8459,7 +8524,32 @@ public class DefaultApiClientUnitTest
         );
 
         Assert.NotNull(wireText);
-        Assert.Contains("\r\n\r\n3\r\n", wireText, StringComparison.Ordinal);
+        string Part(string name)
+        {
+            int start = wireText!.IndexOf($"name=\"{name}\"", StringComparison.Ordinal);
+            Assert.True(start >= 0, wireText);
+            int end = wireText!.IndexOf("\r\n--", start, StringComparison.Ordinal);
+            return wireText.Substring(start, end - start);
+        }
+
+        foreach (
+            (string name, string text) in new[]
+            {
+                ("flag", "true"),
+                ("count", "3"),
+                ("at", "2024-01-15T10:30:00.000+00:00"),
+                ("day", "2024-01-15"),
+            }
+        )
+        {
+            string part = Part(name);
+            Assert.DoesNotContain("Content-Type", part, StringComparison.Ordinal);
+            Assert.EndsWith("\r\n\r\n" + text, part, StringComparison.Ordinal);
+        }
+
+        string meta = Part("meta");
+        Assert.Contains("Content-Type: application/json", meta, StringComparison.Ordinal);
+        Assert.EndsWith("\r\n\r\n{\"k\":\"v\"}", meta, StringComparison.Ordinal);
     }
 
     [Fact(

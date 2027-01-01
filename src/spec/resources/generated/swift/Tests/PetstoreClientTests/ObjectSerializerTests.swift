@@ -1927,9 +1927,17 @@ import Testing
   }
 
   @Test("the four Separator wire values decode to distinct constants and re encode")
-  func testTheFourSeparatorWireValuesDecodeToDistinctConstantsAndReEncode() {
-    #expect(Set(Separator.allCases.map { $0.rawValue }).count == Separator.allCases.count)
-    #expect(Separator.allCases.count == 4)
+  func testTheFourSeparatorWireValuesDecodeToDistinctConstantsAndReEncode() throws {
+    struct Holder: Codable { let value: Separator }
+    var seen = Set<Separator>()
+    for wire in [" ", "@@", "a-b", "a_b"] {
+      let json = "{\"value\":\"\(wire)\"}"
+      let decoded = try #require(try ObjectSerializer.deserialize(json, as: Holder.self))
+      #expect(decoded.value.rawValue == wire)
+      #expect(try ObjectSerializer.serialize(decoded) == json)
+      seen.insert(decoded.value)
+    }
+    #expect(seen.count == 4)
   }
 
   @Test(arguments: ["In-Stock", "on-hold", "OUT_OF_STOCK"])
@@ -3046,7 +3054,10 @@ import Testing
 
   @Test("a whole-second duration is written without a fraction")
   func testAWholeSecondDurationIsWrittenWithoutAFraction() throws {
+    #expect(try ObjectSerializer.encodeDuration(.seconds(45)) == "45s")
     #expect(try ObjectSerializer.encodeDuration(.seconds(3_725)) == "3725s")
+    let json = try ObjectSerializer.serialize(EdgeCases(retryAfter: .seconds(3_600)))
+    #expect(json.contains("\"retryAfter\":\"3600s\""), "got: \(json)")
   }
 
   @Test("negative duration carries the sign")
@@ -3078,6 +3089,10 @@ import Testing
 
   @Test("a date only or time string is passed through exactly as given without reformatting")
   func testADateOnlyOrTimeStringIsPassedThroughExactlyAsGivenWithoutReformatting() throws {
+    // format:date is DateComponents holding the calendar date; it is written back as the same text.
+    let date = try ObjectSerializer.decodeDate("2024-01-15")
+    #expect(date == DateComponents(year: 2024, month: 1, day: 15))
+    #expect(try ObjectSerializer.encodeDate(date) == "2024-01-15")
     // format:time is DateComponents; the wire value round-trips unchanged.
     let json = "{\"cutoff\":\"14:30:00\"}"
     let decoded = try #require(try ObjectSerializer.deserialize(json, as: EdgeCases.self))
@@ -4082,11 +4097,25 @@ import Testing
   func testANullInsideADecodedArrayOrMapKeepsItsOwnPosition() throws {
     let decoded = try ObjectSerializer.deserialize("[1,null,3]", as: [Int?].self)
     #expect(decoded == [1, nil, 3])
+    let dates = try #require(
+      try ObjectSerializer.deserialize(
+        "[\"2020-01-02T03:04:05.123Z\",null,\"2021-06-15T00:00:00.000Z\"]", as: [Date?].self))
+    #expect(dates.count == 3)
+    #expect(dates[0] == ObjectSerializer.parseDate("2020-01-02T03:04:05.123Z"))
+    #expect(dates[1] == nil)
+    #expect(dates[2] == ObjectSerializer.parseDate("2021-06-15T00:00:00.000Z"))
     let map = try #require(
       try ObjectSerializer.deserialize("{\"a\":\"x\",\"b\":null}", as: [String: String?].self))
     #expect(map.keys.sorted() == ["a", "b"])
     #expect(map["a"] == "x")
     #expect(map["b"]! == nil)
+    let dateMap = try #require(
+      try ObjectSerializer.deserialize(
+        "{\"a\":\"2024-01-02T03:04:05.123Z\",\"b\":null}", as: [String: Date?].self))
+    #expect(dateMap.keys.sorted() == ["a", "b"])
+    #expect(dateMap["a"]! == ObjectSerializer.parseDate("2024-01-02T03:04:05.123Z"))
+    // A null must stay nil, not become the epoch Date(0).
+    #expect(dateMap["b"]! == nil)
   }
 
   // MARK: - Behaviour catalogue: numbers, durations and typed leaves
@@ -4324,8 +4353,12 @@ import Testing
   /* A date-time inside a container is written in its canonical form. */
   @Test("a date time is written in canonical form in a field and inside optional list set and map")
   func testADateTimeIsWrittenInCanonicalFormInAFieldAndInsideOptionalListSetAndMap() throws {
-    let at = Date(timeIntervalSince1970: 1_767_323_045)
-    #expect(try ObjectSerializer.serialize([at]) == "[\"\(ObjectSerializer.formatDateTime(at))\"]")
+    let at = Date(timeIntervalSince1970: 1_704_164_645)  // 2024-01-02T03:04:05Z
+    let canonical = "\"2024-01-02T03:04:05.000+00:00\""
+    #expect(try ObjectSerializer.serialize(PhotoMetadata(takenAt: at)).contains(canonical))
+    #expect(try ObjectSerializer.serialize([at]) == "[\(canonical)]")
+    #expect(try ObjectSerializer.serialize(Set([at])).contains(canonical))
+    #expect(try ObjectSerializer.serialize(["at": at]) == "{\"at\":\(canonical)}")
   }
 
   /* A duration field of a model writes its fractional seconds in the wire form. */
@@ -4604,11 +4637,12 @@ import Testing
   /* A wire key literally named additional_properties is kept as an undeclared extra rather than clashing with the extras container. */
   @Test("a wire key named additional properties is kept as an extra rather than clashing with them")
   func testAWireKeyNamedAdditionalPropertiesIsKeptAsAnExtraRatherThanClashingWithThem() throws {
-    let json = Data(#"{"label":"x","additional_properties":"kept"}"#.utf8)
+    let json = Data(#"{"label":"x","additional_properties":"kept","region":"eu"}"#.utf8)
     let model = try JSONDecoder().decode(Freeform.self, from: json)
 
     #expect(model.label == "x")
     #expect(model.additionalProperties["additional_properties"] == AnyCodable("kept"))
+    #expect(model.additionalProperties["region"] == AnyCodable("eu"))
   }
 
   /* A snake_case name used as an input key, at the top level of an object, is captured as an undeclared extra. */

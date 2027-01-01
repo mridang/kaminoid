@@ -1016,7 +1016,17 @@ async fn an_operation_with_two_candidate_cursors_two_array_properties_a_non_get_
 ) {
     let source = include_str!("../src/api/pet_api.rs");
 
-    for paged in [
+    let mut paged: Vec<&str> = source
+        .match_indices("pub fn ")
+        .filter_map(|(at, _)| {
+            let name = source[at + "pub fn ".len()..]
+                .split(|c: char| c == '(' || c == '<')
+                .next()?;
+            name.ends_with("_pages").then_some(name)
+        })
+        .collect();
+    paged.sort();
+    let mut expected = vec![
         "list_pet_catalog_pages",
         "list_pet_events_pages",
         "list_pet_feed_pages",
@@ -1026,9 +1036,9 @@ async fn an_operation_with_two_candidate_cursors_two_array_properties_a_non_get_
         "list_pets_after_pages",
         "list_pet_next_url_pages",
         "search_pets_by_owner_pages",
-    ] {
-        assert!(source.contains(&format!("pub fn {paged}(")), "{paged}");
-    }
+    ];
+    expected.sort();
+    assert_eq!(expected, paged, "the exact set of paged methods");
     assert!(
         !source.contains("fn list_pet_matches_pages"),
         "the ambiguous operation has no paged method"

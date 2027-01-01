@@ -214,10 +214,10 @@ async fn a_credential_given_as_a_secret_is_sent_plain_and_never_printed() {
 
 #[test]
 fn a_credential_refused_at_construction_names_whether_the_username_or_password_is_wrong() {
-    let err = BasicAuthenticator::new("https://example.com", "bad:user", "secret")
+    let err = BasicAuthenticator::new("https://api.example.com", "ali:ce", "s3cret")
         .expect_err("a colon in the username is refused");
     assert!(err.to_string().contains("username"), "{}", err);
-    let bad_password = BasicAuthenticator::new("https://example.com", "user", "pass\0word")
+    let bad_password = BasicAuthenticator::new("https://api.example.com", "alice", "s3\0cret")
         .expect_err("a NUL in the password is refused");
     assert!(
         bad_password.to_string().contains("password"),
@@ -300,34 +300,40 @@ fn the_md5_answer_to_the_rfc_7616_example_challenge_has_the_expected_response_an
     );
 }
 
-/// The SHA-256 answer to the RFC 7616 example has the published response, and
-/// the -sess variants hash the first value again with the nonce and the cnonce.
-#[test]
-fn the_sha256_digest_matches_the_published_known_answers() {
-    for (algorithm, response) in [
-        (
-            "SHA-256",
-            "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1",
-        ),
-        ("MD5-sess", "e783283f46242139c486a698fec7211d"),
-        (
-            "SHA-256-sess",
-            "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7",
-        ),
-    ] {
-        let got = digest_answer(&format!(
-            "Basic realm=\"other\", Digest realm=\"http-auth@example.org\", qop=\"auth, auth-int\", algorithm={}, nonce=\"{}\", opaque=\"{}\", Digest realm=\"http-auth@example.org\", algorithm=MD5, nonce=\"other\"",
-            algorithm, DIGEST_NONCE, DIGEST_OPAQUE
-        ));
-        assert_eq!(
-            format!(
-                "Digest username=\"Mufasa\", realm=\"http-auth@example.org\", nonce=\"{}\", uri=\"/dir/index.html\", algorithm={}, response=\"{}\", qop=auth, nc=00000001, cnonce=\"{}\", opaque=\"{}\"",
-                DIGEST_NONCE, algorithm, response, DIGEST_CNONCE, DIGEST_OPAQUE
+// Rust-only: a nested module of the integration test crate shares the file's private digest_answer helper and RFC 7616 constants.
+mod language_specifics {
+    use super::*;
+
+    /// The SHA-256 answer to the RFC 7616 example has the published response, and
+    /// the -sess variants hash the first value again with the nonce and the cnonce.
+    #[test]
+    fn the_digest_answers_of_each_algorithm_and_session_variant_match_the_rfc_7616_example_responses(
+    ) {
+        for (algorithm, response) in [
+            (
+                "SHA-256",
+                "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1",
             ),
-            got,
-            "{}",
-            algorithm
-        );
+            ("MD5-sess", "e783283f46242139c486a698fec7211d"),
+            (
+                "SHA-256-sess",
+                "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7",
+            ),
+        ] {
+            let got = digest_answer(&format!(
+                "Basic realm=\"other\", Digest realm=\"http-auth@example.org\", qop=\"auth, auth-int\", algorithm={}, nonce=\"{}\", opaque=\"{}\", Digest realm=\"http-auth@example.org\", algorithm=MD5, nonce=\"other\"",
+                algorithm, DIGEST_NONCE, DIGEST_OPAQUE
+            ));
+            assert_eq!(
+                format!(
+                    "Digest username=\"Mufasa\", realm=\"http-auth@example.org\", nonce=\"{}\", uri=\"/dir/index.html\", algorithm={}, response=\"{}\", qop=auth, nc=00000001, cnonce=\"{}\", opaque=\"{}\"",
+                    DIGEST_NONCE, algorithm, response, DIGEST_CNONCE, DIGEST_OPAQUE
+                ),
+                got,
+                "{}",
+                algorithm
+            );
+        }
     }
 }
 
