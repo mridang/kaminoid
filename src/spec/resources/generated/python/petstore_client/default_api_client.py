@@ -28,6 +28,7 @@ import base64
 import contextlib
 import contextvars
 import io
+import itertools
 import re
 import socket
 import ssl
@@ -954,13 +955,68 @@ class _BodyDecoder:
             return
         try:
             if self._encoding == "br":
-                yield from self._unbrotli(data)
-            elif self._encoding == "zstd":
-                # The codec has no output limit, so it is fed little at a time.
-                for start in range(0, len(data), _DECODE_INPUT_CHUNK):
-                    yield from self._members(data[start : start + _DECODE_INPUT_CHUNK])
-            else:
-                yield from self._members(data)
+                if self._codec is None:
+                    self._codec = (
+                        _brotli.Decompressor()
+                        if _brotli is not None
+                        else zlib.decompressobj(31)
+                    )
+                if not hasattr(self._codec, "can_accept_more_data"):
+                    # A brotli without an output limit: feed the input in small pieces instead.
+                    for start in range(0, len(data), _DECODE_INPUT_CHUNK):
+                        yield self._codec.process(
+                            data[start : start + _DECODE_INPUT_CHUNK]
+                        )
+                    return
+                decoded = self._codec.process(data, output_buffer_limit=_DECODED_CHUNK)
+                # The codec can hold back output although it has taken all of the input.
+                while decoded or not self._codec.can_accept_more_data():
+                    yield decoded
+                    if self._codec.is_finished():
+                        return
+                    decoded = self._codec.process(
+                        b"", output_buffer_limit=_DECODED_CHUNK
+                    )
+                return
+            # The zstd codec has no output limit, so it is fed little at a time.
+            pieces = (
+                [
+                    data[start : start + _DECODE_INPUT_CHUNK]
+                    for start in range(0, len(data), _DECODE_INPUT_CHUNK)
+                ]
+                if self._encoding == "zstd"
+                else [data]
+            )
+            for data in pieces:
+                while data and not self._ended:
+                    if self._codec is None or self._codec.eof:
+                        if self._codec is not None:
+                            # Another member may follow, and its first bytes may arrive in two pieces.
+                            self._between += data
+                            if not self._between.startswith(self._magics):
+                                self._ended = not any(
+                                    magic.startswith(self._between)
+                                    for magic in self._magics
+                                )
+                                break
+                            data, self._between = self._between, b""
+                        if self._encoding == "zstd" and _zstandard is not None:
+                            self._codec = _zstandard.ZstdDecompressor().decompressobj()
+                        else:
+                            # wbits 31 reads a gzip member and 15 a zlib stream, which is what HTTP calls deflate.
+                            self._codec = zlib.decompressobj(
+                                15 if self._encoding == "deflate" else 31
+                            )
+                    if self._encoding == "zstd":
+                        yield self._codec.decompress(data)
+                        data = self._codec.unused_data if self._codec.eof else b""
+                    else:
+                        yield self._codec.decompress(data, _DECODED_CHUNK)
+                        data = (
+                            self._codec.unused_data
+                            if self._codec.eof
+                            else self._codec.unconsumed_tail
+                        )
         except Exception as error:
             raise _UndecodableBody(str(error)) from error
 
@@ -984,54 +1040,6 @@ class _BodyDecoder:
         # Bytes held back here are the start of another member that never came.
         if not self._codec.eof or (self._between and not self._ended):
             raise _CutOffBody(self._encoding)
-
-    def _unbrotli(self, data: bytes) -> Iterator[bytes]:
-        if self._codec is None:
-            self._codec = self._new_codec()
-        if not hasattr(self._codec, "can_accept_more_data"):
-            # A brotli without an output limit: feed the input in small pieces instead.
-            for start in range(0, len(data), _DECODE_INPUT_CHUNK):
-                yield self._codec.process(data[start : start + _DECODE_INPUT_CHUNK])
-            return
-        decoded = self._codec.process(data, output_buffer_limit=_DECODED_CHUNK)
-        # The codec can hold back output although it has taken all of the input.
-        while decoded or not self._codec.can_accept_more_data():
-            yield decoded
-            if self._codec.is_finished():
-                return
-            decoded = self._codec.process(b"", output_buffer_limit=_DECODED_CHUNK)
-
-    def _members(self, data: bytes) -> Iterator[bytes]:
-        while data and not self._ended:
-            if self._codec is None or self._codec.eof:
-                if self._codec is not None:
-                    # Another member may follow, and its first bytes may arrive in two pieces.
-                    self._between += data
-                    if not self._between.startswith(self._magics):
-                        self._ended = not any(
-                            magic.startswith(self._between) for magic in self._magics
-                        )
-                        return
-                    data, self._between = self._between, b""
-                self._codec = self._new_codec()
-            if self._encoding == "zstd":
-                yield self._codec.decompress(data)
-                data = self._codec.unused_data if self._codec.eof else b""
-            else:
-                yield self._codec.decompress(data, _DECODED_CHUNK)
-                data = (
-                    self._codec.unused_data
-                    if self._codec.eof
-                    else self._codec.unconsumed_tail
-                )
-
-    def _new_codec(self) -> Any:
-        if self._encoding == "br" and _brotli is not None:
-            return _brotli.Decompressor()
-        if self._encoding == "zstd" and _zstandard is not None:
-            return _zstandard.ZstdDecompressor().decompressobj()
-        # wbits 31 reads a gzip member and 15 a zlib stream, which is what HTTP calls deflate.
-        return zlib.decompressobj(15 if self._encoding == "deflate" else 31)
 
 
 class _StreamBody:
@@ -1104,24 +1112,23 @@ class _StreamBody:
         A read arms the idle watchdog on the client clock and disarms it when it returns.
         """
         with self._turn:
-            return self._read_watched(size)
-
-    def _read_watched(self, size: int) -> bytes:
-        if self._idle_seconds is not None and not isinstance(self._clock, SystemClock):
-            # With the system clock the socket timeout is the idle timer; an injected clock
-            # is read by a watchdog for the length of this read.
-            arm = object()
-            self._armed = arm
-            threading.Thread(
-                target=self._watch,
-                args=(arm, self._clock.monotonic(), self._idle_seconds),
-                name="idle-watchdog",
-                daemon=True,
-            ).start()
-        try:
-            return self._read(size)
-        finally:
-            self._armed = None
+            if self._idle_seconds is not None and not isinstance(
+                self._clock, SystemClock
+            ):
+                # With the system clock the socket timeout is the idle timer; an injected clock
+                # is read by a watchdog for the length of this read.
+                arm = object()
+                self._armed = arm
+                threading.Thread(
+                    target=self._watch,
+                    args=(arm, self._clock.monotonic(), self._idle_seconds),
+                    name="idle-watchdog",
+                    daemon=True,
+                ).start()
+            try:
+                return self._read(size)
+            finally:
+                self._armed = None
 
     def _idle_message(self) -> str:
         """The message of a read that outlived the idle timeout, the same text in every SDK."""
@@ -2219,15 +2226,6 @@ class DefaultApiClient:
                 raise _too_large(response, limit)
             chunks.append(chunk)
 
-    def _own_deadline(self) -> Optional[_Deadline]:
-        """The instant a call that starts now must end by under the timeout of the options."""
-        timeout = self._transport_options.timeout
-        return (
-            None
-            if timeout is None
-            else _Deadline(self._clock.monotonic() + timeout / 1000.0, timeout)
-        )
-
     def _timeout_ms(self, deadline: Optional[float]) -> Optional[int]:
         """The timeout behind ``deadline`` in milliseconds, or ``None`` for a call without one."""
         if deadline is None:
@@ -2272,7 +2270,8 @@ class DefaultApiClient:
         # trickles the body cannot hold the call past the budget one socket read at a time.
         deadline = deadline_at
         if deadline is None and self._transport_options.timeout is not None:
-            deadline = self._own_deadline()
+            timeout = self._transport_options.timeout
+            deadline = _Deadline(self._clock.monotonic() + timeout / 1000.0, timeout)
         response = self._open(
             method,
             url,
@@ -3146,16 +3145,18 @@ class DefaultApiClient:
             raise ValueError(f"Unsupported Content-Encoding '{encoding}'")
         decoder = _BodyDecoder(encoding)
 
-        def pieces() -> Iterator[bytes]:
-            for start in range(0, len(data), _DECODED_CHUNK):
-                yield from decoder.decode(data[start : start + _DECODED_CHUNK])
-            yield from decoder.finish()
-
         chunks: List[bytes] = []
         total = 0
         # The output is counted piece by piece, so a body that inflates past the limit is never
         # decoded in full.
-        for piece in pieces():
+        for piece in itertools.chain(
+            (
+                decoded
+                for start in range(0, len(data), _DECODED_CHUNK)
+                for decoded in decoder.decode(data[start : start + _DECODED_CHUNK])
+            ),
+            decoder.finish(),
+        ):
             total += len(piece)
             if limit is not None and total > limit:
                 raise _BodyTooLarge()

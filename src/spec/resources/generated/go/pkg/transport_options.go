@@ -828,28 +828,17 @@ func defaultTransportOptions() *TransportOptions {
 // String returns a representation that masks the proxy password and the
 // secrets held in the default headers, so credentials never leak into logs.
 func (t TransportOptions) String() string {
+	timeout, maxResponseBytes := "nil", "nil"
+	if t.timeout != nil {
+		timeout = fmt.Sprintf("%d", *t.timeout)
+	}
+	if t.maxResponseBytes != nil {
+		maxResponseBytes = fmt.Sprintf("%d", *t.maxResponseBytes)
+	}
 	return fmt.Sprintf(
 		"TransportOptions{verifySsl: %t, http1Only: %t, caCertPath: %q, proxy: %s, timeout: %s, followRedirects: %t, defaultHeaders: %s, injectRequestID: %t, idempotencyHeader: %q, attemptHeader: %q, compressRequests: %t, maxRetries: %d, maxResponseBytes: %s, contentDecoders: %v}",
-		t.verifySsl, t.http1Only, t.caCertPath, redactedProxy(t.proxy), shownTimeout(t.timeout), t.followRedirects, redactedHeaders(t.defaultHeaders), t.injectRequestID, t.idempotencyHeader, t.attemptHeader, t.compressRequests, t.maxRetries, shownMaxResponseBytes(t.maxResponseBytes), t.decoderNames,
+		t.verifySsl, t.http1Only, t.caCertPath, redactedProxy(t.proxy), timeout, t.followRedirects, redactedHeaders(t.defaultHeaders), t.injectRequestID, t.idempotencyHeader, t.attemptHeader, t.compressRequests, t.maxRetries, maxResponseBytes, t.decoderNames,
 	)
-}
-
-// shownTimeout is the timeout as String shows it: the number of milliseconds, or
-// nil when there is none.
-func shownTimeout(timeout *int) string {
-	if timeout == nil {
-		return "nil"
-	}
-	return fmt.Sprintf("%d", *timeout)
-}
-
-// shownMaxResponseBytes is the response size limit as String shows it: the
-// number of bytes, or nil when there is no limit.
-func shownMaxResponseBytes(limit *int64) string {
-	if limit == nil {
-		return "nil"
-	}
-	return fmt.Sprintf("%d", *limit)
 }
 
 // GoString redacts the same secrets for the %#v verb, which would otherwise

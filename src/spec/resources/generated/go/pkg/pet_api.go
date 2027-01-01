@@ -1421,7 +1421,7 @@ func (a *PetApi) addPetParams(ctx context.Context, pet Pet, options *opts.AddPet
 	if err != nil {
 		return nil, err
 	}
-	if err := requireBody("pet", pet); err != nil {
+	if err := requireParam("pet", pet); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.AddPet", err)
 	}
 
@@ -1562,7 +1562,7 @@ func (a *PetApi) addPetLabelParams(ctx context.Context, petId int64, petLabel Pe
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.AddPetLabel", err)
 	}
-	if err := requireBody("petLabel", petLabel); err != nil {
+	if err := requireParam("petLabel", petLabel); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.AddPetLabel", err)
 	}
 
@@ -2105,7 +2105,7 @@ func (a *PetApi) addPetTreatmentParams(ctx context.Context, petId int64, petTrea
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.AddPetTreatment", err)
 	}
-	if err := requireBody("petTreatment", petTreatment); err != nil {
+	if err := requireParam("petTreatment", petTreatment); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.AddPetTreatment", err)
 	}
 
@@ -2872,7 +2872,7 @@ func (a *PetApi) createAdoptionParams(ctx context.Context, adoption Adoption, op
 	if err != nil {
 		return nil, err
 	}
-	if err := requireBody("adoption", adoption); err != nil {
+	if err := requireParam("adoption", adoption); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.CreateAdoption", err)
 	}
 
@@ -8920,7 +8920,7 @@ func (a *PetApi) postNoteParams(ctx context.Context, postNoteRequest PostNoteReq
 	if err != nil {
 		return nil, err
 	}
-	if err := requireBody("postNoteRequest", postNoteRequest); err != nil {
+	if err := requireParam("postNoteRequest", postNoteRequest); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.PostNote", err)
 	}
 
@@ -9025,7 +9025,7 @@ func (a *PetApi) postNoteXmlParams(ctx context.Context, postNoteRequest PostNote
 	if err != nil {
 		return nil, err
 	}
-	if err := requireBody("postNoteRequest", postNoteRequest); err != nil {
+	if err := requireParam("postNoteRequest", postNoteRequest); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.PostNoteXml", err)
 	}
 
@@ -9345,7 +9345,7 @@ func (a *PetApi) recordPetCatalogEntryParams(ctx context.Context, petId int64, p
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.RecordPetCatalogEntry", err)
 	}
-	if err := requireBody("petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields", petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields); err != nil {
+	if err := requireParam("petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields", petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.RecordPetCatalogEntry", err)
 	}
 
@@ -10053,7 +10053,7 @@ func (a *PetApi) setPetAvatarParams(ctx context.Context, petId int64, setPetAvat
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatar", err)
 	}
-	if err := requireBody("setPetAvatarRequest", setPetAvatarRequest); err != nil {
+	if err := requireParam("setPetAvatarRequest", setPetAvatarRequest); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatar", err)
 	}
 
@@ -10184,7 +10184,7 @@ func (a *PetApi) setPetAvatarJpegParams(ctx context.Context, petId int64, body *
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatarJpeg", err)
 	}
-	if err := requireBody("body", body); err != nil {
+	if err := requireParam("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatarJpeg", err)
 	}
 
@@ -10316,7 +10316,7 @@ func (a *PetApi) setPetAvatarPngParams(ctx context.Context, petId int64, body *B
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatarPng", err)
 	}
-	if err := requireBody("body", body); err != nil {
+	if err := requireParam("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.SetPetAvatarPng", err)
 	}
 
@@ -10900,7 +10900,7 @@ func (a *PetApi) updatePetParams(ctx context.Context, petId int64, pet Pet, call
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UpdatePet", err)
 	}
-	if err := requireBody("pet", pet); err != nil {
+	if err := requireParam("pet", pet); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UpdatePet", err)
 	}
 
@@ -11049,7 +11049,7 @@ func (a *PetApi) updatePetProfileParams(ctx context.Context, petId int64, petPro
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UpdatePetProfile", err)
 	}
-	if err := requireBody("petProfileUpdate", petProfileUpdate); err != nil {
+	if err := requireParam("petProfileUpdate", petProfileUpdate); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UpdatePetProfile", err)
 	}
 
@@ -11689,7 +11689,7 @@ func (a *PetApi) uploadPetDocumentOctetParams(ctx context.Context, petId int64, 
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UploadPetDocumentOctet", err)
 	}
-	if err := requireBody("body", body); err != nil {
+	if err := requireParam("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UploadPetDocumentOctet", err)
 	}
 
@@ -11852,7 +11852,7 @@ func (a *PetApi) uploadPetScanParams(ctx context.Context, petId int64, body *Bod
 	if err := requirePathParam("petId", petId); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UploadPetScan", err)
 	}
-	if err := requireBody("body", body); err != nil {
+	if err := requireParam("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling PetApi.UploadPetScan", err)
 	}
 

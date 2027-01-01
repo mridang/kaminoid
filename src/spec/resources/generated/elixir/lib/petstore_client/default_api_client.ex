@@ -489,7 +489,7 @@ defmodule PetstoreClient.DefaultApiClient do
 
       error =
         if e.reason == :timeout and timeout,
-          do: %{error | message: timeout_text(timeout)},
+          do: %{error | message: "Request timed out after #{timeout} ms"},
           else: error
 
       reraise error, __STACKTRACE__
@@ -506,8 +506,6 @@ defmodule PetstoreClient.DefaultApiClient do
               [message: Exception.message(e), status_code: 0, cause: e],
               __STACKTRACE__
   end
-
-  defp timeout_text(timeout), do: "Request timed out after #{timeout} ms"
 
   # Close lifecycle: use-after-close is a wrong call order, so it raises
   # RuntimeError rather than letting the call proceed against a logically
@@ -795,7 +793,7 @@ defmodule PetstoreClient.DefaultApiClient do
   @spec cut_short!(String.t(), Exception.t() | nil) :: no_return()
   defp cut_short!(label, cause \\ nil) do
     raise PetstoreClient.Errors.NetworkException,
-      message: PetstoreClient.StreamBody.cut_message(label),
+      message: "Failed to decompress #{label} response body: it stops inside its compressed data",
       status_code: 0,
       cause: cause
   end
@@ -1613,7 +1611,8 @@ defmodule PetstoreClient.DefaultApiClient do
 
       :timeout ->
         raise PetstoreClient.Errors.NetworkTimeoutException,
-          message: timeout_text(call_timeout || client.transport_options.timeout),
+          message:
+            "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
           status_code: 0
     end
   end
@@ -1642,7 +1641,7 @@ defmodule PetstoreClient.DefaultApiClient do
   defp ensure_time_left!(client, deadline, call_timeout) do
     if deadline <= PetstoreClient.Clock.for_client(client).monotonic_ms() do
       raise PetstoreClient.Errors.NetworkTimeoutException,
-        message: timeout_text(call_timeout || client.transport_options.timeout),
+        message: "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
         status_code: 0
     end
 
@@ -1674,7 +1673,8 @@ defmodule PetstoreClient.DefaultApiClient do
 
       :timeout ->
         raise PetstoreClient.Errors.NetworkTimeoutException,
-          message: timeout_text(call_timeout || client.transport_options.timeout),
+          message:
+            "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
           status_code: 0
     end
   end
@@ -1706,7 +1706,8 @@ defmodule PetstoreClient.DefaultApiClient do
 
           nil ->
             raise PetstoreClient.Errors.NetworkTimeoutException,
-              message: timeout_text(call_timeout || client.transport_options.timeout),
+              message:
+                "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
               status_code: 0
         end
     end

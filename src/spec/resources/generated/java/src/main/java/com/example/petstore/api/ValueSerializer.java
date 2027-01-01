@@ -104,7 +104,7 @@ final class ValueSerializer {
     }
 
     if (value instanceof Collection<?> col) {
-      requireScalarItems("value", col);
+      rejectNestedItems("value", col);
       List<String> items =
           col.stream().map(ObjectSerializer::stringify).collect(Collectors.toList());
 
@@ -329,7 +329,7 @@ final class ValueSerializer {
       return explode ? String.join("; ", parts) : name + "=" + String.join(",", parts);
     }
     if (value instanceof Collection<?> parts) {
-      requireScalarItems(name, parts);
+      rejectNestedItems(name, parts);
     }
     List<String> items = toStringList(value);
     if (items.isEmpty()) {
@@ -742,7 +742,7 @@ final class ValueSerializer {
     }
 
     if (value instanceof Collection<?> parts) {
-      requireScalarItems(paramName, parts);
+      rejectNestedItems(paramName, parts);
     }
 
     if (style == null || style.isEmpty()) {
@@ -903,7 +903,7 @@ final class ValueSerializer {
    * @param items the items of the list
    * @throws SerializationException if an item is an object or a list
    */
-  private static void requireScalarItems(String paramName, Collection<?> items) {
+  private static void rejectNestedItems(String paramName, Collection<?> items) {
     int index = 0;
     for (Object item : items) {
       if (isContainer(item)) {
@@ -934,12 +934,26 @@ final class ValueSerializer {
     if (value instanceof Iterable<?> items) {
       List<Object> all = new ArrayList<>();
       items.forEach(all::add);
-      requireScalarItems(name, all);
+      rejectNestedItems(name, all);
       all.removeIf(java.util.Objects::isNull);
       return all;
     }
     if (value != null && isContainer(value)) {
-      String first = firstFieldOf(value);
+      String first;
+      if (value instanceof Map<?, ?> map) {
+        first = map.keySet().stream().map(String::valueOf).sorted().findFirst().orElse("");
+      } else {
+        String json = SERIALIZER.serialize(value);
+        if (json.startsWith("[")) {
+          first = "0";
+        } else {
+          Map<?, ?> fields = SERIALIZER.deserialize(json, Map.class);
+          first =
+              fields == null || fields.isEmpty()
+                  ? ""
+                  : String.valueOf(fields.keySet().iterator().next());
+        }
+      }
       throw new SerializationException(
           "Parameter '"
               + name
@@ -948,21 +962,6 @@ final class ValueSerializer {
               + "', which cannot be written in this style");
     }
     return value;
-  }
-
-  /** The first key of an object, a map's in ascending order, or an empty text when it has none. */
-  private static String firstFieldOf(Object container) {
-    if (container instanceof Map<?, ?> map) {
-      return map.keySet().stream().map(String::valueOf).sorted().findFirst().orElse("");
-    }
-    String json = SERIALIZER.serialize(container);
-    if (json.startsWith("[")) {
-      return "0";
-    }
-    Map<?, ?> fields = SERIALIZER.deserialize(json, Map.class);
-    return fields == null || fields.isEmpty()
-        ? ""
-        : String.valueOf(fields.keySet().iterator().next());
   }
 
   /**
@@ -1016,7 +1015,7 @@ final class ValueSerializer {
     }
     if (value instanceof java.util.Collection<?> items) {
       /* A list is written under its indexes, in the order of its items. */
-      requireScalarItems(paramName, items);
+      rejectNestedItems(paramName, items);
       int index = 0;
       for (Object item : items) {
         if (item != null) {

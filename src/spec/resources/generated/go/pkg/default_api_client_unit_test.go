@@ -6585,7 +6585,7 @@ func TestDefaultApiClient_SeveralCallsToOneHostReuseOneKeptAliveConnection(t *te
 func TestDefaultApiClient_ALeadingByteOrderMarkStaysInAUTF8TextBody(t *testing.T) {
 	t.Parallel()
 	body := []byte("\xef\xbb\xbfhi")
-	if got := decodeUtf8(body, "text/plain; charset=utf-8"); got != "\ufeffhi" {
+	if got := decodeBodyByCharset(body, "text/plain; charset=utf-8"); got != "\ufeffhi" {
 		t.Errorf("expected the byte order mark to stay in the body, got %q", got)
 	}
 }

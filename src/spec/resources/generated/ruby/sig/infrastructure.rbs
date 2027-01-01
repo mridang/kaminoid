@@ -222,7 +222,6 @@ module Petstore::Client
     def self.redact_headers: (Hash[String, untyped]) -> Hash[String, untyped]
     def self.redact_url: (String?) -> String?
     def self.mask_userinfo: (String) -> String
-    def self.proxy_in_message: (String) -> String
     def self.sensitive_header?: (String) -> bool
     def inspect: () -> String
     def to_s: () -> String
@@ -621,7 +620,6 @@ module Petstore::Client
       def inflate: (String) -> String
       def finished?: () -> bool
       def close: () -> void
-      private def next_member: (String) -> Zlib::Inflate?
       private def new_inflater: () -> Zlib::Inflate
     end
     attr_reader status: Integer?
@@ -1037,7 +1035,6 @@ module Petstore::Client
     def enter_request: () -> void
     def leave_request: () -> void
     def release_connection: () -> void
-    def fold_headers: (Array[[String, String]]) -> Hash[String, String]
     def transmit: (Symbol | String, String, Hash[String, String], untyped, bool, Float?, Hash[String, String], Numeric?, ?StreamSpec?) -> untyped
     def transmit_with_retries: (Symbol | String, String, Hash[String, String], untyped, bool, Float?, (^() -> Hash[String, String])?, Hash[String, String], Numeric?, Integer, ?StreamSpec?, ?(^(RetryInfo) -> untyped)?, ?(^() -> String)?, ?(^(RetryInfo, bool) -> bool)?, ?(^() -> String)?) -> untyped
     def guarded_notice: ((^(RetryInfo) -> untyped)?, ?CancellationToken?) -> (^(RetryInfo) -> untyped)?
@@ -1045,7 +1042,7 @@ module Petstore::Client
     def retry_refused?: (^(RetryInfo, bool) -> bool, RetryInfo, bool, untyped) -> bool
     def give_up: (Errors::NetworkException?, untyped) -> untyped
     def retryable_network_error?: (Errors::NetworkException) -> bool
-    def renewed_credentials: (^() -> untyped, untyped) -> untyped
+    def renewed_headers: (^() -> untyped, untyped) -> untyped
     def replayable_body?: (untyped) -> bool
     def retry_delay: (Integer, untyped) -> Float
     def retry_response?: (untyped) -> bool
@@ -1066,7 +1063,6 @@ module Petstore::Client
     def redact_url_text: (String?) -> String
     def network_error_class: (Faraday::Error) -> singleton(Errors::NetworkException)
     def validate_ca_cert_path: (String?) -> void
-    def ca_cert_fault: (String) -> String?
     def https_to_http_downgrade?: (String, String) -> bool
     def text_content_type?: (String) -> bool
     def decode_text_body: (String, String?) -> String
@@ -1076,11 +1072,8 @@ module Petstore::Client
     def advertised_encodings: () -> String
     def decompress_body: (untyped, untyped, Hash[String, _ContentDecoder]) -> untyped
     def inflate_body: (String, bool) -> String
-    def brotli_inflate: (String) -> String
     def zstd_inflate: (String) -> String
     def zstd_whole?: (String) -> bool
-    def zstd_frame_end: (String, Integer) -> Integer?
-    def zstd_block_end: (String, Integer, Integer) -> Integer?
     def connection: () -> untyped
     def build_connection: () -> untyped
     def proxy_settings: (String?) -> (String | Hash[Symbol, untyped])?
@@ -1211,12 +1204,7 @@ module Petstore::Client
     private def self.raw_json_value: (untyped) -> untyped
     def self.encode_oneof_body: (untyped, String) -> untyped
     SCALAR_TYPES: Array[String]
-    private def self.check_union: (untyped, String) -> void
-    private def self.union?: (String) -> bool
-    private def self.union_value?: (untyped, String) -> bool
-    private def self.declared_class: (String) -> untyped
-    private def self.variant_value?: (untyped, String) -> bool
-    private def self.named_variant_value?: (untyped, String) -> bool
+    private def self.check_union: (untyped, String, ?bool) -> bool
     def self.parse_json: (String, ?symbolize_names: bool, ?decimal: bool) -> untyped
     private def self.exact_number_pattern: () -> Regexp
     def self.decimal_to_plain: (BigDecimal) -> String
@@ -1236,7 +1224,6 @@ module Petstore::Client
     def self.to_cookie_value: (untyped) -> String
     def self.to_form_value: (untyped) -> String
     def self.convert_element: (untyped, String) -> untyped
-    private def self.refuses_null?: (String) -> bool
     def self.model_type?: (String) -> bool
     def self.json_type_name: (untyped) -> String
     def self.convert_to_type: (untyped, String) -> untyped
@@ -1796,11 +1783,10 @@ module Petstore::Client
       def replay_options: (Hash[Symbol, untyped], Float, Integer) -> Hash[Symbol, untyped]
       def build_query_string: (Hash[String, untyped]) -> String
       def encode_query_value: (untyped, bool) -> String
-      def text_media_type?: (String?) -> bool
+      def text_type?: (String?) -> bool
       def serialize_body: (untyped, String?, ?raw_body: bool) -> untyped
       def binary_part_from_form_body: (Hash[String, untyped]) -> untyped
       def encode_form_component: (String) -> String
-      def require_utf8: (String) -> void
       def unwrap_allow_reserved: (untyped) -> untyped
       def unwrap_encoded_part: (untyped) -> untyped
       def unwrap_multipart_value: (untyped) -> untyped

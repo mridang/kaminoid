@@ -73,8 +73,18 @@ module Petstore::Client
         @trailer = ''.b
         output = ''.b
         until @ended || input.empty?
-          inflater = @inflater || next_member(input)
-          break if inflater.nil?
+          inflater = @inflater
+          if inflater.nil?
+            # A new member starts here: wait for its magic bytes, or end the body when it is not one.
+            if input.bytesize < MAGIC.bytesize && MAGIC.start_with?(input)
+              @trailer = input
+              break
+            end
+            @ended = !input.start_with?(MAGIC)
+            break if @ended
+
+            inflater = @inflater = new_inflater
+          end
 
           consumed_before = inflater.total_in
           output << inflater.inflate(input)
@@ -102,17 +112,6 @@ module Petstore::Client
       end
 
       private
-
-      # The decoder of the member that +input+ starts, or nil when it starts none:
-      # it is too short to tell, or it is not a member and ends the body.
-      def next_member(input)
-        if input.bytesize < MAGIC.bytesize && MAGIC.start_with?(input)
-          @trailer = input
-          return nil
-        end
-        @ended = !input.start_with?(MAGIC)
-        @inflater = new_inflater unless @ended
-      end
 
       def new_inflater
         Zlib::Inflate.new(@gzip ? Zlib::MAX_WBITS + 16 : Zlib::MAX_WBITS)

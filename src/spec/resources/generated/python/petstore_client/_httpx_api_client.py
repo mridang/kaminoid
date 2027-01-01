@@ -53,6 +53,7 @@ from petstore_client.default_api_client import (
     DefaultApiClient,
     _BodyDecoder,
     _CutOffBody,
+    _Deadline,
     _der_certificate,
     _Drain,
     _Exchange,
@@ -659,7 +660,8 @@ class HttpxApiClient(DefaultApiClient):
         omit_default_headers: Sequence[str] = (),
     ) -> ApiHttpResponse:
         if deadline is None and self._transport_options.timeout is not None:
-            deadline = self._own_deadline()
+            timeout = self._transport_options.timeout
+            deadline = _Deadline(self._clock.monotonic() + timeout / 1000.0, timeout)
 
         async def send() -> ApiHttpResponse:
             response = await self._run_steps(

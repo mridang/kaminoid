@@ -1877,7 +1877,10 @@ class BaseApi {
     Map<String, String> headers,
     Map<String, String> extra,
   ) {
-    applyHeaderSet(headers, extra);
+    for (final name in extra.keys.toList()..sort()) {
+      headers.removeWhere((key, _) => key.toLowerCase() == name.toLowerCase());
+      headers[name] = extra[name]!;
+    }
   }
 
   /// Time left of the end-to-end timeout of [budgetMs] milliseconds, never

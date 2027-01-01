@@ -83,22 +83,24 @@ internal static class ValueSerializer
      * of them, is reduced to its own calendar date, so no time reaches the wire. */
     private static object CalendarDates(object value, string schemaType)
     {
-        static object? DateOf(object? item)
+        return schemaType switch
         {
-            return item switch
+            "date" => value switch
             {
                 DateTimeOffset at => DateOnly.FromDateTime(at.DateTime),
                 DateTime at => DateOnly.FromDateTime(at),
-                _ => item,
-            };
-        }
-
-        return schemaType switch
-        {
-            "date" => DateOf(value)!,
+                _ => value,
+            },
             "date[]" when AsArray(value) is { } dates => dates
                 .Cast<object?>()
-                .Select(DateOf)
+                .Select(item =>
+                    item switch
+                    {
+                        DateTimeOffset at => DateOnly.FromDateTime(at.DateTime),
+                        DateTime at => DateOnly.FromDateTime(at),
+                        _ => item,
+                    }
+                )
                 .ToList(),
             _ => value,
         };

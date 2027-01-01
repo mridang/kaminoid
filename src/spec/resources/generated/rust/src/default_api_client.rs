@@ -579,6 +579,14 @@ impl DefaultApiClient {
                         next_method, e
                     ))) as Box<dyn std::error::Error + Send + Sync>
                 })?;
+                /* A redirect answered once the end-to-end budget is spent is not
+                 * followed: the next hop is never requested. */
+                if let Some(spent) = deadline.filter(|d| clock.instant() >= d.at) {
+                    return Err(timed_out_error(
+                        spent,
+                        "the deadline passed before the redirect was followed",
+                    ));
+                }
                 let mut redirect_builder = http_client.request(http_method, next_url.clone());
                 if let Some(deadline) = deadline.filter(|_| !streaming) {
                     redirect_builder =

@@ -261,7 +261,7 @@ func (a *AdoptionsApi) createAdoptionParams(ctx context.Context, adoption Adopti
 	if err != nil {
 		return nil, err
 	}
-	if err := requireBody("adoption", adoption); err != nil {
+	if err := requireParam("adoption", adoption); err != nil {
 		return nil, fmt.Errorf("%w when calling AdoptionsApi.CreateAdoption", err)
 	}
 
@@ -890,7 +890,7 @@ func (a *AdoptionsApi) uploadAdoptionContractParams(ctx context.Context, adoptio
 	if err := requirePathParam("adoptionId", adoptionId); err != nil {
 		return nil, fmt.Errorf("%w when calling AdoptionsApi.UploadAdoptionContract", err)
 	}
-	if err := requireBody("body", body); err != nil {
+	if err := requireParam("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling AdoptionsApi.UploadAdoptionContract", err)
 	}
 

@@ -673,18 +673,13 @@ defmodule PetstoreClient.StreamBody do
     error ->
       {:error,
        PetstoreClient.Errors.StreamException.exception(
-         message: cut_message(label),
+         message:
+           "Failed to decompress #{label} response body: it stops inside its compressed data",
          status_code: 0,
          cause: error,
          response_headers: state.headers
        )}
   end
-
-  @doc false
-  # What a body that stops inside its compressed data says, buffered or streamed.
-  @spec cut_message(String.t()) :: String.t()
-  def cut_message(label),
-    do: "Failed to decompress #{label} response body: it stops inside its compressed data"
 
   # Moves to an end state that was reached before the body did: the connection
   # is aborted, and the caller gets the same answer for every further read.

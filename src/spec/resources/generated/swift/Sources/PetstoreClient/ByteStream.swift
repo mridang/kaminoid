@@ -64,7 +64,7 @@ public final class ByteStream: AsyncSequence, @unchecked Sendable {
       }
       let chunk: Data?
       do {
-        chunk = try await owner.response.readChunk(&base)
+        chunk = try await owner.response.read(&base)
       } catch {
         owner.close()
         throw error

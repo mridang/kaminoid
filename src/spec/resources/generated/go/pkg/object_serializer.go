@@ -211,15 +211,6 @@ func unescapeLineSeparators(data []byte) []byte {
 	return out
 }
 
-// holdsNoJSONString reports whether body starts with something other than the
-// quote of a JSON string, white space and a byte order mark aside. Only a string
-// holds the base64 text of a byte slice; an operation that returns bytes hands
-// over any other body, JSON or not, as the bytes that arrived (D1063).
-func holdsNoJSONString(body string) bool {
-	trimmed := strings.TrimLeft(strings.TrimPrefix(body, "\uFEFF"), " \t\r\n")
-	return trimmed != "" && trimmed[0] != '"'
-}
-
 // decodeByteResult returns the bytes of a response body for an operation that
 // returns bytes. Under a JSON Content-Type, or none, a JSON string is strict
 // base64 and any other body is kept as it arrived. Under another text type the
@@ -228,7 +219,10 @@ func holdsNoJSONString(body string) bool {
 func decodeByteResult(body, contentType string) ([]byte, error) {
 	switch {
 	case contentType == "" || newHeaderSelector().isJSONMIME(contentType):
-		if holdsNoJSONString(body) {
+		/* Only a string holds the base64 text of a byte slice; any other body,
+		 * JSON or not, is handed over as the bytes that arrived (D1063), white
+		 * space and a byte order mark aside. */
+		if trimmed := strings.TrimLeft(strings.TrimPrefix(body, "\uFEFF"), " \t\r\n"); trimmed != "" && trimmed[0] != '"' {
 			return []byte(body), nil
 		}
 		var decoded []byte

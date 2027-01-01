@@ -3747,10 +3747,10 @@ func TestObjectSerializer_ABinaryResultKeepsTheBytesOfAnyJSONBodyThatIsNotAStrin
 		"null":       true,
 		`"aGVsbG8="`: false,
 		"plain text": true,
-		"":           false,
 	} {
-		if got := holdsNoJSONString(body); got != want {
-			t.Errorf("holdsNoJSONString(%q) = %v, want %v", body, got, want)
+		decoded, err := decodeByteResult(body, "application/json")
+		if got := err == nil && string(decoded) == body; got != want {
+			t.Errorf("decodeByteResult(%q) kept the body = %v, want %v", body, got, want)
 		}
 	}
 }

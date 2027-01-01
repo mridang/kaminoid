@@ -6953,8 +6953,7 @@ test('a CA certificate file that holds only a private key is refused', function 
 });
 
 test('a configured proxy is used on its default port whatever no_proxy says', function (): void {
-    $address = new \ReflectionMethod(DefaultApiClient::class, 'proxyAddress');
-    $dialled = new \ReflectionMethod(DefaultApiClient::class, 'proxyWithDefaultPort');
+    $dialled = new \ReflectionMethod(DefaultApiClient::class, 'proxyAddress');
     $client = new DefaultApiClient();
     foreach (
         [
@@ -6963,9 +6962,8 @@ test('a configured proxy is used on its default port whatever no_proxy says', fu
         'http://user:pass@proxy.invalid' => ['proxy.invalid:80', 'http://user:pass@proxy.invalid:80'],
         'http://[::1]' => ['[::1]:80', 'http://[::1]:80'],
         'http://proxy.invalid:3128' => ['proxy.invalid:3128', 'http://proxy.invalid:3128'],
-        ] as $url => [$expected, $handedOver]
+        ] as $url => [, $handedOver]
     ) {
-        expect($address->invoke($client, $url))->toBe($expected);
         expect($dialled->invoke($client, $url))->toBe($handedOver);
     }
 

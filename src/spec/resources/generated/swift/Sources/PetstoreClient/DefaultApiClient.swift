@@ -202,30 +202,25 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       throw ConfigurationException.invalidCACertificate(
         "failed to read CA certificate from \"\(path)\": \(error.localizedDescription)")
     }
-    if let reason = caCertificateFailure(certData) {
-      throw ConfigurationException.invalidCACertificate(
-        "failed to parse CA certificate from \"\(path)\": \(reason)"
-      )
+    /* A file with a `-----BEGIN ` marker is judged block by block, so one damaged block refuses the whole
+     * file: a block that does not decode, or that is not an X.509 certificate, has its own reason, and a
+     * marker without a certificate block gives `no X.509 certificate found in a PEM block`. A file without
+     * any marker is a DER certificate or says `no PEM blocks found`. */
+    func refuse(_ reason: String) -> ConfigurationException {
+      ConfigurationException.invalidCACertificate(
+        "failed to parse CA certificate from \"\(path)\": \(reason)")
     }
-  }
-
-  /// Returns the reason a CA file cannot be used, or nil when every block of it is a certificate. A file with a
-  /// `-----BEGIN ` marker is judged block by block, so one damaged block refuses the whole file:
-  /// a block that does not decode, or that is not an X.509 certificate, has its own reason, and a marker without
-  /// a certificate block gives `no X.509 certificate found in a PEM block`. A file without any marker is a DER
-  /// certificate or says `no PEM blocks found`.
-  static func caCertificateFailure(_ data: Data) -> String? {
     let begin = "-----BEGIN CERTIFICATE-----"
     let end = "-----END CERTIFICATE-----"
-    let text = String(decoding: data, as: UTF8.self)
+    let text = String(decoding: certData, as: UTF8.self)
     guard text.contains("-----BEGIN ") else {
-      guard data.first == 0x30 else { return "no PEM blocks found" }
+      guard certData.first == 0x30 else { throw refuse("no PEM blocks found") }
       #if canImport(Security)
-        return SecCertificateCreateWithData(nil, data as CFData) == nil
-          ? "the DER data is not an X.509 certificate" : nil
-      #else
-        return nil
+        if SecCertificateCreateWithData(nil, certData as CFData) == nil {
+          throw refuse("the DER data is not an X.509 certificate")
+        }
       #endif
+      return
     }
     var blocks = 0
     var cursor = text.startIndex
@@ -236,22 +231,22 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       }
       blocks += 1
       guard let close = text.range(of: end, range: open.lowerBound..<text.endIndex) else {
-        return "no X.509 certificate found in a PEM block"
+        throw refuse("no X.509 certificate found in a PEM block")
       }
       let body = String(
         text[text.index(open.lowerBound, offsetBy: begin.count)..<close.lowerBound]
           .filter { !$0.isWhitespace })
       guard let der = Data(base64Encoded: body), !der.isEmpty else {
-        return "a PEM block of the CA file is not valid base64"
+        throw refuse("a PEM block of the CA file is not valid base64")
       }
       #if canImport(Security)
         if SecCertificateCreateWithData(nil, der as CFData) == nil {
-          return "a PEM block of the CA file is not an X.509 certificate"
+          throw refuse("a PEM block of the CA file is not an X.509 certificate")
         }
       #endif
       cursor = close.upperBound
     }
-    return blocks == 0 ? "no X.509 certificate found in a PEM block" : nil
+    if blocks == 0 { throw refuse("no X.509 certificate found in a PEM block") }
   }
 
   /// Splits the contents of a CA certificate file into DER certificates.
@@ -1672,7 +1667,7 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       pieces.append(.source(source))
       body.append(Data(crlf.utf8))
     } else if let data = value as? Data {
-      let disposition = try buildContentDisposition(name: safeName, filename: name)
+      let disposition = try BaseApi.buildContentDisposition(name: safeName, filename: name)
       let mime = mimeTypeForFilename(name)
       body.append(
         Data("--\(boundary)\(crlf)\(disposition)\(crlf)Content-Type: \(mime)\(crlf)\(crlf)".utf8))
@@ -1726,19 +1721,6 @@ public final class DefaultApiClient: ApiClient, @unchecked Sendable {
       escaped.append(ch)
     }
     return escaped
-  }
-
-  /// Builds a `Content-Disposition` header value for a file part.
-  ///
-  /// Emits an ASCII-safe `filename="..."` (every character outside printable
-  /// ASCII becomes `_`)
-  /// and, when the original filename contains non-ASCII codepoints, an additional
-  /// RFC 5987 `filename*=UTF-8''<percent-encoded>` parameter for clients that
-  /// support extended encoding.
-  /// Builds the `Content-Disposition` header of a file part. An operation and
-  /// a request with form parts passed to the client write the same header.
-  static func buildContentDisposition(name: String?, filename: String) throws -> String {
-    try BaseApi.buildContentDisposition(name: name, filename: filename)
   }
 
   /// The media type of a file part, from the extension of its name.

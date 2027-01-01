@@ -161,11 +161,9 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator
     }
   }
 
-  /**
-   * Takes the lock for a caller waiting for discovery. A caller that waits leaves when its thread
-   * is interrupted, which is how Java cancels a call, so the wait is interruptible.
-   */
-  private void lockForCaller() {
+  private OAuth2AuthorizationCodeAuthenticator getDelegate() {
+    /* A caller waiting for the lock leaves when its thread is interrupted, which is how Java
+     * cancels a call, so the wait is interruptible. */
     try {
       lock.lockInterruptibly();
     } catch (InterruptedException interrupted) {
@@ -175,10 +173,6 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator
       cancelled.initCause(interrupted);
       throw cancelled;
     }
-  }
-
-  private OAuth2AuthorizationCodeAuthenticator getDelegate() {
-    lockForCaller();
     try {
       if (delegate != null && clock.instant().isBefore(discoveryExpiry)) {
         return delegate;

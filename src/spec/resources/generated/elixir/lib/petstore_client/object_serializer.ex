@@ -538,20 +538,18 @@ defmodule PetstoreClient.ObjectSerializer do
     [data, types, nullable]
     |> Enum.zip()
     |> Enum.with_index()
-    |> Enum.map(fn {{item, type, null?}, index} ->
-      decode_element(item, type, null?, {index, name})
+    |> Enum.map(fn
+      {{nil, _type, true}, _index} ->
+        nil
+
+      {{nil, _type, false}, index} ->
+        raise PetstoreClient.Errors.SerializationException,
+          message: "Expected a value for element #{index} of #{name}, got null"
+
+      {{item, type, _null?}, index} ->
+        decode_at(index, fn -> convert_to_type(item, type) end)
     end)
   end
-
-  defp decode_element(nil, _type, true, _position), do: nil
-
-  defp decode_element(nil, _type, false, {index, name}) do
-    raise PetstoreClient.Errors.SerializationException,
-      message: "Expected a value for element #{index} of #{name}, got null"
-  end
-
-  defp decode_element(item, type, _null?, {index, _name}),
-    do: decode_at(index, fn -> convert_to_type(item, type) end)
 
   # The text a decode failure ends with once its path is known, or an empty
   # string when there is no path.
@@ -2161,14 +2159,14 @@ defmodule PetstoreClient.ObjectSerializer do
   @spec expected_object!(module(), term()) :: no_return()
   def expected_object!(module, data) do
     raise PetstoreClient.Errors.SerializationException,
-      message: "Expected a JSON object for #{short_name(module)}, got #{json_kind(data)}"
+      message: "Expected a JSON object for #{short_name(module)}, got #{json_type(data)}"
   end
 
-  defp json_kind(nil), do: "null"
-  defp json_kind(data) when is_boolean(data), do: "boolean"
-  defp json_kind(data) when is_list(data), do: "array"
-  defp json_kind(data) when is_binary(data), do: "string"
-  defp json_kind(_number), do: "number"
+  defp json_type(nil), do: "null"
+  defp json_type(data) when is_boolean(data), do: "boolean"
+  defp json_type(data) when is_list(data), do: "array"
+  defp json_type(data) when is_binary(data), do: "string"
+  defp json_type(_number), do: "number"
 
   # additionalProperties round-trip: when the model declares
   # `additional_properties/0 == true`, undeclared wire keys are not discarded

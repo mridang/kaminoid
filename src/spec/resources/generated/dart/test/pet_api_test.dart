@@ -574,20 +574,11 @@ void main() {
     test('finding pets by status returns the matching pets', () async {
       final api = _newPetApiForIntegration();
 
-<<<<<<< HEAD
       final result = await api.findPetsByStatus(
-        const FindPetsByStatusOptions(status: 'available'),
+        FindPetsByStatusOptions(status: 'available'),
       );
       expect(result, isNotNull);
     });
-=======
-        final result = await api.findPetsByStatus(
-          FindPetsByStatusOptions(status: 'available'),
-        );
-        expect(result, isNotNull);
-      },
-    );
->>>>>>> origin/master
 
     test(
       'find pets by status with http info returns the full result with its status code',
@@ -1864,35 +1855,17 @@ void main() {
           .build();
       final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
-<<<<<<< HEAD
       await expectLater(
-        api.deletePet(
-          1,
-          const DeletePetOptions(apiKey: 'sess\r\nInjected: yes'),
-        ),
+        api.deletePet(1, DeletePetOptions(apiKey: 'sess\r\nInjected: yes')),
         throwsA(isA<ArgumentError>()),
       );
 
       // A control character (not just CR/LF) is rejected the same way.
       await expectLater(
-        api.deletePet(1, const DeletePetOptions(apiKey: 'sess\x00ion')),
+        api.deletePet(1, DeletePetOptions(apiKey: 'sess\x00ion')),
         throwsA(isA<ArgumentError>()),
       );
     });
-=======
-        await expectLater(
-          api.deletePet(1, DeletePetOptions(apiKey: 'sess\r\nInjected: yes')),
-          throwsA(isA<ArgumentError>()),
-        );
-
-        // A control character (not just CR/LF) is rejected the same way.
-        await expectLater(
-          api.deletePet(1, DeletePetOptions(apiKey: 'sess\x00ion')),
-          throwsA(isA<ArgumentError>()),
-        );
-      },
-    );
->>>>>>> origin/master
 
     test(
       'delete pet cookie param with a character outside cookie octet fails before sending',
@@ -2399,11 +2372,7 @@ void main() {
       final config = ConfigurationBuilder().baseUrl(serverUrl).build();
       final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
-<<<<<<< HEAD
-      await api.findPetsByStatus(const FindPetsByStatusOptions(n2ndPage: 2));
-=======
-        await api.findPetsByStatus(FindPetsByStatusOptions(n2ndPage: 2));
->>>>>>> origin/master
+      await api.findPetsByStatus(FindPetsByStatusOptions(n2ndPage: 2));
 
       expect(capturedQuery, contains('2ndPage=2'));
       expect(capturedQuery, isNot(contains('n2ndPage')));
@@ -2597,55 +2566,17 @@ void main() {
      * so the call must fail-fast with an ArgumentError rather than sending an
      * empty value on the wire. getPetByName's `category` is a required string
      * query param carried on the required Options object. */
-<<<<<<< HEAD
     test('get pet by name rejects a dot segment before dispatch', () async {
       final config = ConfigurationBuilder()
           .baseUrl('http://api.invalid')
           .build();
       final api = PetApi(apiClient: DefaultApiClient(), config: config);
-=======
-    test(
-      'get pet by name rejects a dot segment before dispatch',
-      tags: ['operations051'],
-      () async {
-        final config = ConfigurationBuilder()
-            .baseUrl('http://api.invalid')
-            .build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
-
-        for (final name in ['.', '..']) {
-          await expectLater(
-            api.getPetByName(
-              name,
-              GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
-            ),
-            throwsA(isA<ArgumentError>()),
-            reason: name,
-          );
-        }
-      },
-    );
-
-    test(
-      'an empty required path parameter is refused',
-      tags: ['operations052'],
-      () async {
-        final config = ConfigurationBuilder()
-            .baseUrl('http://api.invalid')
-            .build();
-        final api = PetApi(apiClient: DefaultApiClient(), config: config);
->>>>>>> origin/master
 
       for (final name in ['.', '..']) {
         await expectLater(
           api.getPetByName(
-<<<<<<< HEAD
             name,
-            const GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
-=======
-            '',
             GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
->>>>>>> origin/master
           ),
           throwsA(isA<ArgumentError>()),
           reason: name,
@@ -2662,7 +2593,7 @@ void main() {
       await expectLater(
         api.getPetByName(
           '',
-          const GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
+          GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
         ),
         throwsA(
           isA<ArgumentError>().having(
@@ -2690,7 +2621,7 @@ void main() {
 
       final pet = await api.getPetByName(
         '...',
-        const GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
+        GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
       );
 
       expect(capturedPath, equals('/pet/byName/...'));
@@ -2713,19 +2644,12 @@ void main() {
         final config = ConfigurationBuilder().baseUrl(serverUrl).build();
         final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
-<<<<<<< HEAD
         for (final name in ['a\$&b', 'US\$\$', "x\$'y", r'$1']) {
           capturedPath = null;
           await api.getPetByName(
             name,
-            const GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
+            GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
           );
-=======
-        final pet = await api.getPetByName(
-          '...',
-          GetPetByNameOptions(category: 'c', xCorrelationId: 'c-1'),
-        );
->>>>>>> origin/master
 
           expect(capturedPath, equals('/pet/byName/$name'), reason: name);
         }
@@ -2738,23 +2662,16 @@ void main() {
           .build();
       final api = PetApi(apiClient: DefaultApiClient(), config: config);
 
-<<<<<<< HEAD
       await expectLater(
         api.getPetByName(
           'Rex',
-          const GetPetByNameOptions(category: '', xCorrelationId: 'c-1'),
+          GetPetByNameOptions(category: '', xCorrelationId: 'c-1'),
         ),
         throwsA(
           isA<ArgumentError>().having(
             (e) => e.message,
             'message',
             "Missing the required parameter 'category' when calling PetApi.getPetByName",
-=======
-        await expectLater(
-          api.getPetByName(
-            'Rex',
-            GetPetByNameOptions(category: '', xCorrelationId: 'c-1'),
->>>>>>> origin/master
           ),
         ),
       );
@@ -3365,7 +3282,7 @@ void main() {
         expect(
           () => Function.apply(
             operation,
-            [const FindPetsByStatusOptions()],
+            [FindPetsByStatusOptions()],
             {#baseUrl: 'http://other.invalid'},
           ),
           throwsA(isA<NoSuchMethodError>()),
@@ -3417,27 +3334,13 @@ void main() {
       );
     });
 
-<<<<<<< HEAD
     test('a built per call options object cannot have its fields changed', () {
-      const options = GetPetByNameOptions(category: 'c', xCorrelationId: 'x');
+      final options = GetPetByNameOptions(category: 'c', xCorrelationId: 'x');
       expect(
         () => (options as dynamic).timeout = 5,
         throwsA(isA<NoSuchMethodError>()),
       );
     });
-=======
-    test(
-      'a built per call options object cannot have its fields changed',
-      tags: ['options063'],
-      () {
-        final options = GetPetByNameOptions(category: 'c', xCorrelationId: 'x');
-        expect(
-          () => (options as dynamic).timeout = 5,
-          throwsA(isA<NoSuchMethodError>()),
-        );
-      },
-    );
->>>>>>> origin/master
 
     test(
       'a per operation server variable value outside its enum is rejected',
@@ -4327,7 +4230,7 @@ void main() {
         });
         final hook = _RecordingHook();
         final api = controlled(url, hook: hook);
-        const options = FindPetsByStatusOptions(status: 'available');
+        final options = FindPetsByStatusOptions(status: 'available');
 
         expect(await api.findPetsByStatus(options), isEmpty);
         expect(hook.infos, hasLength(1));

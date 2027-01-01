@@ -898,7 +898,7 @@ void main() {
     test(
       'a per call options object carries the call settings and no authenticator',
       () {
-        const options = GetInventoryOptions(
+        final options = GetInventoryOptions(
           timeout: 2500,
           headers: {'X-Tenant': 'a'},
           maxRetries: 0,

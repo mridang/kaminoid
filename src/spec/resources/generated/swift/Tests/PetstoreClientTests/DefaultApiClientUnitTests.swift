@@ -591,14 +591,14 @@ import Testing
   /* An ASCII-only filename needs no RFC 5987 parameter: only filename= is sent. */
   @Test("multipart filename ascii only omits filename star")
   func testMultipartFilenameAsciiOnlyOmitsFilenameStar() throws {
-    let value = try DefaultApiClient.buildContentDisposition(name: "file", filename: "report.pdf")
+    let value = try BaseApi.buildContentDisposition(name: "file", filename: "report.pdf")
     #expect(value == "Content-Disposition: form-data; name=\"file\"; filename=\"report.pdf\"")
     #expect(!value.contains("filename*"))
   }
 
   @Test("a multipart filename of ASCII characters with a tab has no filename star")
   func testAMultipartFilenameOfASCIICharactersWithATabHasNoFilenameStar() throws {
-    let value = try DefaultApiClient.buildContentDisposition(name: "file", filename: "a\tb.txt")
+    let value = try BaseApi.buildContentDisposition(name: "file", filename: "a\tb.txt")
     #expect(value == "Content-Disposition: form-data; name=\"file\"; filename=\"a\tb.txt\"")
     #expect(!value.contains("filename*"))
   }
@@ -606,7 +606,7 @@ import Testing
   @Test(
     "a control character in a non ASCII multipart filename becomes an underscore in the fallback")
   func testAControlCharacterInANonASCIIMultipartFilenameBecomesAnUnderscoreInTheFallback() throws {
-    let value = try DefaultApiClient.buildContentDisposition(name: "file", filename: "é\tb.txt")
+    let value = try BaseApi.buildContentDisposition(name: "file", filename: "é\tb.txt")
     #expect(
       value
         == "Content-Disposition: form-data; name=\"file\"; filename=\"__b.txt\"; filename*=UTF-8''%C3%A9%09b.txt"
@@ -615,7 +615,7 @@ import Testing
 
   @Test("a non ASCII multipart filename is sent with a percent encoded extended form")
   func testANonASCIIMultipartFilenameIsSentWithAPercentEncodedExtendedForm() throws {
-    let value = try DefaultApiClient.buildContentDisposition(name: nil, filename: "日本 *~.pdf")
+    let value = try BaseApi.buildContentDisposition(name: nil, filename: "日本 *~.pdf")
     #expect(
       value
         == "Content-Disposition: form-data; filename=\"__ *~.pdf\"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf"
@@ -710,8 +710,7 @@ import Testing
    * its four UTF-8 bytes in filename*. */
   @Test("a non BMP character in a multipart filename becomes one underscore")
   func testANonBMPCharacterInAMultipartFilenameBecomesOneUnderscore() throws {
-    let value = try DefaultApiClient.buildContentDisposition(
-      name: "file", filename: "a\u{1F600}b.txt")
+    let value = try BaseApi.buildContentDisposition(name: "file", filename: "a\u{1F600}b.txt")
     #expect(value.contains("filename=\"a_b.txt\""))
     #expect(value.contains("filename*=UTF-8''a%F0%9F%98%80b.txt"))
   }
@@ -4988,7 +4987,7 @@ import Testing
   /* A non-ASCII filename has one plain fallback and one RFC 5987 extended form. */
   @Test("every multipart filename becomes one canonical content disposition")
   func testEveryMultipartFilenameBecomesOneCanonicalContentDisposition() throws {
-    let value = try DefaultApiClient.buildContentDisposition(name: "upload", filename: "résumé.pdf")
+    let value = try BaseApi.buildContentDisposition(name: "upload", filename: "résumé.pdf")
     #expect(value.components(separatedBy: "filename=").count - 1 == 1)
     #expect(value.contains("filename*=UTF-8''r%C3%A9sum%C3%A9.pdf"))
   }

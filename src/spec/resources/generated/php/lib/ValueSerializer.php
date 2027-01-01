@@ -84,7 +84,7 @@ final class ValueSerializer
 
         if (is_array($value)) {
             foreach ($value as $key => $item) {
-                self::assertScalarLeaf($paramName, $item, (string) $key);
+                self::requireScalarItems($paramName, $item, (string) $key);
             }
             if ($location === 'query') {
                 $items = array_map($stringifier, $value);
@@ -215,7 +215,7 @@ final class ValueSerializer
         }
         $texts = [];
         foreach (array_values($value) as $index => $item) {
-            self::assertScalarLeaf($name, $item, (string) $index);
+            self::requireScalarItems($name, $item, (string) $index);
             if ($item !== null) {
                 $texts[] = ObjectSerializer::stringify($item);
             }
@@ -443,7 +443,7 @@ final class ValueSerializer
         if (is_array($value)) {
             $items = [];
             foreach ($value as $key => $item) {
-                self::assertScalarLeaf($name, $item, (string) $key);
+                self::requireScalarItems($name, $item, (string) $key);
                 $items[] = self::assertCookieOctets($name, ObjectSerializer::stringify($item));
             }
             if ($items === []) {
@@ -516,25 +516,21 @@ final class ValueSerializer
         if ($value instanceof \Ds\Set || $value instanceof \Ds\Sequence) {
             $value = $value->toArray();
         }
+        /* The scalar that a oneOf or anyOf wrapper holds is written like the scalar itself. A wrapper that
+         * holds an object or a list, and every other value, passes through untouched. */
+        $unwrap = static function (mixed $item): mixed {
+            if (!is_object($item) || !method_exists($item, 'getActualInstance')) {
+                return $item;
+            }
+            $wire = ObjectSerializer::unionWireValue($item);
+
+            return is_scalar($wire) ? $wire : $item;
+        };
         if (is_array($value)) {
-            return array_map(self::unwrapScalarUnion(...), $value);
+            return array_map($unwrap, $value);
         }
 
-        return self::unwrapScalarUnion($value);
-    }
-
-    /**
-     * The scalar that a oneOf or anyOf wrapper holds, so that it is written like the scalar itself. A
-     * wrapper that holds an object or a list, and every other value, passes through untouched.
-     */
-    private static function unwrapScalarUnion(mixed $value): mixed
-    {
-        if (!is_object($value) || !method_exists($value, 'getActualInstance')) {
-            return $value;
-        }
-        $wire = ObjectSerializer::unionWireValue($value);
-
-        return is_scalar($wire) ? $wire : $value;
+        return $unwrap($value);
     }
 
     /**
@@ -636,7 +632,7 @@ final class ValueSerializer
         $isList = is_array($value);
         if ($isList) {
             foreach ($value as $key => $item) {
-                self::assertScalarLeaf($paramName, $item, (string) $key);
+                self::requireScalarItems($paramName, $item, (string) $key);
             }
         }
 
@@ -784,7 +780,7 @@ final class ValueSerializer
             if ($item === null) {
                 continue;
             }
-            self::assertScalarLeaf($paramName, $item, (string) $key);
+            self::requireScalarItems($paramName, $item, (string) $key);
             $map[(string) $key] = ObjectSerializer::stringify($item);
         }
 
@@ -939,7 +935,7 @@ final class ValueSerializer
      *
      * @throws SerializationException when the leaf is a nested object, map or list
      */
-    private static function assertScalarLeaf(string $paramName, mixed $leaf, string $key): void
+    private static function requireScalarItems(string $paramName, mixed $leaf, string $key): void
     {
         $nested = is_array($leaf)
             || $leaf instanceof \Ds\Collection

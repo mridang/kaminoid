@@ -324,7 +324,7 @@ func (a *NoticesApi) attachNoticeImageParams(ctx context.Context, body *BodySour
 	if err != nil {
 		return nil, err
 	}
-	if err := requireBody("body", body); err != nil {
+	if err := requireParam("body", body); err != nil {
 		return nil, fmt.Errorf("%w when calling NoticesApi.AttachNoticeImage", err)
 	}
 

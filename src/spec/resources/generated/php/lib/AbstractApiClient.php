@@ -2230,7 +2230,13 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 ),
             'zstd' => function_exists('zstd_uncompress')
                 ? implode('', array_map(
-                    static fn (string $frame): string => self::decoded(@zstd_uncompress($frame), 'zstd'),
+                    static function (string $frame): string {
+                        /* Only the false return signals a corrupt stream; "" and "0" are good bodies. */
+                        $decoded = @zstd_uncompress($frame);
+
+                        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                        return $decoded === false ? throw new \RuntimeException('the zstd stream is corrupt') : $decoded;
+                    },
                     $this->zstdFrames($body)
                 ))
                 : throw new \RuntimeException(
@@ -2401,14 +2407,14 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 }
             }
             if (inflate_get_status($context) !== ZLIB_STREAM_END) {
-                throw self::endedEarly();
+                throw new \UnderflowException(self::ENDED_EARLY);
             }
             /* RFC 1952 section 2.2: a gzip body may hold several members, each read to its own end,
              * and PHP's inflater stops at the first one; the next member starts where it ended. */
             $offset = $memberStart + inflate_get_read_len($context);
             $next = $codec === 'gzip' ? substr($body, $offset, 2) : '';
             if ($next === "\x1f") {
-                throw self::endedEarly();
+                throw new \UnderflowException(self::ENDED_EARLY);
             }
             if ($next !== "\x1f\x8b") {
                 return $decoded;
@@ -2432,7 +2438,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         $length = strlen($body);
         $number = static function (int $at, int $size) use ($body, $length): int {
             if ($at + $size > $length) {
-                throw self::endedEarly();
+                throw new \UnderflowException(self::ENDED_EARLY);
             }
             $value = 0;
             for ($i = $size - 1; $i >= 0; $i--) {
@@ -2446,7 +2452,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         while ($start < $length) {
             /* One to three bytes that open a frame, or a skippable one, are a frame that was cut. */
             if (preg_match('/\A(?:\x28(?:\xB5\x2F?)?|[\x50-\x5F](?:\x2A\x4D?)?)\z/', substr($body, $start, 4)) === 1) {
-                throw self::endedEarly();
+                throw new \UnderflowException(self::ENDED_EARLY);
             }
             $magic = $start + 4 <= $length ? $number($start, 4) : 0;
             $end = $start + 4;
@@ -2471,7 +2477,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 break;
             }
             if ($end > $length) {
-                throw self::endedEarly();
+                throw new \UnderflowException(self::ENDED_EARLY);
             }
             if ($magic === 0xFD2FB528) {
                 $frames[] = substr($body, $start, $end - $start);
@@ -2529,31 +2535,12 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         if ($decoded === false && function_exists('brotli_uncompress_init')) {
             $brotli = @brotli_uncompress_init();
             if ($brotli !== false && @brotli_uncompress_add($brotli, $body, BROTLI_PROCESS) !== false) {
-                throw self::endedEarly();
+                throw new \UnderflowException(self::ENDED_EARLY);
             }
         }
 
-        return self::decoded($decoded, 'br');
-    }
-
-    /** The failure of a body that stops inside its compressed data. */
-    private static function endedEarly(): \UnderflowException
-    {
-        return new \UnderflowException(self::ENDED_EARLY);
-    }
-
-    /**
-     * Returns a decoded body, or fails when the decoder reported failure.
-     *
-     * Only the false return signals a corrupt stream: a valid stream that
-     * decodes to an empty string or to "0" is falsy but is a good body.
-     *
-     * @throws \RuntimeException when the decoder returned false
-     */
-    private static function decoded(string|false $decoded, string $codec): string
-    {
         if ($decoded === false) {
-            throw new \RuntimeException("the $codec stream is corrupt");
+            throw new \RuntimeException('the br stream is corrupt');
         }
 
         return $decoded;

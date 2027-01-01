@@ -172,6 +172,10 @@ public abstract class AbstractApiClient implements ApiClient {
 
   static final ObjectMapper MULTIPART_MAPPER = ObjectSerializer.createDefaultObjectMapper();
 
+  /** The start of a PEM block that holds a certificate. */
+  private static final Pattern PEM_CERTIFICATE_BLOCK =
+      Pattern.compile("-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----");
+
   /** A plain {@code multipart/<subtype>} media type, without parameters. */
   static final Pattern MULTIPART_MEDIA_TYPE =
       Pattern.compile("multipart/([!#$%&'*+.^_`|~0-9A-Za-z-]+)", Pattern.CASE_INSENSITIVE);
@@ -272,9 +276,21 @@ public abstract class AbstractApiClient implements ApiClient {
     return name == null || hasHeader(defaultHeadersWithout(omitDefaultHeaders), name) ? null : name;
   }
 
+  /**
+   * Sets each header of {@code added}, in ascending order of the names, over every spelling that
+   * {@code headers} holds, so one name in two spellings is one header with the last sorted value.
+   */
+  static void overlayHeaders(Map<String, String> headers, Map<String, String> added) {
+    for (Map.Entry<String, String> entry : new java.util.TreeMap<>(added).entrySet()) {
+      headers.keySet().removeIf(entry.getKey()::equalsIgnoreCase);
+      headers.put(entry.getKey(), entry.getValue());
+    }
+  }
+
   /** A copy of the default headers without those that {@code omitted} names, in any case. */
   Map<String, String> defaultHeadersWithout(List<String> omitted) {
-    Map<String, String> kept = new HashMap<>(transportOptions.getDefaultHeaders());
+    Map<String, String> kept = new HashMap<>();
+    overlayHeaders(kept, transportOptions.getDefaultHeaders());
     kept.keySet().removeIf(header -> omitted.stream().anyMatch(header::equalsIgnoreCase));
     return kept;
   }
@@ -329,6 +345,14 @@ public abstract class AbstractApiClient implements ApiClient {
     }
     boolean hasPemBlock =
         new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1).contains("-----BEGIN ");
+    /* A file whose PEM blocks hold no certificate, such as a private key, is refused by name. */
+    if (hasPemBlock
+        && !PEM_CERTIFICATE_BLOCK
+            .matcher(new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1))
+            .find()) {
+      throw new java.security.cert.CertificateException(
+          "no X.509 certificate found in a PEM block");
+    }
     try {
       certificates = cf.generateCertificates(new java.io.ByteArrayInputStream(bytes));
     } catch (java.security.cert.CertificateException e) {
@@ -736,46 +760,147 @@ public abstract class AbstractApiClient implements ApiClient {
   /**
    * The decoded bytes of one compressed body. Its codec reports data that stops early in its own
    * way, or not at all; here that is always a {@link java.io.EOFException}, and every other failure
-   * of the codec means corrupt data.
+   * of the codec means corrupt data. It remembers that the wire has ended and, for zstd, follows
+   * the bounds of the frames: a body is any number of frames and skippable frames (RFC 8878), and
+   * the decoder takes a frame that stops within its first bytes for the end of the body, so a body
+   * may end only between two of them.
    */
   static final class DecodedBody extends InputStream {
+    private static final long FRAME_MAGIC = 0xFD2FB528L;
+    private static final long SKIPPABLE_MAGIC = 0x184D2A50L;
+
+    /** What the zstd field that is being collected is. */
+    private enum Field {
+      MAGIC,
+      SKIPPABLE_SIZE,
+      DESCRIPTOR,
+      BLOCK_HEADER,
+      UNKNOWN
+    }
+
     private final String encoding;
-    private final CodecInput wire;
     private final InputStream codec;
+    private boolean ended;
+    private Field field = Field.MAGIC;
+    private int fieldLength = 4;
+    private int collected;
+    private long value;
+    private long skip;
+    private boolean checksum;
 
     DecodedBody(String encoding, String className, InputStream wire) throws IOException {
       this.encoding = encoding;
-      this.wire = "zstd".equals(encoding) ? new ZstdInput(wire) : new CodecInput(wire);
+      boolean zstd = "zstd".equals(encoding);
+      InputStream counted =
+          new java.io.FilterInputStream(wire) {
+            @Override
+            public int read() throws IOException {
+              byte[] one = new byte[1];
+              int n = read(one, 0, 1);
+              return n < 0 ? -1 : one[0] & 0xff;
+            }
+
+            @Override
+            public int read(byte[] buffer, int offset, int length) throws IOException {
+              int n = in.read(buffer, offset, length);
+              if (n < 0) {
+                ended = true;
+                if (zstd
+                    && field != Field.UNKNOWN
+                    && (skip > 0 || collected > 0 || field != Field.MAGIC)) {
+                  throw new java.io.EOFException("Unexpected end of zstd data");
+                }
+              } else if (zstd) {
+                int at = offset;
+                final int end = offset + n;
+                while (at < end && field != Field.UNKNOWN) {
+                  if (skip > 0) {
+                    int skipped = (int) Math.min(skip, end - at);
+                    skip -= skipped;
+                    at += skipped;
+                    continue;
+                  }
+                  value |= (buffer[at] & 0xffL) << (8 * collected);
+                  at++;
+                  collected++;
+                  if (collected == fieldLength) {
+                    long whole = value;
+                    value = 0;
+                    collected = 0;
+                    switch (field) {
+                      case MAGIC -> {
+                        if (whole == FRAME_MAGIC) {
+                          field = Field.DESCRIPTOR;
+                          fieldLength = 1;
+                        } else if ((whole & 0xFFFFFFF0L) == SKIPPABLE_MAGIC) {
+                          field = Field.SKIPPABLE_SIZE;
+                          fieldLength = 4;
+                        } else {
+                          /* No frame starts here: the decoder reports it. */
+                          field = Field.UNKNOWN;
+                        }
+                      }
+                      case SKIPPABLE_SIZE -> {
+                        skip = whole;
+                        field = Field.MAGIC;
+                        fieldLength = 4;
+                      }
+                      case DESCRIPTOR -> {
+                        boolean singleSegment = (whole & 0x20) != 0;
+                        checksum = (whole & 0x04) != 0;
+                        int sizeFlag = (int) (whole >> 6);
+                        int dictionaryFlag = (int) (whole & 0x03);
+                        int sizeBytes = sizeFlag == 0 ? (singleSegment ? 1 : 0) : 1 << sizeFlag;
+                        int dictionaryBytes = dictionaryFlag == 3 ? 4 : dictionaryFlag;
+                        skip = (singleSegment ? 0L : 1L) + dictionaryBytes + sizeBytes;
+                        field = Field.BLOCK_HEADER;
+                        fieldLength = 3;
+                      }
+                      case BLOCK_HEADER -> {
+                        /* A block of one repeated byte holds that byte alone. */
+                        skip = ((whole >> 1) & 0x03) == 1 ? 1 : whole >> 3;
+                        if ((whole & 0x01) != 0) {
+                          skip += checksum ? 4 : 0;
+                          field = Field.MAGIC;
+                          fieldLength = 4;
+                        }
+                      }
+                      default -> {}
+                    }
+                  }
+                }
+              }
+              return n;
+            }
+          };
       this.codec =
           switch (encoding) {
-            case "gzip", "x-gzip" -> new GzipMembers(this.wire);
-            case "deflate" -> new InflaterInputStream(this.wire);
-            default -> openOptional(className);
+            case "gzip", "x-gzip" -> new GzipMembers(counted);
+            case "deflate" -> new InflaterInputStream(counted);
+            default -> {
+              /* A codec of an optional library, loaded by reflection. */
+              try {
+                yield Class.forName(className)
+                    .asSubclass(InputStream.class)
+                    .getConstructor(InputStream.class)
+                    .newInstance(counted);
+              } catch (java.lang.reflect.InvocationTargetException e) {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                if (cause instanceof IOException io) {
+                  throw failureOf(io);
+                }
+                throw new IOException("Failed to decode " + encoding + "-encoded response", cause);
+              } catch (ReflectiveOperationException | LinkageError e) {
+                throw new IOException(
+                    "Received a "
+                        + encoding
+                        + "-encoded response but the "
+                        + encoding
+                        + " library is unavailable",
+                    e);
+              }
+            }
           };
-    }
-
-    /** Opens a codec of an optional library, loaded by reflection. */
-    private InputStream openOptional(String className) throws IOException {
-      try {
-        return Class.forName(className)
-            .asSubclass(InputStream.class)
-            .getConstructor(InputStream.class)
-            .newInstance(wire);
-      } catch (java.lang.reflect.InvocationTargetException e) {
-        Throwable cause = e.getCause() != null ? e.getCause() : e;
-        if (cause instanceof IOException io) {
-          throw failureOf(io);
-        }
-        throw new IOException("Failed to decode " + encoding + "-encoded response", cause);
-      } catch (ReflectiveOperationException | LinkageError e) {
-        throw new IOException(
-            "Received a "
-                + encoding
-                + "-encoded response but the "
-                + encoding
-                + " library is unavailable",
-            e);
-      }
     }
 
     @Override
@@ -799,7 +924,7 @@ public abstract class AbstractApiClient implements ApiClient {
      * data, so a failure once the wire has ended is taken for data that stopped early.
      */
     private IOException failureOf(IOException failure) {
-      if ("br".equals(encoding) && wire.ended && !(failure instanceof java.io.EOFException)) {
+      if ("br".equals(encoding) && ended && !(failure instanceof java.io.EOFException)) {
         java.io.EOFException cutShort = new java.io.EOFException("Unexpected end of br data");
         cutShort.initCause(failure);
         return cutShort;
@@ -810,149 +935,6 @@ public abstract class AbstractApiClient implements ApiClient {
     @Override
     public void close() throws IOException {
       codec.close();
-    }
-  }
-
-  /** The compressed bytes on their way to a codec. It remembers that the wire has ended. */
-  static class CodecInput extends InputStream {
-    private final InputStream in;
-    boolean ended;
-
-    CodecInput(InputStream in) {
-      this.in = in;
-    }
-
-    @Override
-    public final int read() throws IOException {
-      byte[] one = new byte[1];
-      int n = read(one, 0, 1);
-      return n < 0 ? -1 : one[0] & 0xff;
-    }
-
-    @Override
-    public final int read(byte[] buffer, int offset, int length) throws IOException {
-      int n = in.read(buffer, offset, length);
-      if (n < 0) {
-        ended = true;
-        atEnd();
-      } else {
-        passed(buffer, offset, n);
-      }
-      return n;
-    }
-
-    /** Called with the bytes of each read. */
-    void passed(byte[] buffer, int offset, int length) {}
-
-    /** Called when the wire has ended. */
-    void atEnd() throws IOException {}
-
-    @Override
-    public final void close() throws IOException {
-      in.close();
-    }
-  }
-
-  /**
-   * The bytes of a zstd body. A body is any number of frames and skippable frames (RFC 8878), and
-   * the decoder takes a frame that stops within its first bytes for the end of the body. This
-   * follows the bounds of the frames, so a body may end only between two of them.
-   */
-  static final class ZstdInput extends CodecInput {
-    private static final long FRAME_MAGIC = 0xFD2FB528L;
-    private static final long SKIPPABLE_MAGIC = 0x184D2A50L;
-
-    /** What the field that is being collected is. */
-    private enum Field {
-      MAGIC,
-      SKIPPABLE_SIZE,
-      DESCRIPTOR,
-      BLOCK_HEADER,
-      UNKNOWN
-    }
-
-    private Field field = Field.MAGIC;
-    private int fieldLength = 4;
-    private int collected;
-    private long value;
-    private long skip;
-    private boolean checksum;
-
-    ZstdInput(InputStream in) {
-      super(in);
-    }
-
-    @Override
-    void passed(byte[] buffer, int offset, int length) {
-      int at = offset;
-      final int end = offset + length;
-      while (at < end && field != Field.UNKNOWN) {
-        if (skip > 0) {
-          int skipped = (int) Math.min(skip, end - at);
-          skip -= skipped;
-          at += skipped;
-          continue;
-        }
-        value |= (buffer[at] & 0xffL) << (8 * collected);
-        at++;
-        collected++;
-        if (collected == fieldLength) {
-          long whole = value;
-          value = 0;
-          collected = 0;
-          take(whole);
-        }
-      }
-    }
-
-    private void take(long whole) {
-      switch (field) {
-        case MAGIC -> {
-          if (whole == FRAME_MAGIC) {
-            expect(Field.DESCRIPTOR, 1);
-          } else if ((whole & 0xFFFFFFF0L) == SKIPPABLE_MAGIC) {
-            expect(Field.SKIPPABLE_SIZE, 4);
-          } else {
-            /* No frame starts here: the decoder reports it. */
-            field = Field.UNKNOWN;
-          }
-        }
-        case SKIPPABLE_SIZE -> {
-          skip = whole;
-          expect(Field.MAGIC, 4);
-        }
-        case DESCRIPTOR -> {
-          boolean singleSegment = (whole & 0x20) != 0;
-          checksum = (whole & 0x04) != 0;
-          int sizeFlag = (int) (whole >> 6);
-          int dictionaryFlag = (int) (whole & 0x03);
-          int sizeBytes = sizeFlag == 0 ? (singleSegment ? 1 : 0) : 1 << sizeFlag;
-          int dictionaryBytes = dictionaryFlag == 3 ? 4 : dictionaryFlag;
-          skip = (singleSegment ? 0L : 1L) + dictionaryBytes + sizeBytes;
-          expect(Field.BLOCK_HEADER, 3);
-        }
-        case BLOCK_HEADER -> {
-          /* A block of one repeated byte holds that byte alone, whatever its size says. */
-          skip = ((whole >> 1) & 0x03) == 1 ? 1 : whole >> 3;
-          if ((whole & 0x01) != 0) {
-            skip += checksum ? 4 : 0;
-            expect(Field.MAGIC, 4);
-          }
-        }
-        default -> {}
-      }
-    }
-
-    private void expect(Field next, int length) {
-      field = next;
-      fieldLength = length;
-    }
-
-    @Override
-    void atEnd() throws IOException {
-      if (field != Field.UNKNOWN && (skip > 0 || collected > 0 || field != Field.MAGIC)) {
-        throw new java.io.EOFException("Unexpected end of zstd data");
-      }
     }
   }
 
@@ -998,7 +980,8 @@ public abstract class AbstractApiClient implements ApiClient {
         try {
           n = inflater.inflate(buffer, offset, length);
         } catch (java.util.zip.DataFormatException e) {
-          throw corrupt(e.getMessage() == null ? "Invalid gzip data" : e.getMessage());
+          throw new java.util.zip.ZipException(
+              e.getMessage() == null ? "Invalid gzip data" : e.getMessage());
         }
         if (n > 0) {
           checksum.update(buffer, offset, n);
@@ -1015,7 +998,7 @@ public abstract class AbstractApiClient implements ApiClient {
           }
           inflater.setInput(input, 0, limit);
         } else {
-          throw corrupt("Invalid gzip data");
+          throw new java.util.zip.ZipException("Invalid gzip data");
         }
       }
       return -1;
@@ -1033,16 +1016,20 @@ public abstract class AbstractApiClient implements ApiClient {
         if (started) {
           return false;
         }
-        throw first < 0 ? cutShort() : corrupt("Not in GZIP format");
+        throw first < 0 ? cutShort() : new java.util.zip.ZipException("Not in GZIP format");
       }
       started = true;
       if (headerByte() != 8) {
-        throw corrupt("Unsupported compression method");
+        throw new java.util.zip.ZipException("Unsupported compression method");
       }
       int flags = headerByte();
-      skipHeader(6);
+      for (int i = 0; i < 6; i++) {
+        headerByte();
+      }
       if ((flags & 0x04) != 0) {
-        skipHeader(headerByte() | headerByte() << 8);
+        for (int extra = headerByte() | headerByte() << 8; extra > 0; extra--) {
+          headerByte();
+        }
       }
       for (int text = flags & 0x18; text != 0; text &= text - 1) {
         /* The name of the file and the comment each end with a zero byte. */
@@ -1054,7 +1041,7 @@ public abstract class AbstractApiClient implements ApiClient {
       if ((flags & 0x02) != 0) {
         long expected = checksum.getValue() & 0xffff;
         if ((headerByte() | headerByte() << 8) != expected) {
-          throw corrupt("Corrupt GZIP header");
+          throw new java.util.zip.ZipException("Corrupt GZIP header");
         }
       }
       checksum.reset();
@@ -1067,24 +1054,16 @@ public abstract class AbstractApiClient implements ApiClient {
     private void closeMember() throws IOException {
       long expected = checksum.getValue();
       long written = inflater.getBytesWritten() & 0xffffffffL;
-      if (littleEndian() != expected || littleEndian() != written) {
-        throw corrupt("Corrupt GZIP trailer");
+      for (long wanted : new long[] {expected, written}) {
+        long number = 0;
+        for (int shift = 0; shift < 32; shift += 8) {
+          number |= (long) headerByte() << shift;
+        }
+        if (number != wanted) {
+          throw new java.util.zip.ZipException("Corrupt GZIP trailer");
+        }
       }
       inMember = false;
-    }
-
-    private long littleEndian() throws IOException {
-      long number = 0;
-      for (int shift = 0; shift < 32; shift += 8) {
-        number |= (long) headerByte() << shift;
-      }
-      return number;
-    }
-
-    private void skipHeader(int count) throws IOException {
-      for (int i = 0; i < count; i++) {
-        headerByte();
-      }
     }
 
     /** The next byte of a header or a trailer, which must be there; the checksum counts it. */
@@ -1111,10 +1090,6 @@ public abstract class AbstractApiClient implements ApiClient {
 
     private static IOException cutShort() {
       return new java.io.EOFException("Unexpected end of gzip data");
-    }
-
-    private static IOException corrupt(String message) {
-      return new java.util.zip.ZipException(message);
     }
 
     @Override
@@ -1264,6 +1239,8 @@ public abstract class AbstractApiClient implements ApiClient {
     private volatile boolean idleExpired;
     private boolean ended;
     @Nullable private Runnable disarmTimer;
+    private final java.util.concurrent.locks.ReentrantLock turn =
+        new java.util.concurrent.locks.ReentrantLock();
 
     StreamBody(
         String method,
@@ -1297,6 +1274,21 @@ public abstract class AbstractApiClient implements ApiClient {
       if (length == 0) {
         return 0;
       }
+      /* Reads take turns: two at the same time would take each other's bytes off the connection. */
+      try {
+        turn.lockInterruptibly();
+      } catch (InterruptedException interrupted) {
+        Thread.currentThread().interrupt();
+        throw new java.util.concurrent.CancellationException("The call was cancelled");
+      }
+      try {
+        return readOwnTurn(buffer, offset, length);
+      } finally {
+        turn.unlock();
+      }
+    }
+
+    private int readOwnTurn(byte[] buffer, int offset, int length) throws IOException {
       if (cancelledByClient) {
         throw new IllegalStateException(CLOSED_MESSAGE);
       }

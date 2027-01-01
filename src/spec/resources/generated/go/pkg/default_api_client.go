@@ -681,7 +681,7 @@ func (c *DefaultApiClient) sendOnce(method, url string, headers map[string]strin
 	/* A failure reading the body AFTER headers were received (connection reset,
 	 * truncated chunked encoding, a timeout) is a transport failure like a
 	 * send-phase one. */
-	rawBody, tooLarge, err := readBounded(resp.Body, limit)
+	rawBody, tooLarge, err := readLimited(resp.Body, limit)
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
 			return nil, c.cancellationError()
@@ -1511,10 +1511,10 @@ func missingCodecError(contentEncoding string) error {
 	return fmt.Errorf("unsupported Content-Encoding '%s'", contentEncoding)
 }
 
-// readBounded reads r to its end. With a positive limit it stops as soon as
+// readLimited reads r to its end. With a positive limit it stops as soon as
 // more than limit bytes arrived and reports tooLarge instead, so an oversized
 // body is never held in full; a limit of zero reads without a bound.
-func readBounded(r io.Reader, limit int64) (data []byte, tooLarge bool, err error) {
+func readLimited(r io.Reader, limit int64) (data []byte, tooLarge bool, err error) {
 	if limit <= 0 {
 		data, err = io.ReadAll(r)
 		return data, false, err
@@ -1569,7 +1569,7 @@ func decompressBody(contentEncoding string, raw []byte, decoders map[string]Cont
 		return nil, false, err
 	}
 	defer func() { _ = reader.Close() }()
-	return readBounded(reader, limit)
+	return readLimited(reader, limit)
 }
 
 // extractCharset returns the lower-cased charset parameter from a
@@ -1596,8 +1596,6 @@ func extractCharset(contentType string) string {
 func decodeBodyByCharset(body []byte, contentType string) string {
 	charset := extractCharset(contentType)
 	switch charset {
-	case "", "utf-8", "utf8", "us-ascii", "ascii":
-		return decodeUtf8(body, contentType)
 	case "iso-8859-1", "latin1", "latin-1":
 		runes := make([]rune, len(body))
 		for i, b := range body {
@@ -1612,17 +1610,14 @@ func decodeBodyByCharset(body []byte, contentType string) string {
 		/* A BOM-less utf-16 body defaults to big-endian per RFC 2781. */
 		return decodeUtf16(body, true)
 	default:
-		return decodeUtf8(body, contentType)
+		/* UTF-8 (also the empty, us-ascii and unknown labels), each invalid byte
+		 * replaced by U+FFFD (D91). A body with no Content-Type may be a file, so
+		 * its bytes are kept. */
+		if contentType == "" || utf8.Valid(body) {
+			return string(body)
+		}
+		return string([]rune(string(body)))
 	}
-}
-
-// decodeUtf8 reads body as UTF-8, each invalid byte replaced by U+FFFD (D91).
-// A body with no Content-Type may be a file, so its bytes are kept.
-func decodeUtf8(body []byte, contentType string) string {
-	if contentType == "" || utf8.Valid(body) {
-		return string(body)
-	}
-	return string([]rune(string(body)))
 }
 
 // decodeUtf16 decodes UTF-16 byte sequences (with optional BOM) to a UTF-8

@@ -13,7 +13,6 @@ package com.example.petstore;
 import com.example.petstore.errors.ApiException;
 import com.example.petstore.errors.NetworkTimeoutException;
 import com.example.petstore.errors.ResponseTooLargeException;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
@@ -24,7 +23,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
@@ -34,7 +32,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -132,7 +129,7 @@ public final class DefaultApiClient extends AbstractApiClient {
       String caCertPath = transportOptions.getCaCertPath();
       /* A configured CA is validated even when verification is off, so an
        * unreadable path fails the same way regardless of verifySsl. */
-      SSLContext pinnedSslContext = caCertPath != null ? pinnedSslContextOf(caCertPath) : null;
+      SSLContext pinnedSslContext = caCertPath != null ? buildPinnedSslContext(caCertPath) : null;
 
       if (!transportOptions.isVerifySsl()) {
         SSLContext sslContext = SSLContext.getInstance("TLS");
@@ -172,30 +169,6 @@ public final class DefaultApiClient extends AbstractApiClient {
     }
   }
 
-  /** The start of a PEM block that holds a certificate. */
-  private static final Pattern PEM_CERTIFICATE_BLOCK =
-      Pattern.compile("-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----");
-
-  /**
-   * Sets each header of {@code added}, in ascending order of the names, over every spelling that
-   * {@code headers} holds, so one name in two spellings is one header with the last sorted value.
-   */
-  private static void overlayHeaders(Map<String, String> headers, Map<String, String> added) {
-    for (Map.Entry<String, String> entry : new java.util.TreeMap<>(added).entrySet()) {
-      headers.keySet().removeIf(entry.getKey()::equalsIgnoreCase);
-      headers.put(entry.getKey(), entry.getValue());
-    }
-  }
-
-  /** A copy of the default headers without those that {@code omitted} names, in any case. */
-  @Override
-  Map<String, String> defaultHeadersWithout(List<String> omitted) {
-    Map<String, String> kept = new HashMap<>();
-    overlayHeaders(kept, transportOptions.getDefaultHeaders());
-    kept.keySet().removeIf(header -> omitted.stream().anyMatch(header::equalsIgnoreCase));
-    return kept;
-  }
-
   /**
    * The address of the proxy the transport connects to, as host and port. A proxy URL without a
    * port means port 80 for http and 443 for https.
@@ -207,27 +180,6 @@ public final class DefaultApiClient extends AbstractApiClient {
       port = "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
     return uri.getHost() + ":" + port;
-  }
-
-  /**
-   * The pinned context of a CA file. A file whose PEM blocks hold no certificate, such as a private
-   * key, is refused by name; an unreadable file is left to the shared loader, which reports it.
-   */
-  private static SSLContext pinnedSslContextOf(String caCertPath) {
-    String text;
-    try (FileInputStream file = new FileInputStream(caCertPath)) {
-      text = new String(readFully(file), StandardCharsets.ISO_8859_1);
-    } catch (IOException unreadable) {
-      text = "";
-    }
-    if (text.contains("-----BEGIN ") && !PEM_CERTIFICATE_BLOCK.matcher(text).find()) {
-      java.security.cert.CertificateException cause =
-          new java.security.cert.CertificateException("no X.509 certificate found in a PEM block");
-      throw new IllegalArgumentException(
-          "failed to parse CA certificate from \"" + caCertPath + "\": " + cause.getMessage(),
-          cause);
-    }
-    return buildPinnedSslContext(caCertPath);
   }
 
   /**

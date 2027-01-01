@@ -1377,7 +1377,7 @@ module Petstore::Client
           # ships a multipart/form-data body.
           body = binary_part_from_form_body(body) if body.is_a?(Hash)
           body.respond_to?(:read) ? body.read : body
-        elsif text_media_type?(content_type) && !::Petstore::Client::ValueSerializer.nested?(body)
+        elsif text_type?(content_type) && !::Petstore::Client::ValueSerializer.nested?(body)
           # The canonical text a parameter has: a time, a duration or a decimal
           # has no usable #to_s, and a NaN or an infinity is refused. An object
           # or a list has no text of its own and is written as JSON.
@@ -1417,8 +1417,13 @@ module Petstore::Client
           # encode_www_form_component keeps '*' literal and escapes '~' to %7E;
           # the other SDKs (and the OAuth2 token body) keep '~' and escape '*'.
           pairs.map do |key, text, reserved|
-            require_utf8(text)
-            encoded = reserved ? ::Petstore::Client::ValueSerializer.encode_query_allowing_reserved(text) : encode_form_component(text)
+            encoded = if reserved
+                        raise ::Petstore::Client::Errors::SerializationException, 'A form field holds text that is not valid UTF-8' unless text.valid_encoding?
+
+                        ::Petstore::Client::ValueSerializer.encode_query_allowing_reserved(text)
+                      else
+                        encode_form_component(text)
+                      end
             "#{encode_form_component(key)}=#{encoded}"
           end.join('&')
         else
@@ -1427,23 +1432,17 @@ module Petstore::Client
       end
 
       # Whether +content_type+ is a +text/*+ type, whatever its casing and parameters.
-      def text_media_type?(content_type)
+      def text_type?(content_type)
         content_type.to_s.lstrip.downcase.start_with?('text/')
       end
 
       # Percent-encode one form-urlencoded key or value as URI.encode_www_form
       # does, keeping '~' literal and escaping '*'.
       def encode_form_component(text)
-        require_utf8(text)
+        # Refuses text, such as the bytes of a lone surrogate, that has no UTF-8 form.
+        raise ::Petstore::Client::Errors::SerializationException, 'A form field holds text that is not valid UTF-8' unless text.valid_encoding?
+
         URI.encode_www_form_component(text).gsub('%7E', '~').gsub('*', '%2A')
-      end
-
-      # Refuses the text of a form field or of its name that is not valid UTF-8,
-      # such as the bytes of a lone surrogate, which has no UTF-8 form.
-      def require_utf8(text)
-        return if text.valid_encoding?
-
-        raise ::Petstore::Client::Errors::SerializationException, 'A form field holds text that is not valid UTF-8'
       end
 
       # The value an {::Petstore::Client::ValueSerializer::AllowReservedValue}

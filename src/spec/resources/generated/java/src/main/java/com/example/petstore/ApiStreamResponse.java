@@ -50,7 +50,22 @@ public record ApiStreamResponse(
    */
   public ApiHttpResponse readBounded(int maxBytes) {
     try {
-      byte[] bytes = readUntilBroken(maxBytes);
+      /* The status is known already, so a body that breaks keeps the bytes that arrived. A
+       * cancellation is not a broken body: it goes to the caller. */
+      java.io.ByteArrayOutputStream arrived = new java.io.ByteArrayOutputStream();
+      byte[] chunk = new byte[8192];
+      try {
+        while (arrived.size() < maxBytes) {
+          int read = body.read(chunk, 0, Math.min(chunk.length, maxBytes - arrived.size()));
+          if (read < 0) {
+            break;
+          }
+          arrived.write(chunk, 0, read);
+        }
+      } catch (IOException | com.example.petstore.errors.OpenAPIException ignored) {
+        /* keep what arrived */
+      }
+      byte[] bytes = arrived.toByteArray();
       String declaredType = headers.firstValue("content-type").orElse(null);
       String contentType = declaredType == null ? "" : declaredType;
       String text =
@@ -61,25 +76,6 @@ public record ApiStreamResponse(
     } finally {
       close();
     }
-  }
-
-  /* The status is known already, so a body that breaks keeps the bytes that arrived. A cancellation
-   * is not a broken body: it goes to the caller. */
-  private byte[] readUntilBroken(int maxBytes) {
-    java.io.ByteArrayOutputStream arrived = new java.io.ByteArrayOutputStream();
-    byte[] chunk = new byte[8192];
-    try {
-      while (arrived.size() < maxBytes) {
-        int read = body.read(chunk, 0, Math.min(chunk.length, maxBytes - arrived.size()));
-        if (read < 0) {
-          break;
-        }
-        arrived.write(chunk, 0, read);
-      }
-    } catch (IOException | com.example.petstore.errors.OpenAPIException broken) {
-      return arrived.toByteArray();
-    }
-    return arrived.toByteArray();
   }
 
   /** Closes the body, which aborts the connection. */

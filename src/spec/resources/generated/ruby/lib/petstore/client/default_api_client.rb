@@ -760,19 +760,6 @@ module Petstore::Client
       conn.close if conn.respond_to?(:close)
     end
 
-    # The headers of one set, each name once: the entries are taken in ascending
-    # order of their names, and a later entry replaces every spelling of the same
-    # name already held (RFC 9110 section 5.1).
-    def fold_headers(entries)
-      # @type var folded: Hash[String, String]
-      folded = {}
-      entries.sort_by { |name, _value| name.to_s }.each do |name, value|
-        folded.delete_if { |held, _value| held.to_s.casecmp?(name.to_s) }
-        folded[name] = value
-      end
-      folded
-    end
-
     # One attempt: merge the headers, send the request (following redirects)
     # and return the Faraday response, or raise the SDK's network error.
     def transmit(method, url, headers, body, no_redirect, deadline, defaults, timeout_ms, stream = nil)
@@ -780,7 +767,14 @@ module Petstore::Client
       url = url.to_s.gsub(/[^\x00-\x7F]/) { |char| char.bytes.map { |byte| format('%%%02X', byte) }.join }
       # Field names are case-insensitive (RFC 9110 section 5.1): a caller's
       # header replaces a default of the same name whatever its casing.
-      merged = fold_headers(defaults.reject { |name, _v| header?(headers, name.to_s) }.merge(headers).to_a)
+      # Each name once: the entries are taken in ascending order of their names, and a
+      # later entry replaces every spelling of the same name already held.
+      # @type var merged: Hash[String, String]
+      merged = {}
+      defaults.reject { |name, _v| header?(headers, name.to_s) }.merge(headers).to_a.sort_by { |name, _value| name.to_s }.each do |name, value|
+        merged.delete_if { |held, _value| held.to_s.casecmp?(name.to_s) }
+        merged[name] = value
+      end
       # RFC 9110 §5.1: field names are case-insensitive, so a caller's
       # `user-agent` or `x-request-id` (any casing, even empty) wins and
       # nothing is injected alongside it.
@@ -998,13 +992,13 @@ module Petstore::Client
         return give_up(failure, response) if decision && info && retry_refused?(decision, info, by_default, response)
 
         if retry_headers
-          renewed = renewed_credentials(retry_headers, response)
+          renewed = renewed_headers(retry_headers, response)
           return give_up(failure, response) if renewed.nil?
 
           current_headers = renewed
         end
         if retry_url
-          renewed_url = renewed_credentials(retry_url, response)
+          renewed_url = renewed_headers(retry_url, response)
           return give_up(failure, response) if renewed_url.nil?
 
           url = renewed_url
@@ -1086,7 +1080,7 @@ module Petstore::Client
     # The headers or the URL of a retry, or +nil+ when they cannot be built (a failed
     # re-authentication), which ends the retrying. The caller's own error, such as
     # one of a token listener, is raised unchanged and lets go of +response+.
-    def renewed_credentials(renewal, response)
+    def renewed_headers(renewal, response)
       renewal.call
     rescue ::Petstore::Client::Errors::OpenAPIException
       nil
@@ -1395,23 +1389,18 @@ module Petstore::Client
         raise ArgumentError, %(failed to read CA certificate from "#{ca_cert_path}": #{e.message})
       end
 
-      cause = ca_cert_fault(pem)
-      raise ArgumentError, %(failed to parse CA certificate from "#{ca_cert_path}": #{cause}) if cause
-    end
+      # A file with no PEM marker is a DER certificate or has no PEM blocks. In a PEM
+      # file every certificate block is parsed, each from its marker up to the next
+      # one, so a damaged or cut off block is found beside a good one too.
+      marked = pem.include?('-----BEGIN ')
+      begin
+        blocks = marked ? pem.split(/(?=-----BEGIN CERTIFICATE-----)/n).select { |part| part.start_with?('-----BEGIN CERTIFICATE-----') } : [pem]
+        raise ArgumentError, %(failed to parse CA certificate from "#{ca_cert_path}": no X.509 certificate found in a PEM block) if blocks.empty?
 
-    # Why the bytes of a CA file cannot be used, or nil when they can. A file with
-    # no PEM marker is a DER certificate or has no PEM blocks. In a PEM file every
-    # certificate block is parsed, each from its marker up to the next one, so a
-    # damaged or cut off block is found beside a good one too.
-    def ca_cert_fault(bytes)
-      marked = bytes.include?('-----BEGIN ')
-      blocks = marked ? bytes.split(/(?=-----BEGIN CERTIFICATE-----)/n).select { |part| part.start_with?('-----BEGIN CERTIFICATE-----') } : [bytes]
-      return 'no X.509 certificate found in a PEM block' if blocks.empty?
-
-      blocks.each { |block| OpenSSL::X509::Certificate.new(block) }
-      nil
-    rescue OpenSSL::X509::CertificateError => e
-      marked ? e.message : 'no PEM blocks found'
+        blocks.each { |block| OpenSSL::X509::Certificate.new(block) }
+      rescue OpenSSL::X509::CertificateError => e
+        raise ArgumentError, %(failed to parse CA certificate from "#{ca_cert_path}": #{marked ? e.message : 'no PEM blocks found'})
+      end
     end
 
     def text_content_type?(content_type)
@@ -1511,7 +1500,16 @@ module Petstore::Client
       when 'gzip', 'x-gzip', 'deflate'
         inflate_body(body, encoding.to_s.downcase != 'deflate')
       when 'br'
-        defined?(Brotli) ? brotli_inflate(body) : raise('Received a br-encoded response but the br gem is unavailable')
+        raise 'Received a br-encoded response but the br gem is unavailable' unless defined?(Brotli)
+
+        # The gem names a body that stops too early only in the message of its error.
+        begin
+          Brotli.inflate(body)
+        rescue Brotli::Error => e
+          raise unless e.message.match?(/more input/i)
+
+          raise EOFError, 'the compressed body ended before its end marker'
+        end
       when 'zstd'
         defined?(Zstd) ? zstd_inflate(body) : raise('Received a zstd-encoded response but the zstd gem is unavailable')
       when nil, '', 'identity'
@@ -1536,16 +1534,6 @@ module Petstore::Client
       inflater&.close
     end
 
-    # Decodes a whole brotli body. The gem names a body that stops too early only
-    # in the message of its error.
-    def brotli_inflate(body)
-      Brotli.inflate(body)
-    rescue Brotli::Error => e
-      raise unless e.message.match?(/more input/i)
-
-      raise EOFError, 'the compressed body ended before its end marker'
-    end
-
     # Decodes a whole zstd body, every frame of it, through the streaming decoder. +Zstd.decompress+
     # is not used: for a frame that does not declare its size (every frame a
     # streaming encoder writes) zstd-ruby (1.5.x, 2.0.x) decodes into a Ruby
@@ -1567,40 +1555,33 @@ module Petstore::Client
     def zstd_whole?(body)
       offset = 0
       while offset < body.bytesize
-        following = zstd_frame_end(body, offset)
-        return false if following.nil?
+        magic, size = body.byteslice(offset, 8).to_s.unpack('VV')
+        if magic.to_i.between?(0x184D2A50, 0x184D2A5F)
+          return false if size.nil?
 
-        offset = following
+          offset += 8 + size.to_i
+          next
+        end
+
+        descriptor = body.getbyte(offset + 4)
+        return false if descriptor.nil?
+
+        # The window byte, the dictionary id and the content size are each present or not by the descriptor.
+        single = descriptor[5]
+        block = offset + 5 + 1 - single + [0, 1, 2, 4].fetch(descriptor & 3) + [single, 2, 4, 8].fetch(descriptor >> 6)
+        # A block header is the last-block bit, the type in 2 bits and the size in 21;
+        # a run (type 1) holds one byte whatever its size. The checksum follows the last block.
+        loop do
+          low, high = body.byteslice(block, 3).to_s.unpack('vC')
+          return false if low.nil? || high.nil?
+
+          header = low.to_i | (high.to_i << 16)
+          block += 3 + (header[1, 2] == 1 ? 1 : header >> 3)
+          break if header[0] == 1
+        end
+        offset = block + (descriptor[2] * 4)
       end
       offset == body.bytesize
-    end
-
-    # The offset after the frame at +offset+, or nil when its header is cut.
-    def zstd_frame_end(body, offset)
-      magic, size = body.byteslice(offset, 8).to_s.unpack('VV')
-      return size && (offset + 8 + size.to_i) if magic.to_i.between?(0x184D2A50, 0x184D2A5F)
-
-      descriptor = body.getbyte(offset + 4)
-      return nil if descriptor.nil?
-
-      # The window byte, the dictionary id and the content size are each present or not by the descriptor.
-      single = descriptor[5]
-      header = 1 - single + [0, 1, 2, 4].fetch(descriptor & 3) + [single, 2, 4, 8].fetch(descriptor >> 6)
-      zstd_block_end(body, offset + 5 + header, descriptor[2] * 4)
-    end
-
-    # The offset after the blocks at +offset+ and the +checksum+ bytes that follow the last one,
-    # or nil when a block header is cut. A block header is the last-block bit, the type in 2 bits
-    # and the size in 21; a run (type 1) holds one byte whatever its size.
-    def zstd_block_end(body, offset, checksum)
-      loop do
-        low, high = body.byteslice(offset, 3).to_s.unpack('vC')
-        return nil if low.nil? || high.nil?
-
-        header = low.to_i | (high.to_i << 16)
-        offset += 3 + (header[1, 2] == 1 ? 1 : header >> 3)
-        return offset + checksum if header[0] == 1
-      end
     end
 
     # Returns the cached Faraday connection, building it on first use.

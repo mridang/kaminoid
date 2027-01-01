@@ -513,9 +513,6 @@ module Petstore::Client
     sig { params(arg0: String).returns(String) }
     def self.mask_userinfo(arg0); end
 
-    sig { params(arg0: String).returns(String) }
-    def self.proxy_in_message(arg0); end
-
     sig { params(arg0: String).returns(T::Boolean) }
     def self.sensitive_header?(arg0); end
 

@@ -1160,7 +1160,13 @@ class BaseApi:
                 serialized_body = binary_part if binary_part is not None else body
             else:
                 serialized_body = body
-        elif self._is_text_body(content_type, body):
+        elif (
+            content_type is not None
+            and content_type.strip().lower().startswith("text/")
+            and not ValueSerializer.is_nested(getattr(body, "actual_instance", body))
+        ):
+            # Any text/* type, whatever its casing and parameters, is sent as its text; an object or a list
+            # has no text of its own, so it stays JSON.
             # The shared stringify writes a bool as `true` and a date and a number in their canonical form.
             serialized_body = ObjectSerializer.stringify(
                 getattr(body, "actual_instance", body)
@@ -2177,16 +2183,6 @@ class BaseApi:
         """Names the operation as Class.operationId for error text."""
         class_name = type(self).__name__
         return f"{class_name}.{operation_name}" if operation_name else class_name
-
-    @staticmethod
-    def _is_text_body(content_type: Optional[str], body: Any) -> bool:
-        """Whether a body is sent as its text: any text/* type, whatever its casing and parameters.
-
-        An object or a list has no text of its own, so it stays JSON.
-        """
-        if content_type is None or not content_type.strip().lower().startswith("text/"):
-            return False
-        return not ValueSerializer.is_nested(getattr(body, "actual_instance", body))
 
     @staticmethod
     def _is_text_media_type(media_type: str) -> bool:

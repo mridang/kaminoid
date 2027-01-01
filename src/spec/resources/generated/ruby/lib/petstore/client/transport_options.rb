@@ -217,10 +217,10 @@ module Petstore::Client
       begin
         uri = URI.parse(val)
       rescue URI::InvalidURIError
-        raise ArgumentError, "Invalid proxy URL: #{proxy_in_message(val)}"
+        raise ArgumentError, "Invalid proxy URL: #{mask_userinfo(val)}"
       end
-      raise ArgumentError, "Invalid proxy URL (must use http or https scheme): #{proxy_in_message(val)}" unless uri.scheme && %w[http https].include?(uri.scheme.downcase)
-      raise ArgumentError, "Invalid proxy URL (missing host): #{proxy_in_message(val)}" unless uri.host && !uri.host.empty?
+      raise ArgumentError, "Invalid proxy URL (must use http or https scheme): #{mask_userinfo(val)}" unless uri.scheme && %w[http https].include?(uri.scheme.downcase)
+      raise ArgumentError, "Invalid proxy URL (missing host): #{mask_userinfo(val)}" unless uri.host && !uri.host.empty?
     end
 
     # Validate a timeout: +nil+ (no timeout) or a positive number of
@@ -376,22 +376,14 @@ module Petstore::Client
       val
     end
 
-    # +text+ with the userinfo of every URL in it replaced by +***@+, so an
-    # error message never carries a proxy user name or password (D79).
+    # +text+ with the userinfo of every URL in it replaced by +***@+ and the
+    # query string and fragment, which may hold a token, left out, so an error
+    # message never carries a proxy credential (D79).
     # @api private
     # @param text [String] a message that may embed a URL
     # @return [String]
     def self.mask_userinfo(text)
-      text.gsub(%r{([A-Za-z][A-Za-z0-9+.-]*://)[^/?#\s"']*@}, '\\1***@')
-    end
-
-    # The proxy URL as an error message shows it: the userinfo is masked, and the
-    # query string and the fragment, which may hold a token, are left out.
-    # @api private
-    # @param proxy [String] the proxy URL as the caller gave it
-    # @return [String]
-    def self.proxy_in_message(proxy)
-      mask_userinfo(proxy).sub(/[?#].*\z/m, '')
+      text.gsub(%r{([A-Za-z][A-Za-z0-9+.-]*://)[^/?#\s"']*@}, '\\1***@').sub(/[?#].*\z/m, '')
     end
 
     # Fail fast when a caller-supplied connection is combined with the SDK's own

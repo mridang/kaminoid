@@ -298,15 +298,6 @@ impl<T> Engine<T> {
         Ok(())
     }
 
-    /// Copies the id the parser has reached into the stream. Only called once every
-    /// event read so far has been delivered.
-    fn sync_last_event_id(&mut self) {
-        self.last_event_id = self.parser.last_event_id().to_string();
-        if let Ok(mut info) = self.info.lock() {
-            info.last_event_id = self.last_event_id.clone();
-        }
-    }
-
     fn finish(&mut self) {
         self.done = true;
         self.body = None;
@@ -346,7 +337,10 @@ impl<T> Engine<T> {
             }
             /* Every event of the chunks read so far is delivered, so the parser has
              * reached the end of them: the id-only events after the last one count now. */
-            self.sync_last_event_id();
+            self.last_event_id = self.parser.last_event_id().to_string();
+            if let Ok(mut info) = self.info.lock() {
+                info.last_event_id = self.last_event_id.clone();
+            }
             let Some(body) = self.body.as_mut() else {
                 self.finish();
                 return None;

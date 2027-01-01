@@ -1191,26 +1191,7 @@ void main() {
     });
 
     test(
-<<<<<<< HEAD
       'the first rel parameter of a link decides its relation types even when it is empty',
-=======
-      "the headers of the options are copied so changing the caller's map does not change the call",
-      tags: ['langdart862'],
-      () {
-        final headers = <String, String>{'X-Keep': 'yes'};
-        final options = ListPetCatalogOptions(limit: 1, headers: headers);
-
-        headers['X-Keep'] = 'no';
-        headers['X-Extra'] = 'added';
-
-        expect(options.headers, equals({'X-Keep': 'yes'}));
-      },
-    );
-
-    test(
-      'only the first rel of a link counts even when it is empty',
-      tags: ['pagination036'],
->>>>>>> origin/master
       () {
         expect(
           LinkHeader.next(
@@ -1367,6 +1348,23 @@ void main() {
         expect([
           for (final request in links.seen) request.path,
         ], equals(['/saved/feed', '/pet/next']));
+      },
+    );
+  });
+
+  // Dart options are immutable values that copy the headers map they are built from (#1139); the other SDKs build
+  // their options through setters, so this only applies to the Dart options constructors.
+  group('language specifics', () {
+    test(
+      "the headers of the options are copied so changing the caller's map does not change the call",
+      () {
+        final headers = <String, String>{'X-Keep': 'yes'};
+        final options = ListPetCatalogOptions(limit: 1, headers: headers);
+
+        headers['X-Keep'] = 'no';
+        headers['X-Extra'] = 'added';
+
+        expect(options.headers, equals({'X-Keep': 'yes'}));
       },
     );
   });

@@ -232,7 +232,7 @@ internal partial class ObjectSerializer
                never leak the BCL parse failure: it is a wire-shape error. */
             throw new SerializationException($"Failed to deserialize JSON: {e.Message}", e);
         }
-        RejectNullModelElements(result, typeof(T));
+        NullModelElements(result, typeof(T));
         return result;
     }
 
@@ -320,7 +320,7 @@ internal partial class ObjectSerializer
     /// caller: the generated element type cannot say whether the items schema is
     /// nullable, so null elements are always refused.
     /// </summary>
-    private static void RejectNullModelElements(object? value, System.Type targetType)
+    private static void NullModelElements(object? value, System.Type targetType)
     {
         System.Type? elementType = CollectionElementType(targetType);
         if (
@@ -335,7 +335,7 @@ internal partial class ObjectSerializer
             foreach (DictionaryEntry entry in dictionary)
             {
                 RejectNullModelElement(entry.Value, entry.Key, elementType);
-                RejectNullModelElements(entry.Value, elementType);
+                NullModelElements(entry.Value, elementType);
             }
         }
         else if (value is IEnumerable elements)
@@ -344,7 +344,7 @@ internal partial class ObjectSerializer
             foreach (object? element in elements)
             {
                 RejectNullModelElement(element, index, elementType);
-                RejectNullModelElements(element, elementType);
+                NullModelElements(element, elementType);
                 index++;
             }
         }
@@ -425,8 +425,12 @@ internal partial class ObjectSerializer
             ),
             System.Uri uri => uri.OriginalString,
             Enum e => StringifyEnum(e),
-            double d when !double.IsFinite(d) => throw NotFinite(d),
-            float fl when !float.IsFinite(fl) => throw NotFinite(fl),
+            double d when !double.IsFinite(d) => throw new SerializationException(
+                $"'{d.ToString(null, System.Globalization.CultureInfo.InvariantCulture)}' is not representable as a finite JSON number"
+            ),
+            float fl when !float.IsFinite(fl) => throw new SerializationException(
+                $"'{fl.ToString(null, System.Globalization.CultureInfo.InvariantCulture)}' is not representable as a finite JSON number"
+            ),
             double d => FormatRealNumber(
                 d,
                 ((IFormattable)d).ToString(null, System.Globalization.CultureInfo.InvariantCulture)
@@ -439,13 +443,6 @@ internal partial class ObjectSerializer
             IList list => new ObjectSerializer().Serialize(list),
             _ => value.ToString() ?? "",
         };
-    }
-
-    private static SerializationException NotFinite(IFormattable value)
-    {
-        return new SerializationException(
-            $"'{value.ToString(null, System.Globalization.CultureInfo.InvariantCulture)}' is not representable as a finite JSON number"
-        );
     }
 
     /// <summary>

@@ -1410,7 +1410,7 @@ func (a *StoreApi) createAccountParams(ctx context.Context, account Account, cal
 	if err != nil {
 		return nil, err
 	}
-	if err := requireBody("account", account); err != nil {
+	if err := requireParam("account", account); err != nil {
 		return nil, fmt.Errorf("%w when calling StoreApi.CreateAccount", err)
 	}
 
@@ -6870,7 +6870,7 @@ func (a *StoreApi) patchMemoParams(ctx context.Context, memoId string, memo Memo
 	if err := requirePathParam("memoId", memoId); err != nil {
 		return nil, fmt.Errorf("%w when calling StoreApi.PatchMemo", err)
 	}
-	if err := requireBody("memo", memo); err != nil {
+	if err := requireParam("memo", memo); err != nil {
 		return nil, fmt.Errorf("%w when calling StoreApi.PatchMemo", err)
 	}
 
@@ -7832,7 +7832,7 @@ func (a *StoreApi) submitAllowanceParams(ctx context.Context, allowance Allowanc
 	if err != nil {
 		return nil, err
 	}
-	if err := requireBody("allowance", allowance); err != nil {
+	if err := requireParam("allowance", allowance); err != nil {
 		return nil, fmt.Errorf("%w when calling StoreApi.SubmitAllowance", err)
 	}
 
@@ -8009,7 +8009,7 @@ func (a *StoreApi) submitTicketParams(ctx context.Context, submitTicket SubmitTi
 	if err != nil {
 		return nil, err
 	}
-	if err := requireBody("submitTicket", submitTicket); err != nil {
+	if err := requireParam("submitTicket", submitTicket); err != nil {
 		return nil, fmt.Errorf("%w when calling StoreApi.SubmitTicket", err)
 	}
 
